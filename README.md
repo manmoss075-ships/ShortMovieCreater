@@ -1,2 +1,45 @@
 # ShortMovieCreater
 This is short movie creator for instagram 
+
+## 必要なもの
+
+- Docker（Docker Desktop、Colima など。`docker compose` が使えること）
+
+Python、uv、Node.js を手元にインストールする必要はありません。
+
+## 起動
+
+```bash
+docker compose up --build
+```
+
+| 用途 | URL |
+| --- | --- |
+| 画面（フロントエンド） | http://localhost:5173 |
+| API（バックエンド） | http://localhost:8000/api/health |
+| APIドキュメント | http://localhost:8000/docs |
+
+停止は `Ctrl+C`、コンテナの削除は `docker compose down` です。
+
+## 構成
+
+| ディレクトリ | 内容 |
+| --- | --- |
+| `backend/` | Python 3.13 + FastAPI。依存関係は uv で管理（`pyproject.toml` / `uv.lock`） |
+| `frontend/` | TypeScript + React + Vite。依存関係は npm で管理（`package.json` / `package-lock.json`） |
+| `compose.yaml` | 上の2つをまとめて起動する設定 |
+
+`backend/` と `frontend/` はコンテナにマウントされるので、ファイルを保存するとそのまま反映されます。
+フロントエンドから `/api/...` へのリクエストは、Vite がバックエンドへ中継します。
+
+## パッケージの追加
+
+```bash
+# バックエンド
+docker compose exec backend uv add パッケージ名
+
+# フロントエンド
+docker compose exec frontend npm install パッケージ名
+```
+
+どちらも手元の `pyproject.toml` / `uv.lock`、`package.json` / `package-lock.json` が更新されます。
