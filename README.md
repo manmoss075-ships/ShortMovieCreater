@@ -1,6 +1,14 @@
 # ShortMovieCreater
 This is short movie creator for instagram 
 
+## 想定している使い方
+
+このリポジトリは、自分のPC上（ローカル）で動かすことだけを想定しています。
+サーバーに置いてインターネットに公開する使い方は想定していません。
+
+- 起動するのは開発用サーバーで、ログインなどの認証はありません。
+- 公開サーバーで必要になる設定（HTTPS、アクセス制限など）は含まれていません。
+
 ## 必要なもの
 
 - Docker（Docker Desktop、Colima など。`docker compose` が使えること）
