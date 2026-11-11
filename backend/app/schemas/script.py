@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Provider
 
@@ -8,19 +8,34 @@ class ScriptRequest(BaseModel):
 
     theme: str = Field(min_length=1, max_length=500, description="動画のテーマ")
     duration_seconds: int = Field(default=30, ge=5, le=180, description="動画全体の長さ（秒）")
+    instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
     provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
+
+
+# Scene と Script は、AIに渡す出力形式（JSON Schema）としても使う。
+# OpenAI・Gemini の両方が強制できる書き方だけを使うこと:
+#   - 全項目を必須にする（既定値を付けない）。無くてもよい項目は `str | None` と書く
+#   - 数値の範囲は ge / le、配列の件数は min_length / max_length（gt / lt や文字数の制限は
+#     Gemini 側で無視される）
+#   - 項目の説明（description）はAIへの指示になるので必ず書く
+# 守れているかは tests/test_script_schema.py が確かめる。
 
 
 class Scene(BaseModel):
     """台本の1場面。"""
 
+    # 定義にない項目を禁止する（JSON Schema の additionalProperties: false）
+    model_config = ConfigDict(extra="forbid")
+
     narration: str = Field(description="読み上げる文章")
     visual: str = Field(description="画面に映す内容の説明")
-    seconds: float = Field(gt=0, description="この場面の長さ（秒）")
+    seconds: float = Field(ge=1, description="この場面の長さ（秒）")
 
 
 class Script(BaseModel):
     """ショート動画の台本。"""
 
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(description="動画のタイトル")
-    scenes: list[Scene] = Field(description="場面の一覧。再生順")
+    scenes: list[Scene] = Field(min_length=1, description="場面の一覧。再生順")
