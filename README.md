@@ -27,18 +27,38 @@ docker compose up --build
 | API（バックエンド） | http://localhost:8000/api/health |
 | APIドキュメント | http://localhost:8000/docs |
 
+`-d` を付けて起動した場合、バックエンドのログは次のコマンドで流れて見えます。台本作成の進み具合（開始、使うモデル、AIの応答、完了・失敗）が出ます。
+
+```bash
+docker compose logs -f backend
+```
+
+さらに詳しく（AIへの依頼文と応答まで）見たいときは、`backend/.env` に `LOG_LEVEL=DEBUG` を書いて `docker compose restart backend` します。
+
 停止は `Ctrl+C`、コンテナの削除は `docker compose down` です。
 
 ## AIのAPIキー
 
-OpenAI と Gemini のAPIキーは、AWS Secrets Manager から取得します。
+`backend/.env.example` を `backend/.env` にコピーし、使うプロバイダーのAPIキーを書きます。
+
+```
+OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=...
+```
+
+書き換えたら `docker compose restart backend` で読み直します。`backend/.env` は git に含まれません。
+使うモデルも同じファイルで変更できます。
+
+### AWS Secrets Manager から取得する場合
+
+`backend/.env` のAPIキーが空のプロバイダーは、AWS Secrets Manager から取得します。
 手元の `~/.aws` の認証情報を使うので、`default` 以外のプロファイルを使う場合は指定して起動します。
 
 ```bash
 AWS_PROFILE=プロファイル名 docker compose up --build
 ```
 
-シークレットの名前、リージョン、使うモデルは `backend/.env.example` を `backend/.env` にコピーして変更できます。
+シークレットの名前とリージョンも `backend/.env` で変更できます。
 
 ## 構成
 

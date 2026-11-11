@@ -1,10 +1,14 @@
 """AIプロバイダーの切り替え口。エージェントは必ずここからモデルを受け取る。"""
 
+import logging
+
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
 from app.api_keys import get_api_key
 from app.config import Provider, get_settings
+
+logger = logging.getLogger(__name__)
 
 
 def get_chat_model(provider: Provider | None = None) -> BaseChatModel:
@@ -18,6 +22,7 @@ def get_chat_model(provider: Provider | None = None) -> BaseChatModel:
         "gemini": ("google_genai", settings.gemini_model),
     }[provider]
 
+    logger.info("使うモデル: %s（%s）", model, provider)
     return init_chat_model(
         model,
         model_provider=langchain_provider,

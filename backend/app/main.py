@@ -2,7 +2,15 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.api_keys import ApiKeyUnavailableError
+from app.config import get_settings
+from app.logging_setup import hide_in_logs, setup_logging
 from app.routers import health, scripts
+
+settings = get_settings()
+setup_logging(settings.log_level)
+# backend/.env のAPIキーは、使う前から伏せ字の対象にしておく
+hide_in_logs(settings.openai_api_key.get_secret_value().strip())
+hide_in_logs(settings.gemini_api_key.get_secret_value().strip())
 
 app = FastAPI(title="ShortMovieCreater API")
 
