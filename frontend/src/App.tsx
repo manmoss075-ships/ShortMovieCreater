@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ScriptForm from './ScriptForm.tsx'
 
 type ApiState = 'checking' | 'ok' | 'error'
 
@@ -27,6 +28,7 @@ function App() {
       <p>
         バックエンド: <span className={`status ${api}`}>{LABELS[api]}</span>
       </p>
+      <ScriptForm />
     </main>
   )
 }

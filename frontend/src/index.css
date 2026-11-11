@@ -25,3 +25,104 @@ main {
 .status.error {
   color: #cf222e;
 }
+
+.script-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.script-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.script-form .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.script-form textarea,
+.script-form input,
+.script-form select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.script-form textarea {
+  resize: vertical;
+}
+
+.script-form button {
+  justify-self: start;
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  background: #0969da;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.script-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  border: 1px solid #cf222e;
+  border-radius: 6px;
+  color: #cf222e;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.script {
+  margin-top: 2rem;
+}
+
+.script h3 {
+  margin-bottom: 0;
+}
+
+.script .total {
+  margin-top: 0;
+  opacity: 0.7;
+}
+
+.script ol {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.script li {
+  padding: 0.75rem 1rem;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+}
+
+.script li p {
+  margin: 0.25rem 0 0;
+}
+
+.script .seconds {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.script .visual {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
