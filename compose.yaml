@@ -6,8 +6,13 @@ services:
     environment:
       # マウント越しではファイル変更通知が届かない環境があるため、ポーリングで監視する
       WATCHFILES_FORCE_POLLING: "true"
+      # APIキーを AWS Secrets Manager から取るときに使うプロファイル。
+      # 値を書かないと、起動した側のシェルで設定されているときだけ渡される
+      AWS_PROFILE:
     volumes:
       - ./backend:/app
+      # 手元のAWS認証情報を読み取り専用で渡す
+      - ${HOME}/.aws:/root/.aws:ro
 
   frontend:
     build: ./frontend

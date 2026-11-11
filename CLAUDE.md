@@ -26,9 +26,27 @@ docker compose down                   # 停止
 
 docker compose exec backend uv add <パッケージ>        # Pythonの依存を追加
 docker compose exec frontend npm install <パッケージ>  # フロントの依存を追加
+docker compose exec backend uv run pytest              # バックエンドのテスト
 docker compose exec frontend npx tsc -b                # 型チェック
 docker compose exec frontend npm run lint              # lint
 ```
+
+## バックエンドの構成
+
+呼び出しは `routers → services → agents → llm` の一方向。
+
+| 場所（`backend/app/`） | 役割 |
+| --- | --- |
+| `routers/` | HTTPの受け渡しだけ。`services` を呼んで返す。処理を書かない |
+| `schemas/` | リクエスト・レスポンスの型（Pydantic） |
+| `services/` | `routers` から呼ばれる窓口。HTTPのことは知らない |
+| `agents/` | LangGraph のエージェント。1エージェント = 1ファイル |
+| `llm.py` | AIプロバイダーの切り替え。モデルは必ず `get_chat_model()` から受け取る |
+| `api_keys.py` | APIキーを AWS Secrets Manager から取得する（boto3） |
+| `config.py` | 設定。環境変数または `backend/.env` から読む |
+
+- 基底クラス・抽象クラスは先に作らない。同じコードが実際に2か所に現れてから共通化する。
+- テストは AI も AWS も呼ばない（`get_chat_model` を差し替える）。
 
 ## 規則
 

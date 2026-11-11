@@ -29,6 +29,17 @@ docker compose up --build
 
 停止は `Ctrl+C`、コンテナの削除は `docker compose down` です。
 
+## AIのAPIキー
+
+OpenAI と Gemini のAPIキーは、AWS Secrets Manager から取得します。
+手元の `~/.aws` の認証情報を使うので、`default` 以外のプロファイルを使う場合は指定して起動します。
+
+```bash
+AWS_PROFILE=プロファイル名 docker compose up --build
+```
+
+シークレットの名前、リージョン、使うモデルは `backend/.env.example` を `backend/.env` にコピーして変更できます。
+
 ## 構成
 
 | ディレクトリ | 内容 |
