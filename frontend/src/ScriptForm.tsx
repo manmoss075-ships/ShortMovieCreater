@@ -1,33 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { readError, type Script } from './api.ts'
+import VideoForm from './VideoForm.tsx'
 
 type Provider = 'openai' | 'gemini'
-
-type Scene = {
-  narration: string
-  visual: string
-  seconds: number
-}
-
-type Script = {
-  title: string
-  scenes: Scene[]
-}
-
-type ValidationIssue = { loc: (string | number)[]; msg: string }
-
-// バックエンドのエラー応答から、画面に出す文章を取り出す
-async function readError(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { detail?: string | ValidationIssue[] }
-    if (typeof body.detail === 'string') return body.detail
-    if (Array.isArray(body.detail)) {
-      return body.detail.map((issue) => `${issue.loc.slice(1).join('.')}: ${issue.msg}`).join('\n')
-    }
-  } catch {
-    // JSONでない応答（想定外のエラー）は下の文章にまとめる
-  }
-  return `台本を作れませんでした（HTTP ${res.status}）。docker compose logs backend で原因を確認してください。`
-}
 
 function ScriptForm() {
   const [theme, setTheme] = useState('')
@@ -56,7 +31,7 @@ function ScriptForm() {
         }),
       })
       if (!res.ok) {
-        setError(await readError(res))
+        setError(await readError(res, '台本'))
         return
       }
       setScript((await res.json()) as Script)
@@ -148,6 +123,9 @@ function ScriptForm() {
           </ol>
         </article>
       )}
+
+      {/* 台本が変わったら、前の台本で作った動画の表示を捨てる */}
+      {script && <VideoForm key={JSON.stringify(script)} script={script} />}
     </section>
   )
 }

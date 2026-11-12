@@ -126,3 +126,94 @@ main {
   font-size: 0.9rem;
   opacity: 0.7;
 }
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.choices legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.script-form .choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.script-form .choice:has(input:checked) {
+  border-color: #0969da;
+  outline: 1px solid #0969da;
+}
+
+.script-form .choice input {
+  width: auto;
+}
+
+.choice small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+/* 向きを形で見せる小さな枠 */
+.frame {
+  flex: none;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.7;
+}
+
+.frame.vertical {
+  width: 18px;
+  height: 32px;
+}
+
+.frame.horizontal {
+  width: 32px;
+  height: 18px;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #9a6700;
+}
+
+.video {
+  margin-top: 1.5rem;
+}
+
+.video video {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: #000;
+}
+
+.video video.vertical {
+  max-width: 20rem;
+  aspect-ratio: 9 / 16;
+}
+
+.video video.horizontal {
+  aspect-ratio: 16 / 9;
+}
+
+@media (max-width: 30rem) {
+  .choices {
+    grid-template-columns: 1fr;
+  }
+}
