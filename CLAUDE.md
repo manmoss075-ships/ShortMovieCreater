@@ -12,7 +12,7 @@ Instagram向けのショート動画を作成するツール。
 | 場所 | 技術 |
 | --- | --- |
 | `backend/` | Python 3.13、FastAPI、uv（`pyproject.toml` / `uv.lock`） |
-| `frontend/` | TypeScript、React、Vite、npm（`package.json` / `package-lock.json`） |
+| `frontend/` | TypeScript、Vue、Vite、npm（`package.json` / `package-lock.json`） |
 | `compose.yaml` | 両方をまとめて起動する |
 
 ## コマンド
@@ -27,7 +27,7 @@ docker compose down                   # 停止
 docker compose exec backend uv add <パッケージ>        # Pythonの依存を追加
 docker compose exec frontend npm install <パッケージ>  # フロントの依存を追加
 docker compose exec backend uv run pytest              # バックエンドのテスト
-docker compose exec frontend npx tsc -b                # 型チェック
+docker compose exec frontend npx vue-tsc -b            # 型チェック
 docker compose exec frontend npm run lint              # lint
 ```
 
@@ -48,6 +48,18 @@ docker compose exec frontend npm run lint              # lint
 
 - 基底クラス・抽象クラスは先に作らない。同じコードが実際に2か所に現れてから共通化する。
 - テストは AI も AWS も呼ばない（`get_chat_model` を差し替える）。
+
+## フロントエンドの構成
+
+呼び出しは `entrypoints → components → composables → modules` の一方向。`types` はどこからでも使える。
+
+| 場所（`frontend/src/`） | 役割 |
+| --- | --- |
+| `entrypoints/` | 起動の入口（`main.ts`）と全体のCSS |
+| `components/` | Vue のコンポーネント。表示と入力の受け渡しだけ。処理は `composables` を呼ぶ |
+| `composables/` | 画面の状態とAPI呼び出しなど、処理の組み立て。`useXxx` という名前にする |
+| `modules/` | 純粋関数と定数。Vue も `fetch` も使わない |
+| `types/` | 型の定義 |
 
 ## 規則
 

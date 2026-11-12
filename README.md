@@ -74,7 +74,7 @@ AWS_PROFILE=プロファイル名 docker compose up --build
 | ディレクトリ | 内容 |
 | --- | --- |
 | `backend/` | Python 3.13 + FastAPI。依存関係は uv で管理（`pyproject.toml` / `uv.lock`） |
-| `frontend/` | TypeScript + React + Vite。依存関係は npm で管理（`package.json` / `package-lock.json`） |
+| `frontend/` | TypeScript + Vue + Vite。依存関係は npm で管理（`package.json` / `package-lock.json`） |
 | `compose.yaml` | 上の2つをまとめて起動する設定 |
 
 `backend/` と `frontend/` はコンテナにマウントされるので、ファイルを保存するとそのまま反映されます。
