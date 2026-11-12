@@ -41,7 +41,7 @@ docker compose exec frontend npm run lint              # lint
 | `schemas/` | リクエスト・レスポンスの型（Pydantic） |
 | `services/` | `routers` から呼ばれる窓口。HTTPのことは知らない |
 | `agents/` | LangGraph のエージェント。1エージェント = 1ファイル |
-| `llm.py` | AIプロバイダーの切り替え。モデルは必ず `get_chat_model()` から受け取る |
+| `llm.py` | AIプロバイダーの切り替え。チャットモデルは必ず `get_chat_model()` から受け取り、動画は `generate_video()` で作る |
 | `api_keys.py` | APIキーを返す。`backend/.env` にあればそれを、無ければ AWS Secrets Manager から取得する（boto3） |
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
 | `config.py` | 設定。環境変数または `backend/.env` から読む |

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -23,6 +24,10 @@ class Settings(BaseSettings):
     # 動画を生成するモデル（Gemini Omni Flash）。
     # チャット用のAPIでは呼べないので、上の gemini_model とは分けている
     gemini_video_model: str = "gemini-omni-1.2-flash"
+    # 動画の解像度。1080p で縦型 1080×1920、横型 1920×1080 になる
+    gemini_video_resolution: Literal["360p", "720p", "1080p", "4k"] = "1080p"
+    # 作った動画（mp4）の保存先。相対パスは backend/ から見た場所
+    video_dir: Path = Path("data/videos")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。

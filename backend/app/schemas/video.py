@@ -1,0 +1,69 @@
+from enum import StrEnum
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.script import Script
+
+# 動画生成モデル（Gemini Omni Flash）が1回で作れる長さ（秒）
+MIN_VIDEO_SECONDS = 3
+MAX_VIDEO_SECONDS = 15
+
+
+class VideoOrientation(StrEnum):
+    """動画の向き。"""
+
+    VERTICAL = "vertical"  # 縦型。Instagramリール、TikTok、YouTubeショート向け
+    HORIZONTAL = "horizontal"  # 横型。通常のYouTube動画など
+
+    @property
+    def aspect_ratio(self) -> str:
+        return _SIZES[self][0]
+
+    @property
+    def width(self) -> int:
+        return _SIZES[self][1]
+
+    @property
+    def height(self) -> int:
+        return _SIZES[self][2]
+
+
+# 向きごとの (縦横比, 幅, 高さ)。どちらもフルHD（1080p）
+_SIZES = {
+    VideoOrientation.VERTICAL: ("9:16", 1080, 1920),
+    VideoOrientation.HORIZONTAL: ("16:9", 1920, 1080),
+}
+
+
+class VideoRequest(BaseModel):
+    """動画の作成依頼。"""
+
+    script: Script = Field(description="動画にする台本")
+    orientation: VideoOrientation = Field(default=VideoOrientation.VERTICAL, description="動画の向き")
+    instructions: str = Field(default="", max_length=1000, description="映像への追加の指示（雰囲気、色味など）")
+
+    @property
+    def duration_seconds(self) -> int:
+        """動画の長さ。台本の全場面の秒数の合計（モデルが整数秒しか受け付けないので丸める）。"""
+        return round(sum(scene.seconds for scene in self.script.scenes))
+
+    @model_validator(mode="after")
+    def check_duration(self) -> "VideoRequest":
+        if not MIN_VIDEO_SECONDS <= self.duration_seconds <= MAX_VIDEO_SECONDS:
+            raise ValueError(
+                f"1回で作れる動画は{MIN_VIDEO_SECONDS}〜{MAX_VIDEO_SECONDS}秒です"
+                f"（この台本は合計{self.duration_seconds}秒）。台本の長さを変えて作り直してください"
+            )
+        return self
+
+
+class Video(BaseModel):
+    """作成した動画。本体（mp4）は url から取得する。"""
+
+    id: str = Field(description="動画のID")
+    url: str = Field(description="動画ファイル（mp4）のURL")
+    orientation: VideoOrientation = Field(description="動画の向き")
+    aspect_ratio: str = Field(description="縦横比。9:16 または 16:9")
+    width: int = Field(description="幅（ピクセル）")
+    height: int = Field(description="高さ（ピクセル）")
+    duration_seconds: int = Field(description="長さ（秒）")

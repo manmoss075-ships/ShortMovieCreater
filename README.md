@@ -37,6 +37,15 @@ docker compose logs -f backend
 
 停止は `Ctrl+C`、コンテナの削除は `docker compose down` です。
 
+## 使い方
+
+1. 画面でテーマなどを入れて「台本を作成」を押す。
+2. 台本の下に出る「動画を作る」で、縦型（9:16・1080×1920）か横型（16:9・1920×1080）を選んで「動画を作成」を押す。
+
+- 台本は OpenAI か Gemini、動画は Gemini（Gemini Omni Flash）で作るので、動画まで作るには `GEMINI_API_KEY` が必要です。
+- 1回で作れる動画は3〜15秒です。台本の長さもこの範囲にしてください。
+- 作った動画（mp4）は `backend/data/videos/` に保存されます。
+
 ## AIのAPIキー
 
 `backend/.env.example` を `backend/.env` にコピーし、使うプロバイダーのAPIキーを書きます。
