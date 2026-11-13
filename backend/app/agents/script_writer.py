@@ -11,6 +11,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.llm import get_chat_model
+from app.progress import log_progress
 from app.schemas.script import Script, ScriptRequest
 
 logger = logging.getLogger(__name__)
@@ -83,7 +84,8 @@ def write_script(state: ScriptWriterState) -> ScriptWriterState:
     logger.info("[write_script] AIに台本を依頼中…")
     logger.debug("[write_script] ユーザープロンプト:\n%s", user_prompt)
     started = time.perf_counter()
-    script = model.invoke([("system", SYSTEM_PROMPT), ("human", user_prompt)])
+    with log_progress(logger, "[write_script] AIの応答を待っています…"):
+        script = model.invoke([("system", SYSTEM_PROMPT), ("human", user_prompt)])
     logger.info("[write_script] AIから応答（%.1f秒）", time.perf_counter() - started)
     logger.debug("[write_script] 応答: %s", script)
 

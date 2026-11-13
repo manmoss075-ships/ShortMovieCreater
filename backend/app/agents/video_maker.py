@@ -11,6 +11,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.llm import generate_video
+from app.progress import log_progress
 from app.schemas.video import VideoOrientation, VideoRequest
 
 logger = logging.getLogger(__name__)
@@ -101,11 +102,13 @@ def make_video(state: VideoMakerState) -> VideoMakerState:
     logger.info("[make_video] AIに動画を依頼中…（数十秒〜数分かかる）")
     logger.debug("[make_video] 依頼文:\n%s", prompt)
     started = time.perf_counter()
-    video = generate_video(
-        prompt,
-        aspect_ratio=request.orientation.aspect_ratio,
-        duration_seconds=request.duration_seconds,
-    )
+    # 動画は数分かかることがあるので、台本より間隔を空けて出す
+    with log_progress(logger, "[make_video] AIが動画を生成中…", interval=10):
+        video = generate_video(
+            prompt,
+            aspect_ratio=request.orientation.aspect_ratio,
+            duration_seconds=request.duration_seconds,
+        )
     logger.info("[make_video] AIから動画を受信（%.1f秒、%.1fMB）", time.perf_counter() - started, len(video) / 1e6)
     return {"video": video}
 
