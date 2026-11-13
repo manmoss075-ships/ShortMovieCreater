@@ -38,6 +38,8 @@ export type VideoJob = {
   orientation: VideoOrientation
   created_at: string
   elapsed_seconds: number
+  // 修正のタスクなら、もとにした動画のID。新しく作ったタスクは null
+  source_video_id: string | null
   video: Video | null
   error: string | null
 }

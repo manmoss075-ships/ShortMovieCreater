@@ -6,7 +6,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app.agents import video_maker
+from app.agents import video_editor, video_maker
 from app.api_keys import ApiKeyUnavailableError
 from app.config import Settings
 from app.llm import VideoGenerationError
@@ -18,6 +18,7 @@ from app.services import video_job
 client = TestClient(app)
 
 FAKE_MP4 = b"fake mp4 bytes"
+EDITED_MP4 = b"edited mp4 bytes"
 
 SCRIPT = {
     "title": "朝5分のストレッチ",
@@ -62,6 +63,28 @@ def fake_generate(monkeypatch, tmp_path):
     settings = Settings(_env_file=None, video_dir=tmp_path)
     monkeypatch.setattr(video_service, "get_settings", lambda: settings)
     return calls
+
+
+@pytest.fixture
+def fake_edit(monkeypatch, fake_generate):
+    """edit_video の代わり。受け取った引数と、もとの動画の中身を記録し、固定の中身を返す。"""
+    calls = []
+
+    def edit_video(source, prompt, *, aspect_ratio):
+        calls.append({"source": source.read_bytes(), "prompt": prompt, "aspect_ratio": aspect_ratio})
+        return EDITED_MP4
+
+    monkeypatch.setattr(video_editor, "edit_video", edit_video)
+    return calls
+
+
+def wait(job: dict) -> dict:
+    deadline = time.monotonic() + 5
+    while job["status"] == "running":
+        assert time.monotonic() < deadline, "ジョブが終わらない"
+        time.sleep(0.01)
+        job = client.get(f"/api/videos/jobs/{job['id']}").json()
+    return job
 
 
 def test_向きごとのサイズ():
@@ -231,3 +254,72 @@ def test_想定外の失敗は中身を見せずログの確認を促す(fake_ge
     assert job["status"] == "failed"
     assert "内部の詳細" not in job["error"]
     assert "docker compose logs backend" in job["error"]
+
+
+def test_作った動画を指示のとおりに直し新しい動画として保存する(fake_edit, tmp_path):
+    original = create_and_wait({"script": SCRIPT, "orientation": "horizontal"})
+    source = original["video"]
+
+    response = client.post(f"/api/videos/{source['id']}/edits", json={"instructions": "空を夕焼けにして"})
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "running"
+    job = wait(response.json())
+    assert job["status"] == "done"
+    assert job["title"] == "朝5分のストレッチ"
+    assert job["source_video_id"] == source["id"]
+    video = job["video"]
+    assert video["id"] != source["id"]
+    assert (video["orientation"], video["aspect_ratio"], video["duration_seconds"]) == ("horizontal", "16:9", 8)
+    assert client.get(video["url"]).content == EDITED_MP4
+    # もとの動画は残る
+    assert client.get(source["url"]).content == FAKE_MP4
+
+    assert fake_edit == [
+        {"source": FAKE_MP4, "prompt": video_editor.build_prompt("空を夕焼けにして"), "aspect_ratio": "16:9"}
+    ]
+    assert fake_edit[0]["prompt"].startswith(video_editor.SYSTEM_PROMPT)
+    assert fake_edit[0]["prompt"].endswith("# Requested change\n空を夕焼けにして\n")
+
+
+def test_新しく作るジョブにはもとの動画が無い(fake_generate):
+    assert create_and_wait({"script": SCRIPT})["source_video_id"] is None
+
+
+def test_直した動画をさらに直せる(fake_edit):
+    original = create_and_wait({"script": SCRIPT})
+    first = wait(client.post(f"/api/videos/{original['video']['id']}/edits", json={"instructions": "明るく"}).json())
+
+    second = wait(client.post(f"/api/videos/{first['video']['id']}/edits", json={"instructions": "もっと"}).json())
+
+    assert second["status"] == "done"
+    assert second["source_video_id"] == first["video"]["id"]
+    assert fake_edit[1]["source"] == EDITED_MP4
+
+
+def test_記録に無い動画の修正は404(fake_edit):
+    response = client.post(f"/api/videos/{'0' * 32}/edits", json={"instructions": "明るく"})
+
+    assert response.status_code == 404
+    assert fake_edit == []
+
+
+@pytest.mark.parametrize("instructions", ["", "   "])
+def test_指示が空の修正は422(fake_edit, instructions):
+    original = create_and_wait({"script": SCRIPT})
+
+    response = client.post(f"/api/videos/{original['video']['id']}/edits", json={"instructions": instructions})
+
+    assert response.status_code == 422
+    assert fake_edit == []
+
+
+def test_もとの動画のファイルが消えていたら修正のジョブが失敗し理由が入る(fake_edit, tmp_path):
+    original = create_and_wait({"script": SCRIPT})
+    (tmp_path / f"{original['video']['id']}.mp4").unlink()
+
+    job = wait(client.post(f"/api/videos/{original['video']['id']}/edits", json={"instructions": "明るく"}).json())
+
+    assert job["status"] == "failed"
+    assert "もとの動画のファイルが見つかりません" in job["error"]
+    assert fake_edit == []

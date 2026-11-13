@@ -58,6 +58,18 @@ class VideoRequest(BaseModel):
         return self
 
 
+class VideoEditRequest(BaseModel):
+    """作ってある動画の修正依頼。"""
+
+    instructions: str = Field(min_length=1, max_length=1000, description="どこをどう直すかの指示")
+
+    @model_validator(mode="after")
+    def check_instructions(self) -> "VideoEditRequest":
+        if not self.instructions.strip():
+            raise ValueError("修正の指示を入力してください")
+        return self
+
+
 class Video(BaseModel):
     """作成した動画。本体（mp4）は url から取得する。"""
 
@@ -87,5 +99,8 @@ class VideoJob(BaseModel):
     orientation: VideoOrientation = Field(description="動画の向き")
     created_at: datetime = Field(description="依頼を受けた日時")
     elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
+    source_video_id: str | None = Field(
+        default=None, description="修正のジョブなら、もとにした動画のID。新しく作るジョブは null"
+    )
     video: Video | None = Field(default=None, description="完成した動画。完成するまでは null")
     error: str | None = Field(default=None, description="失敗の理由。失敗していなければ null")
