@@ -1,8 +1,10 @@
 import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
+import { videoReferenceProblem } from '../modules/asset.ts'
 import { canGenerate } from '../modules/video.ts'
 import type { Script, VideoJob, VideoOrientation } from '../types/api.ts'
+import { useAssets } from './useAssets.ts'
 import { useVideoJobs } from './useVideoJobs.ts'
 
 // 動画作成フォームの入力値と、台本から動画を作るタスクを依頼する処理。
@@ -15,9 +17,12 @@ export function useVideoForm(getScript: () => Script) {
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useVideoJobs()
+  const { assets, assetIds } = useAssets()
 
   const totalSeconds = computed(() => Math.round(sumSeconds(getScript())))
   const lengthOk = computed(() => canGenerate(totalSeconds.value))
+  // 参考素材が、動画を作るAIに渡せる数を超えているときの理由。超えていなければ空文字
+  const referenceProblem = computed(() => videoReferenceProblem(assets.value, totalSeconds.value))
 
   async function submit() {
     loading.value = true
@@ -30,6 +35,8 @@ export function useVideoForm(getScript: () => Script) {
           script: getScript(),
           orientation: orientation.value,
           instructions: instructions.value,
+          // 台本を作ったときと同じ素材を、同じ並びで渡す
+          asset_ids: assetIds(),
         }),
       })
       // JSONでない応答（想定外のエラー）は null にして、決まった文章にまとめる
@@ -46,5 +53,5 @@ export function useVideoForm(getScript: () => Script) {
     }
   }
 
-  return { orientation, instructions, loading, error, totalSeconds, lengthOk, submit }
+  return { orientation, instructions, loading, error, totalSeconds, lengthOk, assets, referenceProblem, submit }
 }

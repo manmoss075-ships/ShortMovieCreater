@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.llm import generate_video
 from app.progress import log_progress
+from app.schemas.asset import AssetKind, VideoReference
 from app.schemas.video import VideoOrientation, VideoRequest
 
 logger = logging.getLogger(__name__)
@@ -57,8 +58,19 @@ Total length: {duration_seconds} seconds
 """
 
 
-def build_user_prompt(request: VideoRequest) -> str:
-    """ユーザーの入力（台本、向き、追加の指示）を、動画生成モデルへの依頼文にする。"""
+# 参考素材を付けたときに足す説明。{...} に素材の一覧が入る
+REFERENCE_PROMPT = """\
+# Reference material
+The attached files are visual references, in this order:
+{references}
+The timeline calls them 参考1, 参考2, ... with the same numbers.
+Use them for how the subjects, products, places and overall style should look.
+Do not copy any text, logos or watermarks from them, and do not use them as footage.
+"""
+
+
+def build_user_prompt(request: VideoRequest, references: list[VideoReference] | None = None) -> str:
+    """ユーザーの入力（台本、向き、追加の指示、参考素材）を、動画生成モデルへの依頼文にする。"""
     # 場面を「[開始-終了s] 映像 / ナレーション」の形に並べる（モデルが解釈できる時刻の書き方）
     blocks = []
     start = 0.0
@@ -76,30 +88,38 @@ def build_user_prompt(request: VideoRequest) -> str:
         duration_seconds=request.duration_seconds,
         timeline="\n\n".join(blocks),
     )
+    if references:
+        lines = [
+            f"- Reference {r.number} (参考{r.number}): {'image' if r.kind is AssetKind.IMAGE else 'video clip'}"
+            for r in references
+        ]
+        prompt += "\n" + REFERENCE_PROMPT.format(references="\n".join(lines))
     if request.instructions.strip():
         prompt += f"\n# Additional instructions (these take priority)\n{request.instructions.strip()}\n"
     return prompt
 
 
-def build_prompt(request: VideoRequest) -> str:
+def build_prompt(request: VideoRequest, references: list[VideoReference] | None = None) -> str:
     """動画生成モデルに渡す文章の全体。
 
     動画生成モデルはシステムプロンプトを別枠で受け取れないので、
     共通の方針（SYSTEM_PROMPT）の後ろに今回の依頼（ユーザープロンプト）をつなげて渡す。
     """
-    return f"{SYSTEM_PROMPT}\n{build_user_prompt(request)}"
+    return f"{SYSTEM_PROMPT}\n{build_user_prompt(request, references)}"
 
 
 class VideoMakerState(TypedDict, total=False):
     request: VideoRequest
+    references: list[VideoReference]  # 参考にする素材。無ければ空
     video: bytes
 
 
 def make_video(state: VideoMakerState) -> VideoMakerState:
     request = state["request"]
-    prompt = build_prompt(request)
+    references = state.get("references", [])
+    prompt = build_prompt(request, references)
 
-    logger.info("[make_video] AIに動画を依頼中…（数十秒〜数分かかる）")
+    logger.info("[make_video] AIに動画を依頼中…（数十秒〜数分かかる。参考素材 %d点）", len(references))
     logger.debug("[make_video] 依頼文:\n%s", prompt)
     started = time.perf_counter()
     # 動画は数分かかることがあるので、台本より間隔を空けて出す
@@ -108,6 +128,8 @@ def make_video(state: VideoMakerState) -> VideoMakerState:
             prompt,
             aspect_ratio=request.orientation.aspect_ratio,
             duration_seconds=request.duration_seconds,
+            # 参考素材が無いときは渡さない（素材なしの呼び出し方を変えない）
+            **({"references": references} if references else {}),
         )
     logger.info("[make_video] AIから動画を受信（%.1f秒、%.1fMB）", time.perf_counter() - started, len(video) / 1e6)
     return {"video": video}

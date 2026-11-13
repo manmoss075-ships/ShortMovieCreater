@@ -4,6 +4,7 @@ import time
 from app.agents.script_writer import script_writer
 from app.api_keys import ApiKeyUnavailableError
 from app.schemas.script import Script, ScriptRequest
+from app.services.asset import references_for_script
 
 logger = logging.getLogger(__name__)
 
@@ -11,16 +12,18 @@ logger = logging.getLogger(__name__)
 def create_script(request: ScriptRequest) -> Script:
     """テーマから台本を作る。"""
     logger.info(
-        "台本の作成を開始: テーマ=%r 長さ=%d秒 プロバイダー=%s 追加の指示=%s",
+        "台本の作成を開始: テーマ=%r 長さ=%d秒 プロバイダー=%s 追加の指示=%s 参考素材=%d点",
         request.theme,
         request.duration_seconds,
         request.provider or "既定",
         "あり" if request.instructions.strip() else "なし",
+        len(request.asset_ids),
     )
     started = time.perf_counter()
+    references = references_for_script(request.asset_ids)
 
     try:
-        result = script_writer.invoke({"request": request})
+        result = script_writer.invoke({"request": request, "references": references})
     except ApiKeyUnavailableError as exc:
         # 設定の不足で、原因は文面で分かる。スタックトレースは出さない
         logger.warning("台本の作成を中止: %s", exc)

@@ -14,12 +14,13 @@ from datetime import UTC, datetime
 from app.api_keys import ApiKeyUnavailableError
 from app.llm import VideoGenerationError
 from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoJobStatus, VideoOrientation, VideoRequest
+from app.services.asset import AssetError, check_for_video
 from app.services.video import create_video, edit_video
 
 logger = logging.getLogger(__name__)
 
 # 原因が利用者に伝わる文面になっているエラー。これ以外は文面をそのまま見せない
-_EXPLAINED_ERRORS = (ApiKeyUnavailableError, VideoGenerationError)
+_EXPLAINED_ERRORS = (ApiKeyUnavailableError, VideoGenerationError, AssetError)
 
 
 @dataclass
@@ -45,7 +46,9 @@ _lock = threading.Lock()
 
 
 def start_video_job(request: VideoRequest) -> VideoJob:
-    """動画の作成を裏で始め、ジョブをすぐに返す。"""
+    """動画の作成を裏で始め、ジョブをすぐに返す。参考素材を渡せない組み合わせなら AssetError。"""
+    # 始める前に分かる問題は、ジョブにせずその場で返す
+    check_for_video(request.asset_ids, request.duration_seconds)
     job = _Job(
         id=uuid.uuid4().hex,
         title=request.script.title,

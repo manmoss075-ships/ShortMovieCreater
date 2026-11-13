@@ -4,6 +4,7 @@
 ノードを追加して add_edge でつなぐ。
 """
 
+import base64
 import logging
 import time
 from typing import TypedDict
@@ -12,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.llm import get_chat_model
 from app.progress import log_progress
+from app.schemas.asset import AssetKind, ScriptReference
 from app.schemas.script import Script, ScriptRequest
 
 logger = logging.getLogger(__name__)
@@ -36,6 +38,14 @@ SYSTEM_PROMPT = """\
   縦型（9:16）の画面を前提にする。「いい感じの映像」のような曖昧な書き方はしない。
 - seconds: その場面の長さ（秒）。1場面は2〜8秒を目安にする。
 
+# 参考素材
+- 画像や、動画から抜き出したコマが「参考1」「参考2」…として添付されることがある。
+  添付があれば中身をよく見て、写っている被写体・色・場所・雰囲気を台本に反映する。
+- visual には、参考素材の何をどう映すかを、素材を見ていない人にも伝わる具体的な言葉で書く。
+  そのうえで、もとにした素材を「（参考1）」のように添える。
+  この台本で動画を作るAIにも、同じ番号で同じ素材が渡る。
+- 素材に写っていないことを、写っているかのように書かない。
+
 # 必ず守ること
 - 全場面の seconds の合計を、指定された長さとちょうど同じにする。
 - 場面は再生順に並べる。
@@ -52,12 +62,35 @@ USER_PROMPT = """\
 """
 
 
-def build_user_prompt(request: ScriptRequest) -> str:
+def build_user_prompt(request: ScriptRequest, references: list[ScriptReference] | None = None) -> str:
     """ユーザーの入力を、AIへの依頼文（ユーザープロンプト）にする。"""
     prompt = USER_PROMPT.format(theme=request.theme.strip(), duration_seconds=request.duration_seconds)
     if request.instructions.strip():
         prompt += f"追加の指示: {request.instructions.strip()}\n"
+    if references:
+        prompt += f"参考素材: この後ろに{len(references)}点を添付しています（参考1〜参考{len(references)}）\n"
     return prompt
+
+
+def build_human_content(request: ScriptRequest, references: list[ScriptReference]) -> str | list[dict]:
+    """AIに渡すユーザー側のメッセージ。参考素材があれば、依頼文の後ろに番号を付けて画像を並べる。"""
+    prompt = build_user_prompt(request, references)
+    if not references:
+        return prompt
+
+    content: list[dict] = [{"type": "text", "text": prompt}]
+    for reference in references:
+        label = (
+            f"参考{reference.number}（画像）"
+            if reference.kind is AssetKind.IMAGE
+            else f"参考{reference.number}（動画。再生順に抜き出した{len(reference.images)}コマ）"
+        )
+        content.append({"type": "text", "text": label})
+        for image in reference.images:
+            # OpenAI・Gemini のどちらにも通じる画像の渡し方（data URL）
+            url = f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"
+            content.append({"type": "image_url", "image_url": {"url": url}})
+    return content
 
 
 class ScriptFormatError(Exception):
@@ -66,6 +99,7 @@ class ScriptFormatError(Exception):
 
 class ScriptWriterState(TypedDict, total=False):
     request: ScriptRequest
+    references: list[ScriptReference]  # 参考にする素材。無ければ空
     script: Script
 
 
@@ -79,13 +113,14 @@ def write_script(state: ScriptWriterState) -> ScriptWriterState:
     )
 
     # システムプロンプト（共通の方針）とユーザープロンプト（今回の入力）の2つを渡す
-    user_prompt = build_user_prompt(request)
+    references = state.get("references", [])
+    content = build_human_content(request, references)
 
-    logger.info("[write_script] AIに台本を依頼中…")
-    logger.debug("[write_script] ユーザープロンプト:\n%s", user_prompt)
+    logger.info("[write_script] AIに台本を依頼中…（参考素材 %d点）", len(references))
+    logger.debug("[write_script] ユーザープロンプト:\n%s", build_user_prompt(request, references))
     started = time.perf_counter()
     with log_progress(logger, "[write_script] AIの応答を待っています…"):
-        script = model.invoke([("system", SYSTEM_PROMPT), ("human", user_prompt)])
+        script = model.invoke([("system", SYSTEM_PROMPT), ("human", content)])
     logger.info("[write_script] AIから応答（%.1f秒）", time.perf_counter() - started)
     logger.debug("[write_script] 応答: %s", script)
 

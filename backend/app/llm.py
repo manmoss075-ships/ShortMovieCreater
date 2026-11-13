@@ -12,6 +12,7 @@ from langchain_core.language_models import BaseChatModel
 
 from app.api_keys import get_api_key
 from app.config import Provider, get_settings
+from app.schemas.asset import AssetKind, VideoReference
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +45,12 @@ class VideoGenerationError(Exception):
     """動画生成モデルが動画を返さなかった（内容の制限に触れた、モデル側の失敗など）。"""
 
 
-def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> bytes:
+def generate_video(
+    prompt: str, *, aspect_ratio: str, duration_seconds: int, references: list[VideoReference] | None = None
+) -> bytes:
     """動画生成モデル（Gemini Omni Flash）で動画を作り、mp4 の中身を返す。
+
+    references は見た目の参考にする素材。画像はそのまま、動画は Gemini にいったんアップロードして渡す。
 
     チャットモデルとは呼び出し方が違う（Interactions API）ので、get_chat_model とは別の入口にしている。
     完成するまで戻らない（数十秒〜数分かかる）。設定の上限時間を超えたら打ち切る。
@@ -53,22 +58,40 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
     """
     settings = get_settings()
     logger.info(
-        "使うモデル: %s（縦横比=%s 解像度=%s 長さ=%d秒）",
+        "使うモデル: %s（縦横比=%s 解像度=%s 長さ=%d秒 参考素材=%d点）",
         settings.gemini_video_model,
         aspect_ratio,
         settings.gemini_video_resolution,
         duration_seconds,
+        len(references or []),
     )
-    return _request_video(
-        _video_client(),
-        prompt,
-        {
-            "type": "video",
-            "aspect_ratio": aspect_ratio,
-            "resolution": settings.gemini_video_resolution,
-            "duration": f"{duration_seconds}s",
-        },
-    )
+    response_format = {
+        "type": "video",
+        "aspect_ratio": aspect_ratio,
+        "resolution": settings.gemini_video_resolution,
+        "duration": f"{duration_seconds}s",
+    }
+    client = _video_client()
+    if not references:
+        return _request_video(client, prompt, response_format)
+
+    uploaded: list[types.File] = []
+    try:
+        # 素材を番号順に並べ、最後に依頼文を置く（依頼文が「1つ目は参考1」と順番で説明している）
+        items: list[dict] = []
+        for reference in sorted(references, key=lambda r: r.number):
+            if reference.kind is AssetKind.IMAGE:
+                data = base64.b64encode(reference.path.read_bytes()).decode()
+                items.append({"type": "image", "data": data, "mime_type": reference.mime_type})
+            else:
+                file = _upload_video(client, reference.path)
+                uploaded.append(file)
+                items.append({"type": "video", "uri": file.uri, "mime_type": reference.mime_type})
+        items.append({"type": "text", "text": prompt})
+        return _request_video(client, items, response_format)
+    finally:
+        for file in uploaded:
+            _delete_uploaded(client, file)
 
 
 def edit_video(source: Path, prompt: str, *, aspect_ratio: str) -> bytes:

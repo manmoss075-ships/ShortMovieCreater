@@ -1,0 +1,171 @@
+"""参考にする素材（画像・動画）の保存と、AIに渡す形への加工。"""
+
+import logging
+import re
+import uuid
+from pathlib import Path
+
+from app import media
+from app.config import get_settings
+from app.schemas.asset import ASSET_ID_PATTERN, Asset, AssetKind, ScriptReference, VideoReference
+
+logger = logging.getLogger(__name__)
+
+# 受け付けるファイルの拡張子と、その種類
+_TYPES = {
+    ".jpg": (AssetKind.IMAGE, "image/jpeg"),
+    ".jpeg": (AssetKind.IMAGE, "image/jpeg"),
+    ".png": (AssetKind.IMAGE, "image/png"),
+    ".mp4": (AssetKind.VIDEO, "video/mp4"),
+    ".mov": (AssetKind.VIDEO, "video/quicktime"),
+    ".webm": (AssetKind.VIDEO, "video/webm"),
+}
+# ブラウザーが送ってくる種類（Content-Type）から拡張子を決める。ファイル名に拡張子が無いときに使う
+_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm"}
+
+# 受け付けるファイルの大きさの上限（バイト）
+MAX_BYTES = {AssetKind.IMAGE: 20 * 1024 * 1024, AssetKind.VIDEO: 200 * 1024 * 1024}
+
+# 台本を作るAIに見せる画像の長辺（ピクセル）。大きいほど細部まで読めるが、料金と時間が増える
+_SCRIPT_IMAGE_SIDE = 1568
+_SCRIPT_FRAME_SIDE = 1024
+# 動画1本から抜き出して台本を作るAIに見せるコマの数
+_SCRIPT_FRAMES = 4
+
+# 動画生成モデル（Gemini Omni Flash）が参考として受け取れる範囲
+MAX_VIDEO_REFERENCE_IMAGES = 6
+VIDEO_REFERENCE_CLIP_SECONDS = 3
+_VIDEO_IMAGE_SIDE = 2048
+_VIDEO_CLIP_HEIGHT = 720
+
+
+class AssetError(Exception):
+    """素材を受け付けられない、または見つからない。文面は利用者にそのまま見せる。"""
+
+
+def max_reference_videos(duration_seconds: int) -> int:
+    """その長さの動画を作るときに、参考として渡せる動画の本数。"""
+    return 3 if duration_seconds <= 10 else 1
+
+
+def save_asset(filename: str | None, content_type: str | None, content: bytes) -> Asset:
+    """アップロードされたファイルを確かめて保存する。"""
+    extension = Path(filename or "").suffix.lower()
+    if extension not in _TYPES:
+        extension = _EXTENSIONS.get((content_type or "").split(";")[0].strip().lower(), "")
+    if extension not in _TYPES:
+        raise AssetError("使えるのは、画像（JPEG・PNG）と動画（MP4・MOV・WebM）です")
+    kind, mime_type = _TYPES[extension]
+    if not content:
+        raise AssetError("ファイルが空です")
+    if len(content) > MAX_BYTES[kind]:
+        raise AssetError(
+            f"{'画像' if kind is AssetKind.IMAGE else '動画'}は{MAX_BYTES[kind] // (1024 * 1024)}MBまでです"
+        )
+
+    asset_id = uuid.uuid4().hex
+    path = get_settings().asset_dir / f"{asset_id}{extension}"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    try:
+        # 拡張子だけ合っていて中身が壊れているファイルを、AIに渡す前に断る
+        if kind is AssetKind.VIDEO:
+            media.video_seconds(path)
+        media.to_jpeg(path, max_side=64, at_seconds=0 if kind is AssetKind.VIDEO else None)
+    except media.MediaError as exc:
+        path.unlink(missing_ok=True)
+        logger.warning("素材を読めませんでした: %s", exc)
+        raise AssetError("ファイルを読み込めませんでした。壊れているか、対応していない形式です") from exc
+
+    logger.info("素材を保存: 素材ID=%s 種類=%s 大きさ=%.1fMB", asset_id, kind.value, len(content) / 1e6)
+    return _to_schema(path)
+
+
+def find_asset_file(asset_id: str) -> Path | None:
+    """保存してある素材ファイルの場所を返す。無ければ None。"""
+    if not re.fullmatch(ASSET_ID_PATTERN, asset_id):
+        return None
+    return next((path for path in get_settings().asset_dir.glob(f"{asset_id}.*") if path.suffix in _TYPES), None)
+
+
+def get_asset(asset_id: str) -> Asset | None:
+    path = find_asset_file(asset_id)
+    return _to_schema(path) if path else None
+
+
+def check_for_video(asset_ids: list[str], duration_seconds: int) -> None:
+    """その素材の組み合わせを、動画を作るAIに渡せるか確かめる。渡せなければ AssetError。"""
+    kinds = [_kind(path) for path in _find_all(asset_ids)]
+    images, videos = kinds.count(AssetKind.IMAGE), kinds.count(AssetKind.VIDEO)
+    if images > MAX_VIDEO_REFERENCE_IMAGES:
+        raise AssetError(f"動画の参考にできる画像は{MAX_VIDEO_REFERENCE_IMAGES}枚までです（いま{images}枚）")
+    limit = max_reference_videos(duration_seconds)
+    if videos > limit:
+        raise AssetError(
+            f"{duration_seconds}秒の動画を作るときに参考にできる動画は{limit}本までです（いま{videos}本）"
+        )
+
+
+def references_for_script(asset_ids: list[str]) -> list[ScriptReference]:
+    """素材を、台本を作るAIに見せる形にする。画像は縮め、動画は数コマの画像にする。"""
+    references = []
+    for number, path in enumerate(_find_all(asset_ids), start=1):
+        kind = _kind(path)
+        try:
+            if kind is AssetKind.IMAGE:
+                images = [media.to_jpeg(path, max_side=_SCRIPT_IMAGE_SIDE)]
+            else:
+                seconds = media.video_seconds(path)
+                # 動画を等分した各区間の真ん中のコマを取る（最初と最後は暗転していることが多い）
+                images = [
+                    media.to_jpeg(path, max_side=_SCRIPT_FRAME_SIDE, at_seconds=seconds * (i + 0.5) / _SCRIPT_FRAMES)
+                    for i in range(_SCRIPT_FRAMES)
+                ]
+        except media.MediaError as exc:
+            raise AssetError(f"参考{number}を読み込めませんでした") from exc
+        references.append(ScriptReference(number=number, kind=kind, images=images))
+    return references
+
+
+def references_for_video(asset_ids: list[str], work_dir: Path) -> list[VideoReference]:
+    """素材を、動画を作るAIに渡せる形にして work_dir に書き出す。
+
+    画像は縮めた JPEG に、動画は先頭3秒・音声なしの mp4 にする（モデルが参考にできる動画は3秒まで）。
+    """
+    references = []
+    for number, path in enumerate(_find_all(asset_ids), start=1):
+        kind = _kind(path)
+        try:
+            if kind is AssetKind.IMAGE:
+                prepared = work_dir / f"reference{number}.jpg"
+                prepared.write_bytes(media.to_jpeg(path, max_side=_VIDEO_IMAGE_SIDE))
+                mime_type = "image/jpeg"
+            else:
+                prepared = work_dir / f"reference{number}.mp4"
+                media.clip_video(
+                    path, prepared, seconds=VIDEO_REFERENCE_CLIP_SECONDS, max_height=_VIDEO_CLIP_HEIGHT
+                )
+                mime_type = "video/mp4"
+        except media.MediaError as exc:
+            raise AssetError(f"参考{number}を読み込めませんでした") from exc
+        references.append(VideoReference(number=number, kind=kind, path=prepared, mime_type=mime_type))
+    return references
+
+
+def _find_all(asset_ids: list[str]) -> list[Path]:
+    paths = []
+    for number, asset_id in enumerate(asset_ids, start=1):
+        path = find_asset_file(asset_id)
+        if path is None:
+            raise AssetError(f"参考{number}の素材が見つかりません。もう一度アップロードしてください")
+        paths.append(path)
+    return paths
+
+
+def _kind(path: Path) -> AssetKind:
+    return _TYPES[path.suffix][0]
+
+
+def _to_schema(path: Path) -> Asset:
+    kind, mime_type = _TYPES[path.suffix]
+    return Asset(id=path.stem, kind=kind, mime_type=mime_type, url=f"/api/assets/{path.stem}/file")

@@ -1,8 +1,10 @@
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
 from app.schemas.script import Script
 
 # 動画生成モデル（Gemini Omni Flash）が1回で作れる長さ（秒）
@@ -42,6 +44,11 @@ class VideoRequest(BaseModel):
     script: Script = Field(description="動画にする台本")
     orientation: VideoOrientation = Field(default=VideoOrientation.VERTICAL, description="動画の向き")
     instructions: str = Field(default="", max_length=1000, description="映像への追加の指示（雰囲気、色味など）")
+    asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
+        default_factory=list,
+        max_length=MAX_ASSETS,
+        description="参考にする素材（画像・動画）のID。台本を作ったときと同じ並びで渡すと、台本の「参考1」が同じ素材を指す",
+    )
 
     @property
     def duration_seconds(self) -> int:
