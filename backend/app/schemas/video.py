@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field, model_validator
@@ -67,3 +68,24 @@ class Video(BaseModel):
     width: int = Field(description="幅（ピクセル）")
     height: int = Field(description="高さ（ピクセル）")
     duration_seconds: int = Field(description="長さ（秒）")
+
+
+class VideoJobStatus(StrEnum):
+    """動画を作るジョブの状態。"""
+
+    RUNNING = "running"  # 作成中
+    DONE = "done"  # 完成した
+    FAILED = "failed"  # 失敗した
+
+
+class VideoJob(BaseModel):
+    """動画を作るジョブ。動画の作成は時間がかかるので、依頼にはこれをすぐ返し、裏で作る。"""
+
+    id: str = Field(description="ジョブのID")
+    status: VideoJobStatus = Field(description="状態")
+    title: str = Field(description="台本のタイトル")
+    orientation: VideoOrientation = Field(description="動画の向き")
+    created_at: datetime = Field(description="依頼を受けた日時")
+    elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
+    video: Video | None = Field(default=None, description="完成した動画。完成するまでは null")
+    error: str | None = Field(default=None, description="失敗の理由。失敗していなければ null")

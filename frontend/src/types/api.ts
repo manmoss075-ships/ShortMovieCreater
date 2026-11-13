@@ -27,6 +27,21 @@ export type Video = {
   duration_seconds: number
 }
 
+// 動画を作るジョブの状態。バックエンドの VideoJobStatus と同じ値
+export type VideoJobStatus = 'running' | 'done' | 'failed'
+
+// 動画を作るジョブ。画面では「タスク」と呼ぶ
+export type VideoJob = {
+  id: string
+  status: VideoJobStatus
+  title: string
+  orientation: VideoOrientation
+  created_at: string
+  elapsed_seconds: number
+  video: Video | null
+  error: string | null
+}
+
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'
 

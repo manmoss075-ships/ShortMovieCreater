@@ -8,10 +8,222 @@ body {
   margin: 0;
 }
 
+.layout {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+}
+
 main {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
   max-width: 40rem;
   margin: 0 auto;
   padding: 3rem 1rem;
+}
+
+/* 左のタスク欄。開閉できる */
+.sidebar {
+  position: sticky;
+  top: 0;
+  flex: none;
+  box-sizing: border-box;
+  width: 16rem;
+  height: 100vh;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border-right: 1px solid #8c959f66;
+}
+
+.sidebar.closed {
+  width: 3.25rem;
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.sidebar.closed .sidebar-head {
+  flex-direction: column;
+}
+
+.sidebar-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sidebar button {
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar button:hover {
+  background: #8c959f26;
+}
+
+.sidebar button.selected {
+  background: #0969da26;
+}
+
+.sidebar-toggle {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+}
+
+.badge {
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #0969da;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.new-task {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sidebar .empty {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.tasks {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+}
+
+.task-text {
+  display: grid;
+  min-width: 0;
+}
+
+.task-title {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-meta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+/* 状態を色で示す丸。実行中は点滅する */
+.dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.dot.running {
+  background: #0969da;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.dot.done {
+  background: #1a7f37;
+}
+
+.dot.failed {
+  background: #cf222e;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.task-state {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* 終わりの時刻が分からないので、行き来する帯で動いていることだけを示す */
+.progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #8c959f40;
+}
+
+.progress::before {
+  display: block;
+  width: 30%;
+  height: 100%;
+  border-radius: 2px;
+  background: #0969da;
+  animation: slide 1.4s ease-in-out infinite alternate;
+  content: '';
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(233%);
+  }
+}
+
+.task-detail .note {
+  margin-top: 0.75rem;
+}
+
+.task-id {
+  font-size: 0.8rem;
+  opacity: 0.6;
+  overflow-wrap: anywhere;
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #0969da;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot.running,
+  .progress::before {
+    animation: none;
+  }
 }
 
 .status {

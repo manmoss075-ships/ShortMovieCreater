@@ -5,7 +5,7 @@ import type { Script } from '../types/api.ts'
 
 const props = defineProps<{ script: Script }>()
 
-const { orientation, instructions, loading, error, video, totalSeconds, lengthOk, submit } = useVideoForm(
+const { orientation, instructions, loading, error, totalSeconds, lengthOk, submit } = useVideoForm(
   () => props.script,
 )
 </script>
@@ -42,18 +42,10 @@ const { orientation, instructions, loading, error, video, totalSeconds, lengthOk
       </p>
 
       <button type="submit" :disabled="loading || !lengthOk">
-        {{ loading ? '作成中…（数分かかることがあります）' : '動画を作成' }}
+        {{ loading ? '依頼中…' : '動画を作成' }}
       </button>
     </form>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-
-    <article v-if="video" class="video">
-      <video :class="video.orientation" :src="video.url" controls playsinline />
-      <p class="total">
-        {{ video.aspect_ratio }}・{{ video.width }}×{{ video.height }}・{{ video.duration_seconds }}秒
-        <a :href="video.url" download>ダウンロード</a>
-      </p>
-    </article>
   </section>
 </template>

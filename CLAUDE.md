@@ -47,6 +47,7 @@ docker compose exec frontend npm run lint              # lint
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
 | `config.py` | 設定。環境変数または `backend/.env` から読む |
 
+- 動画の作成は時間がかかるので、ジョブにして裏のスレッドで進める（`services/video_job.py`）。`POST /api/videos` はジョブをすぐ返し、画面は `GET /api/videos/jobs` で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
 - 基底クラス・抽象クラスは先に作らない。同じコードが実際に2か所に現れてから共通化する。
 - テストは AI も AWS も呼ばない（`get_chat_model` を差し替える）。
 
