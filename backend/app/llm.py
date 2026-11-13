@@ -4,6 +4,7 @@ import base64
 import logging
 
 from google import genai
+from google.genai import types
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
@@ -41,6 +42,7 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
 
     チャットモデルとは呼び出し方が違う（Interactions API）ので、get_chat_model とは別の入口にしている。
     完成するまで戻らない（数十秒〜数分かかる）。設定の上限時間を超えたら打ち切る。
+    断られたとき（利用枠の上限など）は、再試行せずにすぐ失敗にする。
     """
     settings = get_settings()
     logger.info(
@@ -51,7 +53,13 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
         duration_seconds,
     )
 
-    client = genai.Client(api_key=get_api_key("gemini"))
+    client = genai.Client(
+        api_key=get_api_key("gemini"),
+        # SDK に再試行させない。利用枠の上限（429）で断られると、SDK は応答の Retry-After の
+        # 秒数だけ黙って待ってから再試行する。無料枠だとそれが約19時間になり、下の timeout も
+        # 効かないので、生成中に見えるまま止まってしまう
+        http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
+    )
     try:
         interaction = client.interactions.create(
             model=settings.gemini_video_model,
@@ -74,6 +82,19 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
             raise VideoGenerationError(
                 f"{settings.gemini_video_timeout_seconds}秒待っても動画が完成しなかったので打ち切りました"
             ) from exc
+        # Interactions API は、断られたとき genai.errors.APIError とは別系統の例外を出す。
+        # SDK の非公開モジュールにあるクラスなので、HTTPの状態コードを持っているかで見分ける
+        status_code = getattr(exc, "status_code", None)
+        if status_code == 429:
+            raise VideoGenerationError(
+                "Gemini の利用枠の上限に達しているため、動画を作れませんでした。"
+                "https://ai.dev/rate-limit で利用枠を確認してください"
+                f"（Gemini からの応答: {_api_message(exc)}）"
+            ) from exc
+        if isinstance(status_code, int):
+            raise VideoGenerationError(
+                f"動画生成モデルの呼び出しに失敗しました（HTTP {status_code}）: {_api_message(exc)}"
+            ) from exc
         raise
 
     video = interaction.output_video
@@ -95,3 +116,11 @@ def _is_timeout(exc: BaseException) -> bool:
         for e in (exc, exc.__cause__)
         if e is not None
     )
+
+
+def _api_message(exc: BaseException) -> str:
+    """Gemini が返したエラーの文面。応答の本文から取り出せなければ、例外の文面を返す。"""
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict) and isinstance(body.get("error"), dict) and body["error"].get("message"):
+        return str(body["error"]["message"])
+    return str(exc)
