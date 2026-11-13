@@ -7,6 +7,11 @@ export const STATUS_LABELS: Record<VideoJobStatus, string> = {
   failed: '失敗',
 }
 
+// タスクの種類の表示名。作ってある動画を直すタスクは「修正」、新しく作るタスクは「作成」
+export function kindLabel(job: VideoJob): string {
+  return job.source_video_id === null ? '作成' : '修正'
+}
+
 // 秒数を「45秒」「2分5秒」の形にする
 export function formatElapsed(seconds: number): string {
   const minutes = Math.floor(seconds / 60)

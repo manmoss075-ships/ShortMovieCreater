@@ -2,6 +2,8 @@
 
 import base64
 import logging
+import time
+from pathlib import Path
 
 from google import genai
 from google.genai import types
@@ -33,6 +35,11 @@ def get_chat_model(provider: Provider | None = None) -> BaseChatModel:
     )
 
 
+# 修正するときにアップロードした動画が、読める状態になるのを待つ上限と、確かめる間隔（秒）
+_UPLOAD_TIMEOUT_SECONDS = 120
+_UPLOAD_POLL_SECONDS = 2
+
+
 class VideoGenerationError(Exception):
     """動画生成モデルが動画を返さなかった（内容の制限に触れた、モデル側の失敗など）。"""
 
@@ -52,25 +59,100 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
         settings.gemini_video_resolution,
         duration_seconds,
     )
+    return _request_video(
+        _video_client(),
+        prompt,
+        {
+            "type": "video",
+            "aspect_ratio": aspect_ratio,
+            "resolution": settings.gemini_video_resolution,
+            "duration": f"{duration_seconds}s",
+        },
+    )
 
-    client = genai.Client(
+
+def edit_video(source: Path, prompt: str, *, aspect_ratio: str) -> bytes:
+    """作ってある動画（mp4）を、指示のとおりに直した新しい動画の中身を返す。
+
+    もとの動画は Gemini にいったんアップロードして渡し、終わったら消す。
+    長さはもとの動画に合わせてモデルが決めるので、指定しない。
+    待ち時間と失敗の扱いは generate_video と同じ。
+    """
+    settings = get_settings()
+    logger.info(
+        "使うモデル: %s（動画の修正 縦横比=%s 解像度=%s もとの動画=%s）",
+        settings.gemini_video_model,
+        aspect_ratio,
+        settings.gemini_video_resolution,
+        source.name,
+    )
+    client = _video_client()
+    uploaded = _upload_video(client, source)
+    try:
+        return _request_video(
+            client,
+            [
+                {"type": "video", "uri": uploaded.uri, "mime_type": "video/mp4"},
+                {"type": "text", "text": prompt},
+            ],
+            {"type": "video", "aspect_ratio": aspect_ratio, "resolution": settings.gemini_video_resolution},
+        )
+    finally:
+        _delete_uploaded(client, uploaded)
+
+
+def _video_client() -> genai.Client:
+    return genai.Client(
         api_key=get_api_key("gemini"),
         # SDK に再試行させない。利用枠の上限（429）で断られると、SDK は応答の Retry-After の
-        # 秒数だけ黙って待ってから再試行する。無料枠だとそれが約19時間になり、下の timeout も
+        # 秒数だけ黙って待ってから再試行する。無料枠だとそれが約19時間になり、timeout も
         # 効かないので、生成中に見えるまま止まってしまう
         http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
     )
+
+
+def _upload_video(client: genai.Client, source: Path) -> types.File:
+    """動画を Gemini にアップロードし、モデルが読める状態になるまで待つ。"""
+    try:
+        uploaded = client.files.upload(file=source, config={"mime_type": "video/mp4"})
+        deadline = time.monotonic() + _UPLOAD_TIMEOUT_SECONDS
+        # アップロードの直後は Gemini 側で処理中になり、終わるまで入力に使えない
+        while _state_name(uploaded) == "PROCESSING":
+            if time.monotonic() > deadline:
+                raise VideoGenerationError(
+                    f"渡した動画の読み込みが{_UPLOAD_TIMEOUT_SECONDS}秒待っても終わらなかったので打ち切りました"
+                )
+            time.sleep(_UPLOAD_POLL_SECONDS)
+            uploaded = client.files.get(name=uploaded.name)
+    except genai.errors.APIError as exc:
+        raise VideoGenerationError(f"動画を Gemini に渡せませんでした: {exc}") from exc
+    if _state_name(uploaded) != "ACTIVE":
+        raise VideoGenerationError(f"Gemini が動画を読み込めませんでした（状態: {_state_name(uploaded)}）")
+    return uploaded
+
+
+def _delete_uploaded(client: genai.Client, file: types.File) -> None:
+    try:
+        client.files.delete(name=file.name)
+    except Exception:
+        # 消せなくても Gemini 側で48時間後に消える。動画の結果には影響させない
+        logger.warning("アップロードした動画を消せませんでした: %s", file.name, exc_info=True)
+
+
+def _state_name(file: types.File) -> str:
+    # SDK は状態を列挙型で返す。知らない値は文字列のまま返ってくるので、どちらでも名前にする
+    return getattr(file.state, "name", None) or str(file.state)
+
+
+def _request_video(client: genai.Client, input: str | list[dict], response_format: dict) -> bytes:
+    """動画生成モデルを呼び、返ってきた動画（mp4）の中身を返す。失敗は VideoGenerationError にまとめる。"""
+    settings = get_settings()
     try:
         interaction = client.interactions.create(
             model=settings.gemini_video_model,
-            input=prompt,
-            response_format={
-                "type": "video",
-                "aspect_ratio": aspect_ratio,
-                "resolution": settings.gemini_video_resolution,
-                "duration": f"{duration_seconds}s",
-            },
-            # 作って終わり。後から編集しないので、サーバー側に残さない
+            input=input,
+            response_format=response_format,
+            # 続きの会話はしないので、サーバー側に残さない。修正するときは保存してある動画を渡し直す
             store=False,
             # 応答が返らないまま待ち続けないよう、呼び出し全体の上限時間を決める
             timeout=settings.gemini_video_timeout_seconds,

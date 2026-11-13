@@ -4,10 +4,12 @@ import time
 import uuid
 from pathlib import Path
 
+from app.agents.video_editor import video_editor
 from app.agents.video_maker import video_maker
 from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
-from app.schemas.video import Video, VideoRequest
+from app.llm import VideoGenerationError
+from app.schemas.video import Video, VideoEditRequest, VideoOrientation, VideoRequest
 
 logger = logging.getLogger(__name__)
 
@@ -37,20 +39,51 @@ def create_video(request: VideoRequest) -> Video:
         logger.exception("動画の作成に失敗（%.1f秒）", time.perf_counter() - started)
         raise
 
+    video = _save(result["video"], request.orientation, request.duration_seconds)
+    logger.info("動画の作成が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
+    return video
+
+
+def edit_video(source: Video, request: VideoEditRequest) -> Video:
+    """作ってある動画を指示のとおりに直し、新しい動画として保存する。もとの動画は残す。"""
+    logger.info("動画の修正を開始: もとの動画ID=%s 向き=%s", source.id, source.orientation.value)
+    started = time.perf_counter()
+
+    path = find_video_file(source.id)
+    if path is None:
+        raise VideoGenerationError("もとの動画のファイルが見つかりません（backend/data/videos/ から消えています）")
+
+    try:
+        result = video_editor.invoke(
+            {"source": path, "orientation": source.orientation, "instructions": request.instructions}
+        )
+    except ApiKeyUnavailableError as exc:
+        logger.warning("動画の修正を中止: %s", exc)
+        raise
+    except Exception:
+        logger.exception("動画の修正に失敗（%.1f秒）", time.perf_counter() - started)
+        raise
+
+    # 長さはもとの動画のものを引き継ぐ（修正では長さを変えない）
+    video = _save(result["video"], source.orientation, source.duration_seconds)
+    logger.info("動画の修正が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
+    return video
+
+
+def _save(content: bytes, orientation: VideoOrientation, duration_seconds: int) -> Video:
+    """動画の中身をファイルに保存し、その動画の情報を返す。"""
     video_id = uuid.uuid4().hex
     path = _video_path(video_id)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(result["video"])
-    logger.info("動画の作成が完了（%.1f秒）: 保存先=%s", time.perf_counter() - started, path)
-
+    path.write_bytes(content)
     return Video(
         id=video_id,
         url=f"/api/videos/{video_id}/file",
-        orientation=request.orientation,
-        aspect_ratio=request.orientation.aspect_ratio,
-        width=request.orientation.width,
-        height=request.orientation.height,
-        duration_seconds=request.duration_seconds,
+        orientation=orientation,
+        aspect_ratio=orientation.aspect_ratio,
+        width=orientation.width,
+        height=orientation.height,
+        duration_seconds=duration_seconds,
     )
 
 

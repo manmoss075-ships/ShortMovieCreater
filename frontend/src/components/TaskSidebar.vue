@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useVideoJobs } from '../composables/useVideoJobs.ts'
-import { formatElapsed, STATUS_LABELS } from '../modules/job.ts'
+import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 
 const { jobs, selectedJobId, runningCount, openJob, openCreate } = useVideoJobs()
 
@@ -44,7 +44,9 @@ const open = ref(true)
             <span :class="['dot', job.status]" aria-hidden="true" />
             <span class="task-text">
               <span class="task-title">{{ job.title }}</span>
-              <span class="task-meta">{{ STATUS_LABELS[job.status] }}・{{ formatElapsed(job.elapsed_seconds) }}</span>
+              <span class="task-meta"
+                >{{ kindLabel(job) }}・{{ STATUS_LABELS[job.status] }}・{{ formatElapsed(job.elapsed_seconds) }}</span
+              >
             </span>
           </button>
         </li>

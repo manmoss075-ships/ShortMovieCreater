@@ -122,3 +122,84 @@ def test_そのほかの理由で断られたら状態コードを添えたエ�
 
     with pytest.raises(llm.VideoGenerationError, match="HTTP 400.*Invalid resolution"):
         llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
+
+
+@pytest.fixture
+def fake_files(fake_client, monkeypatch):
+    """ファイルのアップロードも持つ genai.Client の代わり。states は、状態を聞かれるたびに順に返す値。"""
+    files = SimpleNamespace(uploaded=[], deleted=[], states=["ACTIVE"])
+
+    def file():
+        return SimpleNamespace(name="files/abc", uri="https://example/files/abc", state=files.states.pop(0))
+
+    def upload(file, config):
+        files.uploaded.append((file, config))
+        return file_()
+
+    file_ = file
+
+    def create(**kwargs):
+        fake_client.calls.append(kwargs)
+        return fake_client.response
+
+    monkeypatch.setattr(
+        llm.genai,
+        "Client",
+        lambda api_key, http_options: SimpleNamespace(
+            interactions=SimpleNamespace(create=create),
+            files=SimpleNamespace(
+                upload=upload, get=lambda name: file(), delete=lambda name: files.deleted.append(name)
+            ),
+        ),
+    )
+    monkeypatch.setattr(llm.time, "sleep", lambda seconds: None)
+    return files
+
+
+def test_修正はもとの動画をアップロードして指示と一緒に渡し終わったら消す(fake_client, fake_files, tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"old")
+    fake_files.states = ["PROCESSING", "PROCESSING", "ACTIVE"]
+    fake_client.response = SimpleNamespace(
+        status="completed", output_video=SimpleNamespace(data=base64.b64encode(b"new").decode())
+    )
+
+    video = llm.edit_video(source, "prompt", aspect_ratio="9:16")
+
+    assert video == b"new"
+    assert fake_files.uploaded == [(source, {"mime_type": "video/mp4"})]
+    assert fake_client.calls == [
+        {
+            "model": "gemini-omni-1.2-flash",
+            "input": [
+                {"type": "video", "uri": "https://example/files/abc", "mime_type": "video/mp4"},
+                {"type": "text", "text": "prompt"},
+            ],
+            "response_format": {"type": "video", "aspect_ratio": "9:16", "resolution": "1080p"},
+            "store": False,
+            "timeout": 600,
+        }
+    ]
+    assert fake_files.deleted == ["files/abc"]
+
+
+def test_修正に失敗してもアップロードした動画は消す(fake_client, fake_files, tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"old")
+    fake_client.response = SimpleNamespace(status="failed", output_video=None)
+
+    with pytest.raises(llm.VideoGenerationError, match="failed"):
+        llm.edit_video(source, "prompt", aspect_ratio="9:16")
+
+    assert fake_files.deleted == ["files/abc"]
+
+
+def test_もとの動画を読み込めなければエラーにする(fake_client, fake_files, tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"old")
+    fake_files.states = ["PROCESSING", "FAILED"]
+
+    with pytest.raises(llm.VideoGenerationError, match="読み込めませんでした（状態: FAILED）"):
+        llm.edit_video(source, "prompt", aspect_ratio="9:16")
+
+    assert fake_client.calls == []

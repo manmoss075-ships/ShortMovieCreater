@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from app.schemas.video import VideoJob, VideoRequest
+from app.schemas.video import VideoEditRequest, VideoJob, VideoRequest
 from app.services.video import find_video_file
-from app.services.video_job import get_video_job, list_video_jobs, start_video_job
+from app.services.video_job import get_video_job, list_video_jobs, start_video_edit_job, start_video_job
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
 
@@ -23,6 +23,17 @@ def get_job(job_id: str) -> VideoJob:
     job = get_video_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="ジョブが見つかりません")
+    return job
+
+
+@router.post("/{video_id}/edits", status_code=202)
+def post_video_edit(video_id: str, request: VideoEditRequest) -> VideoJob:
+    job = start_video_edit_job(video_id, request)
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="もとの動画のタスクが見つかりません（バックエンドを再起動すると、タスクの記録は消えます）",
+        )
     return job
 
 
