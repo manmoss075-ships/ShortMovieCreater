@@ -40,7 +40,7 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
     """動画生成モデル（Gemini Omni Flash）で動画を作り、mp4 の中身を返す。
 
     チャットモデルとは呼び出し方が違う（Interactions API）ので、get_chat_model とは別の入口にしている。
-    完成するまで戻らない（数十秒〜数分かかる）。
+    完成するまで戻らない（数十秒〜数分かかる）。設定の上限時間を超えたら打ち切る。
     """
     settings = get_settings()
     logger.info(
@@ -64,9 +64,17 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
             },
             # 作って終わり。後から編集しないので、サーバー側に残さない
             store=False,
+            # 応答が返らないまま待ち続けないよう、呼び出し全体の上限時間を決める
+            timeout=settings.gemini_video_timeout_seconds,
         )
     except genai.errors.APIError as exc:
         raise VideoGenerationError(f"動画生成モデルの呼び出しに失敗しました: {exc}") from exc
+    except Exception as exc:
+        if _is_timeout(exc):
+            raise VideoGenerationError(
+                f"{settings.gemini_video_timeout_seconds}秒待っても動画が完成しなかったので打ち切りました"
+            ) from exc
+        raise
 
     video = interaction.output_video
     if video is None or not video.data:
@@ -74,3 +82,16 @@ def generate_video(prompt: str, *, aspect_ratio: str, duration_seconds: int) -> 
 
     # SDK は base64 の文字列で返す
     return base64.b64decode(video.data) if isinstance(video.data, str) else bytes(video.data)
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    """時間切れによる失敗か。
+
+    SDK は場面によって違う例外を出す（httpx の ReadTimeout など、または TimeoutError を
+    原因に持つ ContinuationInterruptedError）ので、まとめて見分ける。
+    """
+    return any(
+        isinstance(e, TimeoutError) or type(e).__name__.endswith("Timeout")
+        for e in (exc, exc.__cause__)
+        if e is not None
+    )

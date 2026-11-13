@@ -38,6 +38,7 @@ def test_向きと長さをAPIの形式で渡し動画の中身を返す(fake_cl
             "input": "prompt",
             "response_format": {"type": "video", "aspect_ratio": "9:16", "resolution": "1080p", "duration": "8s"},
             "store": False,
+            "timeout": 600,
         }
     ]
 
@@ -47,3 +48,26 @@ def test_動画が返らなければエラーにする(fake_client):
 
     with pytest.raises(llm.VideoGenerationError, match="failed"):
         llm.generate_video("prompt", aspect_ratio="16:9", duration_seconds=8)
+
+
+def test_時間切れは上限の秒数を添えたエラーにする(fake_client, monkeypatch):
+    class ReadTimeout(Exception):
+        pass
+
+    def create(**kwargs):
+        raise ReadTimeout("timed out")
+
+    monkeypatch.setattr(llm.genai, "Client", lambda api_key: SimpleNamespace(interactions=SimpleNamespace(create=create)))
+
+    with pytest.raises(llm.VideoGenerationError, match="600秒待っても"):
+        llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
+
+
+def test_時間切れ以外の想定外のエラーはそのまま上げる(fake_client, monkeypatch):
+    def create(**kwargs):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(llm.genai, "Client", lambda api_key: SimpleNamespace(interactions=SimpleNamespace(create=create)))
+
+    with pytest.raises(RuntimeError, match="bug"):
+        llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)

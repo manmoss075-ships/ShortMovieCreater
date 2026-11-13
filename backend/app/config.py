@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     gemini_video_model: str = "gemini-omni-1.2-flash"
     # 動画の解像度。1080p で縦型 1080×1920、横型 1920×1080 になる
     gemini_video_resolution: Literal["360p", "720p", "1080p", "4k"] = "1080p"
+    # 動画の生成を待つ上限（秒）。超えたら打ち切って失敗にする
+    gemini_video_timeout_seconds: int = 600
     # 作った動画（mp4）の保存先。相対パスは backend/ から見た場所
     video_dir: Path = Path("data/videos")
 
