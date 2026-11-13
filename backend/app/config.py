@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     gemini_video_timeout_seconds: int = 600
     # 作った動画（mp4）の保存先。相対パスは backend/ から見た場所
     video_dir: Path = Path("data/videos")
+    # 参考にする素材（アップロードされた画像・動画）の保存先
+    asset_dir: Path = Path("data/assets")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。

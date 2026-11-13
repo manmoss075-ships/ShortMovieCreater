@@ -5,9 +5,8 @@ import type { Script } from '../types/api.ts'
 
 const props = defineProps<{ script: Script }>()
 
-const { orientation, instructions, loading, error, totalSeconds, lengthOk, submit } = useVideoForm(
-  () => props.script,
-)
+const { orientation, instructions, loading, error, totalSeconds, lengthOk, assets, referenceProblem, submit } =
+  useVideoForm(() => props.script)
 </script>
 
 <template>
@@ -41,7 +40,12 @@ const { orientation, instructions, loading, error, totalSeconds, lengthOk, submi
         台本の長さを変えて作り直してください。
       </p>
 
-      <button type="submit" :disabled="loading || !lengthOk">
+      <p v-if="assets.length > 0" class="note">
+        上で選んだ参考素材（{{ assets.length }}点）を、台本と同じ番号で動画を作るAIにも渡します。
+      </p>
+      <p v-if="referenceProblem" class="note">{{ referenceProblem }}上の一覧から外してください。</p>
+
+      <button type="submit" :disabled="loading || !lengthOk || referenceProblem !== ''">
         {{ loading ? '依頼中…' : '動画を作成' }}
       </button>
     </form>

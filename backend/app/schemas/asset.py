@@ -1,0 +1,50 @@
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+# 1回の依頼に付けられる素材の数。動画生成モデルが受け取れる上限（画像6＋動画3）に合わせている
+MAX_ASSETS = 9
+
+# 素材のIDの形。ファイル名に使うので、これ以外は受け付けない
+ASSET_ID_PATTERN = r"^[0-9a-f]{32}$"
+
+
+class AssetKind(StrEnum):
+    """素材の種類。"""
+
+    IMAGE = "image"
+    VIDEO = "video"
+
+
+class Asset(BaseModel):
+    """成果物（台本・動画）を作るときに参考にする素材。本体は url から取得する。"""
+
+    id: str = Field(description="素材のID")
+    kind: AssetKind = Field(description="種類。画像か動画")
+    mime_type: str = Field(description="ファイルの種類。image/jpeg など")
+    url: str = Field(description="素材ファイルのURL")
+
+
+# ここから下は、エージェントに渡す形。番号（number）は依頼に付けた順の 1, 2, …。
+# 台本を作るAIと動画を作るAIに同じ番号で渡すので、台本の「参考1」が動画でも同じ素材を指す。
+
+
+@dataclass(frozen=True)
+class ScriptReference:
+    """台本を作るAIに見せる素材。動画は、抜き出した数コマの画像にして見せる。"""
+
+    number: int
+    kind: AssetKind
+    images: list[bytes]  # JPEG
+
+
+@dataclass(frozen=True)
+class VideoReference:
+    """動画を作るAIに渡す素材。モデルが受け取れる大きさ・長さにしたファイル。"""
+
+    number: int
+    kind: AssetKind
+    path: Path
+    mime_type: str

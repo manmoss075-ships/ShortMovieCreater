@@ -1,6 +1,9 @@
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Provider
+from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
 
 
 class ScriptRequest(BaseModel):
@@ -10,6 +13,11 @@ class ScriptRequest(BaseModel):
     duration_seconds: int = Field(default=30, ge=5, le=180, description="動画全体の長さ（秒）")
     instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
     provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
+    asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
+        default_factory=list,
+        max_length=MAX_ASSETS,
+        description="参考にする素材（画像・動画）のID。並び順が「参考1」「参考2」…の番号になる",
+    )
 
 
 # Scene と Script は、AIに渡す出力形式（JSON Schema）としても使う。

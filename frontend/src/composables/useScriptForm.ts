@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
 import type { Provider, Script } from '../types/api.ts'
+import { useAssets } from './useAssets.ts'
 
 // 台本作成フォームの入力値と、台本を作る処理
 export function useScriptForm() {
@@ -13,6 +14,7 @@ export function useScriptForm() {
   const loading = ref(false)
   const error = ref('')
   const script = ref<Script | null>(null)
+  const { assetIds } = useAssets()
 
   const totalSeconds = computed(() => (script.value ? sumSeconds(script.value) : 0))
 
@@ -29,6 +31,7 @@ export function useScriptForm() {
           instructions: instructions.value,
           // 空のときは送らず、バックエンドの既定のプロバイダーに任せる
           provider: provider.value || undefined,
+          asset_ids: assetIds(),
         }),
       })
       // JSONでない応答（想定外のエラー）は null にして、決まった文章にまとめる

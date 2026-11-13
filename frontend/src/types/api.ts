@@ -14,6 +14,16 @@ export type Script = {
 // 台本を作るAI。空文字はバックエンドの既定に任せる
 export type Provider = 'openai' | 'gemini'
 
+// 参考にする素材（アップロードした画像・動画）
+export type AssetKind = 'image' | 'video'
+
+export type Asset = {
+  id: string
+  kind: AssetKind
+  mime_type: string
+  url: string
+}
+
 // 動画の向き。バックエンドの VideoOrientation と同じ値
 export type VideoOrientation = 'vertical' | 'horizontal'
 

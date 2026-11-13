@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useScriptForm } from '../composables/useScriptForm.ts'
+import AssetPicker from './AssetPicker.vue'
 import VideoForm from './VideoForm.vue'
 
 const { theme, durationSeconds, instructions, provider, loading, error, script, totalSeconds, submit } =
@@ -47,6 +48,8 @@ const { theme, durationSeconds, instructions, provider, loading, error, script, 
           maxlength="1000"
         />
       </label>
+
+      <AssetPicker />
 
       <button type="submit" :disabled="loading">
         {{ loading ? '作成中…' : '台本を作成' }}

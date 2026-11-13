@@ -42,6 +42,7 @@ docker compose exec frontend npm run lint              # lint
 | `services/` | `routers` から呼ばれる窓口。HTTPのことは知らない |
 | `agents/` | LangGraph のエージェント。1エージェント = 1ファイル |
 | `llm.py` | AIプロバイダーの切り替え。チャットモデルは必ず `get_chat_model()` から受け取り、動画は `generate_video()` で作り、作ってある動画は `edit_video()` で直す |
+| `media.py` | 画像・動画の加工（縮める、動画からコマを抜く、先頭だけ切り出す）。ffmpeg を呼ぶ。ffmpeg はバックエンドのイメージに入っている |
 | `api_keys.py` | APIキーを返す。`backend/.env` にあればそれを、無ければ AWS Secrets Manager から取得する（boto3） |
 | `progress.py` | 時間のかかる処理の途中経過をログに出す。AIの応答待ちは `log_progress()` で囲む |
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
@@ -49,8 +50,9 @@ docker compose exec frontend npm run lint              # lint
 
 - 動画の作成は時間がかかるので、ジョブにして裏のスレッドで進める（`services/video_job.py`）。`POST /api/videos` はジョブをすぐ返し、画面は `GET /api/videos/jobs` で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
 - 作ってある動画の修正も同じジョブの仕組みで進める。`POST /api/videos/{動画ID}/edits` が、もとの動画を入力にして直した動画を作る新しいジョブを返す（もとの動画は残る）。
+- 参考にする素材（画像・動画）は `POST /api/assets` で受け取り、`backend/data/assets/` に保存する。台本と動画の依頼には素材のIDを `asset_ids` で付け、並び順を「参考1」「参考2」…の番号として両方のエージェントに同じ順で渡す。AIに渡す形への加工（台本用は画像と動画のコマ、動画用は縮めた画像と先頭3秒の動画）は `services/asset.py` が行い、エージェントは加工済みのものを受け取る。
 - 基底クラス・抽象クラスは先に作らない。同じコードが実際に2か所に現れてから共通化する。
-- テストは AI も AWS も呼ばない（`get_chat_model` を差し替える）。
+- テストは AI も AWS も呼ばない（`get_chat_model` を差し替える）。ffmpeg は本物を使う。
 
 ## フロントエンドの構成
 

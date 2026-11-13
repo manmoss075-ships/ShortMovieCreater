@@ -1,5 +1,6 @@
 import logging
 import re
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -10,6 +11,7 @@ from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
 from app.llm import VideoGenerationError
 from app.schemas.video import Video, VideoEditRequest, VideoOrientation, VideoRequest
+from app.services.asset import AssetError, references_for_video
 
 logger = logging.getLogger(__name__)
 
@@ -20,19 +22,23 @@ VIDEO_ID_PATTERN = r"^[0-9a-f]{32}$"
 def create_video(request: VideoRequest) -> Video:
     """台本から動画を作り、ファイルに保存する。"""
     logger.info(
-        "動画の作成を開始: タイトル=%r 向き=%s 長さ=%d秒 場面数=%d 追加の指示=%s",
+        "動画の作成を開始: タイトル=%r 向き=%s 長さ=%d秒 場面数=%d 追加の指示=%s 参考素材=%d点",
         request.script.title,
         request.orientation.value,
         request.duration_seconds,
         len(request.script.scenes),
         "あり" if request.instructions.strip() else "なし",
+        len(request.asset_ids),
     )
     started = time.perf_counter()
 
     try:
-        result = video_maker.invoke({"request": request})
-    except ApiKeyUnavailableError as exc:
-        # 設定の不足で、原因は文面で分かる。スタックトレースは出さない
+        # 素材をモデルに渡せる形にしたファイルは、作り終わったら要らないので一時フォルダーに置く
+        with tempfile.TemporaryDirectory() as work_dir:
+            references = references_for_video(request.asset_ids, Path(work_dir))
+            result = video_maker.invoke({"request": request, "references": references})
+    except (ApiKeyUnavailableError, AssetError) as exc:
+        # 設定の不足や素材の問題で、原因は文面で分かる。スタックトレースは出さない
         logger.warning("動画の作成を中止: %s", exc)
         raise
     except Exception:
