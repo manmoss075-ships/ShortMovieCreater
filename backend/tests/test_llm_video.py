@@ -18,7 +18,11 @@ def fake_client(monkeypatch):
         fake.calls.append(kwargs)
         return fake.response
 
-    monkeypatch.setattr(llm.genai, "Client", lambda api_key: SimpleNamespace(interactions=SimpleNamespace(create=create)))
+    def client(api_key, http_options):
+        fake.http_options = http_options
+        return SimpleNamespace(interactions=SimpleNamespace(create=create))
+
+    monkeypatch.setattr(llm.genai, "Client", client)
     monkeypatch.setattr(llm, "get_api_key", lambda provider: "dummy")
     monkeypatch.setattr(llm, "get_settings", lambda: Settings(_env_file=None))
     return fake
@@ -57,7 +61,9 @@ def test_時間切れは上限の秒数を添えたエラーにする(fake_clien
     def create(**kwargs):
         raise ReadTimeout("timed out")
 
-    monkeypatch.setattr(llm.genai, "Client", lambda api_key: SimpleNamespace(interactions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(
+        llm.genai, "Client", lambda api_key, http_options: SimpleNamespace(interactions=SimpleNamespace(create=create))
+    )
 
     with pytest.raises(llm.VideoGenerationError, match="600秒待っても"):
         llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
@@ -67,7 +73,52 @@ def test_時間切れ以外の想定外のエラーはそのまま上げる(fake
     def create(**kwargs):
         raise RuntimeError("bug")
 
-    monkeypatch.setattr(llm.genai, "Client", lambda api_key: SimpleNamespace(interactions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(
+        llm.genai, "Client", lambda api_key, http_options: SimpleNamespace(interactions=SimpleNamespace(create=create))
+    )
 
     with pytest.raises(RuntimeError, match="bug"):
+        llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
+
+
+def test_SDKに再試行させない(fake_client):
+    fake_client.response = SimpleNamespace(
+        status="completed", output_video=SimpleNamespace(data=base64.b64encode(b"mp4").decode())
+    )
+
+    llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
+
+    assert fake_client.http_options.retry_options.attempts == 1
+
+
+class StatusError(Exception):
+    """Interactions API が断られたときに出す例外の代わり（status_code と body を持つ）。"""
+
+    def __init__(self, status_code, message):
+        super().__init__(f"Error code: {status_code}")
+        self.status_code = status_code
+        self.body = {"error": {"message": message}}
+
+
+def test_利用枠の上限は原因が分かるエラーにする(fake_client, monkeypatch):
+    def create(**kwargs):
+        raise StatusError(429, "Rate limit exceeded (limit: 0 requests per day on Free Tier).")
+
+    monkeypatch.setattr(
+        llm.genai, "Client", lambda api_key, http_options: SimpleNamespace(interactions=SimpleNamespace(create=create))
+    )
+
+    with pytest.raises(llm.VideoGenerationError, match="利用枠の上限.*Free Tier"):
+        llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
+
+
+def test_そのほかの理由で断られたら状態コードを添えたエラーにする(fake_client, monkeypatch):
+    def create(**kwargs):
+        raise StatusError(400, "Invalid resolution.")
+
+    monkeypatch.setattr(
+        llm.genai, "Client", lambda api_key, http_options: SimpleNamespace(interactions=SimpleNamespace(create=create))
+    )
+
+    with pytest.raises(llm.VideoGenerationError, match="HTTP 400.*Invalid resolution"):
         llm.generate_video("prompt", aspect_ratio="9:16", duration_seconds=8)
