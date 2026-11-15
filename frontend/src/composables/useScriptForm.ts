@@ -1,13 +1,15 @@
 import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
+import { MAX_SECONDS } from '../modules/video.ts'
 import type { Provider, Script } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 
 // 台本作成フォームの入力値と、台本を作る・手で直す・AIに書き直してもらう処理
 export function useScriptForm() {
   const theme = ref('')
-  const durationSeconds = ref(30)
+  // 初期値は、1回で動画にできる上限
+  const durationSeconds = ref(MAX_SECONDS)
   const instructions = ref('')
   const provider = ref<Provider | ''>('')
 

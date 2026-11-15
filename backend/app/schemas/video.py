@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field, model_validator
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
 from app.schemas.script import Script
 
-# 動画生成モデル（Gemini Omni Flash）が1回で作れる長さ（秒）
+# 動画生成モデル（Gemini Omni Flash）が1回で作れる長さ（秒）。
+# 上限を変えるときは、台本の長さの上限（schemas/script.py の ScriptRequest）も合わせる
 MIN_VIDEO_SECONDS = 3
 MAX_VIDEO_SECONDS = 15
 

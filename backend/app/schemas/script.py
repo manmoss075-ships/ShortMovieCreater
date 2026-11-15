@@ -39,7 +39,9 @@ class ScriptRequest(BaseModel):
     """台本の作成依頼。current_script を付けると、その台本の書き直しの依頼になる。"""
 
     theme: str = Field(min_length=1, max_length=500, description="動画のテーマ")
-    duration_seconds: int = Field(default=30, ge=5, le=180, description="動画全体の長さ（秒）")
+    # 上限は、動画生成モデルが1回で作れる長さ（schemas/video.py の MAX_VIDEO_SECONDS）に合わせている。
+    # これより長い台本は書けても動画にできない
+    duration_seconds: int = Field(default=15, ge=5, le=15, description="動画全体の長さ（秒）")
     instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
     provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
     current_script: Script | None = Field(

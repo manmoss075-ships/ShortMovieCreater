@@ -49,22 +49,22 @@ def fake_model(monkeypatch):
 
 
 def test_台本を作って返す(fake_model):
-    response = client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 20})
+    response = client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 10})
 
     assert response.status_code == 200
     assert response.json() == FAKE_SCRIPT.model_dump()
     human_message = fake_model.calls[0][1][1]
     assert "朝のストレッチ" in human_message
-    assert "20秒" in human_message
+    assert "10秒" in human_message
 
 
 def test_システムプロンプトとユーザープロンプトの2つを渡す(fake_model):
-    client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 20})
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 10})
 
     (system_role, system_prompt), (user_role, user_prompt) = fake_model.calls[0]
     assert (system_role, system_prompt) == ("system", script_writer.SYSTEM_PROMPT)
     assert user_role == "human"
-    assert user_prompt == "次の条件でショート動画の台本を書いてください。\n\nテーマ: 朝のストレッチ\n長さ: 20秒\n"
+    assert user_prompt == "次の条件でショート動画の台本を書いてください。\n\nテーマ: 朝のストレッチ\n長さ: 10秒\n"
 
 
 def test_テーマに波かっこが入っていてもそのまま渡す(fake_model):
@@ -139,6 +139,19 @@ def test_リクエストで指定したプロバイダーがモデル選択に�
     client.post("/api/scripts", json={"theme": "朝のストレッチ", "provider": "gemini"})
 
     assert fake_model.providers == ["gemini"]
+
+
+def test_長さを選ばなければ動画にできる上限の15秒(fake_model):
+    client.post("/api/scripts", json={"theme": "朝のストレッチ"})
+
+    assert "長さ: 15秒" in fake_model.calls[0][1][1]
+
+
+def test_動画にできない長さの台本は422(fake_model):
+    response = client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 16})
+
+    assert response.status_code == 422
+    assert fake_model.calls == []
 
 
 def test_テーマが空なら422(fake_model):

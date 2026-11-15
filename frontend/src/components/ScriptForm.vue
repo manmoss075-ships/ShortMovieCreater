@@ -4,6 +4,7 @@ import AssetPicker from './AssetPicker.vue'
 import VideoForm from './VideoForm.vue'
 
 import { FIELD_HELP } from '../modules/script.ts'
+import { MAX_SECONDS } from '../modules/video.ts'
 
 const {
   theme,
@@ -43,8 +44,8 @@ const {
 
       <div class="row">
         <label>
-          長さ（秒）
-          <input v-model.number="durationSeconds" type="number" min="5" max="180" required />
+          長さ（秒・{{ MAX_SECONDS }}秒まで）
+          <input v-model.number="durationSeconds" type="number" min="5" :max="MAX_SECONDS" required />
         </label>
 
         <label>

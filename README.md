@@ -49,7 +49,7 @@ docker compose logs -f backend
    - 字幕: 入れると、ナレーションの文章がそのまま画面に出る
 
 - 台本は OpenAI か Gemini、動画は Gemini（Gemini Omni Flash）で作るので、動画まで作るには `GEMINI_API_KEY` が必要です。
-- 1回で作れる動画は3〜15秒です。台本の長さもこの範囲にしてください。
+- 1回で作れる動画は3〜15秒です。台本の長さも15秒までにしてあります。
 - 作った動画（mp4）は `backend/data/videos/` に保存されます。
 
 ## AIのAPIキー
