@@ -91,6 +91,50 @@ def test_追加の指示が無ければ依頼文に項目を出さない(fake_mo
     assert "追加の指示" not in fake_model.calls[0][1][1]
 
 
+CURRENT_SCRIPT = {
+    "title": "手で直した{タイトル}",
+    "scenes": [{"narration": "手で直したナレーション", "visual": "手で直した映像", "seconds": 4}],
+}
+
+
+def test_今の台本と修正の指示がAIへの依頼文に入る(fake_model):
+    response = client.post(
+        "/api/scripts",
+        json={"theme": "朝のストレッチ", "current_script": CURRENT_SCRIPT, "revision_instructions": "つかみを{強く}"},
+    )
+
+    assert response.status_code == 200
+    human_message = fake_model.calls[0][1][1]
+    assert "# 今の台本\n" in human_message
+    assert '"title": "手で直した{タイトル}"' in human_message
+    assert '"narration": "手で直したナレーション"' in human_message
+    assert human_message.endswith("# 今の台本への修正の指示\nつかみを{強く}\n")
+
+
+def test_今の台本だけなら別の案を頼む(fake_model):
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "current_script": CURRENT_SCRIPT})
+
+    human_message = fake_model.calls[0][1][1]
+    assert '"visual": "手で直した映像"' in human_message
+    assert "今の台本への修正の指示" not in human_message
+    assert human_message.endswith("今の台本とは別の案を、同じ条件で書いてください。\n")
+
+
+def test_新しく作るときは今の台本の項目を出さない(fake_model):
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "revision_instructions": "無視される"})
+
+    assert "今の台本" not in fake_model.calls[0][1][1]
+
+
+def test_今の台本が形式に合わなければ422(fake_model):
+    response = client.post(
+        "/api/scripts", json={"theme": "朝のストレッチ", "current_script": {"title": "t", "scenes": []}}
+    )
+
+    assert response.status_code == 422
+    assert fake_model.calls == []
+
+
 def test_リクエストで指定したプロバイダーがモデル選択に渡る(fake_model):
     client.post("/api/scripts", json={"theme": "朝のストレッチ", "provider": "gemini"})
 

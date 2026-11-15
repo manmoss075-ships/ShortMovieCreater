@@ -6,20 +6,6 @@ from app.config import Provider
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
 
 
-class ScriptRequest(BaseModel):
-    """台本の作成依頼。"""
-
-    theme: str = Field(min_length=1, max_length=500, description="動画のテーマ")
-    duration_seconds: int = Field(default=30, ge=5, le=180, description="動画全体の長さ（秒）")
-    instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
-    provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
-    asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
-        default_factory=list,
-        max_length=MAX_ASSETS,
-        description="参考にする素材（画像・動画）のID。並び順が「参考1」「参考2」…の番号になる",
-    )
-
-
 # Scene と Script は、AIに渡す出力形式（JSON Schema）としても使う。
 # OpenAI・Gemini の両方が強制できる書き方だけを使うこと:
 #   - 全項目を必須にする（既定値を付けない）。無くてもよい項目は `str | None` と書く
@@ -47,3 +33,26 @@ class Script(BaseModel):
 
     title: str = Field(description="動画のタイトル")
     scenes: list[Scene] = Field(min_length=1, description="場面の一覧。再生順")
+
+
+class ScriptRequest(BaseModel):
+    """台本の作成依頼。current_script を付けると、その台本の書き直しの依頼になる。"""
+
+    theme: str = Field(min_length=1, max_length=500, description="動画のテーマ")
+    duration_seconds: int = Field(default=30, ge=5, le=180, description="動画全体の長さ（秒）")
+    instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
+    provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
+    current_script: Script | None = Field(
+        default=None,
+        description="書き直してもらう今の台本（画面で手直しした内容を含む）。新しく作るときは null",
+    )
+    revision_instructions: str = Field(
+        default="",
+        max_length=1000,
+        description="今の台本をどう直すかの指示。current_script があって空なら、同じ条件で別の案を作る",
+    )
+    asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
+        default_factory=list,
+        max_length=MAX_ASSETS,
+        description="参考にする素材（画像・動画）のID。並び順が「参考1」「参考2」…の番号になる",
+    )

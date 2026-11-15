@@ -10,9 +10,10 @@ logger = logging.getLogger(__name__)
 
 
 def create_script(request: ScriptRequest) -> Script:
-    """テーマから台本を作る。"""
+    """テーマから台本を作る。今の台本が付いていれば、それを書き直す。"""
     logger.info(
-        "台本の作成を開始: テーマ=%r 長さ=%d秒 プロバイダー=%s 追加の指示=%s 参考素材=%d点",
+        "台本の作成を開始: 種類=%s テーマ=%r 長さ=%d秒 プロバイダー=%s 追加の指示=%s 参考素材=%d点",
+        _kind(request),
         request.theme,
         request.duration_seconds,
         request.provider or "既定",
@@ -41,3 +42,9 @@ def create_script(request: ScriptRequest) -> Script:
         sum(scene.seconds for scene in script.scenes),
     )
     return script
+
+
+def _kind(request: ScriptRequest) -> str:
+    if request.current_script is None:
+        return "新規"
+    return "指示で修正" if request.revision_instructions.strip() else "別の案"

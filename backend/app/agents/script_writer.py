@@ -1,5 +1,10 @@
 """台本を作るエージェント。
 
+台本は、動画を作るエージェント（video_maker）にそのまま渡す前提で書かせる。
+ナレーターの声や字幕の有無は台本には入れず、動画を作るときの設定（VideoRequest）で決める。
+
+書き直しの依頼では、今の台本（利用者が手で直した内容を含む）と修正の指示を依頼文に足す。
+
 今は「台本を書く」1工程だけ。見直しや書き直しの工程を足すときは、
 ノードを追加して add_edge でつなぐ。
 """
@@ -67,11 +72,21 @@ SYSTEM_PROMPT = """\
   動画生成AIにも、同じ番号で同じ素材が渡る。
 - 素材に写っていないことを、写っているかのように書かない。
 
+# 今の台本が渡されたとき
+- 依頼文に「今の台本」があれば、一度書いた台本の書き直しの依頼。今の台本には、利用者が画面で手直しした内容が入っている。
+- 「今の台本への修正の指示」があるとき: 今の台本を土台にして、指示されたところだけを直す。
+  指示に関係のない場面の narration・visual・seconds は、一字一句そのまま残す（利用者が手で直した箇所かもしれないため）。
+  秒数の合計を合わせるのに必要な調整だけは、してよい。
+- 修正の指示がなく「別の案」を頼まれたとき: 同じ条件で、つかみと山場を今の台本とは違う切り口にして書き直す。
+  今の台本にある具体的な内容（固有名詞、言い回しの調子など）は、利用者の好みの手がかりとして生かす。
+- どちらの場合も、直していない場面を含めた台本の全体を返す。
+
 # 必ず守ること
 - 全場面の seconds の合計を、指定された長さとちょうど同じにする。
 - 場面は再生順に並べる。
 - 事実として言い切れないこと（効果の断定、根拠のない数字など）は書かない。
-- 「追加の指示」があれば、上の方針より優先する。ただし秒数の合計は必ず守る。
+- 「追加の指示」があれば、上の方針より優先する。「今の台本への修正の指示」は、さらにそれより優先する。
+  ただし秒数の合計は必ず守る。
 """
 
 # ユーザーの入力から組み立てる依頼文。{...} に入力値が入る
@@ -82,6 +97,23 @@ USER_PROMPT = """\
 長さ: {duration_seconds}秒
 """
 
+# 書き直しのときに足す、今の台本。{...} に台本（JSON）が入る
+CURRENT_SCRIPT_PROMPT = """
+# 今の台本
+利用者が画面で手直しした内容を含みます。
+{script}
+"""
+
+# 書き直しのときの依頼。指示があればそれを、無ければ別の案を頼む
+REVISION_PROMPT = """
+# 今の台本への修正の指示
+{instructions}
+"""
+ALTERNATIVE_PROMPT = """
+# 依頼
+今の台本とは別の案を、同じ条件で書いてください。
+"""
+
 
 def build_user_prompt(request: ScriptRequest, references: list[ScriptReference] | None = None) -> str:
     """ユーザーの入力を、AIへの依頼文（ユーザープロンプト）にする。"""
@@ -90,6 +122,11 @@ def build_user_prompt(request: ScriptRequest, references: list[ScriptReference] 
         prompt += f"追加の指示: {request.instructions.strip()}\n"
     if references:
         prompt += f"参考素材: この後ろに{len(references)}点を添付しています（参考1〜参考{len(references)}）\n"
+    if request.current_script is not None:
+        # 利用者の文章に波かっこがあっても崩れないよう、format ではなく置き換えで入れる
+        prompt += CURRENT_SCRIPT_PROMPT.replace("{script}", request.current_script.model_dump_json(indent=2))
+        revision = request.revision_instructions.strip()
+        prompt += REVISION_PROMPT.replace("{instructions}", revision) if revision else ALTERNATIVE_PROMPT
     return prompt
 
 

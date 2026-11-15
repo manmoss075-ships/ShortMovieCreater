@@ -3,7 +3,8 @@ import { useVideoForm } from '../composables/useVideoForm.ts'
 import { MAX_SECONDS, MIN_SECONDS, NARRATOR_VOICES, ORIENTATIONS } from '../modules/video.ts'
 import type { Script } from '../types/api.ts'
 
-const props = defineProps<{ script: Script }>()
+// scriptProblem は、手で直した台本をAIに渡せない理由。渡せるなら空文字
+const props = defineProps<{ script: Script; scriptProblem: string }>()
 
 const {
   orientation,
@@ -61,7 +62,7 @@ const {
 
       <p v-if="!lengthOk" class="note">
         1回で作れる動画は{{ MIN_SECONDS }}〜{{ MAX_SECONDS }}秒です（この台本は合計{{ totalSeconds }}秒）。
-        台本の長さを変えて作り直してください。
+        上の台本で、場面の長さを直すか場面を減らしてください。
       </p>
 
       <p v-if="assets.length > 0" class="note">
@@ -69,7 +70,7 @@ const {
       </p>
       <p v-if="referenceProblem" class="note">{{ referenceProblem }}上の一覧から外してください。</p>
 
-      <button type="submit" :disabled="loading || !lengthOk || referenceProblem !== ''">
+      <button type="submit" :disabled="loading || !lengthOk || referenceProblem !== '' || scriptProblem !== ''">
         {{ loading ? '依頼中…' : '動画を作成' }}
       </button>
     </form>

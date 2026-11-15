@@ -1,26 +1,38 @@
 import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
-import { totalSeconds as sumSeconds } from '../modules/script.ts'
+import { emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import type { Provider, Script } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 
-// 台本作成フォームの入力値と、台本を作る処理
+// 台本作成フォームの入力値と、台本を作る・手で直す・AIに書き直してもらう処理
 export function useScriptForm() {
   const theme = ref('')
   const durationSeconds = ref(30)
   const instructions = ref('')
   const provider = ref<Provider | ''>('')
 
-  const loading = ref(false)
+  // 進行中の依頼。'create' は新しく作る、'revise' は今の台本の書き直し
+  const busy = ref<'create' | 'revise' | null>(null)
   const error = ref('')
+  // error が出た依頼の種類。エラーを、押したボタンの近くに出すために持つ
+  const errorIn = ref<'create' | 'revise'>('create')
+  // 今の台本。画面の欄で直接書き換える
   const script = ref<Script | null>(null)
+  // 今の台本をAIにどう直してもらうかの指示（入力中のもの）
+  const revision = ref('')
+  // この台本にこれまで出した指示。新しく作り直すと空に戻る
+  const revisionHistory = ref<string[]>([])
   const { assetIds } = useAssets()
 
   const totalSeconds = computed(() => (script.value ? sumSeconds(script.value) : 0))
+  // 手で直した台本をAIに渡せない理由。渡せるなら空文字
+  const problem = computed(() => (script.value ? scriptProblem(script.value) : ''))
 
-  async function submit() {
-    loading.value = true
+  // 台本を依頼する。current を渡すと、その台本の書き直しになる。台本を受け取れたら true
+  async function request(mode: 'create' | 'revise', current: Script | null, revisionText: string) {
+    busy.value = mode
     error.value = ''
+    errorIn.value = mode
     try {
       const res = await fetch('/api/scripts', {
         method: 'POST',
@@ -31,6 +43,8 @@ export function useScriptForm() {
           instructions: instructions.value,
           // 空のときは送らず、バックエンドの既定のプロバイダーに任せる
           provider: provider.value || undefined,
+          current_script: current,
+          revision_instructions: revisionText,
           asset_ids: assetIds(),
         }),
       })
@@ -38,15 +52,62 @@ export function useScriptForm() {
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {
         error.value = errorMessage(body, res.status, '台本')
-        return
+        return false
       }
       script.value = body as Script
+      return true
     } catch {
       error.value = 'バックエンドに接続できません。'
+      return false
     } finally {
-      loading.value = false
+      busy.value = null
     }
   }
 
-  return { theme, durationSeconds, instructions, provider, loading, error, script, totalSeconds, submit }
+  // 入力した条件で、台本を新しく作る
+  async function submit() {
+    if (await request('create', null, '')) {
+      revision.value = ''
+      revisionHistory.value = []
+    }
+  }
+
+  // 今の台本（手で直した内容を含む）をAIに渡して書き直してもらう。
+  // 指示が空なら、同じ条件で別の案を作ってもらう
+  async function revise() {
+    if (!script.value || problem.value) return
+    const text = revision.value.trim()
+    if (await request('revise', script.value, text)) {
+      revisionHistory.value.push(text || '（指示なしで別の案を依頼）')
+      revision.value = ''
+    }
+  }
+
+  // index 番目の場面の後ろに、空の場面を足す
+  function addScene(index: number) {
+    script.value?.scenes.splice(index + 1, 0, emptyScene())
+  }
+
+  function removeScene(index: number) {
+    script.value?.scenes.splice(index, 1)
+  }
+
+  return {
+    theme,
+    durationSeconds,
+    instructions,
+    provider,
+    busy,
+    error,
+    errorIn,
+    script,
+    revision,
+    revisionHistory,
+    totalSeconds,
+    problem,
+    submit,
+    revise,
+    addScene,
+    removeScene,
+  }
 }
