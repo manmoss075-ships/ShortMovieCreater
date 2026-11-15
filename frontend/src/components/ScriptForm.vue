@@ -62,7 +62,7 @@ const {
         追加の指示（任意）
         <textarea
           v-model="instructions"
-          placeholder="例: 20代の会社員向けに、くだけた口調で。最後にフォローを促す"
+          placeholder="例: 20代の会社員向けに、くだけた口調で"
           rows="3"
           maxlength="1000"
         />
