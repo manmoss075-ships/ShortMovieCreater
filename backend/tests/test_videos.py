@@ -149,6 +149,35 @@ def test_追加の指示が無ければ依頼文に項目を出さない(fake_ge
     assert "Additional instructions" not in fake_generate[0]["prompt"]
 
 
+@pytest.mark.parametrize(("voice", "narrator"), [("female", "Female voice"), ("male", "Male voice")])
+def test_選んだナレーターの声が依頼文に入る(fake_generate, voice, narrator):
+    create_and_wait({"script": SCRIPT, "narrator_voice": voice})
+
+    assert f"Narrator: {narrator}" in fake_generate[0]["prompt"]
+
+
+@pytest.mark.parametrize(("subtitles", "setting"), [(True, "Subtitles: On."), (False, "Subtitles: Off.")])
+def test_字幕の有無が依頼文に入る(fake_generate, subtitles, setting):
+    create_and_wait({"script": SCRIPT, "subtitles": subtitles})
+
+    assert setting in fake_generate[0]["prompt"]
+
+
+def test_声と字幕を選ばなければ女性の声で字幕あり(fake_generate):
+    create_and_wait({"script": SCRIPT})
+
+    prompt = fake_generate[0]["prompt"]
+    assert "Narrator: Female voice" in prompt
+    assert "Subtitles: On." in prompt
+
+
+def test_未対応の声は422(fake_generate):
+    response = client.post("/api/videos", json={"script": SCRIPT, "narrator_voice": "robot"})
+
+    assert response.status_code == 422
+    assert fake_generate == []
+
+
 def test_未対応の向きは422(fake_generate):
     response = client.post("/api/videos", json={"script": SCRIPT, "orientation": "square"})
 

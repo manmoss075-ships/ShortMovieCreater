@@ -22,9 +22,11 @@ VIDEO_ID_PATTERN = r"^[0-9a-f]{32}$"
 def create_video(request: VideoRequest) -> Video:
     """台本から動画を作り、ファイルに保存する。"""
     logger.info(
-        "動画の作成を開始: タイトル=%r 向き=%s 長さ=%d秒 場面数=%d 追加の指示=%s 参考素材=%d点",
+        "動画の作成を開始: タイトル=%r 向き=%s 声=%s 字幕=%s 長さ=%d秒 場面数=%d 追加の指示=%s 参考素材=%d点",
         request.script.title,
         request.orientation.value,
+        request.narrator_voice.value,
+        "あり" if request.subtitles else "なし",
         request.duration_seconds,
         len(request.script.scenes),
         "あり" if request.instructions.strip() else "なし",

@@ -27,6 +27,9 @@ export type Asset = {
 // 動画の向き。バックエンドの VideoOrientation と同じ値
 export type VideoOrientation = 'vertical' | 'horizontal'
 
+// ナレーターの声。バックエンドの NarratorVoice と同じ値
+export type NarratorVoice = 'female' | 'male'
+
 export type Video = {
   id: string
   url: string

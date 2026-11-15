@@ -374,10 +374,25 @@ button.link {
   width: auto;
 }
 
-.choice small {
+.choice small,
+.check small {
   display: block;
   font-weight: 400;
   opacity: 0.7;
+}
+
+/* チェックボックス1つの設定（字幕など）。箱と説明を横に並べる */
+.script-form .check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.script-form .check input {
+  width: auto;
+  margin-top: 0.25rem;
 }
 
 /* 向きを形で見せる小さな枠 */

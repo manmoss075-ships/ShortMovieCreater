@@ -38,11 +38,20 @@ _SIZES = {
 }
 
 
+class NarratorVoice(StrEnum):
+    """ナレーターの声。"""
+
+    FEMALE = "female"  # 女性
+    MALE = "male"  # 男性
+
+
 class VideoRequest(BaseModel):
-    """動画の作成依頼。"""
+    """動画の作成依頼。台本と、台本ができたあとに画面で選ぶ動画用の設定。"""
 
     script: Script = Field(description="動画にする台本")
     orientation: VideoOrientation = Field(default=VideoOrientation.VERTICAL, description="動画の向き")
+    narrator_voice: NarratorVoice = Field(default=NarratorVoice.FEMALE, description="ナレーターの声")
+    subtitles: bool = Field(default=True, description="ナレーションを字幕として画面に出すか")
     instructions: str = Field(default="", max_length=1000, description="映像への追加の指示（雰囲気、色味など）")
     asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
         default_factory=list,

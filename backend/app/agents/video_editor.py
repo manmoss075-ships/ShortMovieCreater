@@ -25,8 +25,9 @@ You are editing the attached short-form social media video.
 # Rules
 - Apply only the change requested below. Keep everything else as it is: the shots and their timing,
   the people, objects and location, the camera work, the length and the aspect ratio.
-- Keep the Japanese voice-over and the background music unless the request says to change them.
-- Do not render any on-screen text, captions, subtitles, logos or watermarks unless the request asks for them.
+- Keep the Japanese voice-over (the same narrator's voice), the background music and any subtitles already
+  in the video unless the request says to change them.
+- Do not add any new on-screen text, captions, subtitles, logos or watermarks unless the request asks for them.
 """
 
 # ユーザーの入力から組み立てる依頼文。{...} に入力値が入る

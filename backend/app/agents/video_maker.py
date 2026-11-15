@@ -13,30 +13,39 @@ from langgraph.graph import END, START, StateGraph
 from app.llm import generate_video
 from app.progress import log_progress
 from app.schemas.asset import AssetKind, VideoReference
-from app.schemas.video import VideoOrientation, VideoRequest
+from app.schemas.video import NarratorVoice, VideoOrientation, VideoRequest
 
 logger = logging.getLogger(__name__)
 
 # 動画作りの土台になる指示。どの依頼にも共通で渡す。
 # 動画の「形」（縦横比・解像度・長さ）はAPIのパラメーターで指定しているので、ここには書かない。
 # ここに書くのは、映像と音の「中身」をどう作るかの方針。
+# 依頼ごとに変わる設定（ナレーターの声、字幕の有無）は、USER_PROMPT の側に書く。
 # 動画生成モデルは英語の指示が最も安定するため、英語で書いている（ナレーションは日本語のまま渡す）。
 SYSTEM_PROMPT = """\
 You are creating a short-form social media video from a shot-by-shot script.
+The script was written for you by a script-writing agent. Together with the settings under "This video",
+it is your complete brief: build the whole video from it.
 
 # Structure
 - Follow the timeline exactly. Each timecode block is one shot; cut to the next shot at each boundary.
 - The first shot must grab attention within the first second.
+- The shots follow the Japanese four-part arc kishotenketsu (起承転結), in order: introduction, development,
+  twist, conclusion. Build the pacing and energy toward the twist, then let the last shot land as a clear ending.
 
 # Visuals
 - Photorealistic, well lit, natural colors, steady camera unless the shot says otherwise.
 - Keep the same people, objects and location looking consistent across shots.
 - Keep the main subject in the center of the frame, away from the top and bottom edges.
-- Do not render any on-screen text, captions, subtitles, logos or watermarks.
 
 # Audio
-- Each shot's voice-over is spoken in natural Japanese by one consistent narrator, exactly as written.
+- Each shot's voice-over is spoken in natural Japanese, exactly as written, by the narrator given in the settings.
+  Use that one voice for every shot.
 - Do not add any other dialogue. Soft background music is fine; keep it under the voice.
+
+# On-screen text
+- Follow the "Subtitles" setting. Apart from what it asks for, do not render any on-screen text, captions,
+  logos or watermarks, even if a shot description mentions them.
 """
 
 # 向きごとの、構図についての指示
@@ -46,12 +55,29 @@ FRAMING = {
     VideoOrientation.HORIZONTAL: "Horizontal 16:9 widescreen video. Compose every shot for a wide frame.",
 }
 
+# ナレーターの声ごとの指示
+NARRATOR = {
+    NarratorVoice.FEMALE: "Female voice. One adult Japanese woman narrates every shot.",
+    NarratorVoice.MALE: "Male voice. One adult Japanese man narrates every shot.",
+}
+
+# 字幕あり・なしの指示。字幕は、ナレーションの文章をそのまま画面に出す
+SUBTITLES = {
+    True: "On. Burn in Japanese subtitles: while each shot's voice-over is spoken, show that same text on screen, "
+    "character for character as written in the timeline (do not translate, paraphrase, shorten or add words). "
+    "Large bold white sans-serif text with a dark outline, centered in the lower third and clear of the bottom "
+    "edge, at most two lines at a time. Change the subtitle when the shot changes.",
+    False: "Off. Do not render any subtitles or captions.",
+}
+
 # ユーザーの入力から組み立てる依頼文。{...} に入力値が入る
 USER_PROMPT = """\
 # This video
 Title: {title}
 Format: {framing}
 Total length: {duration_seconds} seconds
+Narrator: {narrator}
+Subtitles: {subtitles}
 
 # Timeline
 {timeline}
@@ -70,7 +96,7 @@ Do not copy any text, logos or watermarks from them, and do not use them as foot
 
 
 def build_user_prompt(request: VideoRequest, references: list[VideoReference] | None = None) -> str:
-    """ユーザーの入力（台本、向き、追加の指示、参考素材）を、動画生成モデルへの依頼文にする。"""
+    """ユーザーの入力（台本、向き・声・字幕の設定、追加の指示、参考素材）を、動画生成モデルへの依頼文にする。"""
     # 場面を「[開始-終了s] 映像 / ナレーション」の形に並べる（モデルが解釈できる時刻の書き方）
     blocks = []
     start = 0.0
@@ -86,6 +112,8 @@ def build_user_prompt(request: VideoRequest, references: list[VideoReference] | 
         title=request.script.title.strip(),
         framing=FRAMING[request.orientation],
         duration_seconds=request.duration_seconds,
+        narrator=NARRATOR[request.narrator_voice],
+        subtitles=SUBTITLES[request.subtitles],
         timeline="\n\n".join(blocks),
     )
     if references:

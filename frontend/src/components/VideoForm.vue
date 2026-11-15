@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { useVideoForm } from '../composables/useVideoForm.ts'
-import { MAX_SECONDS, MIN_SECONDS, ORIENTATIONS } from '../modules/video.ts'
+import { MAX_SECONDS, MIN_SECONDS, NARRATOR_VOICES, ORIENTATIONS } from '../modules/video.ts'
 import type { Script } from '../types/api.ts'
 
 const props = defineProps<{ script: Script }>()
 
-const { orientation, instructions, loading, error, totalSeconds, lengthOk, assets, referenceProblem, submit } =
-  useVideoForm(() => props.script)
+const {
+  orientation,
+  narratorVoice,
+  subtitles,
+  instructions,
+  loading,
+  error,
+  totalSeconds,
+  lengthOk,
+  assets,
+  referenceProblem,
+  submit,
+} = useVideoForm(() => props.script)
 </script>
 
 <template>
@@ -24,6 +35,19 @@ const { orientation, instructions, loading, error, totalSeconds, lengthOk, asset
           </span>
         </label>
       </fieldset>
+
+      <fieldset class="choices">
+        <legend>ナレーターの声</legend>
+        <label v-for="option in NARRATOR_VOICES" :key="option.value" class="choice">
+          <input v-model="narratorVoice" type="radio" name="narrator-voice" :value="option.value" />
+          <span>{{ option.label }}</span>
+        </label>
+      </fieldset>
+
+      <label class="check">
+        <input v-model="subtitles" type="checkbox" />
+        <span>字幕を入れる<small>ナレーションの文章を、そのまま画面に出します</small></span>
+      </label>
 
       <label>
         映像への追加の指示（任意）

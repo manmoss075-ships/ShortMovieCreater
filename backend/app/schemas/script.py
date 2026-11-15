@@ -35,8 +35,8 @@ class Scene(BaseModel):
     # 定義にない項目を禁止する（JSON Schema の additionalProperties: false）
     model_config = ConfigDict(extra="forbid")
 
-    narration: str = Field(description="読み上げる文章")
-    visual: str = Field(description="画面に映す内容の説明")
+    narration: str = Field(description="ナレーターが読み上げる文章。字幕ありの動画では、そのまま字幕にもなる")
+    visual: str = Field(description="動画生成AIに渡す、この場面の映像の指示")
     seconds: float = Field(ge=1, description="この場面の長さ（秒）")
 
 

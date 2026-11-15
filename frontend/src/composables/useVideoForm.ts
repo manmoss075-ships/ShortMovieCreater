@@ -3,15 +3,18 @@ import { errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
 import { videoReferenceProblem } from '../modules/asset.ts'
 import { canGenerate } from '../modules/video.ts'
-import type { Script, VideoJob, VideoOrientation } from '../types/api.ts'
+import type { NarratorVoice, Script, VideoJob, VideoOrientation } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 import { useVideoJobs } from './useVideoJobs.ts'
 
 // 動画作成フォームの入力値と、台本から動画を作るタスクを依頼する処理。
+// 向き・ナレーターの声・字幕は、台本ができたあとにここで選び、台本と一緒に送る。
 // 作成は裏で進むので、依頼できたらタスクの画面へ移る。
 // getScript は、動画のもとにする台本を返す関数
 export function useVideoForm(getScript: () => Script) {
   const orientation = ref<VideoOrientation>('vertical')
+  const narratorVoice = ref<NarratorVoice>('female')
+  const subtitles = ref(true)
   const instructions = ref('')
 
   const loading = ref(false)
@@ -34,6 +37,8 @@ export function useVideoForm(getScript: () => Script) {
         body: JSON.stringify({
           script: getScript(),
           orientation: orientation.value,
+          narrator_voice: narratorVoice.value,
+          subtitles: subtitles.value,
           instructions: instructions.value,
           // 台本を作ったときと同じ素材を、同じ並びで渡す
           asset_ids: assetIds(),
@@ -53,5 +58,17 @@ export function useVideoForm(getScript: () => Script) {
     }
   }
 
-  return { orientation, instructions, loading, error, totalSeconds, lengthOk, assets, referenceProblem, submit }
+  return {
+    orientation,
+    narratorVoice,
+    subtitles,
+    instructions,
+    loading,
+    error,
+    totalSeconds,
+    lengthOk,
+    assets,
+    referenceProblem,
+    submit,
+  }
 }
