@@ -25,7 +25,13 @@ function clearVideo() {
   target.value = null
 }
 
+// 一覧のカードを押した。選んでいる動画なら外し、そうでなければその動画を縦型にする
+function toggleVideo(asset: Asset) {
+  if (target.value?.asset.id === asset.id) clearVideo()
+  else useVideo(asset)
+}
+
 // YouTube のタブの状態（新しく取り込むか、取り込み済みの動画を縦型にするか）
 export function useYoutubeWorkspace() {
-  return { source, target, useVideo, clearVideo }
+  return { source, target, useVideo, clearVideo, toggleVideo }
 }

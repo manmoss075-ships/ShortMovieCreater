@@ -5,7 +5,7 @@ import AssetGrid from './AssetGrid.vue'
 import LayoutForm from './LayoutForm.vue'
 import YoutubeImport from './YoutubeImport.vue'
 
-const { source, target, useVideo, clearVideo } = useYoutubeWorkspace()
+const { source, target, clearVideo, toggleVideo } = useYoutubeWorkspace()
 // 縦型にする動画のプレビュー。時間指定の字幕の「今の位置」に使う
 const preview = ref<HTMLVideoElement | null>(null)
 </script>
@@ -37,7 +37,7 @@ const preview = ref<HTMLVideoElement | null>(null)
         action="pick"
         kind="video"
         :picked-id="target?.asset.id ?? null"
-        @pick="useVideo($event)"
+        @pick="toggleVideo($event)"
       />
     </div>
 
