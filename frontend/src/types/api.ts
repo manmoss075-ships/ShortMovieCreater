@@ -75,6 +75,8 @@ export type YoutubeImportJob = {
   status: JobStatus
   // 動画のタイトル。取得できるまでは URL
   title: string
+  // チャンネル名。取得できるまでは空文字
+  channel: string
   url: string
   start_seconds: number
   end_seconds: number
@@ -84,8 +86,21 @@ export type YoutubeImportJob = {
   error: string | null
 }
 
+// 切り抜いた動画を縦型（9:16）のレイアウトに組み立てるジョブ。AIは使わない
+export type LayoutJob = {
+  id: string
+  kind: 'layout'
+  status: JobStatus
+  title: string
+  source_asset_id: string
+  created_at: string
+  elapsed_seconds: number
+  video: Video | null
+  error: string | null
+}
+
 // タスクの一覧に並ぶジョブ。種類は kind で見分ける
-export type Job = VideoJob | YoutubeImportJob
+export type Job = VideoJob | YoutubeImportJob | LayoutJob
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'

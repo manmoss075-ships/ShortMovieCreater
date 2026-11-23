@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     video_dir: Path = Path("data/videos")
     # 参考にする素材（アップロードされた画像・動画）の保存先
     asset_dir: Path = Path("data/assets")
+    # 縦型レイアウトの設定ファイル（高さ、背景色、文字の大きさなど）。組み立てのたびに読み直す
+    layout_file: Path = Path("layout.toml")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。

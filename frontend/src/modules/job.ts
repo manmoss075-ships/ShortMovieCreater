@@ -10,6 +10,7 @@ export const STATUS_LABELS: Record<JobStatus, string> = {
 // タスクの種類の表示名。動画は、新しく作るタスクが「作成」、作ってある動画を直すタスクが「修正」
 export function kindLabel(job: Job): string {
   if (job.kind === 'youtube_import') return 'YouTube取り込み'
+  if (job.kind === 'layout') return '縦型レイアウト'
   return job.source_video_id === null ? '作成' : '修正'
 }
 

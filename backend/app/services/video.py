@@ -1,5 +1,6 @@
 import logging
 import re
+import shutil
 import tempfile
 import time
 import uuid
@@ -69,6 +70,10 @@ def _save(content: bytes, orientation: VideoOrientation, duration_seconds: int) 
     path = _video_path(video_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
+    return _to_video(video_id, orientation, duration_seconds)
+
+
+def _to_video(video_id: str, orientation: VideoOrientation, duration_seconds: int) -> Video:
     return Video(
         id=video_id,
         url=f"/api/videos/{video_id}/file",
@@ -78,6 +83,18 @@ def _save(content: bytes, orientation: VideoOrientation, duration_seconds: int) 
         height=orientation.height,
         duration_seconds=duration_seconds,
     )
+
+
+def save_video_file(source: Path, orientation: VideoOrientation, duration_seconds: int) -> Video:
+    """手元で作った動画（mp4）を保存し、その動画の情報を返す。source は保存先へ移す。
+
+    縦型レイアウトのように、AIを通さずにこちらで組み立てた動画に使う。
+    """
+    video_id = uuid.uuid4().hex
+    path = _video_path(video_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(source, path)
+    return _to_video(video_id, orientation, duration_seconds)
 
 
 def find_video_file(video_id: str) -> Path | None:

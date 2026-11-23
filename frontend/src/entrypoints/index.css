@@ -8,56 +8,93 @@ body {
   margin: 0;
 }
 
-.layout {
+/* 上部の見出しとタブ */
+.app-header {
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 0;
+}
+
+.app-title {
   display: flex;
-  align-items: flex-start;
-  min-height: 100vh;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.app-title h1 {
+  margin: 0;
+}
+
+.app-title p {
+  margin: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 1rem;
+  border-bottom: 1px solid #8c959f66;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: -1px;
+  padding: 0.5rem 1rem;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: 0.7;
+}
+
+.tab:hover {
+  opacity: 1;
+}
+
+.tab.selected {
+  border-bottom-color: #0969da;
+  opacity: 1;
 }
 
 main {
-  flex: 1;
   box-sizing: border-box;
   min-width: 0;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 3rem 1rem;
+  padding: 1.5rem 1rem 3rem;
 }
 
-/* 左のタスク欄。開閉できる */
-.sidebar {
+/* タスクのページは、左に一覧、右に選んだタスク */
+main.page-tasks {
+  max-width: 64rem;
+}
+
+.tasks-page {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.task-list {
   position: sticky;
-  top: 0;
-  flex: none;
-  box-sizing: border-box;
-  width: 16rem;
-  height: 100vh;
-  padding: 0.75rem;
+  top: 0.75rem;
+  max-height: calc(100vh - 1.5rem);
   overflow-y: auto;
-  border-right: 1px solid #8c959f66;
 }
 
-.sidebar.closed {
-  width: 3.25rem;
+.task-list .empty,
+.placeholder {
+  font-size: 0.9rem;
+  opacity: 0.7;
 }
 
-.sidebar-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.sidebar.closed .sidebar-head {
-  flex-direction: column;
-}
-
-.sidebar-head h2 {
-  flex: 1;
-  margin: 0;
-  font-size: 1rem;
-}
-
-.sidebar button {
+.task-list button {
   border: none;
   border-radius: 6px;
   background: none;
@@ -66,18 +103,12 @@ main {
   cursor: pointer;
 }
 
-.sidebar button:hover {
+.task-list button:hover {
   background: #8c959f26;
 }
 
-.sidebar button.selected {
+.task-list button.selected {
   background: #0969da26;
-}
-
-.sidebar-toggle {
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
 }
 
 .badge {
@@ -92,16 +123,51 @@ main {
   text-align: center;
 }
 
-.new-task {
-  width: 100%;
-  padding: 0.5rem 0.6rem;
-  font-weight: 600;
-  text-align: left;
+@media (max-width: 48rem) {
+  .tasks-page {
+    grid-template-columns: 1fr;
+  }
+
+  .task-list {
+    position: static;
+    max-height: none;
+  }
 }
 
-.sidebar .empty {
+/* 素材のページ */
+.page-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library li {
+  display: grid;
+  gap: 0.25rem;
   font-size: 0.85rem;
-  opacity: 0.7;
+}
+
+.library img,
+.library video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #000;
+  object-fit: contain;
+}
+
+.library-actions {
+  display: flex;
+  gap: 0.75rem;
 }
 
 .tasks {

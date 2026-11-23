@@ -9,6 +9,7 @@ dependencies = [
     "langchain-google-genai>=4.4.3",
     "langchain-openai>=1.7.4",
     "langgraph>=1.2.20",
+    "pillow>=13.0.0",
     "pydantic-settings>=2.16.2",
     "yt-dlp[default]>=2026.10.26",
 ]

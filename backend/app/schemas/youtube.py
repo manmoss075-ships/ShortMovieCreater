@@ -49,6 +49,7 @@ class YoutubeImportJob(BaseModel):
     )
     status: JobStatus = Field(description="状態")
     title: str = Field(description="動画のタイトル。取得できるまでは URL")
+    channel: str = Field(default="", description="チャンネル名。取得できるまでは空文字")
     url: str = Field(description="取り込む動画の URL")
     start_seconds: float = Field(description="切り出しの開始（秒）")
     end_seconds: float = Field(description="切り出しの終了（秒）")
