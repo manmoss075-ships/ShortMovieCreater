@@ -341,3 +341,14 @@ def test_素材の一覧を新しい順に返す(tmp_path, storage):
 
 def test_素材が無ければ空の一覧():
     assert client.get("/api/assets").json() == []
+
+
+def test_文字の見た目は1項目だけ書いてもよい(tmp_path):
+    path = tmp_path / "layout.toml"
+    write_settings(path, "[bottom.text]\nsize = 50\n")
+
+    settings = layout.load_settings(path)
+
+    assert settings.bottom.text.size == 50
+    assert settings.bottom.text.color == "#FFFFFF"
+    assert settings.bottom.text.max_lines == 12

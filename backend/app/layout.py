@@ -131,7 +131,8 @@ def load_settings(path: Path) -> LayoutSettings:
         return LayoutSettings()
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-        return LayoutSettings.model_validate(data)
+        # 書いていない項目は、表の中の1項目単位で既定値を使う（[bottom.text] に size だけ書いてもよい）
+        return LayoutSettings.model_validate(_merge(LayoutSettings().model_dump(), data))
     except tomllib.TOMLDecodeError as exc:
         raise LayoutError(f"{path.name} の書き方が正しくありません: {exc}") from exc
     except ValidationError as exc:
@@ -140,6 +141,14 @@ def load_settings(path: Path) -> LayoutSettings:
             for error in exc.errors()
         )
         raise LayoutError(f"{path.name} の設定が正しくありません: {problems}") from exc
+
+
+def _merge(base: dict, override: dict) -> dict:
+    """表（dict）を、中の表まで1項目ずつ重ねる。override にだけある項目も残す（誤った項目名を検証で見つけるため）。"""
+    merged = dict(base)
+    for key, value in override.items():
+        merged[key] = _merge(base[key], value) if isinstance(value, dict) and isinstance(base.get(key), dict) else value
+    return merged
 
 
 def render_top(settings: TopLayer, title: str, artist: str) -> Image.Image:
