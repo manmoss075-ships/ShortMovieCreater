@@ -2,6 +2,7 @@
 
 import logging
 import re
+import shutil
 import uuid
 from pathlib import Path
 
@@ -78,6 +79,25 @@ def save_asset(filename: str | None, content_type: str | None, content: bytes) -
         raise AssetError("ファイルを読み込めませんでした。壊れているか、対応していない形式です") from exc
 
     logger.info("素材を保存: 素材ID=%s 種類=%s 大きさ=%.1fMB", asset_id, kind.value, len(content) / 1e6)
+    return _to_schema(path)
+
+
+def save_video_file(source: Path) -> Asset:
+    """手元で作った動画（mp4）を素材として保存する。source は保存先へ移す。
+
+    YouTubeから取り込んだ動画など、こちらで変換したファイルに使う。中身を確かめ、読めなければ AssetError。
+    """
+    try:
+        media.video_seconds(source)
+    except media.MediaError as exc:
+        logger.warning("素材にする動画を読めませんでした: %s", exc)
+        raise AssetError("動画を読み込めませんでした。変換に失敗した可能性があります") from exc
+
+    asset_id = uuid.uuid4().hex
+    path = get_settings().asset_dir / f"{asset_id}.mp4"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(source, path)
+    logger.info("素材を保存: 素材ID=%s 種類=video 大きさ=%.1fMB", asset_id, path.stat().st_size / 1e6)
     return _to_schema(path)
 
 

@@ -46,9 +46,9 @@ def storage(monkeypatch, tmp_path):
     settings = Settings(_env_file=None, asset_dir=tmp_path / "assets", video_dir=tmp_path / "videos")
     monkeypatch.setattr(asset_service, "get_settings", lambda: settings)
     monkeypatch.setattr(video_service, "get_settings", lambda: settings)
-    video_job._jobs.clear()
+    video_job.runner.clear()
     yield settings
-    video_job._jobs.clear()
+    video_job.runner.clear()
 
 
 def upload(name: str, content: bytes, content_type: str = "application/octet-stream") -> dict:

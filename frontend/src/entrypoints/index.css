@@ -538,6 +538,175 @@ button.link {
   font-weight: 400;
 }
 
+/* YouTube からの取り込み（参考の素材の欄の中） */
+.youtube-import {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #8c959f40;
+}
+
+.youtube-heading {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.youtube-url {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.youtube-url input {
+  flex: 1;
+  min-width: 0;
+}
+
+.script-form .youtube-url button {
+  flex: none;
+  padding: 0.5rem 1rem;
+}
+
+.youtube-editor {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.youtube-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.youtube-title strong {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.script-form .youtube-title button.link,
+.script-form .youtube-import button.plain {
+  justify-self: auto;
+}
+
+.script-form .youtube-title button.link {
+  padding: 0;
+  background: none;
+  color: #0969da;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.youtube-player {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #000;
+}
+
+.youtube-player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* つまみが2つあるシークバー。同じ位置に重ねた2本の range のうち、つまみだけを触れるようにする */
+.range-slider {
+  position: relative;
+  height: 1.75rem;
+}
+
+.range-track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: #8c959f40;
+  transform: translateY(-50%);
+}
+
+.range-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: #0969da;
+}
+
+.range-slider input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  pointer-events: none;
+  appearance: none;
+}
+
+.range-slider input[type='range']::-webkit-slider-runnable-track {
+  background: none;
+}
+
+.range-slider input[type='range']::-moz-range-track {
+  background: none;
+}
+
+.range-slider input[type='range']::-webkit-slider-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #0969da;
+  box-shadow: 0 0 0 1px #0969da;
+  cursor: grab;
+  pointer-events: auto;
+  appearance: none;
+}
+
+.range-slider input[type='range']::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #0969da;
+  box-shadow: 0 0 0 1px #0969da;
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.range-slider input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+.range-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.range-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.import-source {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 30rem) {
   .choices {
     grid-template-columns: 1fr;

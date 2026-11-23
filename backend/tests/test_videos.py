@@ -45,9 +45,9 @@ def create_and_wait(body: dict) -> dict:
 @pytest.fixture(autouse=True)
 def no_jobs():
     """ジョブの記録を、テストごとに空にする。"""
-    video_job._jobs.clear()
+    video_job.runner.clear()
     yield
-    video_job._jobs.clear()
+    video_job.runner.clear()
 
 
 @pytest.fixture

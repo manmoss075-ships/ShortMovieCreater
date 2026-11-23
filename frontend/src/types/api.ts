@@ -40,13 +40,14 @@ export type Video = {
   duration_seconds: number
 }
 
-// 動画を作るジョブの状態。バックエンドの VideoJobStatus と同じ値
-export type VideoJobStatus = 'running' | 'done' | 'failed'
+// 裏で進むジョブの状態。バックエンドの JobStatus と同じ値
+export type JobStatus = 'running' | 'done' | 'failed'
 
 // 動画を作るジョブ。画面では「タスク」と呼ぶ
 export type VideoJob = {
   id: string
-  status: VideoJobStatus
+  kind: 'video'
+  status: JobStatus
   title: string
   orientation: VideoOrientation
   created_at: string
@@ -56,6 +57,35 @@ export type VideoJob = {
   video: Video | null
   error: string | null
 }
+
+// 取り込む前に確かめる、YouTube の動画の情報
+export type YoutubeInfo = {
+  video_id: string
+  url: string
+  title: string
+  channel: string
+  duration_seconds: number
+  thumbnail_url: string | null
+}
+
+// YouTube の動画の一部を、参考の素材として取り込むジョブ
+export type YoutubeImportJob = {
+  id: string
+  kind: 'youtube_import'
+  status: JobStatus
+  // 動画のタイトル。取得できるまでは URL
+  title: string
+  url: string
+  start_seconds: number
+  end_seconds: number
+  created_at: string
+  elapsed_seconds: number
+  asset: Asset | null
+  error: string | null
+}
+
+// タスクの一覧に並ぶジョブ。種類は kind で見分ける
+export type Job = VideoJob | YoutubeImportJob
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'

@@ -8,6 +8,8 @@ from pathlib import Path
 
 # 1回の加工を待つ上限（秒）
 _TIMEOUT_SECONDS = 120
+# 動画を丸ごと変換するときの上限（秒）。4K・60秒の動画で数分かかる
+_CONVERT_TIMEOUT_SECONDS = 900
 
 
 class MediaError(Exception):
@@ -49,11 +51,24 @@ def clip_video(source: Path, destination: Path, *, seconds: float, max_height: i
     )
 
 
-def _run(command: list[str]) -> bytes:
+def to_h264_mp4(source: Path, destination: Path) -> None:
+    """動画を、どのブラウザーでも再生でき、AIにも渡せる mp4（映像 H.264・音声 AAC）にして destination に書く。
+
+    解像度とフレームレートはそのまま。音声が無ければ映像だけにする。
+    """
+    _run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-map", "0:v:0", "-map", "0:a:0?"]
+        + ["-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p"]
+        + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
+        timeout=_CONVERT_TIMEOUT_SECONDS,
+    )
+
+
+def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS) -> bytes:
     try:
-        result = subprocess.run(command, capture_output=True, timeout=_TIMEOUT_SECONDS, check=False)
+        result = subprocess.run(command, capture_output=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired as exc:
-        raise MediaError(f"{command[0]} が{_TIMEOUT_SECONDS}秒待っても終わりませんでした") from exc
+        raise MediaError(f"{command[0]} が{timeout}秒待っても終わりませんでした") from exc
     if result.returncode != 0:
         # ffmpeg の説明は最後の行にまとまっている
         reason = result.stderr.decode(errors="replace").strip().splitlines()[-1:] or ["理由は不明"]

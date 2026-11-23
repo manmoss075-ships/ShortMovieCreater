@@ -10,6 +10,7 @@ dependencies = [
     "langchain-openai>=1.7.4",
     "langgraph>=1.2.20",
     "pydantic-settings>=2.16.2",
+    "yt-dlp[default]>=2026.10.26",
 ]
 
 [dependency-groups]

@@ -1,10 +1,11 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
+from app.schemas.job import JobStatus
 from app.schemas.script import Script
 
 # 動画生成モデル（Gemini Omni Flash）が1回で作れる長さ（秒）。
@@ -99,19 +100,12 @@ class Video(BaseModel):
     duration_seconds: int = Field(description="長さ（秒）")
 
 
-class VideoJobStatus(StrEnum):
-    """動画を作るジョブの状態。"""
-
-    RUNNING = "running"  # 作成中
-    DONE = "done"  # 完成した
-    FAILED = "failed"  # 失敗した
-
-
 class VideoJob(BaseModel):
     """動画を作るジョブ。動画の作成は時間がかかるので、依頼にはこれをすぐ返し、裏で作る。"""
 
     id: str = Field(description="ジョブのID")
-    status: VideoJobStatus = Field(description="状態")
+    kind: Literal["video"] = Field(default="video", description="ジョブの種類。タスクの一覧で、ほかの種類のジョブと見分ける")
+    status: JobStatus = Field(description="状態")
     title: str = Field(description="台本のタイトル")
     orientation: VideoOrientation = Field(description="動画の向き")
     created_at: datetime = Field(description="依頼を受けた日時")

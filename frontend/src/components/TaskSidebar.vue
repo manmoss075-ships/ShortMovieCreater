@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useVideoJobs } from '../composables/useVideoJobs.ts'
+import { useJobs } from '../composables/useJobs.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 
-const { jobs, selectedJobId, runningCount, openJob, openCreate } = useVideoJobs()
+const { jobs, selectedJobId, runningCount, openJob, openCreate } = useJobs()
 
 // タスク欄を開いているか
 const open = ref(true)
@@ -31,7 +31,7 @@ const open = ref(true)
         ＋ 新しく作る
       </button>
 
-      <p v-if="jobs.length === 0" class="empty">動画を作ると、ここにタスクが並びます。</p>
+      <p v-if="jobs.length === 0" class="empty">動画を作ったり、YouTubeから取り込んだりすると、ここにタスクが並びます。</p>
 
       <ul v-else class="tasks">
         <li v-for="job in jobs" :key="job.id">

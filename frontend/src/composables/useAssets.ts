@@ -37,6 +37,15 @@ async function addFiles(files: File[]) {
   }
 }
 
+// 保存済みの素材（YouTubeから取り込んだものなど）を、一覧の後ろに足して選択済みにする。
+// 上限に達していて足せなければ false
+function addAsset(asset: Asset): boolean {
+  if (assets.value.some((a) => a.id === asset.id)) return true
+  if (assets.value.length >= MAX_ASSETS) return false
+  assets.value = [...assets.value, asset]
+  return true
+}
+
 // 一覧から外す。後ろの素材の番号は1つずつ繰り上がる
 function removeAsset(id: string) {
   assets.value = assets.value.filter((asset) => asset.id !== id)
@@ -49,5 +58,5 @@ function assetIds(): string[] {
 
 // 成果物（台本・動画）を作るときに参考にする素材
 export function useAssets() {
-  return { assets, uploading, error, addFiles, removeAsset, assetIds }
+  return { assets, uploading, error, addFiles, addAsset, removeAsset, assetIds }
 }

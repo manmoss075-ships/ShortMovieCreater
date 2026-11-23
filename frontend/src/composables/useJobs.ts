@@ -1,13 +1,13 @@
 import { computed, ref } from 'vue'
 import { countRunning, upsertJob } from '../modules/job.ts'
-import type { VideoJob } from '../types/api.ts'
+import type { Job } from '../types/api.ts'
 
 // 実行中のタスクがある間、状態を聞きに行く間隔（ミリ秒）
 const POLL_INTERVAL_MS = 2000
 
-// タスクの一覧と、いま開いているタスク。
-// 左のタスク欄・動画のフォーム・タスクの画面で同じものを見るので、関数の外に1つだけ持つ
-const jobs = ref<VideoJob[]>([])
+// タスクの一覧（動画の作成・修正、YouTubeからの取り込み）と、いま開いているタスク。
+// 左のタスク欄・各フォーム・タスクの画面で同じものを見るので、関数の外に1つだけ持つ
+const jobs = ref<Job[]>([])
 const selectedJobId = ref<string | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -18,18 +18,18 @@ const runningCount = computed(() => countRunning(jobs.value))
 async function refresh() {
   clearTimeout(timer)
   try {
-    const res = await fetch('/api/videos/jobs')
-    if (res.ok) jobs.value = (await res.json()) as VideoJob[]
+    const res = await fetch('/api/jobs')
+    if (res.ok) jobs.value = (await res.json()) as Job[]
   } catch {
     // つながらない間は前の一覧を出したままにして、次の回でまた試す
   }
   if (runningCount.value > 0) timer = setTimeout(refresh, POLL_INTERVAL_MS)
 }
 
-// 依頼したばかりのタスクを一覧に足して、その画面を開く
-function addJob(job: VideoJob) {
+// 依頼したばかりのタスクを一覧に足す。open が true なら、そのタスクの画面を開く
+function addJob(job: Job, { open = true }: { open?: boolean } = {}) {
   jobs.value = upsertJob(jobs.value, job)
-  selectedJobId.value = job.id
+  if (open) selectedJobId.value = job.id
   void refresh()
 }
 
@@ -42,7 +42,7 @@ function openCreate() {
   selectedJobId.value = null
 }
 
-// 動画を作るタスクの一覧と、画面の切り替え
-export function useVideoJobs() {
+// タスクの一覧と、画面の切り替え
+export function useJobs() {
   return { jobs, selectedJobId, selectedJob, runningCount, refresh, addJob, openJob, openCreate }
 }

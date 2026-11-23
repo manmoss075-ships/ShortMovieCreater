@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
-import { useVideoJobs } from '../composables/useVideoJobs.ts'
+import { useJobs } from '../composables/useJobs.ts'
 import type { ApiState } from '../types/api.ts'
 import ScriptForm from './ScriptForm.vue'
 import TaskDetail from './TaskDetail.vue'
@@ -14,7 +14,7 @@ const LABELS: Record<ApiState, string> = {
 }
 
 const { api } = useApiHealth()
-const { selectedJobId, selectedJob, refresh, openCreate } = useVideoJobs()
+const { selectedJobId, selectedJob, refresh, openCreate } = useJobs()
 
 // 画面を開き直しても、バックエンドに残っているタスクを一覧に出す
 onMounted(refresh)

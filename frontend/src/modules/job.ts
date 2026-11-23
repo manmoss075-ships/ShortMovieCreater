@@ -1,14 +1,15 @@
-import type { VideoJob, VideoJobStatus } from '../types/api.ts'
+import type { Job, JobStatus } from '../types/api.ts'
 
 // 状態の表示名
-export const STATUS_LABELS: Record<VideoJobStatus, string> = {
+export const STATUS_LABELS: Record<JobStatus, string> = {
   running: '実行中',
   done: '完了',
   failed: '失敗',
 }
 
-// タスクの種類の表示名。作ってある動画を直すタスクは「修正」、新しく作るタスクは「作成」
-export function kindLabel(job: VideoJob): string {
+// タスクの種類の表示名。動画は、新しく作るタスクが「作成」、作ってある動画を直すタスクが「修正」
+export function kindLabel(job: Job): string {
+  if (job.kind === 'youtube_import') return 'YouTube取り込み'
   return job.source_video_id === null ? '作成' : '修正'
 }
 
@@ -20,11 +21,11 @@ export function formatElapsed(seconds: number): string {
 }
 
 // 実行中のタスクの数
-export function countRunning(jobs: VideoJob[]): number {
+export function countRunning(jobs: Job[]): number {
   return jobs.filter((job) => job.status === 'running').length
 }
 
 // 一覧の中の1件を新しい内容に入れ替える。一覧に無ければ先頭に足す
-export function upsertJob(jobs: VideoJob[], job: VideoJob): VideoJob[] {
+export function upsertJob(jobs: Job[], job: Job): Job[] {
   return jobs.some((j) => j.id === job.id) ? jobs.map((j) => (j.id === job.id ? job : j)) : [job, ...jobs]
 }

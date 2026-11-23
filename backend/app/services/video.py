@@ -7,11 +7,10 @@ from pathlib import Path
 
 from app.agents.video_editor import video_editor
 from app.agents.video_maker import video_maker
-from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
 from app.llm import VideoGenerationError
 from app.schemas.video import Video, VideoEditRequest, VideoOrientation, VideoRequest
-from app.services.asset import AssetError, references_for_video
+from app.services.asset import references_for_video
 
 logger = logging.getLogger(__name__)
 
@@ -34,18 +33,11 @@ def create_video(request: VideoRequest) -> Video:
     )
     started = time.perf_counter()
 
-    try:
-        # 素材をモデルに渡せる形にしたファイルは、作り終わったら要らないので一時フォルダーに置く
-        with tempfile.TemporaryDirectory() as work_dir:
-            references = references_for_video(request.asset_ids, Path(work_dir))
-            result = video_maker.invoke({"request": request, "references": references})
-    except (ApiKeyUnavailableError, AssetError) as exc:
-        # 設定の不足や素材の問題で、原因は文面で分かる。スタックトレースは出さない
-        logger.warning("動画の作成を中止: %s", exc)
-        raise
-    except Exception:
-        logger.exception("動画の作成に失敗（%.1f秒）", time.perf_counter() - started)
-        raise
+    # 失敗のログはジョブの土台（services/job_runner.py）がまとめて出す
+    # 素材をモデルに渡せる形にしたファイルは、作り終わったら要らないので一時フォルダーに置く
+    with tempfile.TemporaryDirectory() as work_dir:
+        references = references_for_video(request.asset_ids, Path(work_dir))
+        result = video_maker.invoke({"request": request, "references": references})
 
     video = _save(result["video"], request.orientation, request.duration_seconds)
     logger.info("動画の作成が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
@@ -61,16 +53,9 @@ def edit_video(source: Video, request: VideoEditRequest) -> Video:
     if path is None:
         raise VideoGenerationError("もとの動画のファイルが見つかりません（backend/data/videos/ から消えています）")
 
-    try:
-        result = video_editor.invoke(
-            {"source": path, "orientation": source.orientation, "instructions": request.instructions}
-        )
-    except ApiKeyUnavailableError as exc:
-        logger.warning("動画の修正を中止: %s", exc)
-        raise
-    except Exception:
-        logger.exception("動画の修正に失敗（%.1f秒）", time.perf_counter() - started)
-        raise
+    result = video_editor.invoke(
+        {"source": path, "orientation": source.orientation, "instructions": request.instructions}
+    )
 
     # 長さはもとの動画のものを引き継ぐ（修正では長さを変えない）
     video = _save(result["video"], source.orientation, source.duration_seconds)

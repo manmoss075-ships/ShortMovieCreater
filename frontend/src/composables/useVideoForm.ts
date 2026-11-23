@@ -5,7 +5,7 @@ import { videoReferenceProblem } from '../modules/asset.ts'
 import { canGenerate } from '../modules/video.ts'
 import type { NarratorVoice, Script, VideoJob, VideoOrientation } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
-import { useVideoJobs } from './useVideoJobs.ts'
+import { useJobs } from './useJobs.ts'
 
 // 動画作成フォームの入力値と、台本から動画を作るタスクを依頼する処理。
 // 向き・ナレーターの声・字幕は、台本ができたあとにここで選び、台本と一緒に送る。
@@ -19,7 +19,7 @@ export function useVideoForm(getScript: () => Script) {
 
   const loading = ref(false)
   const error = ref('')
-  const { addJob } = useVideoJobs()
+  const { addJob } = useJobs()
   const { assets, assetIds } = useAssets()
 
   const totalSeconds = computed(() => Math.round(sumSeconds(getScript())))

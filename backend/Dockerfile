@@ -1,6 +1,8 @@
 FROM python:3.13-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
+# deno は、yt-dlp が YouTube の動画を取得するときに使う（無いと取れる形式が限られ、最高画質を選べない）
+COPY --from=denoland/deno:bin-2.5.6 /deno /usr/local/bin/deno
 
 # 仮想環境は /app の外に置く。compose で ./backend を /app にマウントしても隠れない。
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \

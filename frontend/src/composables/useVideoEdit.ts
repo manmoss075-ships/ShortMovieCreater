@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import type { VideoJob } from '../types/api.ts'
-import { useVideoJobs } from './useVideoJobs.ts'
+import { useJobs } from './useJobs.ts'
 
 // 作ってある動画を修正するフォームの入力値と、修正のタスクを依頼する処理。
 // 修正も裏で進むので、依頼できたら新しいタスクの画面へ移る（もとの動画のタスクは残る）。
@@ -10,7 +10,7 @@ export function useVideoEdit(getVideoId: () => string) {
   const instructions = ref('')
   const loading = ref(false)
   const error = ref('')
-  const { addJob } = useVideoJobs()
+  const { addJob } = useJobs()
 
   async function submit() {
     loading.value = true

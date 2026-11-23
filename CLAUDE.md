@@ -42,19 +42,20 @@ docker compose exec frontend npm run lint              # lint
 | `services/` | `routers` から呼ばれる窓口。HTTPのことは知らない |
 | `agents/` | LangGraph のエージェント。1エージェント = 1ファイル |
 | `llm.py` | AIプロバイダーの切り替え。チャットモデルは必ず `get_chat_model()` から受け取り、動画は `generate_video()` で作り、作ってある動画は `edit_video()` で直す |
-| `media.py` | 画像・動画の加工（縮める、動画からコマを抜く、先頭だけ切り出す）。ffmpeg を呼ぶ。ffmpeg はバックエンドのイメージに入っている |
+| `media.py` | 画像・動画の加工（縮める、動画からコマを抜く、先頭だけ切り出す、mp4（H.264）に変換する）。ffmpeg を呼ぶ。ffmpeg はバックエンドのイメージに入っている |
+| `youtube.py` | YouTube の動画の情報の取得と、範囲を指定したダウンロード。yt-dlp を呼ぶ。失敗は種類を見分けて、利用者向けの文面の `YoutubeError` にする。yt-dlp が使う deno はバックエンドのイメージに入っている |
 | `api_keys.py` | APIキーを返す。`backend/.env` にあればそれを、無ければ AWS Secrets Manager から取得する（boto3） |
 | `progress.py` | 時間のかかる処理の途中経過をログに出す。AIの応答待ちは `log_progress()` で囲む |
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
 | `config.py` | 設定。環境変数または `backend/.env` から読む |
 
-- 動画の作成は時間がかかるので、ジョブにして裏のスレッドで進める（`services/video_job.py`）。`POST /api/videos` はジョブをすぐ返し、画面は `GET /api/videos/jobs` で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
+- 時間のかかる処理（動画の作成・修正、YouTubeからの取り込み）は、ジョブにして裏のスレッドで進める。ジョブの土台は `services/job_runner.py` の `JobRunner` で、種類ごとに `services/video_job.py`・`services/youtube_import.py` が使う。開始・終了・失敗のログは土台がまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出す。依頼の API はジョブをすぐ返し、画面は `GET /api/jobs`（全種類のジョブを新しい順に返す。種類は `kind` で見分ける）で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
 - 台本は、動画を作るエージェントにそのまま渡す前提で書かせる（起承転結の流れ）。ナレーターの声と字幕の有無は台本に入れず、台本ができたあとに画面で選んで `POST /api/videos` に台本と一緒に渡す。`video_maker` がその設定を依頼文に入れる。
 - 台本は画面で手直しできる。AIに書き直してもらうときは、同じ `POST /api/scripts` に今の台本（`current_script`、手直しを含む）と指示（`revision_instructions`）を付ける。指示が空なら別の案を作る。
 - 作ってある動画の修正も同じジョブの仕組みで進める。`POST /api/videos/{動画ID}/edits` が、もとの動画を入力にして直した動画を作る新しいジョブを返す（もとの動画は残る）。
-- 参考にする素材（画像・動画）は `POST /api/assets` で受け取り、`backend/data/assets/` に保存する。台本と動画の依頼には素材のIDを `asset_ids` で付け、並び順を「参考1」「参考2」…の番号として両方のエージェントに同じ順で渡す。AIに渡す形への加工（台本用は画像と動画のコマ、動画用は縮めた画像と先頭3秒の動画）は `services/asset.py` が行い、エージェントは加工済みのものを受け取る。
+- 参考にする素材（画像・動画）は `POST /api/assets` で受け取り、`backend/data/assets/` に保存する。YouTube の動画の一部（60秒まで）も、`POST /api/assets/youtube` で取り込みのジョブにして素材にできる（取り込む前の確認は `GET /api/assets/youtube/info`）。台本と動画の依頼には素材のIDを `asset_ids` で付け、並び順を「参考1」「参考2」…の番号として両方のエージェントに同じ順で渡す。AIに渡す形への加工（台本用は画像と動画のコマ、動画用は縮めた画像と先頭3秒の動画）は `services/asset.py` が行い、エージェントは加工済みのものを受け取る。
 - 基底クラス・抽象クラスは先に作らない。同じコードが実際に2か所に現れてから共通化する。
-- テストは AI も AWS も呼ばない（`get_chat_model` を差し替える）。ffmpeg は本物を使う。
+- テストは AI も AWS も YouTube も呼ばない（`get_chat_model` や `youtube.fetch_info` などを差し替える）。ffmpeg は本物を使う。
 
 ## フロントエンドの構成
 

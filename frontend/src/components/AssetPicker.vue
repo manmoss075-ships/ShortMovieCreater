@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAssets } from '../composables/useAssets.ts'
 import { ACCEPT, MAX_ASSETS } from '../modules/asset.ts'
+import YoutubeImport from './YoutubeImport.vue'
 
 const { assets, uploading, error, addFiles, removeAsset } = useAssets()
 
@@ -41,5 +42,7 @@ function onChange(event: Event) {
     </small>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <YoutubeImport />
   </fieldset>
 </template>
