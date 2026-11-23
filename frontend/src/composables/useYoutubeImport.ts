@@ -78,13 +78,14 @@ export function useYoutubeImport() {
     }
   }
 
-  // 別の動画を選び直す
-  function reset() {
+  // 取り込まずにやめて、URL を入れる前に戻す（動画を間違えたとき）
+  function cancel() {
+    url.value = ''
     info.value = null
     error.value = ''
   }
 
-  return { url, info, range, loading, starting, error, load, move, submit, reset }
+  return { url, info, range, loading, starting, error, load, move, submit, cancel }
 }
 
 // 秒数を0.1秒単位にそろえる（つまみの刻みと同じ）

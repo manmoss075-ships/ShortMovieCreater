@@ -1037,17 +1037,8 @@ button.link {
   overflow-wrap: anywhere;
 }
 
-.script-form .youtube-title button.link,
 .script-form .youtube-import button.plain {
   justify-self: auto;
-}
-
-.script-form .youtube-title button.link {
-  padding: 0;
-  background: none;
-  color: #0969da;
-  font-size: inherit;
-  font-weight: 400;
 }
 
 .youtube-player {
@@ -1150,6 +1141,14 @@ button.link {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* 「この範囲を取り込む」と「キャンセル」を横に並べる */
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .import-source {
