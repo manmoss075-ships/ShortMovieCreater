@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import VideoForm from './VideoForm.vue'
@@ -24,10 +25,14 @@ const {
   addScene,
   removeScene,
 } = useScriptForm()
+const { goCreate } = useNavigation()
 </script>
 
 <template>
   <section>
+    <p class="create-back">
+      <a href="#/create/youtube" @click.prevent="goCreate('youtube')">← YouTubeの動画を加工に戻る</a>
+    </p>
     <h2>AI動画を作る</h2>
 
     <div class="guide">

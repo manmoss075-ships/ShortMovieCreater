@@ -25,8 +25,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使わないので、料金はかかりません。',
     steps: [
       {
-        title: '「YouTubeの動画を加工」を開く',
-        text: '上の「動画を作成」を押し、「YouTubeの動画を加工」を選びます。',
+        title: '「動画を作成」を開く',
+        text: '上の「動画を作成」を押すと、URLを入れる欄が出ます。',
         image: 'youtube-1.svg',
       },
       {
@@ -62,8 +62,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使うので、料金がかかります。',
     steps: [
       {
-        title: '「AI動画を作る」を開く',
-        text: '上の「動画を作成」を押し、「AI動画を作る」を選びます。',
+        title: '「AIで動画を作る」を開く',
+        text: '「動画を作成」の画面のいちばん下にある「AIで動画を作る」を押します。',
         image: 'ai-1.svg',
       },
       {

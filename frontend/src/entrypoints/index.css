@@ -384,31 +384,50 @@ main.page-assets {
   opacity: 0.75;
 }
 
-/* 「動画を作成」の中のタブ */
-.sub-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.sub-tab {
-  padding: 0.35rem 0.9rem;
-  border: 1px solid #8c959f80;
-  border-radius: 999px;
-  color: inherit;
+/* 「動画を作成」の中の、YouTube の画面と AI の画面を行き来するリンク（控えめな文字のリンク） */
+.create-switch,
+.create-back {
   font-size: 0.9rem;
-  text-decoration: none;
 }
 
-.sub-tab:hover {
-  background: #8c959f1a;
+.create-switch {
+  margin-top: 2.5rem;
+  text-align: right;
 }
 
-.sub-tab.selected {
-  border-color: #0969da;
-  background: #0969da;
-  color: #fff;
+.create-back {
+  margin: 0 0 0.5rem;
+}
+
+.create-switch a,
+.create-back a {
+  color: #57606a;
+}
+
+.create-switch a:hover,
+.create-back a:hover {
+  color: #0969da;
+}
+
+/* 取り込み済みの動画（URL の入力の下に、直近の数件を並べる） */
+.recent-videos {
+  margin-top: 1.5rem;
+}
+
+.recent-videos .page-head h3 {
+  margin: 0;
+}
+
+.asset-grid.compact .library {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 30rem) {
+  .asset-grid.compact .library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 2つから1つを選ぶ切り替え（新しく用意するか、保存済みから選ぶか） */

@@ -5,13 +5,22 @@ import type { Asset, AssetKind } from '../types/api.ts'
 
 // 保存してある素材（backend/data/assets/）の一覧。
 // action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
-// 'pick' なら、カードを押すと pick を出す（もう一度押したときに外すのは、受け取った側が行う）
-const props = defineProps<{ action: 'reference' | 'pick'; kind?: AssetKind; pickedId?: string | null }>()
+// 'pick' なら、カードを押すと pick を出す（もう一度押したときに外すのは、受け取った側が行う）。
+// limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）
+const props = defineProps<{
+  action: 'reference' | 'pick'
+  kind?: AssetKind
+  pickedId?: string | null
+  limit?: number
+}>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
 const { library, loading, error, reload, referenceNumber, select, unselect, remove } = useAssetLibrary()
 
-const shown = computed(() => (props.kind ? library.value.filter((asset) => asset.kind === props.kind) : library.value))
+// 一覧は新しい順なので、先頭から limit 件が直近のもの
+const matched = computed(() => (props.kind ? library.value.filter((asset) => asset.kind === props.kind) : library.value))
+const shown = computed(() => (props.limit === undefined ? matched.value : matched.value.slice(0, props.limit)))
+const compact = computed(() => props.limit !== undefined)
 
 // 開くたびに最新の一覧を取る（取り込み・アップロードしたばかりの素材も出す）
 onMounted(reload)
@@ -48,14 +57,16 @@ function confirmRemove(asset: Asset) {
 </script>
 
 <template>
-  <div class="asset-grid">
-    <div class="grid-head">
+  <div v-if="!compact || shown.length > 0" :class="['asset-grid', { compact }]">
+    <!-- 使う側の見出し（「すべて見る」など） -->
+    <slot name="head" />
+    <div v-if="!compact" class="grid-head">
       <small>{{ loading ? '読み込み中…' : `${shown.length}点` }}</small>
       <button type="button" class="link" :disabled="loading" @click="reload">再読み込み</button>
     </div>
 
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="!loading && shown.length === 0 && !error" class="placeholder">
+    <p v-if="error && !compact" class="error" role="alert">{{ error }}</p>
+    <p v-if="!compact && !loading && shown.length === 0 && !error" class="placeholder">
       {{ kind === 'video' ? 'まだ動画の素材がありません。' : 'まだ素材がありません。' }}
     </p>
 
@@ -73,8 +84,8 @@ function confirmRemove(asset: Asset) {
           <video v-else :src="`${asset.url}#t=0.1`" muted playsinline preload="metadata" />
           <span :class="['chip', { selected: isSelected(asset) }]">{{ chipLabel(asset) }}</span>
         </button>
-        <span class="library-meta">{{ kindLabel(asset) }}</span>
-        <span class="library-actions">
+        <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
+        <span v-if="!compact" class="library-actions">
           <a :href="asset.url" download class="icon-button" title="ダウンロード" aria-label="ダウンロード">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
