@@ -18,9 +18,14 @@ const { assets, addAsset } = useAssets()
 const { removeError, removeJob } = useJobs()
 
 function confirmRemove() {
+  // AIを使うのは動画の作成・修正（kind が video）だけ。YouTube の取り込みと縦型の組み立てに料金はかからない
+  const running =
+    props.job.kind === 'video'
+      ? 'このタスクを取り消して削除しますか？\n動画を作るAIへの依頼は途中で止められないため、料金はかかります（できた動画はファイルとして残ります）。'
+      : 'このタスクを取り消して削除しますか？\n途中の処理（ダウンロード・変換・組み立て）を止めます。AIは使っていないので、料金はかかりません。'
   const message =
     props.job.status === 'running'
-      ? 'このタスクを取り消して削除しますか？\n途中の処理を止めます。動画を作るAIへの依頼は途中で止められないため、料金はかかります。'
+      ? running
       : 'このタスクを削除しますか？\n一覧から見えなくなります。できた動画や素材のファイルは残ります。'
   if (window.confirm(message)) void removeJob(props.job.id)
 }
