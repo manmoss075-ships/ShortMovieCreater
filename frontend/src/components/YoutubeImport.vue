@@ -4,8 +4,7 @@ import { useYoutubeImport } from '../composables/useYoutubeImport.ts'
 import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
 import { formatLength, formatTime, MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 
-const { url, info, range, loading, starting, error, notice, importError, runningImports, load, move, submit, reset } =
-  useYoutubeImport()
+const { url, info, range, loading, starting, error, load, move, submit, reset } = useYoutubeImport()
 
 const playerBox = ref<HTMLElement | null>(null)
 const videoId = computed(() => info.value?.video_id ?? null)
@@ -117,11 +116,9 @@ function useCurrent(handle: 'start' | 'end') {
 
     <small>
       動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして素材として保存します。
-      <template v-if="runningImports > 0">いま{{ runningImports }}件を取り込み中です。</template>
+      取り込みを始めると「タスク」に移ります。取り込みが終わったら、そのタスクの画面で縦型動画にできます。
     </small>
 
-    <p v-if="notice" class="note">{{ notice }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="importError" class="error" role="alert">{{ importError }}</p>
   </div>
 </template>

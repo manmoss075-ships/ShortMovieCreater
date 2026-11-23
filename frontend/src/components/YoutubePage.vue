@@ -12,6 +12,7 @@ const { source, target, useVideo, clearVideo } = useYoutubeWorkspace()
     <h2>YouTubeから取り込む</h2>
     <p class="note">
       YouTubeの動画の一部を取り込み、AIを使わずに縦型（9:16）の動画に仕上げます。APIキーは要りません。
+      新しく取り込んだ動画は「タスク」で、取り込み済みの動画はこの画面で縦型にします。
     </p>
 
     <div class="script-form">
@@ -37,7 +38,7 @@ const { source, target, useVideo, clearVideo } = useYoutubeWorkspace()
       />
     </div>
 
-    <article v-if="target" class="layout-target video">
+    <article v-if="source === 'existing' && target" class="layout-target video">
       <div class="page-head">
         <h3>縦型にする動画</h3>
         <button type="button" class="link" @click="clearVideo">選び直す</button>
