@@ -1,6 +1,7 @@
 // 画面のタブ（ページ）。上部の大きなタブと、「動画を作成」の中のタブの2段
 
-export type Tab = 'create' | 'tasks' | 'assets'
+// settings（設定）は上部のタブには出さず、ヘッダーのボタンから開く
+export type Tab = 'create' | 'tasks' | 'assets' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // 並び順どおりにタブを出す
@@ -21,7 +22,7 @@ export type Location = { tab: Tab; createTab: CreateTab }
 // 「動画を作成」の中のタブは、ほかのタブを見ている間も覚えておけるよう、指定が無ければ fallback を使う
 export function parseHash(hash: string, fallback: CreateTab = 'script'): Location {
   const [first, second] = hash.replace(/^#\/?/, '').split('/')
-  if (first === 'tasks') return { tab: 'tasks', createTab: fallback }
+  if (first === 'tasks' || first === 'settings') return { tab: first, createTab: fallback }
   if (first === 'assets') return { tab: 'assets', createTab: fallback }
   const createTab = CREATE_TABS.some((t) => t.id === second) ? (second as CreateTab) : fallback
   return { tab: 'create', createTab }

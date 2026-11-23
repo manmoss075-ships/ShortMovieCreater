@@ -73,6 +73,11 @@ YouTube の動画の一部を、AI を通さずに Instagram 向けの縦型動�
 - 文字が収まらないときは、組み立てを始める前に理由が出る。
 - できた動画は `backend/data/videos/` に保存される。
 
+### 設定
+
+画面右上の「設定」で、台本を作るAI（OpenAI か Gemini）を選んで保存できます。保存した値は `backend/data/settings.json` に残り、次に台本を作るときから使われます。
+保存していなければ、`backend/.env` の `LLM_PROVIDER`（既定は openai）を使います。動画を作るAIは常に Gemini です。
+
 ### 素材
 
 保存してある素材（アップロードした画像・動画と、YouTube から取り込んだ動画）を一覧し、「台本を作る」の参考に選んだり外したりできます。

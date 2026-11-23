@@ -11,7 +11,6 @@ const {
   theme,
   durationSeconds,
   instructions,
-  provider,
   busy,
   error,
   errorIn,
@@ -50,7 +49,7 @@ const {
         </li>
       </ol>
       <p class="guide-note">
-        台本はOpenAIかGemini、動画はGeminiで作ります。動画まで作るには GEMINI_API_KEY が必要です。
+        台本はOpenAIかGemini（右上の「設定」で選べます）、動画はGeminiで作ります。動画まで作るには GEMINI_API_KEY が必要です。
       </p>
     </div>
 
@@ -66,21 +65,10 @@ const {
         />
       </label>
 
-      <div class="row">
-        <label>
-          長さ（秒・{{ MAX_SECONDS }}秒まで）
-          <input v-model.number="durationSeconds" type="number" min="5" :max="MAX_SECONDS" required />
-        </label>
-
-        <label>
-          AI
-          <select v-model="provider">
-            <option value="">既定</option>
-            <option value="openai">OpenAI</option>
-            <option value="gemini">Gemini</option>
-          </select>
-        </label>
-      </div>
+      <label>
+        長さ（秒・{{ MAX_SECONDS }}秒まで）
+        <input v-model.number="durationSeconds" class="seconds" type="number" min="5" :max="MAX_SECONDS" required />
+      </label>
 
       <label>
         追加の指示（任意）

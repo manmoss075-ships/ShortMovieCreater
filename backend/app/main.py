@@ -5,7 +5,7 @@ from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
 from app.layout import LayoutError
 from app.logging_setup import hide_in_logs, setup_logging
-from app.routers import assets, health, jobs, layouts, scripts, videos, youtube
+from app.routers import app_settings, assets, health, jobs, layouts, scripts, videos, youtube
 from app.services.asset import AssetError
 from app.youtube import YoutubeError
 
@@ -18,6 +18,7 @@ hide_in_logs(settings.gemini_api_key.get_secret_value().strip())
 app = FastAPI(title="ShortMovieCreater API")
 
 app.include_router(health.router)
+app.include_router(app_settings.router)
 app.include_router(assets.router)
 app.include_router(youtube.router)
 app.include_router(scripts.router)

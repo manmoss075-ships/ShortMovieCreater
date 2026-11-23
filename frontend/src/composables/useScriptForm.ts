@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
-import type { Provider, Script } from '../types/api.ts'
+import type { Script } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 
 // 台本作成フォームの入力値と、台本を作る・手で直す・AIに書き直してもらう処理
@@ -11,7 +11,6 @@ export function useScriptForm() {
   // 初期値は、1回で動画にできる上限
   const durationSeconds = ref(MAX_SECONDS)
   const instructions = ref('')
-  const provider = ref<Provider | ''>('')
 
   // 進行中の依頼。'create' は新しく作る、'revise' は今の台本の書き直し
   const busy = ref<'create' | 'revise' | null>(null)
@@ -43,8 +42,6 @@ export function useScriptForm() {
           theme: theme.value,
           duration_seconds: durationSeconds.value,
           instructions: instructions.value,
-          // 空のときは送らず、バックエンドの既定のプロバイダーに任せる
-          provider: provider.value || undefined,
           current_script: current,
           revision_instructions: revisionText,
           asset_ids: assetIds(),
@@ -98,7 +95,6 @@ export function useScriptForm() {
     theme,
     durationSeconds,
     instructions,
-    provider,
     busy,
     error,
     errorIn,

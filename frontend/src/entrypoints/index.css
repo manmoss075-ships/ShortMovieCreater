@@ -32,6 +32,31 @@ body {
   margin: 0;
 }
 
+.app-status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ヘッダーの「設定」。上部のタブとは別の、小さな枠付きのボタン */
+.settings-link {
+  padding: 0.2rem 0.75rem;
+  border: 1px solid #8c959f80;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.settings-link:hover {
+  background: #8c959f1a;
+}
+
+.settings-link.selected {
+  border-color: #0969da;
+  color: #0969da;
+}
+
 .tabs {
   display: flex;
   gap: 0.25rem;

@@ -7,6 +7,7 @@ import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
 import type { ApiState } from '../types/api.ts'
 import AssetsPage from './AssetsPage.vue'
 import CreatePage from './CreatePage.vue'
+import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
 const LABELS: Record<ApiState, string> = {
@@ -32,9 +33,19 @@ onMounted(refresh)
   <header class="app-header">
     <div class="app-title">
       <h1>ShortMovieCreater</h1>
-      <p>
-        バックエンド: <span :class="['status', api]">{{ LABELS[api] }}</span>
-      </p>
+      <div class="app-status">
+        <p>
+          バックエンド: <span :class="['status', api]">{{ LABELS[api] }}</span>
+        </p>
+        <a
+          href="#/settings"
+          :class="['settings-link', { selected: tab === 'settings' }]"
+          :aria-current="tab === 'settings' ? 'page' : undefined"
+          @click.prevent="go('settings')"
+        >
+          設定
+        </a>
+      </div>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a
@@ -58,5 +69,6 @@ onMounted(refresh)
     <CreatePage v-show="tab === 'create'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
+    <SettingsPage v-if="tab === 'settings'" />
   </main>
 </template>
