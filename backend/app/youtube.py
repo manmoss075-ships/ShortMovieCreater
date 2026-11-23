@@ -7,6 +7,7 @@ yt-dlp は YouTube 側の都合（非公開、地域制限、bot判定など）�
 
 import logging
 import re
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -102,12 +103,21 @@ def fetch_info(video_id: str) -> VideoInfo:
     )
 
 
-def download_section(video_id: str, start_seconds: float, end_seconds: float, work_dir: Path) -> Path:
+def download_section(
+    video_id: str, start_seconds: float, end_seconds: float, work_dir: Path, *, cancel: threading.Event | None = None
+) -> Path:
     """動画の start〜end 秒を、取れる最高画質（音声付き）で work_dir にダウンロードし、そのファイルを返す。
 
     範囲の外はダウンロードしない。形式（AV1・VP9 など）は YouTube 次第なので、呼び出し側で変換する。
+    cancel が立ったら、yt-dlp が進み具合を知らせてきたところで止める。
     """
+
+    def stop_if_cancelled(_: dict) -> None:
+        if cancel is not None and cancel.is_set():
+            raise YoutubeError("ダウンロードを取り消しました")
+
     options = _options() | {
+        "progress_hooks": [stop_if_cancelled],
         # 最高画質の映像と最高音質の音声。分かれていなければ、両方入った最高のもの
         "format": "bv*+ba/b",
         "outtmpl": str(work_dir / "source.%(ext)s"),

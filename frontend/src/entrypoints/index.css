@@ -534,7 +534,21 @@ main.page-assets {
   margin-top: 0.75rem;
 }
 
-.task-id {
+/* 削除などの、取り返しの付きにくい操作のリンク */
+button.link.danger,
+.script-form button.link.danger {
+  color: #cf222e;
+}
+
+.task-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.task-foot .task-id {
   margin: 0;
 }
 

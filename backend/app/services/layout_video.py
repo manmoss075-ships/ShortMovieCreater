@@ -102,6 +102,7 @@ def _compose(
                     canvas=(layout.CANVAS_WIDTH, layout.CANVAS_HEIGHT),
                     video_box=(layout.CANVAS_WIDTH, layout.VIDEO_HEIGHT, settings.video_y),
                     video_background=settings.center.background,
+                    cancel=job.cancelled,
                     # 高さが0のレイヤーは重ねない
                     overlays=[
                         (path, y)
@@ -116,6 +117,8 @@ def _compose(
         except media.MediaError as exc:
             logger.warning("組み立てに失敗: ジョブID=%s 理由=%s", job.id, exc)
             raise LayoutError("動画を組み立てられませんでした。もとの動画が壊れていないか確認してください") from exc
+        # 取り消されていたら、動画として保存しない
+        job.raise_if_cancelled()
         video = save_video_file(output, VideoOrientation.VERTICAL, max(round(seconds), 1))
     logger.info("縦型の動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
     return video

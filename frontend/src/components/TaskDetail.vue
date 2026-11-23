@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
+import { useJobs } from '../composables/useJobs.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 import { formatTime } from '../modules/youtube.ts'
@@ -11,6 +12,15 @@ import VideoEditForm from './VideoEditForm.vue'
 const props = defineProps<{ job: Job }>()
 
 const { assets, addAsset } = useAssets()
+const { removeError, removeJob } = useJobs()
+
+function confirmRemove() {
+  const message =
+    props.job.status === 'running'
+      ? 'このタスクを取り消して削除しますか？\n途中の処理を止めます。動画を作るAIへの依頼は途中で止められないため、料金はかかります。'
+      : 'このタスクを削除しますか？\n一覧から見えなくなります。できた動画や素材のファイルは残ります。'
+  if (window.confirm(message)) void removeJob(props.job.id)
+}
 
 // 取り込みのタスクで保存した素材。ほかの種類のタスクや、終わっていなければ null
 const importedAsset = computed(() => (props.job.kind === 'youtube_import' ? props.job.asset : null))
@@ -119,6 +129,12 @@ function addToReferences() {
       </article>
     </template>
 
-    <p class="task-id">ジョブID: {{ job.id }}</p>
+    <div class="task-foot">
+      <p class="task-id">ジョブID: {{ job.id }}</p>
+      <button type="button" class="link danger" @click="confirmRemove">
+        {{ job.status === 'running' ? '取り消して削除' : 'このタスクを削除' }}
+      </button>
+    </div>
+    <p v-if="removeError" class="error" role="alert">{{ removeError }}</p>
   </section>
 </template>

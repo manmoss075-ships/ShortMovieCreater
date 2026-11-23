@@ -54,7 +54,7 @@ def fake_youtube(monkeypatch):
         calls.append(("info", video_id))
         return INFO
 
-    def download_section(video_id, start_seconds, end_seconds, work_dir: Path):
+    def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
         calls.append(("download", video_id, start_seconds, end_seconds))
         path = work_dir / "source.webm"
         quiet = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi"]
@@ -269,7 +269,7 @@ def test_範囲が動画の長さを超えていたら失敗にする(fake_youtu
 
 
 def test_ダウンロードの失敗は理由をジョブに残す(fake_youtube, monkeypatch):
-    def download_section(*args):
+    def download_section(*args, **kwargs):
         raise YoutubeError("YouTubeにつながりませんでした。ネットワークを確認して、もう一度試してください")
 
     monkeypatch.setattr(youtube, "download_section", download_section)
@@ -280,7 +280,7 @@ def test_ダウンロードの失敗は理由をジョブに残す(fake_youtube,
 
 
 def test_想定外の失敗は文面を見せずログに残す(fake_youtube, monkeypatch, caplog):
-    def download_section(*args):
+    def download_section(*args, **kwargs):
         raise RuntimeError("内部の詳細")
 
     monkeypatch.setattr(youtube, "download_section", download_section)
@@ -294,7 +294,7 @@ def test_想定外の失敗は文面を見せずログに残す(fake_youtube, mo
 
 
 def test_変換できなければ失敗にする(fake_youtube, monkeypatch):
-    def download_section(video_id, start_seconds, end_seconds, work_dir: Path):
+    def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
         path = work_dir / "source.webm"
         path.write_bytes(b"not a video")
         return path

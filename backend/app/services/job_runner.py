@@ -1,7 +1,11 @@
 """裏のスレッドで進めるジョブの共通の土台。動画の作成も、YouTubeからの取り込みもこれに載せる。
 
 ジョブの記録はメモリーに置く。バックエンドを再起動すると消える。
-開始・終了・失敗のログはここでまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出せばよい。
+開始・終了・失敗・削除のログはここでまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出せばよい。
+
+実行中のジョブを削除すると、取り消しの合図（Job.cancelled）を立てて記録から外す。
+処理は合図を見て、止められるところで JobCancelled を投げて止まる（ffmpeg などは途中で止める）。
+止められない処理（動画生成AIへの依頼など）は終わるまで続くが、その結果は捨てる。
 """
 
 import logging
@@ -15,6 +19,10 @@ from datetime import UTC, datetime
 from app.schemas.job import JobStatus
 
 logger = logging.getLogger(__name__)
+
+
+class JobCancelled(Exception):
+    """ジョブが取り消された。処理は、止められるところでこれを投げて止まる。"""
 
 
 @dataclass(kw_only=True)
@@ -32,6 +40,13 @@ class Job[T]:
     status: JobStatus = JobStatus.RUNNING
     result: T | None = None
     error: str | None = None
+    # 取り消しの合図。削除されると立つ。処理はこれを見て止まる
+    cancelled: threading.Event = field(default_factory=threading.Event)
+
+    def raise_if_cancelled(self) -> None:
+        """取り消されていれば JobCancelled を投げる。処理の区切りで呼ぶ。"""
+        if self.cancelled.is_set():
+            raise JobCancelled
 
     @property
     def elapsed_seconds(self) -> int:
@@ -80,23 +95,42 @@ class JobRunner[J: Job]:
         with self._lock:
             return next((job for job in self._jobs.values() if matches(job)), None)
 
+    def remove(self, job_id: str) -> bool:
+        """ジョブを記録から外す。実行中なら取り消しの合図を立てる。無ければ False。
+
+        できたファイル（動画や素材）は消さない。画面の一覧から見えなくなるだけ。
+        """
+        with self._lock:
+            job = self._jobs.pop(job_id, None)
+        if job is None:
+            return False
+        if job.status is JobStatus.RUNNING:
+            job.cancelled.set()
+            logger.info("%sのジョブを取り消して削除: ジョブID=%s", self._label, job.id)
+        else:
+            logger.info("%sのジョブを削除: ジョブID=%s 状態=%s", self._label, job.id, job.status.value)
+        return True
+
     def clear(self) -> None:
         """記録を空にする（テスト用）。"""
         with self._lock:
             self._jobs.clear()
 
     def _run(self, job: J) -> None:
-        result = None
         error: str | None = None
         try:
             result = job.work()
-        except self._explained_errors as exc:
-            # 原因は文面で分かる（設定の不足、素材の問題、YouTube側の制限など）。スタックトレースは出さない
-            error = str(exc)
-            logger.warning("%sのジョブが失敗: ジョブID=%s 理由=%s", self._label, job.id, error)
-        except Exception:
-            error = self._failure_message
-            logger.exception("%sのジョブで想定外のエラー: ジョブID=%s", self._label, job.id)
+        except Exception as exc:
+            if job.cancelled.is_set():
+                # 取り消したので止まった（または止める途中で失敗した）。記録はもう無いので、何も残さない
+                logger.info("取り消した%sのジョブが止まりました: ジョブID=%s（%s）", self._label, job.id, type(exc).__name__)
+                return
+            result, error = None, self._error_message(job, exc)
+        else:
+            if job.cancelled.is_set():
+                # 止められない処理が終わった。記録はもう無いので、結果は捨てる（できたファイルは残る）
+                logger.info("取り消した%sのジョブの処理が終わったので、結果を捨てました: ジョブID=%s", self._label, job.id)
+                return
 
         with self._lock:
             job.result = result
@@ -106,6 +140,15 @@ class JobRunner[J: Job]:
         logger.info(
             "%sのジョブが終了: ジョブID=%s 状態=%s 所要=%d秒", self._label, job.id, job.status.value, job.elapsed_seconds
         )
+
+    def _error_message(self, job: J, exc: Exception) -> str:
+        """失敗を、利用者に見せる文面にし、ログに残す。"""
+        if isinstance(exc, self._explained_errors):
+            # 原因は文面で分かる（設定の不足、素材の問題、YouTube側の制限など）。スタックトレースは出さない
+            logger.warning("%sのジョブが失敗: ジョブID=%s 理由=%s", self._label, job.id, exc)
+            return str(exc)
+        logger.error("%sのジョブで想定外のエラー: ジョブID=%s", self._label, job.id, exc_info=exc)
+        return self._failure_message
 
 
 def _format_details(details: dict[str, object]) -> str:
