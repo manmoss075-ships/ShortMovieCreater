@@ -1,20 +1,38 @@
 import { ref } from 'vue'
-import { hashOf, tabFromHash, type Tab } from '../modules/navigation.ts'
+import { hashOf, parseHash, type CreateTab, type Tab } from '../modules/navigation.ts'
 
-// いま開いているタブ。URL の「#/tasks」などと合わせるので、再読み込みしても同じタブが開き、
+// いま開いているタブ。URL の「#/create/youtube」などと合わせるので、再読み込みしても同じタブが開き、
 // ブラウザーの「戻る」でも前のタブに戻れる。どの画面からも同じものを見るので、関数の外に1つだけ持つ
-const tab = ref<Tab>(tabFromHash(window.location.hash))
+const initial = parseHash(window.location.hash)
+const tab = ref<Tab>(initial.tab)
+// 「動画を作成」の中のタブ。タスクを見に行って戻ったときに、同じタブを開く
+const createTab = ref<CreateTab>(initial.createTab)
 
 window.addEventListener('hashchange', () => {
-  tab.value = tabFromHash(window.location.hash)
+  const next = parseHash(window.location.hash, createTab.value)
+  tab.value = next.tab
+  createTab.value = next.createTab
 })
 
+function update() {
+  const hash = hashOf({ tab: tab.value, createTab: createTab.value })
+  if (window.location.hash !== hash) window.location.hash = hash
+}
+
+// 上部のタブを切り替える
 function go(next: Tab) {
   tab.value = next
-  if (window.location.hash !== hashOf(next)) window.location.hash = hashOf(next)
+  update()
+}
+
+// 「動画を作成」の中のタブを開く
+function goCreate(next: CreateTab) {
+  tab.value = 'create'
+  createTab.value = next
+  update()
 }
 
 // タブの切り替え
 export function useNavigation() {
-  return { tab, go }
+  return { tab, createTab, go, goCreate }
 }

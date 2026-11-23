@@ -3,39 +3,49 @@ import { onMounted } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { TABS } from '../modules/navigation.ts'
-import type { ApiState } from '../types/api.ts'
+import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
 import AssetsPage from './AssetsPage.vue'
-import ScriptForm from './ScriptForm.vue'
+import CreatePage from './CreatePage.vue'
+import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
-const LABELS: Record<ApiState, string> = {
-  checking: '確認中…',
-  ok: '接続OK',
-  error: '接続できません',
+const { api, check } = useApiHealth()
+const { runningCount, refresh } = useJobs()
+const { tab, createTab, go } = useNavigation()
+
+// 上部のタブの行き先。「動画を作成」は、中で最後に開いていたタブへ
+function hrefOf(id: Tab): string {
+  return hashOf({ tab: id, createTab: createTab.value })
 }
 
-const { api } = useApiHealth()
-const { runningCount, refresh } = useJobs()
-const { tab, go } = useNavigation()
-
-// 画面を開き直しても、バックエンドに残っているタスクを一覧に出す
-onMounted(refresh)
+// 画面を開いたら、バックエンドへの接続を確かめ、残っているタスクを一覧に出す
+onMounted(() => {
+  void check()
+  void refresh()
+})
 </script>
 
 <template>
   <header class="app-header">
     <div class="app-title">
       <h1>ShortMovieCreater</h1>
-      <p>
-        バックエンド: <span :class="['status', api]">{{ LABELS[api] }}</span>
-      </p>
+      <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
+      <a
+        href="#/settings"
+        :class="['settings-link', { selected: tab === 'settings' }]"
+        :aria-current="tab === 'settings' ? 'page' : undefined"
+        :title="api === 'error' ? 'バックエンドに接続できません' : undefined"
+        @click.prevent="go('settings')"
+      >
+        設定
+        <span v-if="api === 'error'" class="alert-dot" aria-label="バックエンドに接続できません" />
+      </a>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a
         v-for="item in TABS"
         :key="item.id"
-        :href="`#/${item.id}`"
+        :href="hrefOf(item.id)"
         :class="['tab', { selected: tab === item.id }]"
         :aria-current="tab === item.id ? 'page' : undefined"
         @click.prevent="go(item.id)"
@@ -49,9 +59,10 @@ onMounted(refresh)
   </header>
 
   <main :class="`page-${tab}`">
-    <!-- 作成のページの入力と台本は、ほかのタブを見ている間も残しておく -->
-    <ScriptForm v-show="tab === 'create'" />
+    <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
+    <CreatePage v-show="tab === 'create'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
+    <SettingsPage v-if="tab === 'settings'" />
   </main>
 </template>

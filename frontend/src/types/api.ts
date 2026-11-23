@@ -11,8 +11,13 @@ export type Script = {
   scenes: Scene[]
 }
 
-// 台本を作るAI。空文字はバックエンドの既定に任せる
+// 台本を作るAI
 export type Provider = 'openai' | 'gemini'
+
+// 画面の「設定」で変えられる値。バックエンドの AppSettings と同じ形
+export type AppSettings = {
+  script_provider: Provider
+}
 
 // 参考にする素材（アップロードした画像・動画）
 export type AssetKind = 'image' | 'video'

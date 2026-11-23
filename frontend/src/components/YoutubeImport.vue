@@ -33,9 +33,7 @@ function useCurrent(handle: 'start' | 'end') {
 
 <template>
   <div class="youtube-import">
-    <span class="youtube-heading">YouTubeから取り込む</span>
-
-    <!-- 台本のフォームの中にあるので、Enter で台本の送信が走らないようにする -->
+    <!-- Enter で読み込む（フォームの中に置かれても、そのフォームの送信は走らせない） -->
     <div v-if="!info" class="youtube-url">
       <input
         v-model="url"
@@ -118,7 +116,7 @@ function useCurrent(handle: 'start' | 'end') {
     </div>
 
     <small>
-      動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして参考に追加します。
+      動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして素材として保存します。
       <template v-if="runningImports > 0">いま{{ runningImports }}件を取り込み中です。</template>
     </small>
 
