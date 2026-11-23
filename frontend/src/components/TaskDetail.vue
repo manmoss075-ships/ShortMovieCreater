@@ -42,7 +42,7 @@ function addToReferences() {
         <div class="progress" role="progressbar" aria-label="YouTubeから取り込み中" />
         <p class="note">
           YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。
-          終わると作成のページの参考に追加されます。
+          終わると、下で縦型動画にしたり、「台本を作る」の参考に選んだりできます。
         </p>
       </template>
 
@@ -50,8 +50,8 @@ function addToReferences() {
 
       <article v-else-if="job.asset" class="video">
         <video class="horizontal" :src="job.asset.url" controls playsinline />
-        <p class="total">参考の素材として保存しました。<a :href="job.asset.url" download>ダウンロード</a></p>
-        <p v-if="selected" class="note">作成のページで、参考に選んであります。</p>
+        <p class="total">素材として保存しました（backend/data/assets/）。<a :href="job.asset.url" download>ダウンロード</a></p>
+        <p v-if="selected" class="note">「台本を作る」で、参考に選んであります。</p>
         <template v-else>
           <!-- 外したあとや、上限で追加できなかったときに、もう一度選べるようにする -->
           <button
@@ -60,7 +60,7 @@ function addToReferences() {
             :disabled="assets.length >= MAX_ASSETS"
             @click="addToReferences"
           >
-            参考に追加する
+            「台本を作る」の参考に追加する
           </button>
           <p v-if="assets.length >= MAX_ASSETS" class="note">
             参考の素材が{{ MAX_ASSETS }}点あります。どれかを外すと追加できます。

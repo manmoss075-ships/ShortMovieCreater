@@ -37,7 +37,7 @@ export function useAssetLibrary() {
   // 参考に選ぶ。上限に達していれば、理由を出して選ばない
   function select(asset: Asset) {
     error.value = ''
-    if (!addAsset(asset)) error.value = '参考にできる素材は上限に達しています。作成のページでどれかを外してください。'
+    if (!addAsset(asset)) error.value = '参考にできる素材は上限に達しています。どれかを参考から外してください。'
   }
 
   return { library, loading, error, reload, referenceNumber, select, unselect: removeAsset }

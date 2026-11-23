@@ -71,7 +71,9 @@ docker compose exec frontend npm run lint              # lint
 | `modules/` | 純粋関数と定数。Vue も `fetch` も使わない |
 | `types/` | 型の定義 |
 
-- 画面は上部のタブで「作成」「タスク」「素材」のページを切り替える（`composables/useNavigation.ts`）。開いているタブは URL の `#/tasks` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
+- 画面は上部のタブで「動画を作成」「タスク」「素材」を切り替え、「動画を作成」の中でさらに「台本を作る」「YouTubeから取り込む」を切り替える（`composables/useNavigation.ts`）。開いているタブは URL の `#/create/youtube`・`#/tasks`・`#/assets` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
+- 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考（保存済みから選ぶ）・YouTube のタブ（取り込み済みを使う）で使い回す。
+- YouTube のタブで取り込んだ動画は、台本の参考には足さず、そのタブで縦型にする動画になる（`composables/useYoutubeWorkspace.ts`）。
 
 ## 規則
 

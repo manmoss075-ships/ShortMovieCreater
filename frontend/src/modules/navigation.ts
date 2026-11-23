@@ -1,20 +1,32 @@
-// 画面上部のタブ（ページ）
+// 画面のタブ（ページ）。上部の大きなタブと、「動画を作成」の中のタブの2段
 
 export type Tab = 'create' | 'tasks' | 'assets'
+export type CreateTab = 'script' | 'youtube'
 
 // 並び順どおりにタブを出す
 export const TABS: { id: Tab; label: string }[] = [
-  { id: 'create', label: '作成' },
+  { id: 'create', label: '動画を作成' },
   { id: 'tasks', label: 'タスク' },
   { id: 'assets', label: '素材' },
 ]
 
-// URL の「#/tasks」の部分から、開くタブを決める。知らない値なら作成のタブ
-export function tabFromHash(hash: string): Tab {
-  const id = hash.replace(/^#\/?/, '')
-  return TABS.some((tab) => tab.id === id) ? (id as Tab) : 'create'
+export const CREATE_TABS: { id: CreateTab; label: string }[] = [
+  { id: 'script', label: '台本を作る' },
+  { id: 'youtube', label: 'YouTubeから取り込む' },
+]
+
+export type Location = { tab: Tab; createTab: CreateTab }
+
+// URL の「#/create/youtube」「#/tasks」の部分から、開くタブを決める。
+// 「動画を作成」の中のタブは、ほかのタブを見ている間も覚えておけるよう、指定が無ければ fallback を使う
+export function parseHash(hash: string, fallback: CreateTab = 'script'): Location {
+  const [first, second] = hash.replace(/^#\/?/, '').split('/')
+  if (first === 'tasks') return { tab: 'tasks', createTab: fallback }
+  if (first === 'assets') return { tab: 'assets', createTab: fallback }
+  const createTab = CREATE_TABS.some((t) => t.id === second) ? (second as CreateTab) : fallback
+  return { tab: 'create', createTab }
 }
 
-export function hashOf(tab: Tab): string {
-  return `#/${tab}`
+export function hashOf(location: Location): string {
+  return location.tab === 'create' ? `#/create/${location.createTab}` : `#/${location.tab}`
 }

@@ -70,7 +70,8 @@ main {
 }
 
 /* タスクのページは、左に一覧、右に選んだタスク */
-main.page-tasks {
+main.page-tasks,
+main.page-assets {
   max-width: 64rem;
 }
 
@@ -132,6 +133,130 @@ main.page-tasks {
     position: static;
     max-height: none;
   }
+}
+
+/* 「動画を作成」の中のタブ */
+.sub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.sub-tab {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid #8c959f80;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.sub-tab:hover {
+  background: #8c959f1a;
+}
+
+.sub-tab.selected {
+  border-color: #0969da;
+  background: #0969da;
+  color: #fff;
+}
+
+/* 2つから1つを選ぶ切り替え（新しく用意するか、保存済みから選ぶか） */
+.segmented {
+  display: flex;
+  width: fit-content;
+  overflow: hidden;
+  border: 1px solid #8c959f80;
+  border-radius: 6px;
+}
+
+.segmented label,
+.script-form .segmented label {
+  position: relative;
+  display: block;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+@media (max-width: 30rem) {
+  .segmented {
+    width: 100%;
+  }
+
+  .segmented label,
+  .script-form .segmented label {
+    flex: 1;
+    padding-inline: 0.5rem;
+    text-align: center;
+  }
+}
+
+.segmented label + label {
+  border-left: 1px solid #8c959f80;
+}
+
+.segmented label.selected {
+  background: #0969da26;
+  font-weight: 600;
+}
+
+/* ラジオボタンそのものは隠し、ラベル全体を押せるようにする（キーボードでは引き続き選べる） */
+.segmented input,
+.script-form .segmented input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid #0969da;
+  outline-offset: -2px;
+}
+
+/* フォームのボタンの見た目（青い大きなボタン）を、リンク風のボタンには当てない */
+.script-form button.link {
+  justify-self: auto;
+  padding: 0;
+  background: none;
+  color: #0969da;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.grid-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.library li.picked {
+  outline: 2px solid #0969da;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.layout-target {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #8c959f66;
+}
+
+.layout-target .page-head h3 {
+  margin: 0 0 0.75rem;
+}
+
+.layout-target section h3 {
+  margin: 1.5rem 0 0.75rem;
+}
+
+/* 説明文と、その下の入力の間をあける */
+.youtube-page > .note,
+.assets-page > .note {
+  margin-bottom: 1rem;
 }
 
 /* 素材のページ */
@@ -604,18 +729,10 @@ button.link {
   font-weight: 400;
 }
 
-/* YouTube からの取り込み（参考の素材の欄の中） */
+/* YouTube からの取り込み */
 .youtube-import {
   display: grid;
   gap: 0.5rem;
-  margin-top: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #8c959f40;
-}
-
-.youtube-heading {
-  font-size: 0.9rem;
-  font-weight: 600;
 }
 
 .youtube-url {

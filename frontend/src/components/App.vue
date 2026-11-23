@@ -3,10 +3,10 @@ import { onMounted } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { TABS } from '../modules/navigation.ts'
+import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
 import type { ApiState } from '../types/api.ts'
 import AssetsPage from './AssetsPage.vue'
-import ScriptForm from './ScriptForm.vue'
+import CreatePage from './CreatePage.vue'
 import TasksPage from './TasksPage.vue'
 
 const LABELS: Record<ApiState, string> = {
@@ -17,7 +17,12 @@ const LABELS: Record<ApiState, string> = {
 
 const { api } = useApiHealth()
 const { runningCount, refresh } = useJobs()
-const { tab, go } = useNavigation()
+const { tab, createTab, go } = useNavigation()
+
+// 上部のタブの行き先。「動画を作成」は、中で最後に開いていたタブへ
+function hrefOf(id: Tab): string {
+  return hashOf({ tab: id, createTab: createTab.value })
+}
 
 // 画面を開き直しても、バックエンドに残っているタスクを一覧に出す
 onMounted(refresh)
@@ -35,7 +40,7 @@ onMounted(refresh)
       <a
         v-for="item in TABS"
         :key="item.id"
-        :href="`#/${item.id}`"
+        :href="hrefOf(item.id)"
         :class="['tab', { selected: tab === item.id }]"
         :aria-current="tab === item.id ? 'page' : undefined"
         @click.prevent="go(item.id)"
@@ -49,8 +54,8 @@ onMounted(refresh)
   </header>
 
   <main :class="`page-${tab}`">
-    <!-- 作成のページの入力と台本は、ほかのタブを見ている間も残しておく -->
-    <ScriptForm v-show="tab === 'create'" />
+    <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
+    <CreatePage v-show="tab === 'create'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
   </main>

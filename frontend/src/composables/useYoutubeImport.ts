@@ -1,20 +1,19 @@
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
-import { MAX_ASSETS } from '../modules/asset.ts'
 import { initialRange, moveRange, type Range } from '../modules/youtube.ts'
 import type { YoutubeImportJob, YoutubeInfo } from '../types/api.ts'
-import { useAssets } from './useAssets.ts'
 import { useJobs } from './useJobs.ts'
+import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
 const { jobs, addJob } = useJobs()
-const { addAsset } = useAssets()
+const { useVideo } = useYoutubeWorkspace()
 
-// この画面から依頼した取り込みのジョブ。終わったら素材を選択済みにする。
+// この画面から依頼した取り込みのジョブ。終わったら、その動画を縦型にする動画にする。
 // 画面を切り替えても見届けられるよう、関数の外に1つだけ持つ
 const pendingJobIds = new Set<string>()
-// 依頼できたこと・参考に追加したことの知らせ
+// 依頼できたこと・取り込めたことの知らせ
 const notice = ref('')
-// 取り込みが終わったあとの知らせ（失敗、または素材の上限で足せなかった）
+// 取り込みに失敗したことの知らせ
 const importError = ref('')
 
 const runningImports = computed(
@@ -28,10 +27,9 @@ watch(jobs, (list) => {
     notice.value = ''
     if (job.status === 'failed') {
       importError.value = `「${job.title}」を取り込めませんでした: ${job.error ?? '理由は不明です'}`
-    } else if (job.asset && !addAsset(job.asset)) {
-      importError.value = `「${job.title}」は取り込めましたが、素材が${MAX_ASSETS}点あるので参考に追加できませんでした。どれかを外してから、タスクのページでこのタスクを開き「参考に追加する」を押してください。`
-    } else {
-      notice.value = `「${job.title}」を参考に追加しました。`
+    } else if (job.asset) {
+      useVideo(job.asset, job.title, job.channel)
+      notice.value = `「${job.title}」を取り込みました。下の「縦型動画にする」で仕上げられます。`
     }
   }
 })
@@ -104,7 +102,7 @@ export function useYoutubeImport() {
       pendingJobIds.add(job.id)
       // 作成の画面にいたまま進められるよう、タスクの画面は開かない
       addJob(job, { open: false })
-      notice.value = `「${info.value.title}」の取り込みを始めました。終わると参考に追加されます（進み具合はタスクのページで見られます）。`
+      notice.value = `「${info.value.title}」の取り込みを始めました。終わると、ここで縦型動画にできます（進み具合はタスクのページでも見られます）。`
       url.value = ''
       info.value = null
     } catch {
