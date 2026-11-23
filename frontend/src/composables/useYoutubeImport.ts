@@ -1,40 +1,13 @@
-import { computed, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { initialRange, moveRange, type Range } from '../modules/youtube.ts'
 import type { YoutubeImportJob, YoutubeInfo } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
-import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
-const { jobs, addJob } = useJobs()
-const { useVideo } = useYoutubeWorkspace()
+const { addJob } = useJobs()
 
-// この画面から依頼した取り込みのジョブ。終わったら、その動画を縦型にする動画にする。
-// 画面を切り替えても見届けられるよう、関数の外に1つだけ持つ
-const pendingJobIds = new Set<string>()
-// 依頼できたこと・取り込めたことの知らせ
-const notice = ref('')
-// 取り込みに失敗したことの知らせ
-const importError = ref('')
-
-const runningImports = computed(
-  () => jobs.value.filter((job) => job.kind === 'youtube_import' && job.status === 'running').length,
-)
-
-watch(jobs, (list) => {
-  for (const job of list) {
-    if (job.kind !== 'youtube_import' || !pendingJobIds.has(job.id) || job.status === 'running') continue
-    pendingJobIds.delete(job.id)
-    notice.value = ''
-    if (job.status === 'failed') {
-      importError.value = `「${job.title}」を取り込めませんでした: ${job.error ?? '理由は不明です'}`
-    } else if (job.asset) {
-      useVideo(job.asset, job.title, job.channel)
-      notice.value = `「${job.title}」を取り込みました。下の「縦型動画にする」で仕上げられます。`
-    }
-  }
-})
-
-// YouTube の URL を読み込み、範囲を決めて取り込みを依頼する
+// YouTube の URL を読み込み、範囲を決めて取り込みを依頼する。
+// 依頼したあと（進み具合、できた素材、縦型にすること）は、タスクの画面が受け持つ
 export function useYoutubeImport() {
   const url = ref('')
   const info = ref<YoutubeInfo | null>(null)
@@ -46,8 +19,6 @@ export function useYoutubeImport() {
   // URL の動画の情報を取り、範囲を初期値にする
   async function load() {
     error.value = ''
-    notice.value = ''
-    importError.value = ''
     if (!url.value.trim()) {
       error.value = 'YouTubeの動画のURLを入力してください。'
       return
@@ -77,11 +48,10 @@ export function useYoutubeImport() {
     range.value = moveRange(range.value, handle, round(seconds), info.value.duration_seconds)
   }
 
-  // 範囲の取り込みを依頼する。依頼できたら入力を空に戻す（取り込みは裏で進む）
+  // 範囲の取り込みを依頼する。依頼できたら入力を空に戻し、タスクの画面でそのタスクを開く
   async function submit() {
     if (!info.value) return
     error.value = ''
-    importError.value = ''
     starting.value = true
     try {
       const res = await fetch('/api/assets/youtube', {
@@ -98,13 +68,9 @@ export function useYoutubeImport() {
         error.value = errorMessage(body, res.status, '取り込み')
         return
       }
-      const job = body as YoutubeImportJob
-      pendingJobIds.add(job.id)
-      // 作成の画面にいたまま進められるよう、タスクの画面は開かない
-      addJob(job, { open: false })
-      notice.value = `「${info.value.title}」の取り込みを始めました。終わると、ここで縦型動画にできます（進み具合はタスクのページでも見られます）。`
       url.value = ''
       info.value = null
+      addJob(body as YoutubeImportJob)
     } catch {
       error.value = 'バックエンドに接続できません。'
     } finally {
@@ -118,7 +84,7 @@ export function useYoutubeImport() {
     error.value = ''
   }
 
-  return { url, info, range, loading, starting, error, notice, importError, runningImports, load, move, submit, reset }
+  return { url, info, range, loading, starting, error, load, move, submit, reset }
 }
 
 // 秒数を0.1秒単位にそろえる（つまみの刻みと同じ）

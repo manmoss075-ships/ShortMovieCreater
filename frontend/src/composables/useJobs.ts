@@ -28,10 +28,11 @@ async function refresh() {
   if (runningCount.value > 0) timer = setTimeout(refresh, POLL_INTERVAL_MS)
 }
 
-// 依頼したばかりのタスクを一覧に足す。open が true なら、タスクのページでそのタスクを開く
-function addJob(job: Job, { open = true }: { open?: boolean } = {}) {
+// 依頼したばかりのタスクを一覧に足し、タスクのページでそのタスクを開く。
+// タスクを始めたあと（進み具合と結果の扱い）は、どの種類もタスクの画面が受け持つ
+function addJob(job: Job) {
   jobs.value = upsertJob(jobs.value, job)
-  if (open) openJob(job.id)
+  openJob(job.id)
   void refresh()
 }
 

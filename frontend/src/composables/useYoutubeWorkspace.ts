@@ -14,18 +14,18 @@ const target = ref<LayoutTarget | null>(null)
 
 const { jobs } = useJobs()
 
-// この動画を縦型にする。タイトルなどが分からなければ、この画面で取り込んだときの記録から探す
-function useVideo(asset: Asset, title?: string, artist?: string) {
+// この動画を縦型にする。フォームの初期値は、その動画を取り込んだタスクの記録（残っていれば）から取る
+function useVideo(asset: Asset) {
   const imported = jobs.value.find((job) => job.kind === 'youtube_import' && job.asset?.id === asset.id)
   const known = imported?.kind === 'youtube_import' ? imported : null
-  target.value = { asset, title: title ?? known?.title ?? '', artist: artist ?? known?.channel ?? '' }
+  target.value = { asset, title: known?.title ?? '', artist: known?.channel ?? '' }
 }
 
 function clearVideo() {
   target.value = null
 }
 
-// YouTube のタブ（取り込みと、縦型動画にする動画）
+// YouTube のタブの状態（新しく取り込むか、取り込み済みの動画を縦型にするか）
 export function useYoutubeWorkspace() {
   return { source, target, useVideo, clearVideo }
 }
