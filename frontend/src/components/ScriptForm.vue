@@ -4,7 +4,8 @@ import AssetPicker from './AssetPicker.vue'
 import VideoForm from './VideoForm.vue'
 
 import { FIELD_HELP } from '../modules/script.ts'
-import { MAX_SECONDS } from '../modules/video.ts'
+import { MAX_SECONDS, MIN_SECONDS } from '../modules/video.ts'
+import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 
 const {
   theme,
@@ -29,6 +30,29 @@ const {
 <template>
   <section>
     <h2>台本を作る</h2>
+
+    <div class="guide">
+      <p class="guide-limit">
+        AIで作れる動画は<strong>{{ MIN_SECONDS }}〜{{ MAX_SECONDS }}秒</strong>です（動画生成AIが1回で作れる長さの上限）。
+        それより長い動画（{{ MAX_IMPORT_SECONDS }}秒まで）は、「YouTubeから取り込む」で作れます（AIは使いません）。
+      </p>
+      <ol class="guide-steps">
+        <li><strong>台本を作る</strong>: テーマと長さを入れて「台本を作成」を押すと、AIが場面ごとの台本を書きます。</li>
+        <li>
+          <strong>台本を直す</strong>: 出てきた台本は直接書き換えられます。AIに直してもらうこともできます。
+        </li>
+        <li>
+          <strong>動画を作る</strong>: 台本の下に出る「動画を作る」で、向き・声・字幕を選んで「動画を作成」を押します。
+        </li>
+        <li>
+          <strong>できあがりを確かめる</strong>:
+          動画は裏で作られ（数十秒〜数分）、「タスク」に並びます。完成した動画は再生・ダウンロードでき、指示して直すこともできます。
+        </li>
+      </ol>
+      <p class="guide-note">
+        台本はOpenAIかGemini、動画はGeminiで作ります。動画まで作るには GEMINI_API_KEY が必要です。
+      </p>
+    </div>
 
     <form class="script-form" @submit.prevent="submit">
       <label>
