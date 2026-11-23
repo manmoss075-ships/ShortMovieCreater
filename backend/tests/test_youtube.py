@@ -236,6 +236,7 @@ def test_範囲を切り出してmp4にし素材として保存する(fake_youtu
     assert job["status"] == "done", job["error"]
     assert job["kind"] == "youtube_import"
     assert job["title"] == "Big Buck Bunny"
+    assert job["channel"] == "Blender"
     assert job["url"] == URL
     assert (job["start_seconds"], job["end_seconds"]) == (10, 13.5)
     assert job["error"] is None

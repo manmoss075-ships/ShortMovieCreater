@@ -1,0 +1,46 @@
+# 縦型（9:16・1080×1920）レイアウトの設定。YouTube から取り込んだ動画を縦型の動画に組み立てるときに使う。
+#
+#   ┌──────────────┐ 0
+#   │ 上部          │  タイトル・アーティスト名（高さは top.height）
+#   ├──────────────┤ top.height
+#   │ 中央 1080×608 │  切り抜いた動画（16:9 を幅いっぱいに）
+#   ├──────────────┤ top.height + 608
+#   │ 下部          │  歌詞・字幕・楽曲情報（高さは残り全部）
+#   └──────────────┘ 1920
+#
+# 組み立てのたびに読み直すので、書き換えたら次の組み立てから反映される（再起動は要らない）。
+# 書いていない項目は既定値を使う。色は "#RRGGBB" の形で書く。大きさの単位はピクセル。
+
+[top]
+height = 652            # 上部の高さ。0〜1312。下部の高さは 1312 からこれを引いた残り
+background = "#111111"  # 背景色
+padding_x = 60          # 左右の余白
+gap = 20                # タイトルとアーティスト名の間
+line_spacing = 1.3      # 行の高さ（文字の大きさの何倍か）
+
+[top.title]
+size = 64
+color = "#FFFFFF"
+bold = true
+max_lines = 3           # 折り返したときの最大の行数。超えたらエラーにする
+
+[top.artist]
+size = 40
+color = "#BBBBBB"
+bold = false
+max_lines = 1
+
+[center]
+background = "#000000"  # 16:9 でない動画（ショートなど）を収めたときの、周りの余りの色
+
+[bottom]
+background = "#111111"
+padding_x = 60
+padding_y = 40          # 上下の余白
+line_spacing = 1.5
+
+[bottom.text]
+size = 44
+color = "#FFFFFF"
+bold = false
+max_lines = 12

@@ -108,6 +108,20 @@ def find_asset_file(asset_id: str) -> Path | None:
     return next((path for path in get_settings().asset_dir.glob(f"{asset_id}.*") if path.suffix in _TYPES), None)
 
 
+def list_assets() -> list[Asset]:
+    """保存してある素材を、新しい順に返す。"""
+    folder = get_settings().asset_dir
+    if not folder.is_dir():
+        return []
+    paths = [
+        path
+        for path in folder.iterdir()
+        if path.suffix in _TYPES and re.fullmatch(ASSET_ID_PATTERN, path.stem) and path.is_file()
+    ]
+    paths.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+    return [_to_schema(path) for path in paths]
+
+
 def get_asset(asset_id: str) -> Asset | None:
     path = find_asset_file(asset_id)
     return _to_schema(path) if path else None

@@ -5,6 +5,7 @@ import { MAX_ASSETS } from '../modules/asset.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
+import LayoutForm from './LayoutForm.vue'
 import VideoEditForm from './VideoEditForm.vue'
 
 const props = defineProps<{ job: Job }>()
@@ -41,7 +42,7 @@ function addToReferences() {
         <div class="progress" role="progressbar" aria-label="YouTubeから取り込み中" />
         <p class="note">
           YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。
-          終わると作成の画面の参考に追加されます。
+          終わると作成のページの参考に追加されます。
         </p>
       </template>
 
@@ -50,7 +51,7 @@ function addToReferences() {
       <article v-else-if="job.asset" class="video">
         <video class="horizontal" :src="job.asset.url" controls playsinline />
         <p class="total">参考の素材として保存しました。<a :href="job.asset.url" download>ダウンロード</a></p>
-        <p v-if="selected" class="note">作成の画面で、参考に選んであります。</p>
+        <p v-if="selected" class="note">作成のページで、参考に選んであります。</p>
         <template v-else>
           <!-- 外したあとや、上限で追加できなかったときに、もう一度選べるようにする -->
           <button
@@ -65,6 +66,33 @@ function addToReferences() {
             参考の素材が{{ MAX_ASSETS }}点あります。どれかを外すと追加できます。
           </p>
         </template>
+        <!-- 別のタスクを開いたら、書きかけの入力を持ち越さない -->
+        <LayoutForm
+          :key="job.asset.id"
+          :asset-id="job.asset.id"
+          :initial-title="job.title"
+          :initial-artist="job.channel"
+        />
+      </article>
+    </template>
+
+    <!-- 縦型レイアウトの組み立て -->
+    <template v-else-if="job.kind === 'layout'">
+      <template v-if="job.status === 'running'">
+        <div class="progress" role="progressbar" aria-label="縦型の動画を組み立て中" />
+        <p class="note">
+          タイトルと文字を重ねて、縦型の動画に組み立てています。動画の長さによって数十秒〜数分かかります。
+        </p>
+      </template>
+
+      <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
+
+      <article v-else-if="job.video" class="video">
+        <video class="vertical" :src="job.video.url" controls playsinline />
+        <p class="total">
+          {{ job.video.aspect_ratio }}・{{ job.video.width }}×{{ job.video.height }}・{{ job.video.duration_seconds }}秒
+          <a :href="job.video.url" download>ダウンロード</a>
+        </p>
       </article>
     </template>
 
@@ -74,7 +102,7 @@ function addToReferences() {
         <div class="progress" role="progressbar" aria-label="動画を作成中" />
         <p class="note">
           AIが動画を{{ job.source_video_id === null ? '作って' : '修正して' }}います。数十秒〜数分かかります。
-          この画面を離れても作成は続き、左のタスク欄からいつでも戻れます。
+          この画面を離れても作成は続き、タスクのページからいつでも戻れます。
         </p>
       </template>
 

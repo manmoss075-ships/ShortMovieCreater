@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 @dataclass(kw_only=True)
 class _ImportJob(Job[Asset]):
     url: str
+    channel: str = ""
     start_seconds: float
     end_seconds: float
 
@@ -85,6 +86,7 @@ def _import(job: _ImportJob, video_id: str) -> Asset:
     info = youtube.fetch_info(video_id)
     # タイトルが分かったら、タスクの一覧の名前を URL から差し替える
     job.title = info.title
+    job.channel = info.channel
     if job.end_seconds > info.duration_seconds:
         raise YoutubeError(
             f"指定した範囲（{_format_range(job.start_seconds, job.end_seconds)}）が、"
@@ -122,6 +124,7 @@ def _to_schema(job: _ImportJob) -> YoutubeImportJob:
         id=job.id,
         status=job.status,
         title=job.title,
+        channel=job.channel,
         url=job.url,
         start_seconds=job.start_seconds,
         end_seconds=job.end_seconds,

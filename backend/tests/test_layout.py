@@ -1,0 +1,343 @@
+"""縦型（9:16）レイアウトの組み立てを確かめる。AIは使わない機能なので、差し替えるものは無い。
+
+文字の描画には本物のフォント（イメージに入っている Noto Sans CJK）、組み立てには本物の ffmpeg を使う。
+"""
+
+import io
+import json
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app import layout
+from app.config import Settings
+from app.layout import LayoutError, LayoutSettings, TextStyle
+from app.main import app
+from app.services import asset as asset_service
+from app.services import layout_video
+from app.services import video as video_service
+
+client = TestClient(app)
+
+# 見分けやすい色。上部・中央の余り・下部の背景にそれぞれ使う
+RED, GREEN, BLUE = "#FF0000", "#00FF00", "#0000FF"
+
+
+@pytest.fixture(autouse=True)
+def storage(monkeypatch, tmp_path):
+    """素材・動画・レイアウトの設定ファイルを一時フォルダーにし、ジョブの記録を空にする。"""
+    settings = Settings(
+        _env_file=None,
+        asset_dir=tmp_path / "assets",
+        video_dir=tmp_path / "videos",
+        layout_file=tmp_path / "layout.toml",
+    )
+    for module in (asset_service, video_service, layout_video):
+        monkeypatch.setattr(module, "get_settings", lambda: settings)
+    layout_video.runner.clear()
+    yield settings
+    layout_video.runner.clear()
+
+
+def make_video(folder: Path, size: str, seconds: float = 2) -> bytes:
+    """ffmpeg で、音声付きの小さな動画を作る。"""
+    path = folder / f"sample_{size}.mp4"
+    quiet = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi"]
+    subprocess.run(
+        [*quiet, "-i", f"color=c=white:size={size}:rate=10", "-f", "lavfi", "-i", "sine=frequency=440"]
+        + ["-t", f"{seconds:g}", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", str(path)],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+def upload(content: bytes, name: str = "clip.mp4") -> str:
+    response = client.post("/api/assets", files={"file": (name, content, "application/octet-stream")})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def compose_and_wait(body: dict) -> dict:
+    response = client.post("/api/videos/layouts", json=body)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    deadline = time.monotonic() + 60
+    while job["status"] == "running":
+        assert time.monotonic() < deadline, "ジョブが終わらない"
+        time.sleep(0.05)
+        job = client.get(f"/api/videos/layouts/jobs/{job['id']}").json()
+    return job
+
+
+def frame(path: Path) -> Image.Image:
+    """動画の真ん中あたりのコマを取り出す。"""
+    image = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", "1", "-i", str(path), "-frames:v", "1", "-f", "image2", "-c:v", "png", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return Image.open(io.BytesIO(image)).convert("RGB")
+
+
+def near(pixel: tuple[int, int, int], color: str, tolerance: int = 40) -> bool:
+    expected = tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return all(abs(a - b) <= tolerance for a, b in zip(pixel, expected, strict=True))
+
+
+def write_settings(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+
+
+COLORED = f"""
+[top]
+height = 500
+background = "{RED}"
+[center]
+background = "{GREEN}"
+[bottom]
+background = "{BLUE}"
+"""
+
+
+# --- 設定ファイル ---
+
+
+def test_設定ファイルが無ければ既定値(tmp_path):
+    settings = layout.load_settings(tmp_path / "none.toml")
+
+    assert settings == LayoutSettings()
+    assert (settings.video_y, settings.bottom_y, settings.bottom_height) == (652, 1260, 660)
+
+
+def test_書いた項目だけ既定値を上書きする(tmp_path):
+    path = tmp_path / "layout.toml"
+    write_settings(path, '[top]\nheight = 400\n[top.title]\nsize = 80\ncolor = "#123456"\n')
+
+    settings = layout.load_settings(path)
+
+    assert settings.top.height == 400
+    assert settings.top.title.size == 80
+    assert settings.top.title.color == "#123456"
+    assert settings.top.background == "#111111"
+    assert (settings.bottom_y, settings.bottom_height) == (1008, 912)
+
+
+def test_同梱の設定ファイルは既定値と同じ():
+    settings = layout.load_settings(Path(__file__).parent.parent / "layout.toml")
+
+    assert settings == LayoutSettings()
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ('[top]\nbackground = "あお"\n', "top.background（色として読めません"),
+        ("[top]\nheight = 2000\n", "top.height"),
+        ("[top]\nhieght = 600\n", "top.hieght"),
+        ("[top\n", "書き方が正しくありません"),
+    ],
+)
+def test_設定の誤りは分かる文面にする(tmp_path, text, message):
+    path = tmp_path / "layout.toml"
+    write_settings(path, text)
+
+    with pytest.raises(LayoutError, match=re.escape(message)):
+        layout.load_settings(path)
+
+
+# --- 文字の折り返しと描画 ---
+
+STYLE = TextStyle(size=40, color="#FFFFFF", max_lines=10)
+
+
+def test_日本語は幅に収まるよう1文字単位で折り返す():
+    lines = layout._wrap("あ" * 30, STYLE, 400, "文字")
+
+    assert len(lines) == 3
+    assert "".join(lines) == "あ" * 30
+    assert all(layout._font(STYLE).getlength(line) <= 400 for line in lines)
+
+
+def test_英語は単語の途中で切らない():
+    lines = layout._wrap("Official Blender Foundation Short Film", STYLE, 400, "文字")
+
+    assert " ".join(lines) == "Official Blender Foundation Short Film"
+    assert all(not line.startswith(" ") and not line.endswith(" ") for line in lines)
+
+
+def test_改行と途中の空行は保ち前後の空行は詰める():
+    assert layout._wrap("\n\n一行目\n\n三行目\n\n", STYLE, 1000, "文字") == ["一行目", "", "三行目"]
+
+
+def test_行数が多すぎれば分かる文面にする():
+    with pytest.raises(LayoutError, match=r"下部の文字が長すぎます（折り返して3行、2行まで）"):
+        layout._wrap("1\n2\n3", STYLE.model_copy(update={"max_lines": 2}), 1000, "下部の文字")
+
+
+def test_レイヤーは決まった大きさの絵になる():
+    settings = LayoutSettings()
+
+    top = layout.render_top(settings.top, "タイトル", "アーティスト")
+    bottom = layout.render_bottom(settings, "歌詞")
+
+    assert top.size == (1080, 652)
+    assert bottom.size == (1080, 660)
+
+
+def test_高さに収まらなければ分かる文面にする():
+    settings = LayoutSettings.model_validate({"top": {"height": 60}})
+
+    with pytest.raises(LayoutError, match="上部に文字が収まりません"):
+        layout.render_top(settings.top, "タイトル", "アーティスト")
+
+
+# --- 組み立て ---
+
+
+def test_16対9の動画を縦型に組み立てる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "朝の歌", "artist": "歌手", "bottom_text": "歌詞"})
+
+    assert job["status"] == "done", job["error"]
+    assert job["kind"] == "layout"
+    assert job["title"] == "朝の歌"
+    assert job["source_asset_id"] == asset_id
+    video = job["video"]
+    assert {key: video[key] for key in ("orientation", "aspect_ratio", "width", "height", "duration_seconds")} == {
+        "orientation": "vertical",
+        "aspect_ratio": "9:16",
+        "width": 1080,
+        "height": 1920,
+        "duration_seconds": 2,
+    }
+
+    saved = storage.video_dir / f"{video['id']}.mp4"
+    streams = json.loads(
+        subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "json"]
+            + [str(saved)],
+            capture_output=True,
+            check=True,
+        ).stdout
+    )["streams"]
+    assert {(s["codec_type"], s["codec_name"]) for s in streams} == {("video", "h264"), ("audio", "aac")}
+
+    # 上部は赤、中央（500〜1108）は白い動画、下部（1108〜）は青。文字の無い左端で確かめる
+    image = frame(saved)
+    assert image.size == (1080, 1920)
+    assert near(image.getpixel((10, 250)), RED)
+    assert near(image.getpixel((10, 800)), "#FFFFFF")
+    assert near(image.getpixel((10, 1500)), BLUE)
+    assert client.get(video["url"]).headers["content-type"] == "video/mp4"
+
+
+def test_16対9でない動画は縦横比を保って収め余りを塗る(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "360x640"))
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "ショート"})
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4")
+    # 中央の枠の左端は余り（緑）、真ん中は動画（白）
+    assert near(image.getpixel((10, 800)), GREEN)
+    assert near(image.getpixel((540, 800)), "#FFFFFF")
+
+
+def test_文字が収まらなければジョブにせず400(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts", json={"asset_id": asset_id, "title": "t", "bottom_text": "\n".join(["行"] * 20)}
+    )
+
+    assert response.status_code == 400
+    assert "下部の文字が長すぎます" in response.json()["detail"]
+    assert client.get("/api/jobs").json() == []
+
+
+def test_設定の誤りはジョブにせず400(tmp_path, storage):
+    write_settings(storage.layout_file, '[bottom]\nbackground = "nope"\n')
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t"})
+
+    assert response.status_code == 400
+    assert "layout.toml の設定が正しくありません" in response.json()["detail"]
+
+
+def test_素材が無ければ400():
+    response = client.post("/api/videos/layouts", json={"asset_id": "0" * 32, "title": "t"})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "中央に置く動画の素材が見つかりません"}
+
+
+def test_画像の素材は中央に置けない(tmp_path):
+    image = tmp_path / "image.png"
+    Image.new("RGB", (16, 16)).save(image)
+    asset_id = upload(image.read_bytes(), "image.png")
+
+    response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t"})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "中央に置けるのは動画の素材だけです"}
+
+
+def test_タイトルが空なら422(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "  "})
+
+    assert response.status_code == 422
+    assert "タイトルを入力してください" in response.text
+
+
+def test_組み立ての失敗はジョブに理由を残す(tmp_path, monkeypatch):
+    from app import media
+
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    def compose_layers(*args, **kwargs):
+        raise media.MediaError("ffmpeg が失敗しました")
+
+    monkeypatch.setattr(media, "compose_layers", compose_layers)
+    job = compose_and_wait({"asset_id": asset_id, "title": "t"})
+
+    assert job["status"] == "failed"
+    assert job["error"] == "動画を組み立てられませんでした。もとの動画が壊れていないか確認してください"
+
+
+def test_タスクの一覧に縦型レイアウトのジョブが並ぶ(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+    job = compose_and_wait({"asset_id": asset_id, "title": "t"})
+
+    assert [(j["id"], j["kind"]) for j in client.get("/api/jobs").json()] == [(job["id"], "layout")]
+
+
+# --- 素材の一覧 ---
+
+
+def test_素材の一覧を新しい順に返す(tmp_path, storage):
+    first = upload(make_video(tmp_path, "640x360"))
+    second = upload(make_video(tmp_path, "320x180"))
+    # ファイルの更新日時で並べるので、確実に差を付ける
+    old = storage.asset_dir / f"{first}.mp4"
+    os.utime(old, (old.stat().st_atime - 10, old.stat().st_mtime - 10))
+
+    assets = client.get("/api/assets").json()
+
+    assert [asset["id"] for asset in assets] == [second, first]
+    assert assets[0] == {"id": second, "kind": "video", "mime_type": "video/mp4", "url": f"/api/assets/{second}/file"}
+
+
+def test_素材が無ければ空の一覧():
+    assert client.get("/api/assets").json() == []

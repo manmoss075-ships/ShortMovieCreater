@@ -64,6 +64,46 @@ def to_h264_mp4(source: Path, destination: Path) -> None:
     )
 
 
+def compose_layers(
+    video: Path,
+    destination: Path,
+    *,
+    canvas: tuple[int, int],
+    video_box: tuple[int, int, int],
+    video_background: str,
+    overlays: list[tuple[Path, int]],
+) -> None:
+    """動画を、縦横比を保って枠（video_box）に収め、画像のレイヤーを重ねた mp4 にして destination に書く。
+
+    canvas は全体の (幅, 高さ)。video_box は動画を置く枠の (幅, 高さ, 上端の y)。
+    overlays は (画像, 上端の y) の並びで、この順に上へ重ねる。音声はもとの動画のものを使う。
+    """
+    width, height = canvas
+    box_width, box_height, box_y = video_box
+    color = video_background.replace("#", "0x")
+    # 1. 動画を枠に収め、余りを塗る（16:9 なら余りは出ない）
+    # 2. 全体の大きさに広げ、枠の位置に置く（枠の外は、あとで画像のレイヤーが覆う）
+    # 3. 画像のレイヤーを順に重ねる
+    filters = [
+        f"[0:v]scale={box_width}:{box_height}:force_original_aspect_ratio=decrease,"
+        f"pad={box_width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={color},"
+        f"pad={width}:{height}:0:{box_y}:color={color},setsar=1[layer0]"
+    ]
+    for index, (_, y) in enumerate(overlays, start=1):
+        filters.append(f"[layer{index - 1}][{index}:v]overlay=0:{y}[layer{index}]")
+    filters.append(f"[layer{len(overlays)}]format=yuv420p[out]")
+
+    inputs = ["-i", str(video)]
+    for image, _ in overlays:
+        inputs += ["-i", str(image)]
+    _run(
+        ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
+        + ["-map", "[out]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
+        + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
+        timeout=_CONVERT_TIMEOUT_SECONDS,
+    )
+
+
 def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS) -> bytes:
     try:
         result = subprocess.run(command, capture_output=True, timeout=timeout, check=False)

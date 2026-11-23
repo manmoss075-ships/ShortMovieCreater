@@ -2,9 +2,14 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from app.schemas.asset import Asset
-from app.services.asset import find_asset_file, get_asset, save_asset
+from app.services.asset import find_asset_file, get_asset, list_assets, save_asset
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
+
+
+@router.get("")
+def get_assets() -> list[Asset]:
+    return list_assets()
 
 
 @router.post("", status_code=201)

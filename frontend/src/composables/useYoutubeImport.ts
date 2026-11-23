@@ -29,7 +29,7 @@ watch(jobs, (list) => {
     if (job.status === 'failed') {
       importError.value = `「${job.title}」を取り込めませんでした: ${job.error ?? '理由は不明です'}`
     } else if (job.asset && !addAsset(job.asset)) {
-      importError.value = `「${job.title}」は取り込めましたが、素材が${MAX_ASSETS}点あるので参考に追加できませんでした。どれかを外してから、左のタスク欄でこのタスクを開き「参考に追加する」を押してください。`
+      importError.value = `「${job.title}」は取り込めましたが、素材が${MAX_ASSETS}点あるので参考に追加できませんでした。どれかを外してから、タスクのページでこのタスクを開き「参考に追加する」を押してください。`
     } else {
       notice.value = `「${job.title}」を参考に追加しました。`
     }
@@ -104,7 +104,7 @@ export function useYoutubeImport() {
       pendingJobIds.add(job.id)
       // 作成の画面にいたまま進められるよう、タスクの画面は開かない
       addJob(job, { open: false })
-      notice.value = `「${info.value.title}」の取り込みを始めました。終わると参考に追加されます（進み具合は左のタスク欄で見られます）。`
+      notice.value = `「${info.value.title}」の取り込みを始めました。終わると参考に追加されます（進み具合はタスクのページで見られます）。`
       url.value = ''
       info.value = null
     } catch {
