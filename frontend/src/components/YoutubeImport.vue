@@ -4,7 +4,7 @@ import { useYoutubeImport } from '../composables/useYoutubeImport.ts'
 import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
 import { formatLength, formatTime, MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 
-const { url, info, range, loading, starting, error, load, move, submit, reset } = useYoutubeImport()
+const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport()
 
 const playerBox = ref<HTMLElement | null>(null)
 const videoId = computed(() => info.value?.video_id ?? null)
@@ -49,7 +49,6 @@ function useCurrent(handle: 'start' | 'end') {
       <p class="youtube-title">
         <strong>{{ info.title }}</strong>
         <span v-if="info.channel">{{ info.channel }}・</span>{{ formatTime(info.duration_seconds) }}
-        <button type="button" class="link" @click="reset">別の動画にする</button>
       </p>
 
       <div ref="playerBox" class="youtube-player" />
@@ -109,9 +108,13 @@ function useCurrent(handle: 'start' | 'end') {
         </button>
       </div>
 
-      <button type="button" :disabled="starting" @click="submit">
-        {{ starting ? '依頼中…' : 'この範囲を取り込む' }}
-      </button>
+      <!-- 動画を間違えたときは、取り込まずに URL を入れる前に戻れる -->
+      <div class="import-actions">
+        <button type="button" :disabled="starting" @click="submit">
+          {{ starting ? '依頼中…' : 'この範囲を取り込む' }}
+        </button>
+        <button type="button" class="plain" :disabled="starting" @click="cancel">キャンセル</button>
+      </div>
     </div>
 
     <small>
