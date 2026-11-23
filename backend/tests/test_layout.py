@@ -352,3 +352,17 @@ def test_文字の見た目は1項目だけ書いてもよい(tmp_path):
     assert settings.bottom.text.size == 50
     assert settings.bottom.text.color == "#FFFFFF"
     assert settings.bottom.text.max_lines == 12
+
+
+def test_句読点は行の頭に置かずに前の行の末尾にぶら下げる():
+    font_width = layout._font(STYLE).getlength("あ")
+    # 「あ」がちょうど5文字入る幅。6文字目の「。」は次の行に送らない
+    lines = layout._wrap("あああああ。いい", STYLE, int(font_width * 5), "文字")
+
+    assert lines == ["あああああ。", "いい"]
+
+
+def test_行の頭に置けない文字が先頭でも空の行は作らない():
+    font_width = layout._font(STYLE).getlength("あ")
+
+    assert layout._wrap("。。", STYLE, int(font_width * 1), "文字") == ["。。"]

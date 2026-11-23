@@ -221,13 +221,14 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
 
     日本語は単語の区切りが無いので、1文字ずつ足して幅を超えたところで折り返す。
     英語の単語は途中で切らないよう、空白の位置で折り返せるならそこで折り返す。
+    句読点や閉じかっこなど行の頭に置かない文字は、次の行に送らず、行の末尾にはみ出して置く（ぶら下げ）。
     """
     font = _font(style)
     lines: list[str] = []
     for paragraph in text.strip().splitlines():
         line = ""
         for char in paragraph.rstrip():
-            if font.getlength(line + char) <= max_width:
+            if font.getlength(line + char) <= max_width or (line and char in _NO_LINE_START):
                 line += char
                 continue
             # 幅を超えた。空白があればそこで切り、続きは次の行に回す
@@ -250,6 +251,10 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
             "文字を減らすか、layout.toml で max_lines や文字の大きさを変えてください"
         )
     return lines
+
+
+# 行の頭に置かない文字（禁則処理）。句読点、閉じかっこ、長音、小さい仮名など
+_NO_LINE_START = set("、。，．,.:;!?！？）)」』】〕〉》]｝}ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ・…‥")
 
 
 def _font(style: TextStyle) -> ImageFont.FreeTypeFont:
