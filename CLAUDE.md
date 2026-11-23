@@ -44,7 +44,7 @@ docker compose exec frontend npm run lint              # lint
 | `llm.py` | AIプロバイダーの切り替え。チャットモデルは必ず `get_chat_model()` から受け取り、動画は `generate_video()` で作り、作ってある動画は `edit_video()` で直す |
 | `media.py` | 画像・動画の加工（縮める、動画からコマを抜く、先頭だけ切り出す、mp4（H.264）に変換する）。ffmpeg を呼ぶ。ffmpeg はバックエンドのイメージに入っている |
 | `layout.py` | 縦型（9:16）レイアウトの設定（`backend/layout.toml` を読む。書いていない項目は1項目単位で既定値）と、上部・下部の文字のレイヤーの描画（Pillow。帯・書体・禁則処理を含む）。動画ごとの文字の見た目（`TextStyles`）は `with_styles()` で設定に上書きする。中央の動画との重ね合わせは `media.py` が行う。フォント（Noto Sans CJK）はバックエンドのイメージに入っている |
-| `youtube.py` | YouTube の動画の情報の取得と、範囲を指定したダウンロード。yt-dlp を呼ぶ。失敗は種類を見分けて、利用者向けの文面の `YoutubeError` にする。yt-dlp が使う deno はバックエンドのイメージに入っている |
+| `youtube.py` | YouTube の動画の情報の取得と、範囲を指定したダウンロード。yt-dlp を呼ぶ。映像は作り直さずに切り出すため区切りのコマでしか切れないので、開始の15秒前から取り、`media.to_h264_mp4()` の変換で正確に切る（映像が遅れて始まれば、切れ目で作り直す取り方で取り直す）。失敗は種類を見分けて、利用者向けの文面の `YoutubeError` にする。yt-dlp が使う deno はバックエンドのイメージに入っている |
 | `api_keys.py` | APIキーを返す。`backend/.env` にあればそれを、無ければ AWS Secrets Manager から取得する（boto3） |
 | `progress.py` | 時間のかかる処理の途中経過をログに出す。AIの応答待ちは `log_progress()` で囲む |
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
@@ -52,7 +52,7 @@ docker compose exec frontend npm run lint              # lint
 
 - ジョブは `DELETE /api/jobs/{ID}` で一覧から消せる（ファイルは消さない）。実行中なら `Job.cancelled` を立て、処理は区切りで `raise_if_cancelled()`、ffmpeg は `media` の `cancel` 引数で途中で止まる。止められない処理（動画生成AI）は終わるまで続き、結果は捨てる。素材は `DELETE /api/assets/{ID}` で `TRASH_DIR`（`backend/data/trash/assets/`）へ移す。
 - 時間のかかる処理（動画の作成・修正、YouTubeからの取り込み）は、ジョブにして裏のスレッドで進める。ジョブの土台は `services/job_runner.py` の `JobRunner` で、種類ごとに `services/video_job.py`・`services/youtube_import.py` が使う。開始・終了・失敗のログは土台がまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出す。依頼の API はジョブをすぐ返し、画面は `GET /api/jobs`（全種類のジョブを新しい順に返す。種類は `kind` で見分ける）で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
-- YouTube から取り込んだ動画は、AI を通さずに縦型（9:16）の動画に組み立てられる（`POST /api/videos/layouts`、`services/layout_video.py`）。上部（タイトル・アーティスト名）・中央（動画）・下部（固定表示の文字）の3つのレイヤーに分け、文字のレイヤーはジョブを始める前に描いて、収まらなければその場で 400 を返す。できた動画は AI の動画と同じく `backend/data/videos/` に置く。
+- YouTube から取り込んだ動画は、AI を通さずに縦型（9:16）の動画に組み立てられる（`POST /api/videos/layouts`、`services/layout_video.py`）。上部（タイトル・アーティスト名）・中央（動画）・下部（固定表示の文字）の3つのレイヤーに分け、時間指定の字幕（`subtitles`）は字幕1つごとに透明な絵にして、ffmpeg の `enable` で指定した時間だけ重ねる。文字のレイヤーはジョブを始める前に描いて、収まらなければその場で 400 を返す。できた動画は AI の動画と同じく `backend/data/videos/` に置く。`POST /api/videos/layouts/preview` は同じ依頼に `at_seconds` を足して、その時刻のコマに文字のレイヤーを重ねた1枚（JPEG）を返す（材料は本番と同じ `_prepare()` で作るので、仕上がりと一致する）。
 - 台本は、動画を作るエージェントにそのまま渡す前提で書かせる（起承転結の流れ）。ナレーターの声と字幕の有無は台本に入れず、台本ができたあとに画面で選んで `POST /api/videos` に台本と一緒に渡す。`video_maker` がその設定を依頼文に入れる。
 - 台本を作るAIのプロバイダーは、依頼の `provider` → 画面の「設定」で保存した値（`GET`/`PUT /api/settings`、`backend/data/settings.json`、`services/app_settings.py`）→ 環境変数 `LLM_PROVIDER` の順に決まる。台本の画面からは選ばない。
 - 台本は画面で手直しできる。AIに書き直してもらうときは、同じ `POST /api/scripts` に今の台本（`current_script`、手直しを含む）と指示（`revision_instructions`）を付ける。指示が空なら別の案を作る。

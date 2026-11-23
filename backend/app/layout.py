@@ -25,6 +25,8 @@ _FONT_DIR = Path("/usr/share/fonts/opentype/noto")
 
 # 書体。gothic はゴシック体（Noto Sans CJK JP）、mincho は明朝体（Noto Serif CJK JP）
 FontFamily = Literal["gothic", "mincho"]
+# 時間指定の字幕を出す場所。center_lower は中央の動画の下寄り、center_middle は中央の動画の真ん中、bottom は下部
+SubtitlePosition = Literal["center_lower", "center_middle", "bottom"]
 _FONT_FILES = {
     ("gothic", False): "NotoSansCJK-Regular.ttc",
     ("gothic", True): "NotoSansCJK-Bold.ttc",
@@ -97,13 +99,25 @@ class TextStyleOverride(BaseModel):
 
 
 class TextStyles(BaseModel):
-    """タイトル・アーティスト名・下部の文字の見た目（動画ごとの上書き）。"""
+    """タイトル・アーティスト名・下部の文字・時間指定の字幕の見た目（動画ごとの上書き）。"""
 
     model_config = ConfigDict(extra="forbid")
 
     title: TextStyleOverride = TextStyleOverride()
     artist: TextStyleOverride = TextStyleOverride()
     bottom: TextStyleOverride = TextStyleOverride()
+    subtitle: TextStyleOverride = TextStyleOverride()
+    bottom_shift_y: int | None = Field(
+        default=None,
+        ge=-1000,
+        le=1000,
+        description="下部の文字の上下の位置（ピクセル）。0 で真ん中、マイナスで上。null なら設定のまま",
+    )
+    subtitle_position: SubtitlePosition | None = Field(
+        default=None,
+        description="時間指定の字幕を出す場所: center_lower（中央の動画の下寄り）・center_middle（中央の動画の真ん中）・"
+        "bottom（下部）。null なら設定のまま",
+    )
 
 
 class TopLayer(BaseModel):
@@ -134,6 +148,12 @@ class BottomLayer(BaseModel):
     padding_x: int = Field(default=60, ge=0, le=500, description="左右の余白（ピクセル）")
     padding_y: int = Field(default=40, ge=0, le=500, description="上下の余白（ピクセル）")
     line_spacing: float = Field(default=1.5, ge=1.0, le=3.0, description="行の高さ（文字の大きさの何倍か）")
+    shift_y: int = Field(
+        default=0,
+        ge=-1000,
+        le=1000,
+        description="文字の上下の位置（ピクセル）。0 で下部の上下の真ん中、マイナスで上（中央の動画の側）、プラスで下",
+    )
     text: TextStyle = TextStyle(size=44, color="#FFFFFF", max_lines=12)
 
     @field_validator("background")
@@ -155,6 +175,23 @@ class CenterLayer(BaseModel):
         return _check_color(value)
 
 
+class SubtitleLayer(BaseModel):
+    """時間指定の字幕。字幕1つごとに透明な背景の絵を作り、指定した時間だけ重ねる。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    position: SubtitlePosition = Field(
+        default="center_lower",
+        description="出す場所: center_lower（中央の動画の下寄り）・center_middle（中央の動画の真ん中）・bottom（下部）",
+    )
+    margin: int = Field(
+        default=40, ge=0, le=300, description="center_lower のとき、動画の下端から字幕の下端までの間（ピクセル）"
+    )
+    padding_x: int = Field(default=60, ge=0, le=500, description="左右の余白（ピクセル）")
+    line_spacing: float = Field(default=1.3, ge=1.0, le=3.0, description="行の高さ（文字の大きさの何倍か）")
+    text: TextStyle = TextStyle(size=48, color="#FFFFFF", bold=True, highlight="#000000", max_lines=2)
+
+
 class LayoutSettings(BaseModel):
     """レイアウトの設定。backend/layout.toml の中身。"""
 
@@ -163,6 +200,7 @@ class LayoutSettings(BaseModel):
     top: TopLayer = TopLayer()
     center: CenterLayer = CenterLayer()
     bottom: BottomLayer = BottomLayer()
+    subtitle: SubtitleLayer = SubtitleLayer()
 
     @property
     def video_y(self) -> int:
@@ -190,8 +228,15 @@ def with_styles(settings: LayoutSettings, styles: TextStyles | None) -> LayoutSe
     top = settings.top.model_copy(
         update={"title": merged(settings.top.title, styles.title), "artist": merged(settings.top.artist, styles.artist)}
     )
-    bottom = settings.bottom.model_copy(update={"text": merged(settings.bottom.text, styles.bottom)})
-    return settings.model_copy(update={"top": top, "bottom": bottom})
+    bottom = settings.bottom.model_copy(
+        update={"text": merged(settings.bottom.text, styles.bottom)}
+        | ({"shift_y": styles.bottom_shift_y} if styles.bottom_shift_y is not None else {})
+    )
+    subtitle = settings.subtitle.model_copy(
+        update={"text": merged(settings.subtitle.text, styles.subtitle)}
+        | ({"position": styles.subtitle_position} if styles.subtitle_position else {})
+    )
+    return settings.model_copy(update={"top": top, "bottom": bottom, "subtitle": subtitle})
 
 
 def current_styles(settings: LayoutSettings) -> TextStyles:
@@ -202,7 +247,14 @@ def current_styles(settings: LayoutSettings) -> TextStyles:
             size=style.size, color=style.color, family=style.family, bold=style.bold, highlight=style.highlight
         )
 
-    return TextStyles(title=pick(settings.top.title), artist=pick(settings.top.artist), bottom=pick(settings.bottom.text))
+    return TextStyles(
+        title=pick(settings.top.title),
+        artist=pick(settings.top.artist),
+        bottom=pick(settings.bottom.text),
+        bottom_shift_y=settings.bottom.shift_y,
+        subtitle=pick(settings.subtitle.text),
+        subtitle_position=settings.subtitle.position,
+    )
 
 
 def load_settings(path: Path) -> LayoutSettings:
@@ -245,7 +297,7 @@ def render_top(settings: TopLayer, title: str, artist: str) -> Image.Image:
 
 
 def render_bottom(settings: LayoutSettings, text: str) -> Image.Image:
-    """下部のレイヤーを描く。文字を上下左右の中央に置く。"""
+    """下部のレイヤーを描く。文字を左右の中央、上下は真ん中から shift_y だけずらした位置に置く。"""
     bottom = settings.bottom
     width = CANVAS_WIDTH - bottom.padding_x * 2
     lines = _wrap(text, bottom.text, _text_width(width, bottom.text), "下部の文字")
@@ -259,23 +311,82 @@ def render_bottom(settings: LayoutSettings, text: str) -> Image.Image:
         0,
         "下部",
         padding_y=bottom.padding_y,
+        shift_y=bottom.shift_y,
     )
     return image
+
+
+def compose_preview(
+    settings: LayoutSettings,
+    frame: Image.Image,
+    top: Image.Image,
+    bottom: Image.Image,
+    subtitles: list[tuple[Image.Image, int]],
+) -> Image.Image:
+    """動画の1コマと文字のレイヤーを、本番の組み立て（media.compose_layers）と同じ位置に重ねた1枚を返す。
+
+    動画は縦横比を保って中央の枠に収め、余りは center.background で塗る。subtitles は (絵, 上端の y)。
+    """
+    canvas = Image.new("RGBA", (CANVAS_WIDTH, CANVAS_HEIGHT), settings.center.background)
+    picture = frame.convert("RGBA")
+    picture.thumbnail((CANVAS_WIDTH, VIDEO_HEIGHT))
+    # thumbnail は縮めるだけなので、小さいコマは枠に合わせて広げる（本番の scale と同じ）
+    scale = min(CANVAS_WIDTH / picture.width, VIDEO_HEIGHT / picture.height)
+    picture = picture.resize((round(picture.width * scale), round(picture.height * scale)))
+    canvas.paste(picture, ((CANVAS_WIDTH - picture.width) // 2, settings.video_y + (VIDEO_HEIGHT - picture.height) // 2))
+    if settings.top.height > 0:
+        canvas.alpha_composite(top, (0, 0))
+    if settings.bottom_height > 0:
+        canvas.alpha_composite(bottom, (0, settings.bottom_y))
+    for image, y in subtitles:
+        canvas.alpha_composite(image, (0, y))
+    return canvas
+
+
+def render_subtitle(settings: LayoutSettings, text: str, name: str) -> tuple[Image.Image, int]:
+    """時間指定の字幕1つを、透明な背景の絵に描く。(絵, 重ねる位置の上端の y) を返す。
+
+    center_lower は、中央の動画の枠の中で、下端から margin だけ上に字幕の下端をそろえる。
+    center_middle は、中央の動画の枠の上下左右の真ん中に置く。
+    bottom は、下部の上下左右の真ん中に置く（下部の背景は下部のレイヤーが塗る）。
+    """
+    subtitle = settings.subtitle
+    width = CANVAS_WIDTH - subtitle.padding_x * 2
+    lines = _wrap(text, subtitle.text, _text_width(width, subtitle.text), name)
+    blocks = [(lines, subtitle.text)] if lines else []
+    if subtitle.position in ("center_lower", "center_middle"):
+        image = _render(
+            CANVAS_WIDTH, VIDEO_HEIGHT, None, blocks, subtitle.line_spacing, 0, name,
+            padding_y=subtitle.margin,
+            align="bottom" if subtitle.position == "center_lower" else "center",
+        )
+        return image, settings.video_y
+    image = _render(
+        CANVAS_WIDTH, settings.bottom_height, None, blocks, subtitle.line_spacing, 0, name,
+        padding_y=settings.bottom.padding_y,
+    )
+    return image, settings.bottom_y
 
 
 def _render(
     width: int,
     height: int,
-    background: str,
+    background: str | None,
     blocks: list[tuple[list[str], TextStyle]],
     line_spacing: float,
     gap: int,
     name: str,
     *,
     padding_y: int = 0,
+    align: Literal["center", "bottom"] = "center",
+    shift_y: int = 0,
 ) -> Image.Image:
-    """背景を塗り、文字のかたまりを上から順に、全体として上下の中央に置いて描く。収まらなければ LayoutError。"""
-    image = Image.new("RGBA", (width, max(height, 1)), background)
+    """背景を塗り（None なら透明のまま）、文字のかたまりを上から順に描く。収まらなければ LayoutError。
+
+    align が center なら全体を上下の中央に、bottom なら下端から padding_y の位置に下端をそろえて置く。
+    shift_y だけ、さらに上下にずらす（マイナスで上）。ずらして領域からはみ出すなら LayoutError。
+    """
+    image = Image.new("RGBA", (width, max(height, 1)), background or (0, 0, 0, 0))
     line_heights = [[round(style.size * line_spacing)] * len(lines) for lines, style in blocks]
     total = sum(sum(heights) for heights in line_heights) + gap * max(len(blocks) - 1, 0)
     if total > height - padding_y * 2:
@@ -284,8 +395,14 @@ def _render(
             "文字を減らすか、文字を小さくしてください（字幕の細かい設定、または layout.toml）"
         )
 
+    y = (height - padding_y - total if align == "bottom" else (height - total) / 2) + shift_y
+    if blocks and (y < 0 or y + total > height):
+        direction = "上" if y < 0 else "下"
+        raise LayoutError(
+            f"{name}の文字が{direction}にはみ出します（上下の位置の調整: {shift_y}px）。調整の値を0に近づけてください"
+        )
+
     draw = ImageDraw.Draw(image)
-    y = (height - total) / 2
     for (lines, style), heights in zip(blocks, line_heights, strict=True):
         font = _font(style)
         for line, line_height in zip(lines, heights, strict=True):

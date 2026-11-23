@@ -75,10 +75,10 @@ def compose_and_wait(body: dict) -> dict:
     return job
 
 
-def frame(path: Path) -> Image.Image:
-    """動画の真ん中あたりのコマを取り出す。"""
+def frame(path: Path, at: float = 1) -> Image.Image:
+    """動画の at 秒目のコマを取り出す。"""
     image = subprocess.run(
-        ["ffmpeg", "-v", "error", "-ss", "1", "-i", str(path), "-frames:v", "1", "-f", "image2", "-c:v", "png", "-"],
+        ["ffmpeg", "-v", "error", "-ss", f"{at}", "-i", str(path), "-frames:v", "1", "-f", "image2", "-c:v", "png", "-"],
         capture_output=True,
         check=True,
     ).stdout
@@ -488,3 +488,304 @@ def test_行の頭に置けない文字が先頭でも空の行は作らない()
     font_width = layout._font(STYLE).getlength("あ")
 
     assert layout._wrap("。。", STYLE, int(font_width * 1), "文字") == ["。。"]
+
+
+
+# --- 時間指定の字幕 ---
+
+RED_BAND = {"subtitle": {"highlight": RED, "color": BLUE}}
+
+
+def has_color(image: Image.Image, color: str, top: int, bottom: int) -> bool:
+    """y が top〜bottom の範囲に、その色の点があるか（4ピクセルおきに調べる）。"""
+    return any(near(image.getpixel((x, y)), color) for y in range(top, bottom, 4) for x in range(0, 1080, 4))
+
+
+def test_字幕は既定では指定した時間だけ中央の動画の下寄りに出る(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=4))
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "subtitles": [{"start_seconds": 1, "end_seconds": 2, "text": "こんにちは"}],
+            "styles": RED_BAND,
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    video = storage.video_dir / f"{job['video']['id']}.mp4"
+    # 中央の動画は 500〜1108。字幕は、その下寄り（下端から40px上に下端）に出る
+    shown, hidden = frame(video, 1.5), frame(video, 3)
+    assert has_color(shown, RED, 980, 1108)
+    assert not has_color(shown, RED, 500, 900)
+    assert not has_color(hidden, RED, 500, 1108)
+
+
+def test_字幕を中央の動画の真ん中に出せる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=3))
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "subtitles": [{"start_seconds": 0, "end_seconds": 2.5, "text": "真ん中"}],
+            "styles": {**RED_BAND, "subtitle_position": "center_middle"},
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 1)
+    # 中央の動画は 500〜1108。真ん中（804）のあたりにだけ帯がある
+    assert has_color(image, RED, 760, 850)
+    assert not has_color(image, RED, 500, 720)
+    assert not has_color(image, RED, 900, 1108)
+
+
+def test_字幕を下部に出すこともできる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=3))
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "subtitles": [{"start_seconds": 0, "end_seconds": 2.5, "text": "下に出す"}],
+            "styles": {**RED_BAND, "subtitle_position": "bottom"},
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 1)
+    assert has_color(image, RED, 1108, 1920)
+    assert not has_color(image, RED, 500, 1108)
+
+
+def test_字幕の出す場所と見た目の初期値を返す(storage):
+    write_settings(storage.layout_file, '[subtitle]\nposition = "bottom"\n[subtitle.text]\nsize = 40\n')
+
+    styles = client.get("/api/videos/layouts/styles").json()
+
+    assert styles["subtitle_position"] == "bottom"
+    assert styles["subtitle"] == {"size": 40, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": "#000000"}
+
+
+@pytest.mark.parametrize(
+    ("subtitles", "message"),
+    [
+        ([{"start_seconds": 2, "end_seconds": 2, "text": "a"}], "1行目の字幕は、終了を開始より後にしてください"),
+        ([{"start_seconds": 0, "end_seconds": 1, "text": "  "}], "1行目の字幕の文字を入力してください"),
+        (
+            [
+                {"start_seconds": 5, "end_seconds": 7, "text": "a"},
+                {"start_seconds": 0, "end_seconds": 1, "text": "b"},
+                {"start_seconds": 6, "end_seconds": 8, "text": "c"},
+            ],
+            "1行目と3行目の字幕の時間が重なっています",
+        ),
+    ],
+)
+def test_字幕の誤りはジョブにせず422(tmp_path, subtitles, message):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t", "subtitles": subtitles})
+
+    assert response.status_code == 422
+    assert message in response.text
+
+
+def test_続けて出す字幕は重なりにしない(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+    subtitles = [{"start_seconds": 0, "end_seconds": 1, "text": "a"}, {"start_seconds": 1, "end_seconds": 2, "text": "b"}]
+
+    # 受け付けられること（202）は compose_and_wait が確かめる。裏の処理も終わるまで待つ
+    job = compose_and_wait({"asset_id": asset_id, "title": "t", "subtitles": subtitles})
+
+    assert job["status"] == "done", job["error"]
+
+
+def test_動画の長さを超える字幕はジョブにせず400(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=2))
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={"asset_id": asset_id, "title": "t", "subtitles": [{"start_seconds": 1, "end_seconds": 5, "text": "a"}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"].startswith("1行目の字幕の終了（5秒）が、動画の長さ（2.0秒）を超えています")
+
+
+def test_字幕を下部に出すときは下部の文字と一緒に使えない(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={
+            "asset_id": asset_id,
+            "title": "t",
+            "bottom_text": "固定の文字",
+            "subtitles": [{"start_seconds": 0, "end_seconds": 1, "text": "a"}],
+            "styles": {"subtitle_position": "bottom"},
+        },
+    )
+
+    assert response.status_code == 400
+    assert "下部の文字は使えません" in response.json()["detail"]
+
+
+def test_字幕を中央に出すなら下部の文字と一緒に使える(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "bottom_text": "固定の文字",
+            "subtitles": [{"start_seconds": 0, "end_seconds": 1, "text": "a"}],
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+
+
+def test_長すぎる字幕は何行目かを示す(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={"asset_id": asset_id, "title": "t", "subtitles": [{"start_seconds": 0, "end_seconds": 1, "text": "あ" * 100}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"].startswith("1行目の字幕が長すぎます")
+
+
+# --- 下部の文字の上下の位置 ---
+
+
+def text_rows(image: Image.Image, color: str = "#FFFFFF") -> list[int]:
+    """その色の文字がある行（y）の一覧。"""
+    rgb = image.convert("RGB")
+    return [y for y in range(rgb.height) if any(near(rgb.getpixel((x, y)), color) for x in range(0, rgb.width, 3))]
+
+
+def test_下部の文字は既定で上下の真ん中に置く():
+    settings = LayoutSettings()
+
+    rows = text_rows(layout.render_bottom(settings, "歌詞"))
+
+    middle = (rows[0] + rows[-1]) / 2
+    assert middle == pytest.approx(settings.bottom_height / 2, abs=15)
+
+
+def test_下部の文字をマイナスで上にずらせる():
+    settings = layout.with_styles(LayoutSettings(), layout.TextStyles(bottom_shift_y=-200))
+
+    rows = text_rows(layout.render_bottom(settings, "歌詞"))
+
+    middle = (rows[0] + rows[-1]) / 2
+    assert middle == pytest.approx(settings.bottom_height / 2 - 200, abs=15)
+
+
+def test_layout_tomlでも下部の文字の位置を変えられる(tmp_path):
+    path = tmp_path / "layout.toml"
+    write_settings(path, "[bottom]\nshift_y = -150\n")
+
+    settings = layout.load_settings(path)
+
+    assert settings.bottom.shift_y == -150
+    assert layout.current_styles(settings).bottom_shift_y == -150
+
+
+def test_ずらしてはみ出すなら理由を出す():
+    settings = layout.with_styles(LayoutSettings(), layout.TextStyles(bottom_shift_y=-400))
+
+    with pytest.raises(LayoutError, match="下部の文字が上にはみ出します（上下の位置の調整: -400px）"):
+        layout.render_bottom(settings, "歌詞")
+
+
+def test_文字が無ければずらしてもエラーにしない():
+    settings = layout.with_styles(LayoutSettings(), layout.TextStyles(bottom_shift_y=-1000))
+
+    assert layout.render_bottom(settings, "").size == (1080, settings.bottom_height)
+
+
+def test_画面から位置を変えて組み立てる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "bottom_text": "歌詞",
+            "styles": {"bottom": {"highlight": RED}, "bottom_shift_y": -300},
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4")
+    # 下部は 1108〜1920（真ん中は 1514）。300 上げると、帯は 1214 のあたりに来る
+    assert has_color(image, RED, 1170, 1260)
+    assert not has_color(image, RED, 1400, 1920)
+
+
+# --- 仕上がりのプレビュー ---
+
+
+def preview(body: dict) -> Image.Image:
+    response = client.post("/api/videos/layouts/preview", json=body)
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/jpeg"
+    return Image.open(io.BytesIO(response.content)).convert("RGB")
+
+
+def test_プレビューは本番と同じ位置に重ねた1枚を返す(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=4))
+    body = {
+        "asset_id": asset_id,
+        "title": "t",
+        "subtitles": [{"start_seconds": 1, "end_seconds": 2, "text": "字幕"}],
+        "styles": RED_BAND,
+    }
+
+    shown = preview({**body, "at_seconds": 1.5})
+
+    assert shown.size == (1080, 1920)
+    assert near(shown.getpixel((10, 250)), RED)  # 上部
+    assert near(shown.getpixel((10, 800)), "#FFFFFF")  # 中央の動画（白）
+    assert near(shown.getpixel((10, 1500)), BLUE)  # 下部
+    assert has_color(shown, RED, 980, 1108)  # 字幕の帯
+    # 字幕の時間の外では、字幕は出ない
+    assert not has_color(preview({**body, "at_seconds": 3}), RED, 500, 1108)
+
+
+def test_プレビューは本番と同じ誤りを返す(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts/preview",
+        json={"asset_id": asset_id, "title": "t", "bottom_text": "\n".join(["行"] * 20)},
+    )
+
+    assert response.status_code == 400
+    assert "下部の文字が長すぎます" in response.json()["detail"]
+
+
+def test_動画より後の時刻を指定しても最後のコマで見せる(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=2))
+
+    assert preview({"asset_id": asset_id, "title": "t", "at_seconds": 99}).size == (1080, 1920)
+
+
+def test_プレビューではジョブも動画も作らない(tmp_path, storage):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    preview({"asset_id": asset_id, "title": "t"})
+
+    assert client.get("/api/jobs").json() == []
+    assert list(storage.video_dir.glob("*.mp4")) == []

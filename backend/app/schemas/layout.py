@@ -9,6 +9,18 @@ from app.schemas.job import JobStatus
 from app.schemas.video import Video
 
 
+# 1本の動画に付けられる時間指定の字幕の数
+MAX_SUBTITLES = 100
+
+
+class Subtitle(BaseModel):
+    """時間指定の字幕1つ。start〜end 秒の間だけ text を出す。"""
+
+    start_seconds: float = Field(ge=0, description="出し始める時間（秒）")
+    end_seconds: float = Field(gt=0, description="消す時間（秒）")
+    text: str = Field(max_length=200, description="字幕の文字。改行してもよい")
+
+
 class LayoutRequest(BaseModel):
     """切り抜いた動画を、縦型（9:16）のレイアウトに組み立てる依頼。AIは使わない。"""
 
@@ -17,6 +29,11 @@ class LayoutRequest(BaseModel):
     artist: str = Field(default="", max_length=200, description="上部に出すアーティスト名。空なら出さない")
     bottom_text: str = Field(
         default="", max_length=2000, description="下部に出す文字（歌詞・字幕・楽曲情報）。動画の間ずっと出す"
+    )
+    subtitles: list[Subtitle] = Field(
+        default_factory=list,
+        max_length=MAX_SUBTITLES,
+        description="時間指定の字幕。時間が重なってはいけない。出す場所と見た目は styles（無ければ layout.toml）に従う",
     )
     styles: TextStyles | None = Field(
         default=None,
@@ -28,6 +45,28 @@ class LayoutRequest(BaseModel):
         if not self.title.strip():
             raise ValueError("タイトルを入力してください")
         return self
+
+    @model_validator(mode="after")
+    def check_subtitles(self) -> "LayoutRequest":
+        """字幕の中身と時間を確かめる。番号は画面の並び（1から）。"""
+        for number, subtitle in enumerate(self.subtitles, start=1):
+            if not subtitle.text.strip():
+                raise ValueError(f"{number}行目の字幕の文字を入力してください")
+            if subtitle.end_seconds <= subtitle.start_seconds:
+                raise ValueError(f"{number}行目の字幕は、終了を開始より後にしてください")
+        # 時間の順に並べて、隣どうしが重なっていないかを見る
+        ordered = sorted(enumerate(self.subtitles, start=1), key=lambda item: item[1].start_seconds)
+        for (number_a, a), (number_b, b) in zip(ordered, ordered[1:], strict=False):
+            if b.start_seconds < a.end_seconds:
+                first, second = sorted((number_a, number_b))
+                raise ValueError(f"{first}行目と{second}行目の字幕の時間が重なっています")
+        return self
+
+
+class LayoutPreviewRequest(LayoutRequest):
+    """仕上がりのプレビュー（1枚の画像）の依頼。中身は組み立ての依頼と同じで、見たい時刻を足す。"""
+
+    at_seconds: float = Field(default=0, ge=0, description="中央の動画の、何秒目のコマで見るか")
 
 
 class LayoutJob(BaseModel):
