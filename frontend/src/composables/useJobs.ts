@@ -11,8 +11,6 @@ const POLL_INTERVAL_MS = 2000
 // タスクのページ・各フォームで同じものを見るので、関数の外に1つだけ持つ
 const jobs = ref<Job[]>([])
 const selectedJobId = ref<string | null>(null)
-// タスクのページの右側に、タスクではなく「動画をつなげる」フォームを出しているか
-const concatOpen = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 const { go } = useNavigation()
 
@@ -63,14 +61,6 @@ async function removeJob(id: string) {
 // タスクのページで、そのタスクを開く
 function openJob(id: string) {
   selectedJobId.value = id
-  concatOpen.value = false
-  go('tasks')
-}
-
-// タスクのページで、「動画をつなげる」フォームを開く
-function openConcat() {
-  selectedJobId.value = null
-  concatOpen.value = true
   go('tasks')
 }
 
@@ -85,14 +75,12 @@ export function useJobs() {
     jobs,
     selectedJobId,
     selectedJob,
-    concatOpen,
     runningCount,
     removeError,
     refresh,
     addJob,
     removeJob,
     openJob,
-    openConcat,
     openCreate,
   }
 }

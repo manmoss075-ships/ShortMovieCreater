@@ -1263,14 +1263,6 @@ button.link {
   }
 }
 
-/* 「動画をつなげる」を開くボタン（タスクの一覧の先頭） */
-.task-list .concat-open {
-  margin-bottom: 0.5rem;
-  border: 1px dashed #8c959f;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
 /* 動画をつなげるフォーム */
 .concat-form {
   display: grid;

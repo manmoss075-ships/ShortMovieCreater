@@ -2,12 +2,13 @@
 // 「動画を作成」はふだん YouTube の画面を開き、AI の画面へは画面の下のリンクから移る
 
 // settings（設定）は上部のタブには出さず、ヘッダーのボタンから開く
-export type Tab = 'create' | 'tasks' | 'assets' | 'guide' | 'settings'
+export type Tab = 'create' | 'concat' | 'tasks' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // 並び順どおりにタブを出す
 export const TABS: { id: Tab; label: string }[] = [
   { id: 'create', label: '動画を作成' },
+  { id: 'concat', label: '動画をつなげる' },
   { id: 'tasks', label: 'タスク' },
   { id: 'assets', label: '素材' },
   { id: 'guide', label: '使い方' },
@@ -23,7 +24,7 @@ export type Location = { tab: Tab; createTab: CreateTab }
 export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Location {
   const [first, second] = hash.replace(/^#\/?/, '').split('/')
   if (first === 'tasks' || first === 'settings') return { tab: first, createTab: fallback }
-  if (first === 'assets' || first === 'guide') return { tab: first, createTab: fallback }
+  if (first === 'concat' || first === 'assets' || first === 'guide') return { tab: first, createTab: fallback }
   const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'
   return { tab: 'create', createTab }
 }

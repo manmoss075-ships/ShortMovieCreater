@@ -94,8 +94,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使わないので、料金はかかりません。',
     steps: [
       {
-        title: '「＋ 動画をつなげる」を押す',
-        text: '「タスク」のタブで、一覧のいちばん上にあるボタンを押します。',
+        title: '「動画をつなげる」を開く',
+        text: '上の「動画をつなげる」のタブを押します。',
         image: 'concat-1.svg',
       },
       {
