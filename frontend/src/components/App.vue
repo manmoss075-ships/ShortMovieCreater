@@ -4,19 +4,12 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
-import type { ApiState } from '../types/api.ts'
 import AssetsPage from './AssetsPage.vue'
 import CreatePage from './CreatePage.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
-const LABELS: Record<ApiState, string> = {
-  checking: '確認中…',
-  ok: '接続OK',
-  error: '接続できません',
-}
-
-const { api } = useApiHealth()
+const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
 const { tab, createTab, go } = useNavigation()
 
@@ -25,27 +18,28 @@ function hrefOf(id: Tab): string {
   return hashOf({ tab: id, createTab: createTab.value })
 }
 
-// 画面を開き直しても、バックエンドに残っているタスクを一覧に出す
-onMounted(refresh)
+// 画面を開いたら、バックエンドへの接続を確かめ、残っているタスクを一覧に出す
+onMounted(() => {
+  void check()
+  void refresh()
+})
 </script>
 
 <template>
   <header class="app-header">
     <div class="app-title">
       <h1>ShortMovieCreater</h1>
-      <div class="app-status">
-        <p>
-          バックエンド: <span :class="['status', api]">{{ LABELS[api] }}</span>
-        </p>
-        <a
-          href="#/settings"
-          :class="['settings-link', { selected: tab === 'settings' }]"
-          :aria-current="tab === 'settings' ? 'page' : undefined"
-          @click.prevent="go('settings')"
-        >
-          設定
-        </a>
-      </div>
+      <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
+      <a
+        href="#/settings"
+        :class="['settings-link', { selected: tab === 'settings' }]"
+        :aria-current="tab === 'settings' ? 'page' : undefined"
+        :title="api === 'error' ? 'バックエンドに接続できません' : undefined"
+        @click.prevent="go('settings')"
+      >
+        設定
+        <span v-if="api === 'error'" class="alert-dot" aria-label="バックエンドに接続できません" />
+      </a>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a
