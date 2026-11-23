@@ -5,8 +5,9 @@ from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
 from app.layout import LayoutError
 from app.logging_setup import hide_in_logs, setup_logging
-from app.routers import app_settings, assets, health, jobs, layouts, scripts, videos, youtube
+from app.routers import app_settings, assets, concat, health, jobs, layouts, scripts, videos, youtube
 from app.services.asset import AssetError
+from app.services.concat_video import ConcatError
 from app.youtube import YoutubeError
 
 settings = get_settings()
@@ -23,6 +24,7 @@ app.include_router(assets.router)
 app.include_router(youtube.router)
 app.include_router(scripts.router)
 app.include_router(layouts.router)
+app.include_router(concat.router)
 app.include_router(videos.router)
 app.include_router(jobs.router)
 
@@ -44,4 +46,9 @@ def youtube_error(_: Request, exc: YoutubeError) -> JSONResponse:
 
 @app.exception_handler(LayoutError)
 def layout_error(_: Request, exc: LayoutError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(ConcatError)
+def concat_error(_: Request, exc: ConcatError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(exc)})

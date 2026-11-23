@@ -2,11 +2,20 @@
 import { useJobs } from '../composables/useJobs.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 
-const { jobs, selectedJobId, openJob } = useJobs()
+const { jobs, selectedJobId, concatOpen, openJob, openConcat } = useJobs()
 </script>
 
 <template>
   <nav class="task-list" aria-label="タスクの一覧">
+    <button
+      type="button"
+      :class="['task', 'concat-open', { selected: concatOpen }]"
+      :aria-current="concatOpen ? 'page' : undefined"
+      @click="openConcat"
+    >
+      ＋ 動画をつなげる
+    </button>
+
     <p v-if="jobs.length === 0" class="empty">
       動画を作ったり、YouTubeから取り込んだりすると、ここにタスクが並びます。
     </p>

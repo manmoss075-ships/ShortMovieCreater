@@ -11,6 +11,7 @@ export const STATUS_LABELS: Record<JobStatus, string> = {
 export function kindLabel(job: Job): string {
   if (job.kind === 'youtube_import') return 'YouTube取り込み'
   if (job.kind === 'layout') return '縦型レイアウト'
+  if (job.kind === 'concat') return 'つなぎ合わせ'
   return job.source_video_id === null ? '作成' : '修正'
 }
 

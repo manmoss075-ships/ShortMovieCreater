@@ -13,6 +13,9 @@ from app.schemas.script import Script
 MIN_VIDEO_SECONDS = 3
 MAX_VIDEO_SECONDS = 15
 
+# 動画のIDの形。ファイル名に使うので、これ以外は受け付けない
+VIDEO_ID_PATTERN = r"^[0-9a-f]{32}$"
+
 
 class VideoOrientation(StrEnum):
     """動画の向き。"""

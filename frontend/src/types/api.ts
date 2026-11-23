@@ -138,8 +138,22 @@ export type LayoutJob = {
   error: string | null
 }
 
+// 作ってある動画を、並びの順に1本につなげるジョブ。AIは使わない
+export type ConcatJob = {
+  id: string
+  kind: 'concat'
+  status: JobStatus
+  title: string
+  // つなげた動画のID（つなげた順）
+  source_video_ids: string[]
+  created_at: string
+  elapsed_seconds: number
+  video: Video | null
+  error: string | null
+}
+
 // タスクの一覧に並ぶジョブ。種類は kind で見分ける
-export type Job = VideoJob | YoutubeImportJob | LayoutJob
+export type Job = VideoJob | YoutubeImportJob | LayoutJob | ConcatJob
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'
