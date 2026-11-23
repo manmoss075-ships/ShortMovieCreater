@@ -10,14 +10,10 @@ from app.agents.video_editor import video_editor
 from app.agents.video_maker import video_maker
 from app.config import get_settings
 from app.llm import VideoGenerationError
-from app.schemas.video import Video, VideoEditRequest, VideoOrientation, VideoRequest
+from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoEditRequest, VideoOrientation, VideoRequest
 from app.services.asset import references_for_video
 
 logger = logging.getLogger(__name__)
-
-# 動画のIDの形。ファイル名に使うので、これ以外は受け付けない
-VIDEO_ID_PATTERN = r"^[0-9a-f]{32}$"
-
 
 def create_video(request: VideoRequest) -> Video:
     """台本から動画を作り、ファイルに保存する。"""

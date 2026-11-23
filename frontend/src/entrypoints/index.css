@@ -1162,3 +1162,111 @@ button.link {
     grid-template-columns: 1fr;
   }
 }
+
+/* 「動画をつなげる」を開くボタン（タスクの一覧の先頭） */
+.task-list .concat-open {
+  margin-bottom: 0.5rem;
+  border: 1px dashed #8c959f;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* 動画をつなげるフォーム */
+.concat-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.concat-form h2,
+.concat-form h3 {
+  margin: 0;
+}
+
+.concat-form h3 {
+  margin-top: 0.75rem;
+}
+
+.concat-form .hint {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.concat-items,
+.concat-candidates {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.concat-items li,
+.concat-candidates li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #8c959f80;
+  border-radius: 6px;
+}
+
+.concat-number {
+  flex: none;
+  width: 1.5rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* 動画の最初のコマを小さく見せる */
+.concat-thumb {
+  flex: none;
+  border-radius: 4px;
+  background: #000;
+  object-fit: contain;
+}
+
+.concat-thumb.vertical {
+  width: 2.25rem;
+  height: 4rem;
+}
+
+.concat-thumb.horizontal {
+  width: 7.1rem;
+  height: 4rem;
+}
+
+.concat-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.concat-title {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concat-meta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.concat-actions {
+  display: flex;
+  flex: none;
+  gap: 0.75rem;
+}
+
+.concat-form button.link:disabled,
+.concat-add button.link:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.concat-add {
+  margin: 1rem 0 0;
+}

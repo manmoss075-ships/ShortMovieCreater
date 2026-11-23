@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
+import { useConcatForm } from '../composables/useConcatForm.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
+import { concatCandidates } from '../modules/concat.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
@@ -37,6 +39,10 @@ const selected = computed(() => assets.value.some((asset) => asset.id === import
 function addToReferences() {
   if (importedAsset.value) addAsset(importedAsset.value)
 }
+
+// できあがった動画なら、「動画をつなげる」の並びに足せる
+const { addAndOpen, full: concatFull } = useConcatForm()
+const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
 </script>
 
 <template>
@@ -115,6 +121,28 @@ function addToReferences() {
       </article>
     </template>
 
+    <!-- 動画のつなぎ合わせ -->
+    <template v-else-if="job.kind === 'concat'">
+      <template v-if="job.status === 'running'">
+        <div class="progress" role="progressbar" aria-label="動画をつなげ中" />
+        <p class="note">
+          {{ job.source_video_ids.length }}本の動画を1本につなげています。動画の長さによって数十秒〜数分かかります。
+        </p>
+      </template>
+
+      <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
+
+      <article v-else-if="job.video" class="video">
+        <video :class="job.video.orientation" :src="job.video.url" controls playsinline />
+        <p class="total">
+          {{ job.source_video_ids.length }}本をつなげました・{{ job.video.aspect_ratio }}・{{ job.video.width }}×{{
+            job.video.height
+          }}・{{ job.video.duration_seconds }}秒
+          <a :href="job.video.url" download>ダウンロード</a>
+        </p>
+      </article>
+    </template>
+
     <!-- 動画の作成・修正 -->
     <template v-else>
       <template v-if="job.status === 'running'">
@@ -137,6 +165,12 @@ function addToReferences() {
         <VideoEditForm :key="job.video.id" :video-id="job.video.id" />
       </article>
     </template>
+
+    <p v-if="concatCandidate" class="concat-add">
+      <button type="button" class="link" :disabled="concatFull" @click="addAndOpen(concatCandidate)">
+        この動画を「動画をつなげる」に追加する
+      </button>
+    </p>
 
     <div class="task-foot">
       <p class="task-id">ジョブID: {{ job.id }}</p>

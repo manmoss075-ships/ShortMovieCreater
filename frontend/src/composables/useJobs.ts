@@ -7,10 +7,12 @@ import { useNavigation } from './useNavigation.ts'
 // 実行中のタスクがある間、状態を聞きに行く間隔（ミリ秒）
 const POLL_INTERVAL_MS = 2000
 
-// タスクの一覧（動画の作成・修正、YouTubeからの取り込み、縦型レイアウト）と、いま開いているタスク。
+// タスクの一覧（動画の作成・修正、YouTubeからの取り込み、縦型レイアウト、動画のつなぎ合わせ）と、いま開いているタスク。
 // タスクのページ・各フォームで同じものを見るので、関数の外に1つだけ持つ
 const jobs = ref<Job[]>([])
 const selectedJobId = ref<string | null>(null)
+// タスクのページの右側に、タスクではなく「動画をつなげる」フォームを出しているか
+const concatOpen = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 const { go } = useNavigation()
 
@@ -61,6 +63,14 @@ async function removeJob(id: string) {
 // タスクのページで、そのタスクを開く
 function openJob(id: string) {
   selectedJobId.value = id
+  concatOpen.value = false
+  go('tasks')
+}
+
+// タスクのページで、「動画をつなげる」フォームを開く
+function openConcat() {
+  selectedJobId.value = null
+  concatOpen.value = true
   go('tasks')
 }
 
@@ -71,5 +81,18 @@ function openCreate() {
 
 // タスクの一覧と、画面の切り替え
 export function useJobs() {
-  return { jobs, selectedJobId, selectedJob, runningCount, removeError, refresh, addJob, removeJob, openJob, openCreate }
+  return {
+    jobs,
+    selectedJobId,
+    selectedJob,
+    concatOpen,
+    runningCount,
+    removeError,
+    refresh,
+    addJob,
+    removeJob,
+    openJob,
+    openConcat,
+    openCreate,
+  }
 }

@@ -152,6 +152,59 @@ def compose_layers(
     )
 
 
+def video_size(path: Path) -> tuple[int, int]:
+    """動画の (幅, 高さ)。動画として読めなければ MediaError。"""
+    output = _run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)]
+    )
+    try:
+        width, height = (int(value) for value in output.decode().strip().split(","))
+    except ValueError as exc:
+        raise MediaError(f"動画の大きさを読み取れませんでした: {path.name}") from exc
+    return width, height
+
+
+# つなげた動画のフレームレートと、音声の形
+_CONCAT_FPS = 30
+_CONCAT_AUDIO = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+
+
+def concat_videos(
+    sources: list[Path],
+    destination: Path,
+    *,
+    canvas: tuple[int, int],
+    cancel: threading.Event | None = None,
+) -> None:
+    """動画を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
+
+    どの動画も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
+    音声の無い動画は、その長さだけ無音にする。cancel が立ったら途中で止める。
+    """
+    width, height = canvas
+    filters, segments = [], []
+    for index, source in enumerate(sources):
+        seconds = video_seconds(source)
+        filters.append(
+            f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps={_CONCAT_FPS},format=yuv420p[v{index}]"
+        )
+        # 音声は映像の長さにそろえる（短ければ無音で埋め、長ければ切る）。つなぎ目で音と映像がずれないように
+        audio = f"[{index}:a]{_CONCAT_AUDIO}" if "audio" in stream_starts(source) else "anullsrc=r=48000:cl=stereo"
+        filters.append(f"{audio},apad,atrim=duration={seconds:.3f}[a{index}]")
+        segments.append(f"[v{index}][a{index}]")
+    filters.append(f"{''.join(segments)}concat=n={len(sources)}:v=1:a=1[outv][outa]")
+
+    inputs = [arg for source in sources for arg in ("-i", str(source))]
+    _run(
+        ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
+        + ["-map", "[outv]", "-map", "[outa]", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
+        + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
+        timeout=_CONVERT_TIMEOUT_SECONDS,
+        cancel=cancel,
+    )
+
+
 def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS, cancel: threading.Event | None = None) -> bytes:
     """コマンドを実行して標準出力を返す。cancel が立ったら、途中でも止めて MediaError。"""
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
