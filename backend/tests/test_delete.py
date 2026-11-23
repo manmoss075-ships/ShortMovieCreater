@@ -11,7 +11,7 @@ from app.agents import video_maker
 from app.config import Settings
 from app.main import app
 from app.services import asset as asset_service
-from app.services import layout_video, video_job, youtube_import
+from app.services import layout_styles, layout_video, video_job, youtube_import
 from app.services import video as video_service
 from tests.test_layout import make_video, upload
 
@@ -29,8 +29,9 @@ def storage(monkeypatch, tmp_path):
         video_dir=tmp_path / "videos",
         trash_dir=tmp_path / "trash",
         layout_file=tmp_path / "layout.toml",
+        layout_styles_file=tmp_path / "layout_styles.json",
     )
-    for module in (asset_service, video_service, layout_video):
+    for module in (asset_service, video_service, layout_video, layout_styles):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
     runners = (video_job.runner, youtube_import.runner, layout_video.runner)
     for runner in runners:

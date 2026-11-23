@@ -69,6 +69,14 @@ class LayoutPreviewRequest(LayoutRequest):
     at_seconds: float = Field(default=0, ge=0, description="中央の動画の、何秒目のコマで見るか")
 
 
+class LayoutStylesInfo(BaseModel):
+    """文字の見た目の既定。画面の「字幕を細かく設定」の初期値と、「layout.toml の設定に戻す」に使う。"""
+
+    styles: TextStyles = Field(description="今の既定の見た目。保存した見た目があればそれ、無ければ layout.toml のもの")
+    file_styles: TextStyles = Field(description="backend/layout.toml の見た目")
+    saved: bool = Field(description="画面で保存した見た目があるか")
+
+
 class LayoutJob(BaseModel):
     """縦型レイアウトに組み立てるジョブ。組み立ては時間がかかるので、依頼にはこれをすぐ返し、裏で進める。"""
 
