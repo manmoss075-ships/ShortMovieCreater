@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     trash_dir: Path = Path("data/trash")
     # 画面の「設定」で選んだ値の保存先。ここにある値は、上の llm_provider などより優先する
     app_settings_file: Path = Path("data/settings.json")
+    # 画面の「字幕を細かく設定」で保存した文字の見た目。ここにあれば layout.toml の文字の見た目より優先する
+    layout_styles_file: Path = Path("data/layout_styles.json")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。

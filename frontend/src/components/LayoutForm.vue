@@ -23,12 +23,18 @@ const {
   detailed,
   styles,
   loadingStyles,
+  saved,
+  savingStyles,
+  stylesMessage,
   subtitles,
   duration,
   subtitlePosition,
   bottomTextDisabled,
   problem,
   resetStyles,
+  useFileStyles,
+  saveStyles,
+  clearSavedStyles,
   addSubtitle,
   removeSubtitle,
   useCurrentTime,
@@ -133,7 +139,16 @@ watchEffect((onCleanup) => {
             v-model="styles[target.id]"
             :label="target.label"
           />
-          <button type="button" class="link" @click="resetStyles">layout.toml の設定に戻す</button>
+          <div class="style-actions">
+            <button type="button" class="plain" :disabled="savingStyles" @click="saveStyles">
+              {{ savingStyles ? '保存中…' : 'この設定を保存（次から最初に入る）' }}
+            </button>
+            <button type="button" class="link" @click="useFileStyles">layout.toml の設定に戻す</button>
+            <button v-if="saved" type="button" class="link danger" :disabled="savingStyles" @click="clearSavedStyles">
+              保存した設定を消す
+            </button>
+          </div>
+          <p v-if="stylesMessage" class="saved-message" role="status">{{ stylesMessage }}</p>
         </template>
       </div>
       <p v-if="problem" class="error" role="alert">{{ problem }}</p>
@@ -160,7 +175,7 @@ watchEffect((onCleanup) => {
     <p class="note">
       1080×1920 の縦型で、上部にタイトル、中央にこの動画、下部に文字を置きます。AIは使いません。
       時間指定の字幕は{{ positionLabel }}に出ます。
-      「字幕を細かく設定」を切っているときは、backend/layout.toml の見た目で作ります。
+      「字幕を細かく設定」を切っているときは、{{ saved ? '保存した設定' : 'backend/layout.toml' }}の見た目で作ります。
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </section>

@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
-import type { LayoutJob, Subtitle, TextStyles } from '../types/api.ts'
+import type { LayoutJob, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
@@ -22,19 +22,25 @@ export function useLayoutForm(
   const error = ref('')
   const { addJob } = useJobs()
 
-  // backend/layout.toml の今の文字の見た目。字幕を出す場所の既定を知るために、最初に読む
+  // 今の既定の文字の見た目（画面で保存した見た目、無ければ backend/layout.toml）。字幕を出す場所の既定を知るために、最初に読む
   const defaults = ref<TextStyles | null>(null)
-  // 「字幕を細かく設定」。切れているときは layout.toml の見た目のまま作る
+  // backend/layout.toml の見た目（「layout.toml の設定に戻す」で使う）と、画面で保存した見た目があるか
+  const fileStyles = ref<TextStyles | null>(null)
+  const saved = ref(false)
+  // 「字幕を細かく設定」。切れているときは既定の見た目のまま作る
   const detailed = ref(false)
-  // 細かく設定した見た目。トグルを入れたときに layout.toml の値で埋める
+  // 細かく設定した見た目。トグルを入れたときに既定の値で埋める
   const styles = ref<TextStyles | null>(null)
   const loadingStyles = ref(false)
+  // 見た目の保存・消去の途中か、と、その結果の知らせ
+  const savingStyles = ref(false)
+  const stylesMessage = ref('')
 
   // 時間指定の字幕と、プレビューの動画の長さ（読み込めるまでは null）
   const subtitles = ref<Subtitle[]>([])
   const duration = ref<number | null>(null)
 
-  // 字幕を出す場所。細かく設定していればその値、していなければ layout.toml の値
+  // 字幕を出す場所。細かく設定していればその値、していなければ既定（保存した見た目、無ければ layout.toml）の値
   const subtitlePosition = computed(() => (detailed.value ? styles.value : defaults.value)?.subtitle_position ?? 'center_lower')
   // 字幕を下部に出すときは、下部の文字（固定の文字）は使えない
   const bottomTextDisabled = computed(() => subtitles.value.length > 0 && subtitlePosition.value === 'bottom')
@@ -50,37 +56,81 @@ export function useLayoutForm(
     return subtitlesProblem(subtitles.value, duration.value)
   })
 
-  async function fetchStyles(): Promise<TextStyles | null> {
+  // 文字の見た目の既定を、取得・保存・消去する。うまくいけば今の既定を覚えて返す
+  async function requestStyles(method: 'GET' | 'PUT' | 'DELETE', body?: TextStyles): Promise<LayoutStylesInfo | null> {
     try {
-      const res = await fetch('/api/videos/layouts/styles')
-      const body: unknown = await res.json().catch(() => null)
+      const res = await fetch('/api/videos/layouts/styles', {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      const data: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        error.value = errorMessage(body, res.status, '字幕の設定')
+        error.value = errorMessage(data, res.status, '字幕の設定')
         return null
       }
-      return body as TextStyles
+      const info = data as LayoutStylesInfo
+      defaults.value = info.styles
+      fileStyles.value = info.file_styles
+      saved.value = info.saved
+      return info
     } catch {
       error.value = 'バックエンドに接続できません。'
       return null
     }
   }
 
-  // layout.toml の今の値を読み直し、細かい設定の入力をその値に戻す
+  // 既定（保存した見た目、無ければ layout.toml）を読み直し、細かい設定の入力をその値に戻す
   async function resetStyles() {
     loadingStyles.value = true
     error.value = ''
-    const fetched = await fetchStyles()
-    if (fetched) {
-      defaults.value = fetched
-      styles.value = structuredClone(fetched)
+    stylesMessage.value = ''
+    const info = await requestStyles('GET')
+    if (info) {
+      styles.value = structuredClone(info.styles)
     } else {
       detailed.value = false
     }
     loadingStyles.value = false
   }
 
-  onMounted(async () => {
-    defaults.value = await fetchStyles()
+  // 細かい設定の入力を、layout.toml の値にする（保存した見た目は消さない）
+  function useFileStyles() {
+    if (!fileStyles.value) return
+    stylesMessage.value = ''
+    styles.value = structuredClone(toRaw(fileStyles.value))
+  }
+
+  // 今の細かい設定を保存し、次からの既定にする
+  async function saveStyles() {
+    if (!styles.value) return
+    const styleProblem = stylesProblem(styles.value) || shiftProblem(styles.value.bottom_shift_y)
+    if (styleProblem) {
+      error.value = styleProblem
+      return
+    }
+    savingStyles.value = true
+    error.value = ''
+    stylesMessage.value = ''
+    if (await requestStyles('PUT', toRaw(styles.value))) {
+      stylesMessage.value = '保存しました。次からは、この見た目が最初に入ります。'
+    }
+    savingStyles.value = false
+  }
+
+  // 保存した見た目を消し、layout.toml の見た目を既定に戻す（今の入力はそのまま）
+  async function clearSavedStyles() {
+    savingStyles.value = true
+    error.value = ''
+    stylesMessage.value = ''
+    if (await requestStyles('DELETE')) {
+      stylesMessage.value = '保存した設定を消しました。次からは layout.toml の見た目が最初に入ります。'
+    }
+    savingStyles.value = false
+  }
+
+  onMounted(() => {
+    void requestStyles('GET')
   })
 
   watch(detailed, (on) => {
@@ -141,7 +191,7 @@ export function useLayoutForm(
       artist: artist.value,
       bottom_text: bottomTextDisabled.value ? '' : bottomText.value,
       subtitles: subtitles.value,
-      // トグルが切れていれば送らず、layout.toml の見た目に任せる
+      // トグルが切れていれば送らず、既定の見た目（保存した見た目、無ければ layout.toml）に任せる
       styles: detailed.value ? styles.value : null,
     }
   }
@@ -223,12 +273,18 @@ export function useLayoutForm(
     detailed,
     styles,
     loadingStyles,
+    saved,
+    savingStyles,
+    stylesMessage,
     subtitles,
     duration,
     subtitlePosition,
     bottomTextDisabled,
     problem,
     resetStyles,
+    useFileStyles,
+    saveStyles,
+    clearSavedStyles,
     addSubtitle,
     removeSubtitle,
     useCurrentTime,

@@ -20,7 +20,7 @@ from app.config import Settings
 from app.layout import LayoutError, LayoutSettings, TextStyle
 from app.main import app
 from app.services import asset as asset_service
-from app.services import layout_video
+from app.services import layout_styles, layout_video
 from app.services import video as video_service
 
 client = TestClient(app)
@@ -37,8 +37,9 @@ def storage(monkeypatch, tmp_path):
         asset_dir=tmp_path / "assets",
         video_dir=tmp_path / "videos",
         layout_file=tmp_path / "layout.toml",
+        layout_styles_file=tmp_path / "layout_styles.json",
     )
-    for module in (asset_service, video_service, layout_video):
+    for module in (asset_service, video_service, layout_video, layout_styles):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
     layout_video.runner.clear()
     yield settings
@@ -349,8 +350,11 @@ def test_素材が無ければ空の一覧():
 def test_今の設定の文字の見た目を返す(storage):
     write_settings(storage.layout_file, '[bottom.text]\nsize = 50\nhighlight = "#000000"\n')
 
-    styles = client.get("/api/videos/layouts/styles").json()
+    info = client.get("/api/videos/layouts/styles").json()
+    styles = info["styles"]
 
+    assert info["saved"] is False
+    assert info["file_styles"] == styles
     assert styles["bottom"] == {"size": 50, "color": "#FFFFFF", "family": "gothic", "bold": False, "highlight": "#000000"}
     assert styles["title"] == {"size": 64, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": ""}
 
@@ -566,7 +570,7 @@ def test_字幕を下部に出すこともできる(tmp_path, storage):
 def test_字幕の出す場所と見た目の初期値を返す(storage):
     write_settings(storage.layout_file, '[subtitle]\nposition = "bottom"\n[subtitle.text]\nsize = 40\n')
 
-    styles = client.get("/api/videos/layouts/styles").json()
+    styles = client.get("/api/videos/layouts/styles").json()["styles"]
 
     assert styles["subtitle_position"] == "bottom"
     assert styles["subtitle"] == {"size": 40, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": "#000000"}
@@ -789,3 +793,79 @@ def test_プレビューではジョブも動画も作らない(tmp_path, storag
 
     assert client.get("/api/jobs").json() == []
     assert list(storage.video_dir.glob("*.mp4")) == []
+
+
+# --- 画面で保存した文字の見た目 ---
+
+
+def test_見た目を保存すると次からの既定になる(storage):
+    current = client.get("/api/videos/layouts/styles").json()["styles"]
+    changed = {**current, "title": {**current["title"], "size": 54, "highlight": "#FFF837"}, "bottom_shift_y": -260}
+
+    response = client.put("/api/videos/layouts/styles", json=changed)
+
+    assert response.status_code == 200, response.text
+    info = client.get("/api/videos/layouts/styles").json()
+    assert info["saved"] is True
+    assert info["styles"] == changed
+    # layout.toml の見た目は変わらない
+    assert info["file_styles"] == current
+    assert storage.layout_styles_file.is_file()
+
+
+def test_保存した見た目を消すと_layout_tomlの見た目に戻る(storage):
+    current = client.get("/api/videos/layouts/styles").json()["styles"]
+    client.put("/api/videos/layouts/styles", json={**current, "bottom_shift_y": -100})
+
+    info = client.delete("/api/videos/layouts/styles").json()
+
+    assert info["saved"] is False
+    assert info["styles"] == current
+    assert not storage.layout_styles_file.exists()
+
+
+def test_保存する見た目が正しくなければ422(storage):
+    response = client.put("/api/videos/layouts/styles", json={"title": {"color": "あか"}})
+
+    assert response.status_code == 422
+    assert not storage.layout_styles_file.exists()
+
+
+def test_細かく設定しなければ_保存した見た目で作る(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=4))
+    body = {"asset_id": asset_id, "title": "t", "subtitles": [{"start_seconds": 1, "end_seconds": 2, "text": "字幕"}]}
+    # 保存する前は、字幕の帯は layout.toml のまま（赤ではない）
+    assert not has_color(preview({**body, "at_seconds": 1.5}), RED, 500, 1108)
+
+    client.put("/api/videos/layouts/styles", json=RED_BAND)
+
+    assert has_color(preview({**body, "at_seconds": 1.5}), RED, 980, 1108)
+    job = compose_and_wait(body)
+    assert has_color(frame(storage.video_dir / f"{job['video']['id']}.mp4", 1.5), RED, 980, 1108)
+
+
+def test_動画ごとに細かく設定したら_保存した見た目より優先する(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360", seconds=4))
+    client.put("/api/videos/layouts/styles", json=RED_BAND)
+    body = {
+        "asset_id": asset_id,
+        "title": "t",
+        "subtitles": [{"start_seconds": 1, "end_seconds": 2, "text": "字幕"}],
+        "styles": {"subtitle": {"highlight": GREEN}},
+    }
+
+    shown = preview({**body, "at_seconds": 1.5})
+
+    assert has_color(shown, GREEN, 980, 1108)
+    assert not has_color(shown, RED, 500, 1108)
+
+
+def test_保存したファイルが壊れていても_layout_tomlの見た目で動く(storage):
+    storage.layout_styles_file.write_text("{壊れた", encoding="utf-8")
+
+    info = client.get("/api/videos/layouts/styles").json()
+
+    assert info["saved"] is False
+    assert info["styles"] == info["file_styles"]

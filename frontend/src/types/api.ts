@@ -118,6 +118,16 @@ export type TextStyles = {
   subtitle_position: SubtitlePosition
 }
 
+// 文字の見た目の既定。バックエンドの LayoutStylesInfo と同じ形
+export type LayoutStylesInfo = {
+  // 今の既定の見た目。画面で保存した見た目があればそれ、無ければ layout.toml のもの
+  styles: TextStyles
+  // backend/layout.toml の見た目
+  file_styles: TextStyles
+  // 画面で保存した見た目があるか
+  saved: boolean
+}
+
 // 時間指定の字幕1つ。start〜end 秒の間だけ text を出す。バックエンドの Subtitle と同じ形
 export type Subtitle = {
   start_seconds: number

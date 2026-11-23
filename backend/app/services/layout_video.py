@@ -15,13 +15,14 @@ from PIL import Image
 
 from app import layout, media
 from app.config import get_settings
-from app.layout import LayoutError, TextStyles
+from app.layout import LayoutError
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
 from app.schemas.layout import LayoutJob, LayoutPreviewRequest, LayoutRequest
 from app.schemas.video import Video, VideoOrientation
 from app.services.asset import AssetError, find_asset_file, get_asset
 from app.services.job_runner import Job, JobRunner
+from app.services.layout_styles import saved_styles
 from app.services.video import save_video_file
 
 logger = logging.getLogger(__name__)
@@ -71,7 +72,9 @@ def _prepare(request: LayoutRequest) -> _Prepared:
     if asset.kind is not AssetKind.VIDEO:
         raise AssetError("中央に置けるのは動画の素材だけです")
 
-    settings = layout.with_styles(layout.load_settings(get_settings().layout_file), request.styles)
+    # 動画ごとに細かく設定していなければ、画面で保存した見た目（無ければ layout.toml のまま）
+    styles = request.styles or saved_styles()
+    settings = layout.with_styles(layout.load_settings(get_settings().layout_file), styles)
     if request.subtitles and settings.subtitle.position == "bottom" and request.bottom_text.strip():
         raise LayoutError("時間指定の字幕を下部に出すときは、下部の文字は使えません。どちらかを空にしてください")
     return _Prepared(
@@ -99,7 +102,7 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         _to_schema,
         素材ID=request.asset_id,
         タイトル=job.title,
-        文字の見た目="細かく設定" if request.styles else "layout.toml",
+        文字の見た目="細かく設定" if request.styles else ("保存した設定" if saved_styles() else "layout.toml"),
         字幕=f"{len(prepared.subtitles)}件（{prepared.settings.subtitle.position}）" if prepared.subtitles else "なし",
     )
 
@@ -143,11 +146,6 @@ def _render_subtitles(request: LayoutRequest, settings: layout.LayoutSettings, s
         image, y = layout.render_subtitle(settings, subtitle.text, f"{number}行目の字幕")
         images.append(_SubtitleImage(image=image, y=y, start=subtitle.start_seconds, end=subtitle.end_seconds))
     return images
-
-
-def get_layout_styles() -> TextStyles:
-    """今の設定（backend/layout.toml）の文字の見た目。画面の「字幕を細かく設定」の初期値に使う。"""
-    return layout.current_styles(layout.load_settings(get_settings().layout_file))
 
 
 def get_layout_job(job_id: str) -> LayoutJob | None:

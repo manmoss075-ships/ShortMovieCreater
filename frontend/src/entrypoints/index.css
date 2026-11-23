@@ -1340,3 +1340,21 @@ button.link {
   border: 1px solid #8c959f66;
   border-radius: 6px;
 }
+
+/* 「字幕を細かく設定」の、保存・戻すの操作 */
+.style-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.script-form .style-actions button {
+  justify-self: auto;
+}
+
+.saved-message {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #1a7f37;
+}
