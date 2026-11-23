@@ -4,12 +4,16 @@ AIに渡す前に、素材を小さくしたり、動画からコマを抜き出
 """
 
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 # 1回の加工を待つ上限（秒）
 _TIMEOUT_SECONDS = 120
 # 動画を丸ごと変換するときの上限（秒）。4K・60秒の動画で数分かかる
 _CONVERT_TIMEOUT_SECONDS = 900
+# 取り消しの合図を確かめる間隔（秒）
+_CANCEL_CHECK_SECONDS = 0.5
 
 
 class MediaError(Exception):
@@ -51,16 +55,17 @@ def clip_video(source: Path, destination: Path, *, seconds: float, max_height: i
     )
 
 
-def to_h264_mp4(source: Path, destination: Path) -> None:
+def to_h264_mp4(source: Path, destination: Path, *, cancel: threading.Event | None = None) -> None:
     """動画を、どのブラウザーでも再生でき、AIにも渡せる mp4（映像 H.264・音声 AAC）にして destination に書く。
 
-    解像度とフレームレートはそのまま。音声が無ければ映像だけにする。
+    解像度とフレームレートはそのまま。音声が無ければ映像だけにする。cancel が立ったら途中で止める。
     """
     _run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-map", "0:v:0", "-map", "0:a:0?"]
         + ["-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p"]
         + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
         timeout=_CONVERT_TIMEOUT_SECONDS,
+        cancel=cancel,
     )
 
 
@@ -72,11 +77,13 @@ def compose_layers(
     video_box: tuple[int, int, int],
     video_background: str,
     overlays: list[tuple[Path, int]],
+    cancel: threading.Event | None = None,
 ) -> None:
     """動画を、縦横比を保って枠（video_box）に収め、画像のレイヤーを重ねた mp4 にして destination に書く。
 
     canvas は全体の (幅, 高さ)。video_box は動画を置く枠の (幅, 高さ, 上端の y)。
     overlays は (画像, 上端の y) の並びで、この順に上へ重ねる。音声はもとの動画のものを使う。
+    cancel が立ったら途中で止める。
     """
     width, height = canvas
     box_width, box_height, box_y = video_box
@@ -101,16 +108,32 @@ def compose_layers(
         + ["-map", "[out]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
         + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
         timeout=_CONVERT_TIMEOUT_SECONDS,
+        cancel=cancel,
     )
 
 
-def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS) -> bytes:
-    try:
-        result = subprocess.run(command, capture_output=True, timeout=timeout, check=False)
-    except subprocess.TimeoutExpired as exc:
-        raise MediaError(f"{command[0]} が{timeout}秒待っても終わりませんでした") from exc
-    if result.returncode != 0:
+def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS, cancel: threading.Event | None = None) -> bytes:
+    """コマンドを実行して標準出力を返す。cancel が立ったら、途中でも止めて MediaError。"""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            stdout, stderr = process.communicate(timeout=_CANCEL_CHECK_SECONDS)
+            break
+        except subprocess.TimeoutExpired:
+            if cancel is not None and cancel.is_set():
+                _stop(process)
+                raise MediaError(f"{command[0]} を取り消しました") from None
+            if time.monotonic() > deadline:
+                _stop(process)
+                raise MediaError(f"{command[0]} が{timeout}秒待っても終わりませんでした") from None
+    if process.returncode != 0:
         # ffmpeg の説明は最後の行にまとまっている
-        reason = result.stderr.decode(errors="replace").strip().splitlines()[-1:] or ["理由は不明"]
+        reason = stderr.decode(errors="replace").strip().splitlines()[-1:] or ["理由は不明"]
         raise MediaError(f"{command[0]} が失敗しました: {reason[0]}")
-    return result.stdout
+    return stdout
+
+
+def _stop(process: subprocess.Popen) -> None:
+    process.kill()
+    process.communicate()

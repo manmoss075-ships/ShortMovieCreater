@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     asset_dir: Path = Path("data/assets")
     # 縦型レイアウトの設定ファイル（高さ、背景色、文字の大きさなど）。組み立てのたびに読み直す
     layout_file: Path = Path("layout.toml")
+    # 画面で削除した素材の移し先。ファイルは消さずにここへ移すので、戻したいときはここから asset_dir へ戻す
+    trash_dir: Path = Path("data/trash")
     # 画面の「設定」で選んだ値の保存先。ここにある値は、上の llm_provider などより優先する
     app_settings_file: Path = Path("data/settings.json")
 

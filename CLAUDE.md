@@ -43,13 +43,14 @@ docker compose exec frontend npm run lint              # lint
 | `agents/` | LangGraph のエージェント。1エージェント = 1ファイル |
 | `llm.py` | AIプロバイダーの切り替え。チャットモデルは必ず `get_chat_model()` から受け取り、動画は `generate_video()` で作り、作ってある動画は `edit_video()` で直す |
 | `media.py` | 画像・動画の加工（縮める、動画からコマを抜く、先頭だけ切り出す、mp4（H.264）に変換する）。ffmpeg を呼ぶ。ffmpeg はバックエンドのイメージに入っている |
-| `layout.py` | 縦型（9:16）レイアウトの設定（`backend/layout.toml` を読む）と、上部・下部の文字のレイヤーの描画（Pillow）。中央の動画との重ね合わせは `media.py` が行う。フォント（Noto Sans CJK）はバックエンドのイメージに入っている |
+| `layout.py` | 縦型（9:16）レイアウトの設定（`backend/layout.toml` を読む。書いていない項目は1項目単位で既定値）と、上部・下部の文字のレイヤーの描画（Pillow。帯・書体・禁則処理を含む）。動画ごとの文字の見た目（`TextStyles`）は `with_styles()` で設定に上書きする。中央の動画との重ね合わせは `media.py` が行う。フォント（Noto Sans CJK）はバックエンドのイメージに入っている |
 | `youtube.py` | YouTube の動画の情報の取得と、範囲を指定したダウンロード。yt-dlp を呼ぶ。失敗は種類を見分けて、利用者向けの文面の `YoutubeError` にする。yt-dlp が使う deno はバックエンドのイメージに入っている |
 | `api_keys.py` | APIキーを返す。`backend/.env` にあればそれを、無ければ AWS Secrets Manager から取得する（boto3） |
 | `progress.py` | 時間のかかる処理の途中経過をログに出す。AIの応答待ちは `log_progress()` で囲む |
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
 | `config.py` | 設定。環境変数または `backend/.env` から読む |
 
+- ジョブは `DELETE /api/jobs/{ID}` で一覧から消せる（ファイルは消さない）。実行中なら `Job.cancelled` を立て、処理は区切りで `raise_if_cancelled()`、ffmpeg は `media` の `cancel` 引数で途中で止まる。止められない処理（動画生成AI）は終わるまで続き、結果は捨てる。素材は `DELETE /api/assets/{ID}` で `TRASH_DIR`（`backend/data/trash/assets/`）へ移す。
 - 時間のかかる処理（動画の作成・修正、YouTubeからの取り込み）は、ジョブにして裏のスレッドで進める。ジョブの土台は `services/job_runner.py` の `JobRunner` で、種類ごとに `services/video_job.py`・`services/youtube_import.py` が使う。開始・終了・失敗のログは土台がまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出す。依頼の API はジョブをすぐ返し、画面は `GET /api/jobs`（全種類のジョブを新しい順に返す。種類は `kind` で見分ける）で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
 - YouTube から取り込んだ動画は、AI を通さずに縦型（9:16）の動画に組み立てられる（`POST /api/videos/layouts`、`services/layout_video.py`）。上部（タイトル・アーティスト名）・中央（動画）・下部（固定表示の文字）の3つのレイヤーに分け、文字のレイヤーはジョブを始める前に描いて、収まらなければその場で 400 を返す。できた動画は AI の動画と同じく `backend/data/videos/` に置く。
 - 台本は、動画を作るエージェントにそのまま渡す前提で書かせる（起承転結の流れ）。ナレーターの声と字幕の有無は台本に入れず、台本ができたあとに画面で選んで `POST /api/videos` に台本と一緒に渡す。`video_maker` がその設定を依頼文に入れる。

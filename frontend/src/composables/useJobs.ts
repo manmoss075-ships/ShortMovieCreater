@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { errorMessage } from '../modules/apiError.ts'
 import { countRunning, upsertJob } from '../modules/job.ts'
 import type { Job } from '../types/api.ts'
 import { useNavigation } from './useNavigation.ts'
@@ -36,6 +37,27 @@ function addJob(job: Job) {
   void refresh()
 }
 
+// タスクの削除に失敗したときの理由
+const removeError = ref('')
+
+// タスクを一覧から消す。実行中なら取り消す。できた動画や素材のファイルは残る
+async function removeJob(id: string) {
+  removeError.value = ''
+  try {
+    const res = await fetch(`/api/jobs/${id}`, { method: 'DELETE' })
+    // 404 は、もう無い（再起動で消えた、ほかの画面で消した）ということなので、消せたものとして扱う
+    if (!res.ok && res.status !== 404) {
+      const body: unknown = await res.json().catch(() => null)
+      removeError.value = errorMessage(body, res.status, 'タスクの削除')
+      return
+    }
+    jobs.value = jobs.value.filter((job) => job.id !== id)
+    if (selectedJobId.value === id) selectedJobId.value = null
+  } catch {
+    removeError.value = 'バックエンドに接続できません。'
+  }
+}
+
 // タスクのページで、そのタスクを開く
 function openJob(id: string) {
   selectedJobId.value = id
@@ -49,5 +71,5 @@ function openCreate() {
 
 // タスクの一覧と、画面の切り替え
 export function useJobs() {
-  return { jobs, selectedJobId, selectedJob, runningCount, refresh, addJob, openJob, openCreate }
+  return { jobs, selectedJobId, selectedJob, runningCount, removeError, refresh, addJob, removeJob, openJob, openCreate }
 }

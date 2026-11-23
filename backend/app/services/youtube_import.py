@@ -84,6 +84,7 @@ def list_youtube_import_jobs() -> list[YoutubeImportJob]:
 
 def _import(job: _ImportJob, video_id: str) -> Asset:
     info = youtube.fetch_info(video_id)
+    job.raise_if_cancelled()
     # タイトルが分かったら、タスクの一覧の名前を URL から差し替える
     job.title = info.title
     job.channel = info.channel
@@ -96,16 +97,21 @@ def _import(job: _ImportJob, video_id: str) -> Asset:
     # ダウンロードしたファイルと変換前のファイルは要らないので、一時フォルダーに置く
     with tempfile.TemporaryDirectory() as work_dir:
         with log_progress(logger, f"YouTubeからダウンロード中: ジョブID={job.id}"):
-            source = youtube.download_section(video_id, job.start_seconds, job.end_seconds, Path(work_dir))
+            source = youtube.download_section(
+                video_id, job.start_seconds, job.end_seconds, Path(work_dir), cancel=job.cancelled
+            )
+        job.raise_if_cancelled()
         logger.info("ダウンロードが完了: ジョブID=%s 大きさ=%.1fMB", job.id, source.stat().st_size / 1e6)
 
         converted = Path(work_dir) / "converted.mp4"
         try:
             with log_progress(logger, f"mp4（H.264）に変換中: ジョブID={job.id}"):
-                media.to_h264_mp4(source, converted)
+                media.to_h264_mp4(source, converted, cancel=job.cancelled)
         except media.MediaError as exc:
             logger.warning("変換に失敗: ジョブID=%s 理由=%s", job.id, exc)
             raise YoutubeError("動画を mp4 に変換できませんでした。もう一度試してください") from exc
+        # 取り消されていたら、素材として保存しない
+        job.raise_if_cancelled()
         return save_video_file(converted)
 
 

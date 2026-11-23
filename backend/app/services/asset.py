@@ -122,6 +122,21 @@ def list_assets() -> list[Asset]:
     return [_to_schema(path) for path in paths]
 
 
+def delete_asset(asset_id: str) -> bool:
+    """素材を画面から見えなくする。無ければ False。
+
+    ファイルは消さず、trash_dir の assets/ へ移す（戻したいときは asset_dir へ戻せば、また一覧に出る）。
+    """
+    path = find_asset_file(asset_id)
+    if path is None:
+        return False
+    trash = get_settings().trash_dir / "assets"
+    trash.mkdir(parents=True, exist_ok=True)
+    shutil.move(path, trash / path.name)
+    logger.info("素材を削除（%s へ移動）: 素材ID=%s", trash, asset_id)
+    return True
+
+
 def get_asset(asset_id: str) -> Asset | None:
     path = find_asset_file(asset_id)
     return _to_schema(path) if path else None

@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.layout import TextStyles
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.job import JobStatus
 from app.schemas.video import Video
@@ -16,6 +17,10 @@ class LayoutRequest(BaseModel):
     artist: str = Field(default="", max_length=200, description="上部に出すアーティスト名。空なら出さない")
     bottom_text: str = Field(
         default="", max_length=2000, description="下部に出す文字（歌詞・字幕・楽曲情報）。動画の間ずっと出す"
+    )
+    styles: TextStyles | None = Field(
+        default=None,
+        description="文字の見た目（大きさ・色・帯の色・書体）の上書き。null なら backend/layout.toml の設定のまま",
     )
 
     @model_validator(mode="after")

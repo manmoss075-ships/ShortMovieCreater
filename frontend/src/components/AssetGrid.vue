@@ -8,12 +8,20 @@ import type { Asset, AssetKind } from '../types/api.ts'
 const props = defineProps<{ action: 'reference' | 'pick'; kind?: AssetKind; pickedId?: string | null }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
-const { library, loading, error, reload, referenceNumber, select, unselect } = useAssetLibrary()
+const { library, loading, error, reload, referenceNumber, select, unselect, remove } = useAssetLibrary()
 
 const shown = computed(() => (props.kind ? library.value.filter((asset) => asset.kind === props.kind) : library.value))
 
 // 開くたびに最新の一覧を取る（取り込み・アップロードしたばかりの素材も出す）
 onMounted(reload)
+
+function confirmRemove(asset: Asset) {
+  const kind = asset.kind === 'image' ? '画像' : '動画'
+  const ok = window.confirm(
+    `この${kind}を削除しますか？\n画面から見えなくなります（ファイルは backend/data/trash/assets/ に移るので、あとで戻せます）。`,
+  )
+  if (ok) void remove(asset)
+}
 </script>
 
 <template>
@@ -46,6 +54,7 @@ onMounted(reload)
           </template>
           <button v-else type="button" class="link" @click="emit('pick', asset)">この動画を使う</button>
           <a :href="asset.url" download>ダウンロード</a>
+          <button type="button" class="link danger" @click="confirmRemove(asset)">削除</button>
         </span>
       </li>
     </ul>

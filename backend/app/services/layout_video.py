@@ -14,7 +14,7 @@ from PIL import Image
 
 from app import layout, media
 from app.config import get_settings
-from app.layout import LayoutError
+from app.layout import LayoutError, TextStyles
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
 from app.schemas.layout import LayoutJob, LayoutRequest
@@ -51,7 +51,7 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
     if asset.kind is not AssetKind.VIDEO:
         raise AssetError("中央に置けるのは動画の素材だけです")
 
-    settings = layout.load_settings(get_settings().layout_file)
+    settings = layout.with_styles(layout.load_settings(get_settings().layout_file), request.styles)
     top = layout.render_top(settings.top, request.title.strip(), request.artist.strip())
     bottom = layout.render_bottom(settings, request.bottom_text)
 
@@ -60,7 +60,18 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         source_asset_id=request.asset_id,
         work=lambda: _compose(job, source, settings, top, bottom),
     )
-    return runner.start(job, _to_schema, 素材ID=request.asset_id, タイトル=job.title)
+    return runner.start(
+        job,
+        _to_schema,
+        素材ID=request.asset_id,
+        タイトル=job.title,
+        文字の見た目="細かく設定" if request.styles else "layout.toml",
+    )
+
+
+def get_layout_styles() -> TextStyles:
+    """今の設定（backend/layout.toml）の文字の見た目。画面の「字幕を細かく設定」の初期値に使う。"""
+    return layout.current_styles(layout.load_settings(get_settings().layout_file))
 
 
 def get_layout_job(job_id: str) -> LayoutJob | None:
@@ -91,6 +102,7 @@ def _compose(
                     canvas=(layout.CANVAS_WIDTH, layout.CANVAS_HEIGHT),
                     video_box=(layout.CANVAS_WIDTH, layout.VIDEO_HEIGHT, settings.video_y),
                     video_background=settings.center.background,
+                    cancel=job.cancelled,
                     # 高さが0のレイヤーは重ねない
                     overlays=[
                         (path, y)
@@ -105,6 +117,8 @@ def _compose(
         except media.MediaError as exc:
             logger.warning("組み立てに失敗: ジョブID=%s 理由=%s", job.id, exc)
             raise LayoutError("動画を組み立てられませんでした。もとの動画が壊れていないか確認してください") from exc
+        # 取り消されていたら、動画として保存しない
+        job.raise_if_cancelled()
         video = save_video_file(output, VideoOrientation.VERTICAL, max(round(seconds), 1))
     logger.info("縦型の動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
     return video

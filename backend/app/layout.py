@@ -10,6 +10,7 @@
 
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -21,6 +22,15 @@ CANVAS_HEIGHT = 1920
 VIDEO_HEIGHT = 608
 
 _FONT_DIR = Path("/usr/share/fonts/opentype/noto")
+
+# 書体。gothic はゴシック体（Noto Sans CJK JP）、mincho は明朝体（Noto Serif CJK JP）
+FontFamily = Literal["gothic", "mincho"]
+_FONT_FILES = {
+    ("gothic", False): "NotoSansCJK-Regular.ttc",
+    ("gothic", True): "NotoSansCJK-Bold.ttc",
+    ("mincho", False): "NotoSerifCJK-Regular.ttc",
+    ("mincho", True): "NotoSerifCJK-Bold.ttc",
+}
 
 
 class LayoutError(Exception):
@@ -36,6 +46,11 @@ def _check_color(value: str) -> str:
     return value
 
 
+def _check_highlight(value: str) -> str:
+    """帯の色。空文字は「帯なし」。"""
+    return value if value == "" else _check_color(value)
+
+
 class TextStyle(BaseModel):
     """文字の見た目。"""
 
@@ -43,13 +58,52 @@ class TextStyle(BaseModel):
 
     size: int = Field(ge=8, le=300, description="文字の大きさ（ピクセル）")
     color: str = Field(description="文字の色。#RRGGBB など")
+    family: FontFamily = Field(default="gothic", description="書体: gothic（ゴシック体）か mincho（明朝体）")
     bold: bool = Field(default=False, description="太字にするか")
+    highlight: str = Field(default="", description="文字の後ろに敷く帯の色。空なら帯なし")
     max_lines: int = Field(default=2, ge=1, le=30, description="折り返したときの最大の行数")
 
     @field_validator("color")
     @classmethod
     def check_color(cls, value: str) -> str:
         return _check_color(value)
+
+    @field_validator("highlight")
+    @classmethod
+    def check_highlight(cls, value: str) -> str:
+        return _check_highlight(value)
+
+
+class TextStyleOverride(BaseModel):
+    """動画ごとに上書きする文字の見た目。書いていない項目は layout.toml の値のまま。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    size: int | None = Field(default=None, ge=8, le=300, description="文字の大きさ（ピクセル）")
+    color: str | None = Field(default=None, description="文字の色。#RRGGBB")
+    family: FontFamily | None = Field(default=None, description="書体: gothic か mincho")
+    bold: bool | None = Field(default=None, description="太字にするか")
+    highlight: str | None = Field(default=None, description="文字の後ろに敷く帯の色。空文字なら帯なし")
+
+    @field_validator("color")
+    @classmethod
+    def check_color(cls, value: str | None) -> str | None:
+        return None if value is None else _check_color(value)
+
+    @field_validator("highlight")
+    @classmethod
+    def check_highlight(cls, value: str | None) -> str | None:
+        return None if value is None else _check_highlight(value)
+
+
+class TextStyles(BaseModel):
+    """タイトル・アーティスト名・下部の文字の見た目（動画ごとの上書き）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: TextStyleOverride = TextStyleOverride()
+    artist: TextStyleOverride = TextStyleOverride()
+    bottom: TextStyleOverride = TextStyleOverride()
 
 
 class TopLayer(BaseModel):
@@ -125,13 +179,40 @@ class LayoutSettings(BaseModel):
         return CANVAS_HEIGHT - self.bottom_y
 
 
+def with_styles(settings: LayoutSettings, styles: TextStyles | None) -> LayoutSettings:
+    """動画ごとの文字の見た目を、設定に上書きした写しを返す。styles が無ければ設定のまま。"""
+    if styles is None:
+        return settings
+
+    def merged(base: TextStyle, override: TextStyleOverride) -> TextStyle:
+        return base.model_copy(update=override.model_dump(exclude_none=True))
+
+    top = settings.top.model_copy(
+        update={"title": merged(settings.top.title, styles.title), "artist": merged(settings.top.artist, styles.artist)}
+    )
+    bottom = settings.bottom.model_copy(update={"text": merged(settings.bottom.text, styles.bottom)})
+    return settings.model_copy(update={"top": top, "bottom": bottom})
+
+
+def current_styles(settings: LayoutSettings) -> TextStyles:
+    """設定の文字の見た目を、上書きと同じ形で返す。画面の「字幕を細かく設定」の初期値に使う。"""
+
+    def pick(style: TextStyle) -> TextStyleOverride:
+        return TextStyleOverride(
+            size=style.size, color=style.color, family=style.family, bold=style.bold, highlight=style.highlight
+        )
+
+    return TextStyles(title=pick(settings.top.title), artist=pick(settings.top.artist), bottom=pick(settings.bottom.text))
+
+
 def load_settings(path: Path) -> LayoutSettings:
     """設定ファイルを読む。無ければ既定値。書き方が誤っていれば LayoutError。"""
     if not path.is_file():
         return LayoutSettings()
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-        return LayoutSettings.model_validate(data)
+        # 書いていない項目は、表の中の1項目単位で既定値を使う（[bottom.text] に size だけ書いてもよい）
+        return LayoutSettings.model_validate(_merge(LayoutSettings().model_dump(), data))
     except tomllib.TOMLDecodeError as exc:
         raise LayoutError(f"{path.name} の書き方が正しくありません: {exc}") from exc
     except ValidationError as exc:
@@ -142,12 +223,20 @@ def load_settings(path: Path) -> LayoutSettings:
         raise LayoutError(f"{path.name} の設定が正しくありません: {problems}") from exc
 
 
+def _merge(base: dict, override: dict) -> dict:
+    """表（dict）を、中の表まで1項目ずつ重ねる。override にだけある項目も残す（誤った項目名を検証で見つけるため）。"""
+    merged = dict(base)
+    for key, value in override.items():
+        merged[key] = _merge(base[key], value) if isinstance(value, dict) and isinstance(base.get(key), dict) else value
+    return merged
+
+
 def render_top(settings: TopLayer, title: str, artist: str) -> Image.Image:
     """上部のレイヤーを描く。タイトルとアーティスト名を、上下左右の中央に置く。"""
     width = CANVAS_WIDTH - settings.padding_x * 2
     blocks = [
-        (_wrap(title, settings.title, width, "タイトル"), settings.title),
-        (_wrap(artist, settings.artist, width, "アーティスト名"), settings.artist),
+        (_wrap(title, settings.title, _text_width(width, settings.title), "タイトル"), settings.title),
+        (_wrap(artist, settings.artist, _text_width(width, settings.artist), "アーティスト名"), settings.artist),
     ]
     blocks = [(lines, style) for lines, style in blocks if lines]
     return _render(
@@ -159,7 +248,7 @@ def render_bottom(settings: LayoutSettings, text: str) -> Image.Image:
     """下部のレイヤーを描く。文字を上下左右の中央に置く。"""
     bottom = settings.bottom
     width = CANVAS_WIDTH - bottom.padding_x * 2
-    lines = _wrap(text, bottom.text, width, "下部の文字")
+    lines = _wrap(text, bottom.text, _text_width(width, bottom.text), "下部の文字")
     blocks = [(lines, bottom.text)] if lines else []
     image = _render(
         CANVAS_WIDTH,
@@ -192,7 +281,7 @@ def _render(
     if total > height - padding_y * 2:
         raise LayoutError(
             f"{name}に文字が収まりません（必要な高さ{total}px、使える高さ{max(height - padding_y * 2, 0)}px）。"
-            "文字を減らすか、layout.toml で文字の大きさや高さを変えてください"
+            "文字を減らすか、文字を小さくしてください（字幕の細かい設定、または layout.toml）"
         )
 
     draw = ImageDraw.Draw(image)
@@ -201,10 +290,34 @@ def _render(
         font = _font(style)
         for line, line_height in zip(lines, heights, strict=True):
             # 行の高さの中央に、文字の縦の中央（anchor の "m"）を合わせる
-            draw.text((width / 2, y + line_height / 2), line, font=font, fill=style.color, anchor="mm")
+            center = (width / 2, y + line_height / 2)
+            if style.highlight and line.strip():
+                _draw_band(draw, center, line, font, style)
+            draw.text(center, line, font=font, fill=style.color, anchor="mm")
             y += line_height
         y += gap
     return image
+
+
+def _band_padding(style: TextStyle) -> tuple[int, int]:
+    """帯の、文字からはみ出す (左右, 上下) の幅。文字の大きさに比例させる。"""
+    return round(style.size * 0.35), round(style.size * 0.15)
+
+
+def _text_width(area_width: int, style: TextStyle) -> int:
+    """文字を折り返す幅。帯を敷くときは、帯が余白にはみ出さないよう、その分だけ狭くする。"""
+    return area_width - _band_padding(style)[0] * 2 if style.highlight else area_width
+
+
+def _draw_band(
+    draw: ImageDraw.ImageDraw, center: tuple[float, float], line: str, font: ImageFont.FreeTypeFont, style: TextStyle
+) -> None:
+    """1行の文字の後ろに、角の丸い帯を敷く。"""
+    left, top, right, bottom = draw.textbbox(center, line, font=font, anchor="mm")
+    pad_x, pad_y = _band_padding(style)
+    draw.rounded_rectangle(
+        (left - pad_x, top - pad_y, right + pad_x, bottom + pad_y), radius=round(style.size * 0.2), fill=style.highlight
+    )
 
 
 def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
@@ -212,13 +325,14 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
 
     日本語は単語の区切りが無いので、1文字ずつ足して幅を超えたところで折り返す。
     英語の単語は途中で切らないよう、空白の位置で折り返せるならそこで折り返す。
+    句読点や閉じかっこなど行の頭に置かない文字は、次の行に送らず、行の末尾にはみ出して置く（ぶら下げ）。
     """
     font = _font(style)
     lines: list[str] = []
     for paragraph in text.strip().splitlines():
         line = ""
         for char in paragraph.rstrip():
-            if font.getlength(line + char) <= max_width:
+            if font.getlength(line + char) <= max_width or (line and char in _NO_LINE_START):
                 line += char
                 continue
             # 幅を超えた。空白があればそこで切り、続きは次の行に回す
@@ -238,15 +352,19 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
     if len(lines) > style.max_lines:
         raise LayoutError(
             f"{name}が長すぎます（折り返して{len(lines)}行、{style.max_lines}行まで）。"
-            "文字を減らすか、layout.toml で max_lines や文字の大きさを変えてください"
+            "文字を減らすか、文字を小さくしてください（字幕の細かい設定、または layout.toml の max_lines）"
         )
     return lines
 
 
+# 行の頭に置かない文字（禁則処理）。句読点、閉じかっこ、長音、小さい仮名など
+_NO_LINE_START = set("、。，．,.:;!?！？）)」』】〕〉》]｝}ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ・…‥")
+
+
 def _font(style: TextStyle) -> ImageFont.FreeTypeFont:
-    name = "NotoSansCJK-Bold.ttc" if style.bold else "NotoSansCJK-Regular.ttc"
+    name = _FONT_FILES[(style.family, style.bold)]
     try:
-        # index 0 が日本語（Noto Sans CJK JP）
+        # どのファイルも index 0 が日本語（Noto Sans / Serif CJK JP）
         return ImageFont.truetype(str(_FONT_DIR / name), style.size, index=0)
     except OSError as exc:
         raise LayoutError(f"フォント（{name}）が見つかりません。docker compose up --build で作り直してください") from exc
