@@ -104,24 +104,38 @@ def fetch_info(video_id: str) -> VideoInfo:
 
 
 def download_section(
-    video_id: str, start_seconds: float, end_seconds: float, work_dir: Path, *, cancel: threading.Event | None = None
-) -> Path:
-    """動画の start〜end 秒を、取れる最高画質（音声付き）で work_dir にダウンロードし、そのファイルを返す。
+    video_id: str,
+    start_seconds: float,
+    end_seconds: float,
+    work_dir: Path,
+    *,
+    preroll_seconds: float = 0,
+    force_keyframes: bool = False,
+    cancel: threading.Event | None = None,
+) -> tuple[Path, float]:
+    """動画の start〜end 秒を、取れる最高画質（音声付き）で work_dir にダウンロードする。
 
-    範囲の外はダウンロードしない。形式（AV1・VP9 など）は YouTube 次第なので、呼び出し側で変換する。
-    cancel が立ったら、yt-dlp が進み具合を知らせてきたところで止める。
+    (ファイル, そのファイルの中で start が何秒目にあたるか) を返す。範囲の外はダウンロードしない。
+    形式（AV1・VP9 など）は YouTube 次第なので、呼び出し側で変換し、返した位置から切り出す。
+
+    映像は作り直さずに切り出すので、区切りのコマ（キーフレーム）でしか切れない。開始位置より後の
+    区切りから始まると、映像が音声より遅れて始まり、最初が止まって見える。それを避けるため、
+    preroll_seconds だけ前から取る。force_keyframes なら、切れ目で映像を作り直して正確に切る
+    （確実だが、遅い）。cancel が立ったら、yt-dlp が進み具合を知らせてきたところで止める。
     """
 
     def stop_if_cancelled(_: dict) -> None:
         if cancel is not None and cancel.is_set():
             raise YoutubeError("ダウンロードを取り消しました")
 
+    range_start = max(start_seconds - preroll_seconds, 0)
     options = _options() | {
         "progress_hooks": [stop_if_cancelled],
         # 最高画質の映像と最高音質の音声。分かれていなければ、両方入った最高のもの
         "format": "bv*+ba/b",
         "outtmpl": str(work_dir / "source.%(ext)s"),
-        "download_ranges": download_range_func(None, [(start_seconds, end_seconds)]),
+        "download_ranges": download_range_func(None, [(range_start, end_seconds)]),
+        "force_keyframes_at_cuts": force_keyframes,
     }
     with yt_dlp.YoutubeDL(options) as ydl:
         info = _call(lambda: ydl.extract_info(watch_url(video_id), download=True))
@@ -130,7 +144,7 @@ def download_section(
     path = Path(downloads[0]["filepath"]) if downloads and downloads[0].get("filepath") else None
     if path is None or not path.is_file():
         raise YoutubeError("ダウンロードしたファイルが見つかりませんでした。もう一度試してください")
-    return path
+    return path, start_seconds - range_start
 
 
 def _options() -> dict:

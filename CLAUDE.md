@@ -44,7 +44,7 @@ docker compose exec frontend npm run lint              # lint
 | `llm.py` | AIプロバイダーの切り替え。チャットモデルは必ず `get_chat_model()` から受け取り、動画は `generate_video()` で作り、作ってある動画は `edit_video()` で直す |
 | `media.py` | 画像・動画の加工（縮める、動画からコマを抜く、先頭だけ切り出す、mp4（H.264）に変換する）。ffmpeg を呼ぶ。ffmpeg はバックエンドのイメージに入っている |
 | `layout.py` | 縦型（9:16）レイアウトの設定（`backend/layout.toml` を読む。書いていない項目は1項目単位で既定値）と、上部・下部の文字のレイヤーの描画（Pillow。帯・書体・禁則処理を含む）。動画ごとの文字の見た目（`TextStyles`）は `with_styles()` で設定に上書きする。中央の動画との重ね合わせは `media.py` が行う。フォント（Noto Sans CJK）はバックエンドのイメージに入っている |
-| `youtube.py` | YouTube の動画の情報の取得と、範囲を指定したダウンロード。yt-dlp を呼ぶ。失敗は種類を見分けて、利用者向けの文面の `YoutubeError` にする。yt-dlp が使う deno はバックエンドのイメージに入っている |
+| `youtube.py` | YouTube の動画の情報の取得と、範囲を指定したダウンロード。yt-dlp を呼ぶ。映像は作り直さずに切り出すため区切りのコマでしか切れないので、開始の15秒前から取り、`media.to_h264_mp4()` の変換で正確に切る（映像が遅れて始まれば、切れ目で作り直す取り方で取り直す）。失敗は種類を見分けて、利用者向けの文面の `YoutubeError` にする。yt-dlp が使う deno はバックエンドのイメージに入っている |
 | `api_keys.py` | APIキーを返す。`backend/.env` にあればそれを、無ければ AWS Secrets Manager から取得する（boto3） |
 | `progress.py` | 時間のかかる処理の途中経過をログに出す。AIの応答待ちは `log_progress()` で囲む |
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |

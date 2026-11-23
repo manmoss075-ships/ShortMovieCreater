@@ -55,13 +55,39 @@ def clip_video(source: Path, destination: Path, *, seconds: float, max_height: i
     )
 
 
-def to_h264_mp4(source: Path, destination: Path, *, cancel: threading.Event | None = None) -> None:
+def stream_starts(path: Path) -> dict[str, float]:
+    """動画の映像（video）と音声（audio）が、それぞれ何秒目から始まるか。"""
+    output = _run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time", "-of", "csv=p=0", str(path)]
+    )
+    starts: dict[str, float] = {}
+    for line in output.decode().splitlines():
+        kind, _, start = line.partition(",")
+        if kind in ("video", "audio") and kind not in starts:
+            try:
+                starts[kind] = float(start)
+            except ValueError:
+                continue
+    return starts
+
+
+def to_h264_mp4(
+    source: Path,
+    destination: Path,
+    *,
+    start: float | None = None,
+    duration: float | None = None,
+    cancel: threading.Event | None = None,
+) -> None:
     """動画を、どのブラウザーでも再生でき、AIにも渡せる mp4（映像 H.264・音声 AAC）にして destination に書く。
 
+    start・duration を指定すると、その範囲だけをコマ単位で正確に切り出す（映像も音声も 0 秒から始まる）。
     解像度とフレームレートはそのまま。音声が無ければ映像だけにする。cancel が立ったら途中で止める。
     """
+    # -i の前の -ss は、作り直すときはコマ単位で正確に切れる（手前の区切りのコマから読んで、開始位置までを捨てる）
+    trim = (["-ss", f"{start:.3f}"] if start else []) + (["-t", f"{duration:.3f}"] if duration else [])
     _run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-map", "0:v:0", "-map", "0:a:0?"]
+        ["ffmpeg", "-v", "error", "-y", *trim, "-i", str(source), "-map", "0:v:0", "-map", "0:a:0?"]
         + ["-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p"]
         + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
         timeout=_CONVERT_TIMEOUT_SECONDS,

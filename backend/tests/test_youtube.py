@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from yt_dlp.utils import DownloadError, ExtractorError, GeoRestrictedError
 
-from app import youtube
+from app import media, youtube
 from app.config import Settings
 from app.main import app
 from app.services import asset as asset_service
@@ -57,17 +57,23 @@ def fake_youtube(monkeypatch):
     def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
         calls.append(("download", video_id, start_seconds, end_seconds))
         path = work_dir / "source.webm"
-        quiet = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi"]
-        subprocess.run(
-            [*quiet, "-i", "testsrc=size=320x180:rate=10", "-f", "lavfi", "-i", "sine=frequency=440"]
-            + ["-t", f"{end_seconds - start_seconds:g}", "-c:v", "libvpx-vp9", "-c:a", "libopus", str(path)],
-            check=True,
-        )
-        return path
+        make_source(path, end_seconds - start_seconds)
+        return path, 0.0
 
     monkeypatch.setattr(youtube, "fetch_info", fetch_info)
     monkeypatch.setattr(youtube, "download_section", download_section)
     return calls
+
+
+def make_source(path: Path, seconds: float, *, video_delay: float = 0) -> None:
+    """YouTube から取れる形式に近い、VP9・Opus の動画を作る。video_delay だけ映像を遅らせて始められる。"""
+    delay = ["-itsoffset", f"{video_delay:g}"] if video_delay else []
+    codecs = ["-c:v", "libx264", "-c:a", "aac"] if path.suffix == ".mp4" else ["-c:v", "libvpx-vp9", "-c:a", "libopus"]
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", *delay, "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10"]
+        + ["-f", "lavfi", "-i", "sine=frequency=440", "-t", f"{seconds:g}", *codecs, str(path)],
+        check=True,
+    )
 
 
 def import_and_wait(body: dict) -> dict:
@@ -297,7 +303,7 @@ def test_変換できなければ失敗にする(fake_youtube, monkeypatch):
     def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
         path = work_dir / "source.webm"
         path.write_bytes(b"not a video")
-        return path
+        return path, 0.0
 
     monkeypatch.setattr(youtube, "download_section", download_section)
     job = import_and_wait({"url": URL, "start_seconds": 0, "end_seconds": 5})
@@ -358,3 +364,61 @@ def test_タスクの一覧に動画と取り込みのジョブが新しい順�
 
     jobs = client.get("/api/jobs").json()
     assert [(job["id"], job["kind"]) for job in jobs] == [(second["id"], "video"), (first["id"], "youtube_import")]
+
+
+
+# --- 映像の始まりのずれ（最初が止まって見える問題） ---
+
+
+def test_前に余分に取ったぶんを変換のときに正確に切り落とす(fake_youtube, monkeypatch, storage):
+    received = {}
+
+    def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
+        received.update(kwargs)
+        # 開始位置の5秒前から取れた、という形にする
+        path = work_dir / "source.webm"
+        make_source(path, 5 + end_seconds - start_seconds)
+        return path, 5.0
+
+    monkeypatch.setattr(youtube, "download_section", download_section)
+    job = import_and_wait({"url": URL, "start_seconds": 20, "end_seconds": 23})
+
+    assert job["status"] == "done", job["error"]
+    assert received["preroll_seconds"] == 15
+    assert received["force_keyframes"] is False
+    saved = storage.asset_dir / f"{job['asset']['id']}.mp4"
+    assert float(probe(saved)["format"]["duration"]) == pytest.approx(3, abs=0.2)
+    assert media.stream_starts(saved)["video"] == pytest.approx(0, abs=0.05)
+
+
+def test_映像が遅れて始まったら切れ目で作り直して取り直す(fake_youtube, monkeypatch, storage, caplog):
+    forced = []
+
+    def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
+        forced.append(kwargs["force_keyframes"])
+        path = work_dir / "source.mp4"
+        # 1回目は、映像が音声より2秒遅れて始まる（区切りのコマが開始位置より後にあった）
+        make_source(path, end_seconds - start_seconds, video_delay=0 if kwargs["force_keyframes"] else 2)
+        return path, 0.0
+
+    monkeypatch.setattr(youtube, "download_section", download_section)
+    job = import_and_wait({"url": URL, "start_seconds": 0, "end_seconds": 4})
+
+    assert job["status"] == "done", job["error"]
+    assert forced == [False, True]
+    assert "映像が遅れて始まるので、切れ目で作り直して取り直します" in caplog.text
+    saved = storage.asset_dir / f"{job['asset']['id']}.mp4"
+    assert media.stream_starts(saved)["video"] == pytest.approx(0, abs=0.05)
+
+
+def test_取り直しても映像が遅れていれば失敗にする(fake_youtube, monkeypatch):
+    def download_section(video_id, start_seconds, end_seconds, work_dir: Path, **kwargs):
+        path = work_dir / "source.mp4"
+        make_source(path, end_seconds - start_seconds, video_delay=2)
+        return path, 0.0
+
+    monkeypatch.setattr(youtube, "download_section", download_section)
+    job = import_and_wait({"url": URL, "start_seconds": 0, "end_seconds": 4})
+
+    assert job["status"] == "failed"
+    assert job["error"] == "映像の始まりを正しく取り出せませんでした。開始の位置を少しずらして試してください"
