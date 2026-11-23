@@ -6,6 +6,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
 import AssetsPage from './AssetsPage.vue'
 import CreatePage from './CreatePage.vue'
+import GuidePage from './GuidePage.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
@@ -63,6 +64,7 @@ onMounted(() => {
     <CreatePage v-show="tab === 'create'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
+    <GuidePage v-if="tab === 'guide'" />
     <SettingsPage v-if="tab === 'settings'" />
   </main>
 </template>
