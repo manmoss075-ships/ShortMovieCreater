@@ -12,11 +12,7 @@ const preview = ref<HTMLVideoElement | null>(null)
 
 <template>
   <section class="youtube-page">
-    <h2>YouTubeから取り込む</h2>
-    <p class="note">
-      YouTubeの動画の一部を取り込み、AIを使わずに縦型（9:16）の動画に仕上げます。APIキーは要りません。
-      新しく取り込んだ動画は「タスク」で、取り込み済みの動画はこの画面で縦型にします。
-    </p>
+    <h2>YouTubeの動画を加工</h2>
 
     <div class="script-form">
       <div class="segmented" role="radiogroup" aria-label="縦型にする動画の用意のしかた">

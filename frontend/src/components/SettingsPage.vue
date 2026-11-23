@@ -56,7 +56,7 @@ onMounted(load)
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <p class="guide-note">
-      選んだAIは backend/data/settings.json に保存し、「台本を作る」で使います。動画を作るAIは常に Gemini です。
+      選んだAIは backend/data/settings.json に保存し、「AI動画を作る」で台本を作るときに使います。動画を作るAIは常に Gemini です。
       APIキーは backend/.env（または AWS Secrets Manager）に設定してください。
     </p>
   </section>

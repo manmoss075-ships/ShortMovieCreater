@@ -75,7 +75,7 @@ docker compose exec frontend npm run lint              # lint
 | `modules/` | 純粋関数と定数。Vue も `fetch` も使わない |
 | `types/` | 型の定義 |
 
-- 画面は上部のタブで「動画を作成」「タスク」「素材」「使い方」を切り替え、「動画を作成」の中でさらに「台本を作る」「YouTubeから取り込む」を切り替える（`composables/useNavigation.ts`）。開いているタブは URL の `#/create/youtube`・`#/tasks`・`#/assets`・`#/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
+- 画面は上部のタブで「動画を作成」「タスク」「素材」「使い方」を切り替え、「動画を作成」の中でさらに「AI動画を作る」「YouTubeの動画を加工」を切り替える（`composables/useNavigation.ts`）。開いているタブは URL の `#/create/youtube`・`#/tasks`・`#/assets`・`#/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
 - 「使い方」のタブ（`components/GuidePage.vue`）の手順と画像は `modules/guide.ts` に書き、画像は `frontend/public/guide/` に置く。手順の文は1つにつき簡潔な一文にする。
 - 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考（保存済みから選ぶ）・YouTube のタブ（取り込み済みを使う）で使い回す。
 - タスク（ジョブ）を依頼したら、どの種類も「タスク」のタブに移ってそのタスクを開く（`useJobs` の `addJob`）。依頼したあとの進み具合と結果の扱い（縦型にする、参考に足すなど）はタスクの画面が受け持ち、作成の画面はジョブを見張らない。

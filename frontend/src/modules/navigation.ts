@@ -13,8 +13,8 @@ export const TABS: { id: Tab; label: string }[] = [
 ]
 
 export const CREATE_TABS: { id: CreateTab; label: string }[] = [
-  { id: 'script', label: '台本を作る' },
-  { id: 'youtube', label: 'YouTubeから取り込む' },
+  { id: 'script', label: 'AI動画を作る' },
+  { id: 'youtube', label: 'YouTubeの動画を加工' },
 ]
 
 export type Location = { tab: Tab; createTab: CreateTab }
