@@ -1,10 +1,18 @@
-import type { FontFamily, TextStyle, TextStyles } from '../types/api.ts'
+import type { FontFamily, SubtitlePosition, TextStyle } from '../types/api.ts'
 
 // 「字幕を細かく設定」で見た目を変えられる文字。並び順どおりに出す
-export const STYLE_TARGETS: { id: keyof TextStyles; label: string }[] = [
+export const STYLE_TARGETS: { id: 'title' | 'artist' | 'bottom' | 'subtitle'; label: string }[] = [
   { id: 'title', label: 'タイトル' },
   { id: 'artist', label: 'アーティスト名' },
   { id: 'bottom', label: '下部の文字' },
+  { id: 'subtitle', label: '時間指定の字幕' },
+]
+
+// 時間指定の字幕を出す場所の選択肢
+export const SUBTITLE_POSITIONS: { id: SubtitlePosition; label: string }[] = [
+  { id: 'center_lower', label: '中央の動画の下寄り' },
+  { id: 'center_middle', label: '中央の動画の真ん中' },
+  { id: 'bottom', label: '下部' },
 ]
 
 // フォントの選択肢。バックエンドでは書体（family）と太字（bold）の組み合わせで持つ
@@ -18,6 +26,10 @@ export const FONT_OPTIONS: { id: string; label: string; family: FontFamily; bold
 // 文字の大きさの範囲（ピクセル）。バックエンドの TextStyleOverride と同じ値
 export const MIN_TEXT_SIZE = 8
 export const MAX_TEXT_SIZE = 300
+
+// 下部の文字の上下の位置の範囲（px）。バックエンドの BottomLayer.shift_y と同じ値
+export const MIN_SHIFT_Y = -1000
+export const MAX_SHIFT_Y = 1000
 
 // 帯を付けたときの、はじめの色
 export const DEFAULT_HIGHLIGHT = '#000000'
@@ -43,12 +55,20 @@ export function toColorInput(color: string): string {
 }
 
 // 大きさが範囲の外なら、送る前に理由を返す。問題なければ空文字
-export function stylesProblem(styles: TextStyles): string {
+export function stylesProblem(styles: Record<(typeof STYLE_TARGETS)[number]['id'], TextStyle>): string {
   for (const target of STYLE_TARGETS) {
     const size = styles[target.id].size
     if (!Number.isInteger(size) || size < MIN_TEXT_SIZE || size > MAX_TEXT_SIZE) {
       return `${target.label}の文字の大きさは${MIN_TEXT_SIZE}〜${MAX_TEXT_SIZE}の整数にしてください。`
     }
+  }
+  return ''
+}
+
+// 下部の文字の上下の位置が範囲の外なら、理由を返す。問題なければ空文字
+export function shiftProblem(shiftY: number): string {
+  if (!Number.isInteger(shiftY) || shiftY < MIN_SHIFT_Y || shiftY > MAX_SHIFT_Y) {
+    return `下部の文字の上下の位置は${MIN_SHIFT_Y}〜${MAX_SHIFT_Y}の整数にしてください。`
   }
   return ''
 }

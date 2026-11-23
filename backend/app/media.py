@@ -6,6 +6,7 @@ AIに渡す前に、素材を小さくしたり、動画からコマを抜き出
 import subprocess
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 # 1回の加工を待つ上限（秒）
@@ -14,6 +15,16 @@ _TIMEOUT_SECONDS = 120
 _CONVERT_TIMEOUT_SECONDS = 900
 # 取り消しの合図を確かめる間隔（秒）
 _CANCEL_CHECK_SECONDS = 0.5
+
+
+@dataclass(frozen=True)
+class Overlay:
+    """動画に重ねる画像1枚。start・end を指定すると、その時間（秒）だけ表示する。"""
+
+    image: Path
+    y: int
+    start: float | None = None
+    end: float | None = None
 
 
 class MediaError(Exception):
@@ -102,13 +113,14 @@ def compose_layers(
     canvas: tuple[int, int],
     video_box: tuple[int, int, int],
     video_background: str,
-    overlays: list[tuple[Path, int]],
+    overlays: list[Overlay],
     cancel: threading.Event | None = None,
 ) -> None:
     """動画を、縦横比を保って枠（video_box）に収め、画像のレイヤーを重ねた mp4 にして destination に書く。
 
     canvas は全体の (幅, 高さ)。video_box は動画を置く枠の (幅, 高さ, 上端の y)。
-    overlays は (画像, 上端の y) の並びで、この順に上へ重ねる。音声はもとの動画のものを使う。
+    overlays は重ねる画像の並びで、この順に上へ重ねる。時間を指定した画像は、その間だけ表示する。
+    音声はもとの動画のものを使う。
     cancel が立ったら途中で止める。
     """
     width, height = canvas
@@ -122,13 +134,15 @@ def compose_layers(
         f"pad={box_width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={color},"
         f"pad={width}:{height}:0:{box_y}:color={color},setsar=1[layer0]"
     ]
-    for index, (_, y) in enumerate(overlays, start=1):
-        filters.append(f"[layer{index - 1}][{index}:v]overlay=0:{y}[layer{index}]")
+    for index, overlay in enumerate(overlays, start=1):
+        # 静止画は最後のコマが出続けるので、時間を指定したものは enable で表示する間を絞る
+        enable = "" if overlay.start is None else f":enable='between(t,{overlay.start:.3f},{overlay.end:.3f})'"
+        filters.append(f"[layer{index - 1}][{index}:v]overlay=0:{overlay.y}{enable}[layer{index}]")
     filters.append(f"[layer{len(overlays)}]format=yuv420p[out]")
 
     inputs = ["-i", str(video)]
-    for image, _ in overlays:
-        inputs += ["-i", str(image)]
+    for overlay in overlays:
+        inputs += ["-i", str(overlay.image)]
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
         + ["-map", "[out]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]

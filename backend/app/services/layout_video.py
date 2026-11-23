@@ -5,6 +5,7 @@
 ジョブにして裏のスレッドで進める。
 """
 
+import io
 import logging
 import tempfile
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from app.config import get_settings
 from app.layout import LayoutError, TextStyles
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
-from app.schemas.layout import LayoutJob, LayoutRequest
+from app.schemas.layout import LayoutJob, LayoutPreviewRequest, LayoutRequest
 from app.schemas.video import Video, VideoOrientation
 from app.services.asset import AssetError, find_asset_file, get_asset
 from app.services.job_runner import Job, JobRunner
@@ -38,11 +39,30 @@ runner: JobRunner[_LayoutJob] = JobRunner(
 )
 
 
-def start_layout_job(request: LayoutRequest) -> LayoutJob:
-    """組み立てを裏で始め、ジョブをすぐに返す。
+@dataclass(frozen=True)
+class _SubtitleImage:
+    image: Image.Image
+    y: int
+    start: float
+    end: float
 
-    始める前に分かる問題（素材が無い、設定の誤り、文字が収まらない）は、ジョブにせず
-    AssetError か LayoutError でその場で返す。そのために、文字のレイヤーはここで描いておく。
+
+@dataclass(frozen=True)
+class _Prepared:
+    """組み立ての材料。中央に置く動画と、描き終えた文字のレイヤー。"""
+
+    source: Path
+    settings: layout.LayoutSettings
+    top: Image.Image
+    bottom: Image.Image
+    subtitles: list[_SubtitleImage]
+
+
+def _prepare(request: LayoutRequest) -> _Prepared:
+    """素材と設定を確かめ、文字のレイヤーを描く。本番の組み立てとプレビューで同じものを使う。
+
+    問題（素材が無い、設定の誤り、文字が収まらない、字幕の時間が動画を超える）は、
+    AssetError か LayoutError で返す。
     """
     asset = get_asset(request.asset_id)
     source = find_asset_file(request.asset_id)
@@ -52,13 +72,27 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         raise AssetError("中央に置けるのは動画の素材だけです")
 
     settings = layout.with_styles(layout.load_settings(get_settings().layout_file), request.styles)
-    top = layout.render_top(settings.top, request.title.strip(), request.artist.strip())
-    bottom = layout.render_bottom(settings, request.bottom_text)
+    if request.subtitles and settings.subtitle.position == "bottom" and request.bottom_text.strip():
+        raise LayoutError("時間指定の字幕を下部に出すときは、下部の文字は使えません。どちらかを空にしてください")
+    return _Prepared(
+        source=source,
+        settings=settings,
+        top=layout.render_top(settings.top, request.title.strip(), request.artist.strip()),
+        bottom=layout.render_bottom(settings, request.bottom_text),
+        subtitles=_render_subtitles(request, settings, source),
+    )
 
+
+def start_layout_job(request: LayoutRequest) -> LayoutJob:
+    """組み立てを裏で始め、ジョブをすぐに返す。
+
+    始める前に分かる問題は、ジョブにせずその場で返す。そのために、文字のレイヤーはここで描いておく。
+    """
+    prepared = _prepare(request)
     job = _LayoutJob(
         title=request.title.strip(),
         source_asset_id=request.asset_id,
-        work=lambda: _compose(job, source, settings, top, bottom),
+        work=lambda: _compose(job, prepared),
     )
     return runner.start(
         job,
@@ -66,7 +100,49 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         素材ID=request.asset_id,
         タイトル=job.title,
         文字の見た目="細かく設定" if request.styles else "layout.toml",
+        字幕=f"{len(prepared.subtitles)}件（{prepared.settings.subtitle.position}）" if prepared.subtitles else "なし",
     )
+
+
+def preview_layout(request: LayoutPreviewRequest) -> bytes:
+    """動画を作らずに、at_seconds 秒目のコマで仕上がりの1枚（9:16 の JPEG）を作って返す。
+
+    中央にはそのコマを、本番と同じ大きさ・位置で置き、その時刻に出る時間指定の字幕だけを重ねる。
+    """
+    prepared = _prepare(request)
+    try:
+        duration = media.video_seconds(prepared.source)
+        # 最後のコマより後を指定されても、最後のあたりのコマを見せる。長さぎりぎりはコマが無いことがあるので、
+        # 少し手前（フレームレートが低い動画でも1コマ以上ある 0.25 秒前）にする
+        at = min(request.at_seconds, max(duration - 0.25, 0))
+        frame = Image.open(io.BytesIO(media.to_jpeg(prepared.source, max_side=1920, at_seconds=at)))
+    except media.MediaError as exc:
+        raise AssetError("中央に置く動画を読み込めませんでした") from exc
+    shown = [(s.image, s.y) for s in prepared.subtitles if s.start <= at < s.end]
+    image = layout.compose_preview(prepared.settings, frame, prepared.top, prepared.bottom, shown)
+    output = io.BytesIO()
+    image.convert("RGB").save(output, format="JPEG", quality=85)
+    return output.getvalue()
+
+
+def _render_subtitles(request: LayoutRequest, settings: layout.LayoutSettings, source: Path) -> list[_SubtitleImage]:
+    """時間指定の字幕を絵にする。動画の長さを超える字幕や、収まらない字幕は LayoutError。"""
+    if not request.subtitles:
+        return []
+    try:
+        duration = media.video_seconds(source)
+    except media.MediaError as exc:
+        raise AssetError("中央に置く動画を読み込めませんでした") from exc
+    images = []
+    for number, subtitle in enumerate(request.subtitles, start=1):
+        # 動画の長さは小数で、画面のつまみは0.1秒刻みなので、少しだけ余裕を持たせる
+        if subtitle.end_seconds > duration + 0.1:
+            raise LayoutError(
+                f"{number}行目の字幕の終了（{subtitle.end_seconds:g}秒）が、動画の長さ（{duration:.1f}秒）を超えています"
+            )
+        image, y = layout.render_subtitle(settings, subtitle.text, f"{number}行目の字幕")
+        images.append(_SubtitleImage(image=image, y=y, start=subtitle.start_seconds, end=subtitle.end_seconds))
+    return images
 
 
 def get_layout_styles() -> TextStyles:
@@ -84,15 +160,33 @@ def list_layout_jobs() -> list[LayoutJob]:
     return runner.list_all(_to_schema)
 
 
-def _compose(
-    job: _LayoutJob, source: Path, settings: layout.LayoutSettings, top: Image.Image, bottom: Image.Image
-) -> Video:
+def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
+    source, settings, top, bottom, subtitles = (
+        prepared.source,
+        prepared.settings,
+        prepared.top,
+        prepared.bottom,
+        prepared.subtitles,
+    )
     # レイヤーの絵と、組み立てた動画（保存先へ移す前）は、一時フォルダーに置く
     with tempfile.TemporaryDirectory() as work_dir:
         work = Path(work_dir)
         top_path, bottom_path = work / "top.png", work / "bottom.png"
         top.save(top_path)
         bottom.save(bottom_path)
+        # 高さが0のレイヤーは重ねない。字幕は上下のレイヤーの上に、指定した時間だけ重ねる
+        overlays = [
+            media.Overlay(image=path, y=y)
+            for path, y, height in [
+                (top_path, 0, settings.top.height),
+                (bottom_path, settings.bottom_y, settings.bottom_height),
+            ]
+            if height > 0
+        ]
+        for number, subtitle in enumerate(subtitles, start=1):
+            path = work / f"subtitle{number}.png"
+            subtitle.image.save(path)
+            overlays.append(media.Overlay(image=path, y=subtitle.y, start=subtitle.start, end=subtitle.end))
         output = work / "layout.mp4"
         try:
             with log_progress(logger, f"縦型の動画を組み立て中: ジョブID={job.id}"):
@@ -103,15 +197,7 @@ def _compose(
                     video_box=(layout.CANVAS_WIDTH, layout.VIDEO_HEIGHT, settings.video_y),
                     video_background=settings.center.background,
                     cancel=job.cancelled,
-                    # 高さが0のレイヤーは重ねない
-                    overlays=[
-                        (path, y)
-                        for path, y, height in [
-                            (top_path, 0, settings.top.height),
-                            (bottom_path, settings.bottom_y, settings.bottom_height),
-                        ]
-                        if height > 0
-                    ],
+                    overlays=overlays,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:

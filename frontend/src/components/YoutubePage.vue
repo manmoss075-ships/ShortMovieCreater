@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import AssetGrid from './AssetGrid.vue'
 import LayoutForm from './LayoutForm.vue'
 import YoutubeImport from './YoutubeImport.vue'
 
 const { source, target, useVideo, clearVideo } = useYoutubeWorkspace()
+// 縦型にする動画のプレビュー。時間指定の字幕の「今の位置」に使う
+const preview = ref<HTMLVideoElement | null>(null)
 </script>
 
 <template>
@@ -43,13 +46,14 @@ const { source, target, useVideo, clearVideo } = useYoutubeWorkspace()
         <h3>縦型にする動画</h3>
         <button type="button" class="link" @click="clearVideo">選び直す</button>
       </div>
-      <video class="horizontal" :src="target.asset.url" controls playsinline />
+      <video ref="preview" class="horizontal" :src="target.asset.url" controls playsinline />
       <!-- 別の動画を選んだら、入力を初期値に戻す -->
       <LayoutForm
         :key="target.asset.id"
         :asset-id="target.asset.id"
         :initial-title="target.title"
         :initial-artist="target.artist"
+        :video="preview"
       />
     </article>
   </section>

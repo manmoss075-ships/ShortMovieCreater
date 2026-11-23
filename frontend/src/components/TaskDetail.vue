@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
@@ -10,6 +10,9 @@ import LayoutForm from './LayoutForm.vue'
 import VideoEditForm from './VideoEditForm.vue'
 
 const props = defineProps<{ job: Job }>()
+
+// 取り込んだ動画のプレビュー。縦型にするときの、時間指定の字幕の「今の位置」に使う
+const preview = ref<HTMLVideoElement | null>(null)
 
 const { assets, addAsset } = useAssets()
 const { removeError, removeJob } = useJobs()
@@ -59,7 +62,7 @@ function addToReferences() {
       <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
 
       <article v-else-if="job.asset" class="video">
-        <video class="horizontal" :src="job.asset.url" controls playsinline />
+        <video ref="preview" class="horizontal" :src="job.asset.url" controls playsinline />
         <p class="total">素材として保存しました（backend/data/assets/）。<a :href="job.asset.url" download>ダウンロード</a></p>
         <p v-if="selected" class="note">「台本を作る」で、参考に選んであります。</p>
         <template v-else>
@@ -82,6 +85,7 @@ function addToReferences() {
           :asset-id="job.asset.id"
           :initial-title="job.title"
           :initial-artist="job.channel"
+          :video="preview"
         />
       </article>
     </template>

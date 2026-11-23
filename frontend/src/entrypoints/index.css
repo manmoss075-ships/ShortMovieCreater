@@ -275,6 +275,115 @@ main.page-assets {
   gap: 0.4rem;
 }
 
+/* 縦型動画の、時間指定の字幕の欄 */
+.subtitle-editor {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #8c959f66;
+  border-radius: 6px;
+}
+
+.subtitle-editor legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.subtitle-rows {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subtitle-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #8c959f33;
+}
+
+.subtitle-number {
+  grid-row: span 3;
+  font-weight: 600;
+  opacity: 0.6;
+}
+
+.subtitle-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.subtitle-times > span {
+  padding-bottom: 0.5rem;
+}
+
+.script-form .subtitle-times button.plain,
+.script-form .subtitle-editor > button.plain {
+  justify-self: start;
+  padding: 0.4rem 0.75rem;
+}
+
+.subtitle-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.script-form .subtitle-position select {
+  width: auto;
+}
+
+/* 縦型動画の、仕上がりのプレビュー */
+.layout-preview {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.layout-preview-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.script-form .layout-preview-head button.plain {
+  justify-self: start;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+.layout-preview-head small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.layout-preview-image {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.layout-preview-image img {
+  width: 100%;
+  max-width: 18rem;
+  aspect-ratio: 9 / 16;
+  border: 1px solid #8c959f66;
+  border-radius: 6px;
+}
+
+.layout-preview-image figcaption {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.script-form .shift-y small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
 /* 「動画を作成」の中のタブ */
 .sub-tabs {
   display: flex;

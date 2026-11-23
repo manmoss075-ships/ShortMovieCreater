@@ -104,11 +104,25 @@ export type TextStyle = {
   highlight: string
 }
 
-// タイトル・アーティスト名・下部の文字の見た目。バックエンドの TextStyles と同じ形
+// 時間指定の字幕を出す場所。center_lower は中央の動画の下寄り、center_middle は中央の動画の真ん中、bottom は下部
+export type SubtitlePosition = 'center_lower' | 'center_middle' | 'bottom'
+
+// タイトル・アーティスト名・下部の文字・時間指定の字幕の見た目。バックエンドの TextStyles と同じ形
 export type TextStyles = {
   title: TextStyle
   artist: TextStyle
   bottom: TextStyle
+  // 下部の文字の上下の位置（px）。0 で真ん中、マイナスで上（中央の動画の側）
+  bottom_shift_y: number
+  subtitle: TextStyle
+  subtitle_position: SubtitlePosition
+}
+
+// 時間指定の字幕1つ。start〜end 秒の間だけ text を出す。バックエンドの Subtitle と同じ形
+export type Subtitle = {
+  start_seconds: number
+  end_seconds: number
+  text: string
 }
 
 // 切り抜いた動画を縦型（9:16）のレイアウトに組み立てるジョブ。AIは使わない
