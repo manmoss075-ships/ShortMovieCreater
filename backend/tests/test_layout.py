@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -129,10 +130,20 @@ def test_書いた項目だけ既定値を上書きする(tmp_path):
     assert (settings.bottom_y, settings.bottom_height) == (1008, 912)
 
 
-def test_同梱の設定ファイルは既定値と同じ():
-    settings = layout.load_settings(Path(__file__).parent.parent / "layout.toml")
+def test_同梱の設定ファイルは読めて_すべての項目を書いてある():
+    path = Path(__file__).parent.parent / "layout.toml"
 
-    assert settings == LayoutSettings()
+    layout.load_settings(path)
+
+    def keys(data: dict, prefix: str = "") -> set[str]:
+        return {
+            name
+            for key, value in data.items()
+            for name in ({f"{prefix}{key}"} | (keys(value, f"{prefix}{key}.") if isinstance(value, dict) else set()))
+        }
+
+    # 書ける項目が設定ファイルの説明から漏れていない（コードの既定値に頼っている項目が無い）
+    assert keys(tomllib.loads(path.read_text(encoding="utf-8"))) == keys(LayoutSettings().model_dump())
 
 
 @pytest.mark.parametrize(
