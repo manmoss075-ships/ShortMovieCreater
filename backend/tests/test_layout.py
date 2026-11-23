@@ -343,6 +343,128 @@ def test_素材が無ければ空の一覧():
     assert client.get("/api/assets").json() == []
 
 
+# --- 文字の見た目の上書き（字幕を細かく設定） ---
+
+
+def test_今の設定の文字の見た目を返す(storage):
+    write_settings(storage.layout_file, '[bottom.text]\nsize = 50\nhighlight = "#000000"\n')
+
+    styles = client.get("/api/videos/layouts/styles").json()
+
+    assert styles["bottom"] == {"size": 50, "color": "#FFFFFF", "family": "gothic", "bold": False, "highlight": "#000000"}
+    assert styles["title"] == {"size": 64, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": ""}
+
+
+def test_上書きは書いた項目だけ変える():
+    styles = layout.TextStyles(bottom=layout.TextStyleOverride(size=60, highlight="#FF0000"))
+
+    settings = layout.with_styles(LayoutSettings(), styles)
+
+    assert settings.bottom.text.size == 60
+    assert settings.bottom.text.highlight == "#FF0000"
+    assert settings.bottom.text.color == "#FFFFFF"
+    assert settings.bottom.text.max_lines == 12
+    assert settings.top == LayoutSettings().top
+
+
+def test_上書きが無ければ設定のまま():
+    assert layout.with_styles(LayoutSettings(), None) == LayoutSettings()
+
+
+@pytest.mark.parametrize(
+    ("family", "bold", "name"),
+    [
+        ("gothic", False, ("Noto Sans CJK JP", "Regular")),
+        ("gothic", True, ("Noto Sans CJK JP", "Bold")),
+        ("mincho", False, ("Noto Serif CJK JP", "Regular")),
+        ("mincho", True, ("Noto Serif CJK JP", "Bold")),
+    ],
+)
+def test_書体と太さでフォントを選ぶ(family, bold, name):
+    assert layout._font(TextStyle(size=40, color="#FFFFFF", family=family, bold=bold)).getname() == name
+
+
+def test_帯を敷くと文字の後ろだけ帯の色になる():
+    settings = layout.with_styles(
+        LayoutSettings(), layout.TextStyles(bottom=layout.TextStyleOverride(highlight=RED, color=BLUE))
+    )
+
+    image = layout.render_bottom(settings, "歌詞").convert("RGB")
+
+    # 文字は真ん中。帯は文字の左にはみ出すので、文字の少し左は帯の色、左端は背景の色のまま
+    center_y = image.height // 2
+    row = [image.getpixel((x, center_y)) for x in range(image.width)]
+    first_band = next(x for x, pixel in enumerate(row) if near(pixel, RED))
+    assert 300 < first_band < 540
+    assert near(row[10], "#111111")
+    assert any(near(pixel, BLUE) for pixel in row)
+
+
+def test_帯を敷くと折り返す幅がその分狭くなる():
+    plain = TextStyle(size=40, color="#FFFFFF", max_lines=10)
+    banded = plain.model_copy(update={"highlight": RED})
+
+    assert layout._text_width(960, plain) == 960
+    assert layout._text_width(960, banded) == 960 - layout._band_padding(banded)[0] * 2
+
+
+def test_上書きの色が読めなければ422(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={"asset_id": asset_id, "title": "t", "styles": {"bottom": {"color": "あか"}}},
+    )
+
+    assert response.status_code == 422
+    assert "色として読めません" in response.text
+
+
+def test_知らない書体は422(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts", json={"asset_id": asset_id, "title": "t", "styles": {"title": {"family": "comic"}}}
+    )
+
+    assert response.status_code == 422
+
+
+def test_上書きした見た目で組み立てる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "bottom_text": "歌詞",
+            "styles": {"bottom": {"size": 80, "color": "#FFFFFF", "highlight": "#FFFF00"}},
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4")
+    # 下部（1108〜1920）の真ん中の行に、黄色い帯がある。左端は下部の背景（青）のまま
+    center_y = 1108 + (1920 - 1108) // 2
+    row = [image.getpixel((x, center_y)) for x in range(0, 1080, 4)]
+    assert any(near(pixel, "#FFFF00", tolerance=60) for pixel in row)
+    assert near(image.getpixel((10, center_y)), BLUE)
+
+
+def test_上書きで大きくして収まらなければ400(tmp_path):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={"asset_id": asset_id, "title": "t", "bottom_text": "一\n二\n三\n四\n五", "styles": {"bottom": {"size": 200}}},
+    )
+
+    assert response.status_code == 400
+    assert "下部に文字が収まりません" in response.json()["detail"]
+    assert "字幕の細かい設定" in response.json()["detail"]
+
+
 def test_文字の見た目は1項目だけ書いてもよい(tmp_path):
     path = tmp_path / "layout.toml"
     write_settings(path, "[bottom.text]\nsize = 50\n")

@@ -1,9 +1,15 @@
 from fastapi import APIRouter, HTTPException
 
+from app.layout import TextStyles
 from app.schemas.layout import LayoutJob, LayoutRequest
-from app.services.layout_video import get_layout_job, start_layout_job
+from app.services.layout_video import get_layout_job, get_layout_styles, start_layout_job
 
 router = APIRouter(prefix="/api/videos/layouts", tags=["videos"])
+
+
+@router.get("/styles")
+def get_styles() -> TextStyles:
+    return get_layout_styles()
 
 
 @router.post("", status_code=202)

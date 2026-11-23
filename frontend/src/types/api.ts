@@ -91,6 +91,26 @@ export type YoutubeImportJob = {
   error: string | null
 }
 
+// 縦型レイアウトの文字の書体。gothic はゴシック体、mincho は明朝体
+export type FontFamily = 'gothic' | 'mincho'
+
+// 縦型レイアウトの文字の見た目。バックエンドの TextStyleOverride と同じ形
+export type TextStyle = {
+  size: number
+  color: string
+  family: FontFamily
+  bold: boolean
+  // 文字の後ろに敷く帯の色。空文字なら帯なし
+  highlight: string
+}
+
+// タイトル・アーティスト名・下部の文字の見た目。バックエンドの TextStyles と同じ形
+export type TextStyles = {
+  title: TextStyle
+  artist: TextStyle
+  bottom: TextStyle
+}
+
 // 切り抜いた動画を縦型（9:16）のレイアウトに組み立てるジョブ。AIは使わない
 export type LayoutJob = {
   id: string

@@ -10,6 +10,15 @@
 #
 # 組み立てのたびに読み直すので、書き換えたら次の組み立てから反映される（再起動は要らない）。
 # 書いていない項目は既定値を使う。色は "#RRGGBB" の形で書く。大きさの単位はピクセル。
+#
+# 文字（top.title・top.artist・bottom.text）に書ける項目:
+#   size       文字の大きさ
+#   color      文字の色
+#   family     書体。"gothic"（ゴシック体）か "mincho"（明朝体）
+#   bold       太字にするか
+#   highlight  文字の後ろに敷く帯の色。"" なら帯なし
+#   max_lines  折り返したときの最大の行数。超えたらエラーにする
+# 画面の「字幕を細かく設定」で、size・color・family・bold・highlight は動画ごとに上書きできる。
 
 [top]
 height = 652            # 上部の高さ。0〜1312。下部の高さは 1312 からこれを引いた残り
@@ -21,13 +30,17 @@ line_spacing = 1.3      # 行の高さ（文字の大きさの何倍か）
 [top.title]
 size = 64
 color = "#FFFFFF"
+family = "gothic"
 bold = true
-max_lines = 3           # 折り返したときの最大の行数。超えたらエラーにする
+highlight = ""
+max_lines = 3
 
 [top.artist]
 size = 40
 color = "#BBBBBB"
+family = "gothic"
 bold = false
+highlight = ""
 max_lines = 1
 
 [center]
@@ -42,5 +55,7 @@ line_spacing = 1.5
 [bottom.text]
 size = 44
 color = "#FFFFFF"
+family = "gothic"
 bold = false
+highlight = ""
 max_lines = 12
