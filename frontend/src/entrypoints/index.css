@@ -47,6 +47,15 @@ body {
   margin-bottom: 1.5rem;
 }
 
+/* 設定のページの中のタブ（全般・使い方） */
+.settings-page h2 {
+  margin-top: 0;
+}
+
+.settings-tabs {
+  margin: 0 0 1.5rem;
+}
+
 .settings-page h3 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
@@ -1364,9 +1373,6 @@ button.link {
 }
 
 /* 使い方のページ。番号付きの手順を、上から順に読めるように並べる */
-.guide-page h2 {
-  margin-top: 0;
-}
 
 .guide-toc {
   display: flex;
