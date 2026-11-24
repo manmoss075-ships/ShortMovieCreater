@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import VideoForm from './VideoForm.vue'
@@ -24,16 +25,20 @@ const {
   addScene,
   removeScene,
 } = useScriptForm()
+const { goCreate } = useNavigation()
 </script>
 
 <template>
   <section>
-    <h2>台本を作る</h2>
+    <p class="create-back">
+      <a href="#/create/youtube" @click.prevent="goCreate('youtube')">← YouTubeの動画を加工に戻る</a>
+    </p>
+    <h2>AI動画を作る</h2>
 
     <div class="guide">
       <p class="guide-limit">
         AIで作れる動画は<strong>{{ MIN_SECONDS }}〜{{ MAX_SECONDS }}秒</strong>です（動画生成AIが1回で作れる長さの上限）。
-        それより長い動画（{{ MAX_IMPORT_SECONDS }}秒まで）は、「YouTubeから取り込む」で作れます（AIは使いません）。
+        それより長い動画（{{ MAX_IMPORT_SECONDS }}秒まで）は、「YouTubeの動画を加工」で作れます（AIは使いません）。
       </p>
       <ol class="guide-steps">
         <li><strong>台本を作る</strong>: テーマと長さを入れて「台本を作成」を押すと、AIが場面ごとの台本を書きます。</li>

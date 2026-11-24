@@ -25,8 +25,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使わないので、料金はかかりません。',
     steps: [
       {
-        title: '「YouTubeから取り込む」を開く',
-        text: '上の「動画を作成」を押し、「YouTubeから取り込む」を選びます。',
+        title: '「動画を作成」を開く',
+        text: '上の「動画を作成」を押すと、URLを入れる欄が出ます。',
         image: 'youtube-1.svg',
       },
       {
@@ -62,8 +62,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使うので、料金がかかります。',
     steps: [
       {
-        title: '「台本を作る」を開く',
-        text: '上の「動画を作成」を押し、「台本を作る」を選びます。',
+        title: '「AIで動画を作る」を開く',
+        text: '「動画を作成」の画面のいちばん下にある「AIで動画を作る」を押します。',
         image: 'ai-1.svg',
       },
       {
@@ -94,8 +94,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使わないので、料金はかかりません。',
     steps: [
       {
-        title: '「＋ 動画をつなげる」を押す',
-        text: '「タスク」のタブで、一覧のいちばん上にあるボタンを押します。',
+        title: '「動画をつなげる」を開く',
+        text: '上の「動画をつなげる」のタブを押します。',
         image: 'concat-1.svg',
       },
       {

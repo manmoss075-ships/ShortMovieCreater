@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useYoutubeImport } from '../composables/useYoutubeImport.ts'
 import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
 import { formatLength, formatTime, MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 
 const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport()
+
+// URL を読み込んで範囲を決めている間は true。使う側は、その間ほかの入口（取り込み済みの一覧など）を隠す
+const emit = defineEmits<{ editing: [editing: boolean] }>()
+watch(
+  () => info.value !== null,
+  (editing) => emit('editing', editing),
+)
 
 const playerBox = ref<HTMLElement | null>(null)
 const videoId = computed(() => info.value?.video_id ?? null)
@@ -117,7 +124,8 @@ function useCurrent(handle: 'start' | 'end') {
       </div>
     </div>
 
-    <small>
+    <!-- 取り込みの説明は、範囲を決めるときだけ出す（URL を入れる前の画面は、説明を1行にする） -->
+    <small v-if="info">
       動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして素材として保存します。
       取り込みを始めると「タスク」に移ります。取り込みが終わったら、そのタスクの画面で縦型動画にできます。
     </small>

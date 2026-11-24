@@ -10,6 +10,7 @@ import {
 } from '../modules/concat.ts'
 import type { ConcatJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
+import { useNavigation } from './useNavigation.ts'
 
 // 動画をつなげるフォームの状態。ほかのタスクを見に行っても選んだ並びが残るよう、関数の外に1つだけ持つ
 const items = ref<ConcatItem[]>([])
@@ -18,7 +19,8 @@ const loading = ref(false)
 const error = ref('')
 let nextKey = 0
 
-const { jobs, addJob, openConcat } = useJobs()
+const { jobs, addJob } = useJobs()
+const { go } = useNavigation()
 
 const candidates = computed(() => concatCandidates(jobs.value))
 const problem = computed(() => concatProblem(items.value.length))
@@ -30,10 +32,10 @@ function add(candidate: ConcatCandidate) {
   items.value = [...items.value, { key: nextKey++, title: candidate.title, video: candidate.video }]
 }
 
-// タスクの画面から、その動画を並びに足して、つなげるフォームを開く
+// タスクの画面から、その動画を並びに足して、「動画をつなげる」のタブを開く
 function addAndOpen(candidate: ConcatCandidate) {
   add(candidate)
-  openConcat()
+  go('concat')
 }
 
 function remove(index: number) {

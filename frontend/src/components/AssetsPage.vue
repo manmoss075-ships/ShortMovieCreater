@@ -7,7 +7,7 @@ import AssetGrid from './AssetGrid.vue'
     <h2>素材</h2>
     <p class="note">
       アップロードした画像・動画と、YouTubeから取り込んだ動画です（backend/data/assets/）。
-      「参考に選ぶ」と、「台本を作る」で台本と動画の参考に使います。
+      カードを押して選ぶと、「AI動画を作る」で台本と動画の参考に使います（もう一度押すと外れます）。
     </p>
     <AssetGrid action="reference" />
   </section>

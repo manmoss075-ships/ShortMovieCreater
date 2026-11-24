@@ -5,6 +5,7 @@ import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
 import AssetsPage from './AssetsPage.vue'
+import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
 import GuidePage from './GuidePage.vue'
 import SettingsPage from './SettingsPage.vue'
@@ -62,6 +63,7 @@ onMounted(() => {
   <main :class="`page-${tab}`">
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
+    <ConcatForm v-if="tab === 'concat'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
     <GuidePage v-if="tab === 'guide'" />

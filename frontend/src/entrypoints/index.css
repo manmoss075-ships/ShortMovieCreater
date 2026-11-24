@@ -191,7 +191,7 @@ main.page-assets {
   }
 }
 
-/* 「台本を作る」の冒頭の案内（作れる長さと、完成までの流れ） */
+/* 「AI動画を作る」の冒頭の案内（作れる長さと、完成までの流れ） */
 .guide {
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;
@@ -384,31 +384,50 @@ main.page-assets {
   opacity: 0.75;
 }
 
-/* 「動画を作成」の中のタブ */
-.sub-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.sub-tab {
-  padding: 0.35rem 0.9rem;
-  border: 1px solid #8c959f80;
-  border-radius: 999px;
-  color: inherit;
+/* 「動画を作成」の中の、YouTube の画面と AI の画面を行き来するリンク（控えめな文字のリンク） */
+.create-switch,
+.create-back {
   font-size: 0.9rem;
-  text-decoration: none;
 }
 
-.sub-tab:hover {
-  background: #8c959f1a;
+.create-switch {
+  margin-top: 2.5rem;
+  text-align: right;
 }
 
-.sub-tab.selected {
-  border-color: #0969da;
-  background: #0969da;
-  color: #fff;
+.create-back {
+  margin: 0 0 0.5rem;
+}
+
+.create-switch a,
+.create-back a {
+  color: #57606a;
+}
+
+.create-switch a:hover,
+.create-back a:hover {
+  color: #0969da;
+}
+
+/* 取り込み済みの動画（URL の入力の下に、直近の数件を並べる） */
+.recent-videos {
+  margin-top: 1.5rem;
+}
+
+.recent-videos .page-head h3 {
+  margin: 0;
+}
+
+.asset-grid.compact .library {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 30rem) {
+  .asset-grid.compact .library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 2つから1つを選ぶ切り替え（新しく用意するか、保存済みから選ぶか） */
@@ -482,10 +501,53 @@ main.page-assets {
   justify-content: space-between;
 }
 
-.library li.picked {
+/* 選ぶ画面のカード。押すと選び、選んだものは枠とチップで示す（フォームの中でも、フォームのボタンの見た目にしない） */
+.library .asset-select {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.library .asset-select:hover {
+  border-color: #0969da80;
+}
+
+.library .asset-select[aria-pressed='true'] {
+  border-color: #0969da;
+}
+
+.library .asset-select:focus-visible {
   outline: 2px solid #0969da;
-  outline-offset: 4px;
-  border-radius: 6px;
+  outline-offset: 2px;
+}
+
+.library .asset-select img,
+.library .asset-select video {
+  display: block;
+}
+
+/* 選んだかどうかを示すタグ */
+.library .chip {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #ffffffe6;
+  color: #1f2328;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.library .chip.selected {
+  background: #0969da;
+  color: #fff;
 }
 
 .layout-target {
@@ -541,7 +603,46 @@ main.page-assets {
 
 .library-actions {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* ダウンロード・削除のアイコンのボタン（フォームの中に置いても、フォームのボタンの見た目にしない） */
+.library-actions .icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid #8c959f80;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.library-actions .icon-button svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.library-actions .icon-button:hover {
+  background: #8c959f26;
+}
+
+.library-actions .icon-button.danger {
+  color: #cf222e;
+}
+
+.library-actions .icon-button.danger:hover {
+  border-color: #cf222e;
+  background: #cf222e14;
 }
 
 .tasks {
@@ -1160,14 +1261,6 @@ button.link {
   .choices {
     grid-template-columns: 1fr;
   }
-}
-
-/* 「動画をつなげる」を開くボタン（タスクの一覧の先頭） */
-.task-list .concat-open {
-  margin-bottom: 0.5rem;
-  border: 1px dashed #8c959f;
-  font-size: 0.9rem;
-  font-weight: 600;
 }
 
 /* 動画をつなげるフォーム */
