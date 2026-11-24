@@ -105,7 +105,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: 'つなげる',
-        text: '「つなげる」を押すと、1本の動画ができます。',
+        text: 'つなぎ目の効果を選んで「つなげる」を押すと、1本の動画ができます。',
         image: 'concat-3.svg',
       },
     ],

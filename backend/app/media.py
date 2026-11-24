@@ -169,31 +169,54 @@ _CONCAT_FPS = 30
 _CONCAT_AUDIO = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
 
 
+@dataclass(frozen=True)
+class Transition:
+    """つなぎ目の効果。前の動画の終わりと次の動画の始まりを seconds 秒だけ重ねて切り替える。
+
+    xfade は ffmpeg の xfade フィルターの transition の名前。
+    effects は、切り替えている間だけ映像全体にかける ffmpeg のフィルター（ホイップパンのブレ、グリッチの色ずれなど）。
+    """
+
+    xfade: str
+    seconds: float
+    effects: tuple[str, ...] = ()
+
+
 def concat_videos(
     sources: list[Path],
     destination: Path,
     *,
     canvas: tuple[int, int],
+    transition: Transition | None = None,
     cancel: threading.Event | None = None,
 ) -> None:
     """動画を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
 
     どの動画も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
     音声の無い動画は、その長さだけ無音にする。cancel が立ったら途中で止める。
+    transition を指定すると、つなぎ目ごとにその効果で切り替える（重ねた分だけ全体は短くなる）。
     """
     width, height = canvas
-    filters, segments = [], []
-    for index, source in enumerate(sources):
-        seconds = video_seconds(source)
+    durations = [video_seconds(source) for source in sources]
+    filters = []
+    for index, (source, seconds) in enumerate(zip(sources, durations, strict=True)):
+        # 映像も音声も、ちょうど seconds 秒にそろえる（映像が先に終わる動画は最後のコマで埋める）。
+        # つなぎ目の位置を長さから計算するので、ずれないように
         filters.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
-            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps={_CONCAT_FPS},format=yuv420p[v{index}]"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p,"
+            f"tpad=stop_mode=clone:stop_duration=1,trim=duration={seconds:.3f},setpts=PTS-STARTPTS,"
+            # xfade はフレームレートが決まっていないと動かないので、fps は trim のあとに置く
+            f"fps={_CONCAT_FPS}[v{index}]"
         )
-        # 音声は映像の長さにそろえる（短ければ無音で埋め、長ければ切る）。つなぎ目で音と映像がずれないように
         audio = f"[{index}:a]{_CONCAT_AUDIO}" if "audio" in stream_starts(source) else "anullsrc=r=48000:cl=stereo"
-        filters.append(f"{audio},apad,atrim=duration={seconds:.3f}[a{index}]")
-        segments.append(f"[v{index}][a{index}]")
-    filters.append(f"{''.join(segments)}concat=n={len(sources)}:v=1:a=1[outv][outa]")
+        filters.append(f"{audio},apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
+
+    if transition is None:
+        segments = "".join(f"[v{index}][a{index}]" for index in range(len(sources)))
+        filters.append(f"{segments}concat=n={len(sources)}:v=1:a=1[outv][outa]")
+    else:
+        filters += _transition_filters(durations, transition)
 
     inputs = [arg for source in sources for arg in ("-i", str(source))]
     _run(
@@ -203,6 +226,33 @@ def concat_videos(
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
     )
+
+
+def _transition_filters(durations: list[float], transition: Transition) -> list[str]:
+    """[v0][a0]… を、つなぎ目ごとに transition で切り替えながら [outv][outa] にまとめるフィルター。"""
+    # 短い動画では、前後のつなぎ目が重ならないよう、切り替えの長さを動画の1/3までに縮める
+    overlap = min(transition.seconds, min(durations) / 3)
+    filters, windows = [], []
+    video, audio, end = "[v0]", "[a0]", durations[0]
+    for index in range(1, len(durations)):
+        # 切り替えは、ここまでつないだ映像の終わりの overlap 秒で行う
+        offset = end - overlap
+        filters.append(
+            f"{video}[v{index}]xfade=transition={transition.xfade}:duration={overlap:.3f}:offset={offset:.3f}[xv{index}]"
+        )
+        filters.append(f"{audio}[a{index}]acrossfade=d={overlap:.3f}:c1=tri:c2=tri[xa{index}]")
+        windows.append(f"between(t,{offset:.3f},{offset + overlap:.3f})")
+        video, audio, end = f"[xv{index}]", f"[xa{index}]", offset + durations[index]
+
+    if transition.effects:
+        # 効果は切り替えている間だけかける
+        enable = f"enable='{'+'.join(windows)}'"
+        chain = ",".join(f"{effect}:{enable}" for effect in transition.effects)
+        filters.append(f"{video}{chain},format=yuv420p[outv]")
+    else:
+        filters.append(f"{video}format=yuv420p[outv]")
+    filters.append(f"{audio}anull[outa]")
+    return filters
 
 
 def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS, cancel: threading.Event | None = None) -> bytes:

@@ -4,7 +4,7 @@ import { useAssets } from '../composables/useAssets.ts'
 import { useConcatForm } from '../composables/useConcatForm.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
-import { concatCandidates } from '../modules/concat.ts'
+import { concatCandidates, transitionLabel } from '../modules/concat.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
@@ -135,7 +135,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       <article v-else-if="job.video" class="video">
         <video :class="job.video.orientation" :src="job.video.url" controls playsinline />
         <p class="total">
-          {{ job.source_video_ids.length }}本をつなげました・{{ job.video.aspect_ratio }}・{{ job.video.width }}×{{
+          {{ job.source_video_ids.length }}本をつなげました（{{ transitionLabel(job.transition) }}）・{{ job.video.aspect_ratio }}・{{ job.video.width }}×{{
             job.video.height
           }}・{{ job.video.duration_seconds }}秒
           <a :href="job.video.url" download>ダウンロード</a>

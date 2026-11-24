@@ -148,6 +148,19 @@ export type LayoutJob = {
   error: string | null
 }
 
+// つなぎ目の効果。バックエンドの ConcatTransition と同じ値
+export type ConcatTransition =
+  | 'none'
+  | 'fade'
+  | 'fade_black'
+  | 'fade_white'
+  | 'slide_left'
+  | 'slide_right'
+  | 'slide_up'
+  | 'slide_down'
+  | 'whip_pan'
+  | 'glitch'
+
 // 作ってある動画を、並びの順に1本につなげるジョブ。AIは使わない
 export type ConcatJob = {
   id: string
@@ -156,6 +169,8 @@ export type ConcatJob = {
   title: string
   // つなげた動画のID（つなげた順）
   source_video_ids: string[]
+  // つなぎ目の効果
+  transition: ConcatTransition
   created_at: string
   elapsed_seconds: number
   video: Video | null

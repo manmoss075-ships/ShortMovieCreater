@@ -8,13 +8,14 @@ import {
   MAX_CONCAT_VIDEOS,
   moveItem,
 } from '../modules/concat.ts'
-import type { ConcatJob } from '../types/api.ts'
+import type { ConcatJob, ConcatTransition } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useNavigation } from './useNavigation.ts'
 
 // 動画をつなげるフォームの状態。ほかのタスクを見に行っても選んだ並びが残るよう、関数の外に1つだけ持つ
 const items = ref<ConcatItem[]>([])
 const title = ref('')
+const transition = ref<ConcatTransition>('none')
 const loading = ref(false)
 const error = ref('')
 let nextKey = 0
@@ -55,7 +56,11 @@ async function submit() {
     const res = await fetch('/api/videos/concat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ video_ids: items.value.map((item) => item.video.id), title: title.value }),
+      body: JSON.stringify({
+        video_ids: items.value.map((item) => item.video.id),
+        title: title.value,
+        transition: transition.value,
+      }),
     })
     const body: unknown = await res.json().catch(() => null)
     if (!res.ok) {
@@ -74,5 +79,5 @@ async function submit() {
 
 // 作ってある動画を1本につなげるフォーム
 export function useConcatForm() {
-  return { items, title, loading, error, candidates, problem, full, add, addAndOpen, remove, move, submit }
+  return { items, title, transition, loading, error, candidates, problem, full, add, addAndOpen, remove, move, submit }
 }
