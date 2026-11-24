@@ -8,8 +8,8 @@ function scrollToSection(id: string) {
 </script>
 
 <template>
+  <!-- 設定のページの中のタブとして出す。見出しはタブの名前が兼ねる -->
   <section class="guide-page">
-    <h2>使い方</h2>
     <nav class="guide-toc" aria-label="使い方の目次">
       <button
         v-for="section in GUIDE_SECTIONS"

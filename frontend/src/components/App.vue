@@ -3,11 +3,10 @@ import { onMounted } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
+import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
 import AssetsPage from './AssetsPage.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
-import GuidePage from './GuidePage.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
@@ -34,8 +33,8 @@ onMounted(() => {
       <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
       <a
         href="#/settings"
-        :class="['settings-link', { selected: tab === 'settings' }]"
-        :aria-current="tab === 'settings' ? 'page' : undefined"
+        :class="['settings-link', { selected: isSettingsTab(tab) }]"
+        :aria-current="isSettingsTab(tab) ? 'page' : undefined"
         :title="api === 'error' ? 'バックエンドに接続できません' : undefined"
         @click.prevent="go('settings')"
       >
@@ -66,7 +65,7 @@ onMounted(() => {
     <ConcatForm v-if="tab === 'concat'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
-    <GuidePage v-if="tab === 'guide'" />
-    <SettingsPage v-if="tab === 'settings'" />
+    <!-- 使い方は設定のページの中のタブ -->
+    <SettingsPage v-if="isSettingsTab(tab)" />
   </main>
 </template>

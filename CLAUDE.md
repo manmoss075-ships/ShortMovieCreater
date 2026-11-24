@@ -75,8 +75,8 @@ docker compose exec frontend npm run lint              # lint
 | `modules/` | 純粋関数と定数。Vue も `fetch` も使わない |
 | `types/` | 型の定義 |
 
-- 画面は上部のタブで「動画を作成」「動画をつなげる」「タスク」「素材」「使い方」を切り替え、「動画を作成」はふだん「YouTubeの動画を加工」の画面（URL の入力と、取り込み済みの直近の動画）を開き、「AI動画を作る」の画面へは下の控えめなリンクから移る（`composables/useNavigation.ts`）。開いているタブは URL の `#/create/youtube`・`#/concat`・`#/tasks`・`#/assets`・`#/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
-- 「使い方」のタブ（`components/GuidePage.vue`）の手順と画像は `modules/guide.ts` に書き、画像は `frontend/public/guide/` に置く。手順の文は1つにつき簡潔な一文にする。
+- 画面は上部のタブで「動画を作成」「動画をつなげる」「タスク」「素材」を切り替え、「動画を作成」はふだん「YouTubeの動画を加工」の画面（URL の入力と、取り込み済みの直近の動画）を開き、「AI動画を作る」の画面へは下の控えめなリンクから移る（`composables/useNavigation.ts`）。ヘッダーの「設定」ボタンで開く設定のページには「全般」「使い方」のタブがある。開いているタブは URL の `#/create/youtube`・`#/concat`・`#/tasks`・`#/assets`・`#/settings`・`#/settings/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
+- 設定のページの「使い方」のタブ（`components/GuidePage.vue`）の手順と画像は `modules/guide.ts` に書き、画像は `frontend/public/guide/` に置く。手順の文は1つにつき簡潔な一文にする。
 - 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考（保存済みから選ぶ）・YouTube の画面（取り込み済みの動画。`limit` で直近の数件だけを軽く並べ、「すべて見る」で全件）で使い回す。
 - タスク（ジョブ）を依頼したら、どの種類も「タスク」のタブに移ってそのタスクを開く（`useJobs` の `addJob`）。依頼したあとの進み具合と結果の扱い（縦型にする、参考に足すなど）はタスクの画面が受け持ち、作成の画面はジョブを見張らない。
 - YouTube のタブで新しく取り込んだ動画は、台本の参考には足さない。縦型にするのは、取り込みのタスクの画面か、YouTube の画面の「取り込み済みの動画」から（`composables/useYoutubeWorkspace.ts`）。
