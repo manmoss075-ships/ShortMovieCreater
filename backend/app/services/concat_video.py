@@ -11,12 +11,42 @@ from pathlib import Path
 
 from app import media
 from app.progress import log_progress
-from app.schemas.concat import ConcatJob, ConcatRequest
+from app.schemas.concat import ConcatJob, ConcatRequest, ConcatTransition
 from app.schemas.video import Video, VideoOrientation
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
 
 logger = logging.getLogger(__name__)
+
+
+def _media_transition(transition: ConcatTransition, width: int) -> media.Transition | None:
+    """つなぎ目の効果を、ffmpeg での作り方にする。width は動画の幅（ブレや色ずれの大きさをこれに合わせる）。"""
+    match transition:
+        case ConcatTransition.NONE:
+            return None
+        case ConcatTransition.FADE:
+            return media.Transition("fade", 0.5)
+        case ConcatTransition.FADE_BLACK:
+            return media.Transition("fadeblack", 0.6)
+        case ConcatTransition.FADE_WHITE:
+            return media.Transition("fadewhite", 0.6)
+        case ConcatTransition.SLIDE_LEFT:
+            return media.Transition("slideleft", 0.4)
+        case ConcatTransition.SLIDE_RIGHT:
+            return media.Transition("slideright", 0.4)
+        case ConcatTransition.SLIDE_UP:
+            return media.Transition("slideup", 0.4)
+        case ConcatTransition.SLIDE_DOWN:
+            return media.Transition("slidedown", 0.4)
+        case ConcatTransition.WHIP_PAN:
+            # 素早く横へ流しながら、横方向だけに強くぼかす
+            return media.Transition("slideleft", 0.3, (f"avgblur=sizeX={width // 20}:sizeY=1",))
+        case ConcatTransition.GLITCH:
+            # 短く切り替えながら、赤と青を左右にずらし、ノイズを乗せる
+            shift = width // 30
+            return media.Transition(
+                "fade", 0.3, (f"rgbashift=rh={shift}:bh=-{shift}:gv={shift // 2}", "noise=alls=40:allf=t")
+            )
 
 
 class ConcatError(Exception):
@@ -26,6 +56,7 @@ class ConcatError(Exception):
 @dataclass(kw_only=True)
 class _ConcatJob(Job[Video]):
     source_video_ids: list[str]
+    transition: ConcatTransition
 
 
 runner: JobRunner[_ConcatJob] = JobRunner(
@@ -57,9 +88,12 @@ def start_concat_job(request: ConcatRequest) -> ConcatJob:
     job = _ConcatJob(
         title=title,
         source_video_ids=list(request.video_ids),
+        transition=request.transition,
         work=lambda: _concat(job, sources, orientation),
     )
-    return runner.start(job, _to_schema, タイトル=title, 本数=len(sources), 向き=orientation.value)
+    return runner.start(
+        job, _to_schema, タイトル=title, 本数=len(sources), 向き=orientation.value, つなぎ目=request.transition.value
+    )
 
 
 def get_concat_job(job_id: str) -> ConcatJob | None:
@@ -78,7 +112,11 @@ def _concat(job: _ConcatJob, sources: list[Path], orientation: VideoOrientation)
         try:
             with log_progress(logger, f"動画をつなげ中: ジョブID={job.id} 本数={len(sources)}"):
                 media.concat_videos(
-                    sources, output, canvas=(orientation.width, orientation.height), cancel=job.cancelled
+                    sources,
+                    output,
+                    canvas=(orientation.width, orientation.height),
+                    transition=_media_transition(job.transition, orientation.width),
+                    cancel=job.cancelled,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:
@@ -98,6 +136,7 @@ def _to_schema(job: _ConcatJob) -> ConcatJob:
         status=job.status,
         title=job.title,
         source_video_ids=job.source_video_ids,
+        transition=job.transition,
         created_at=job.created_at,
         elapsed_seconds=job.elapsed_seconds,
         video=job.result,

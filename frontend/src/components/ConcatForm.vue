@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useConcatForm } from '../composables/useConcatForm.ts'
-import { MAX_CONCAT_VIDEOS } from '../modules/concat.ts'
+import { CONCAT_TRANSITION_GROUPS, MAX_CONCAT_VIDEOS } from '../modules/concat.ts'
 
-const { items, title, loading, error, candidates, problem, full, add, remove, move, submit } = useConcatForm()
+const { items, title, transition, loading, error, candidates, problem, full, add, remove, move, submit } = useConcatForm()
 
 const ORIENTATION_LABELS = { vertical: '縦型', horizontal: '横型' } as const
 </script>
@@ -42,6 +42,19 @@ const ORIENTATION_LABELS = { vertical: '縦型', horizontal: '横型' } as const
     </ol>
 
     <form class="script-form" @submit.prevent="submit">
+      <label>
+        つなぎ目の効果
+        <select v-model="transition">
+          <optgroup v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label" :label="group.label">
+            <option v-for="option in group.options" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </optgroup>
+        </select>
+      </label>
+      <p v-if="transition !== 'none'" class="note">
+        すべてのつなぎ目に同じ効果を使います。前後の動画を少し重ねて切り替えるので、全体は0.3〜0.6秒ずつ短くなります。
+      </p>
       <label>
         タスクの名前（任意）
         <input v-model="title" type="text" maxlength="200" :placeholder="`つなげた動画（${items.length}本）`" />

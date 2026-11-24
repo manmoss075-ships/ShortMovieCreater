@@ -1,9 +1,47 @@
-import type { Job, Video } from '../types/api.ts'
+import type { ConcatTransition, Job, Video } from '../types/api.ts'
 import { kindLabel } from './job.ts'
 
 // 1回でつなげられる動画の数。バックエンドの MIN_CONCAT_VIDEOS・MAX_CONCAT_VIDEOS と同じ値
 export const MIN_CONCAT_VIDEOS = 2
 export const MAX_CONCAT_VIDEOS = 20
+
+// つなぎ目の効果の選択肢。系統ごとにまとめて並べる
+export const CONCAT_TRANSITION_GROUPS: { label: string; options: { value: ConcatTransition; label: string }[] }[] = [
+  { label: 'なし', options: [{ value: 'none', label: 'カット（効果なし）' }] },
+  {
+    label: 'フェード',
+    options: [
+      { value: 'fade', label: 'クロスフェード' },
+      { value: 'fade_black', label: '黒を挟んでフェード' },
+      { value: 'fade_white', label: '白を挟んでフェード' },
+    ],
+  },
+  {
+    label: 'スライド',
+    options: [
+      { value: 'slide_left', label: 'スライド（右から左へ）' },
+      { value: 'slide_right', label: 'スライド（左から右へ）' },
+      { value: 'slide_up', label: 'スライド（下から上へ）' },
+      { value: 'slide_down', label: 'スライド（上から下へ）' },
+    ],
+  },
+  {
+    label: '動きのある効果',
+    options: [
+      { value: 'whip_pan', label: 'ホイップパン' },
+      { value: 'glitch', label: 'グリッチ' },
+    ],
+  },
+]
+
+// つなぎ目の効果の表示名
+export function transitionLabel(transition: ConcatTransition): string {
+  for (const group of CONCAT_TRANSITION_GROUPS) {
+    const option = group.options.find((o) => o.value === transition)
+    if (option) return option.label
+  }
+  return transition
+}
 
 // つなげる候補（できあがった動画）。どのタスクでできた動画かを添える
 export type ConcatCandidate = { jobId: string; title: string; label: string; video: Video }

@@ -139,6 +139,66 @@ def test_同じ動画を2回つなげてもよい(storage):
     assert media.video_seconds(output_path(storage, job)) == pytest.approx(2, abs=0.2)
 
 
+@pytest.mark.parametrize(
+    ("transition", "overlap"),
+    [
+        ("fade", 0.5),
+        ("fade_black", 0.6),
+        ("fade_white", 0.6),
+        ("slide_left", 0.4),
+        ("slide_right", 0.4),
+        ("slide_up", 0.4),
+        ("slide_down", 0.4),
+        ("whip_pan", 0.3),
+        ("glitch", 0.3),
+    ],
+)
+def test_つなぎ目の効果を選ぶと_重ねた分だけ短くなり_前後の動画は残る(storage, transition, overlap):
+    first = saved_video(storage, "108x192", RED, 2)
+    second = saved_video(storage, "108x192", BLUE, 2)
+    third = saved_video(storage, "108x192", RED, 2, audio=False)
+
+    job = concat_and_wait({"video_ids": [first, second, third], "transition": transition})
+
+    assert job["status"] == "done", job
+    assert job["transition"] == transition
+    path = output_path(storage, job)
+    # つなぎ目2か所で overlap 秒ずつ重なる
+    assert media.video_seconds(path) == pytest.approx(6 - overlap * 2, abs=0.2)
+    assert near(frame(path, 0.5).getpixel((540, 960)), RED)
+    assert near(frame(path, 3 - overlap).getpixel((540, 960)), BLUE)
+    assert near(frame(path, 6 - overlap * 2 - 0.3).getpixel((540, 960)), RED)
+
+
+def test_フェードではつなぎ目で前後の動画が混ざる(storage):
+    first = saved_video(storage, "108x192", RED, 2)
+    second = saved_video(storage, "108x192", BLUE, 2)
+
+    job = concat_and_wait({"video_ids": [first, second], "transition": "fade"})
+
+    # 切り替えの真ん中（1.5〜2.0秒の間）では、赤と青が半々に混ざる
+    red, _, blue = frame(output_path(storage, job), 1.75).getpixel((540, 960))[:3]
+    assert 60 < red < 200 and 60 < blue < 200
+
+
+def test_効果を指定しなければカットでつなぐ(storage):
+    first = saved_video(storage, "108x192", RED, 1)
+    second = saved_video(storage, "108x192", BLUE, 1)
+
+    job = concat_and_wait({"video_ids": [first, second]})
+
+    assert job["transition"] == "none"
+    assert media.video_seconds(output_path(storage, job)) == pytest.approx(2, abs=0.2)
+
+
+def test_知らない効果は受け付けない(storage):
+    video = saved_video(storage, "108x192", RED, 1)
+
+    response = client.post("/api/videos/concat", json={"video_ids": [video, video], "transition": "spin"})
+
+    assert response.status_code == 422
+
+
 def test_見つからない動画があれば_ジョブにせず理由を返す(storage):
     video = saved_video(storage, "108x192", RED, 1)
 
@@ -177,7 +237,7 @@ def test_実行中に取り消すと止まり_動画を保存しない(monkeypat
     second = saved_video(storage, "108x192", BLUE, 1)
     started = []
 
-    def slow_concat(sources, destination, *, canvas, cancel):
+    def slow_concat(sources, destination, *, canvas, transition, cancel):
         started.append(True)
         assert cancel.wait(10), "取り消しの合図が来ない"
         raise media.MediaError("ffmpeg を取り消しました")
