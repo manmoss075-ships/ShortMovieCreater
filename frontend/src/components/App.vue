@@ -8,6 +8,7 @@ import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
+import LightningBackground from './LightningBackground.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
@@ -28,6 +29,8 @@ onMounted(() => {
 </script>
 
 <template>
+  <LightningBackground />
+
   <header class="app-header">
     <div class="app-title">
       <h1>

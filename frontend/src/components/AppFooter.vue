@@ -17,15 +17,12 @@ function toTop() {
   <!-- 画面の下に固定せず、ページのいちばん下までスクロールしたときに出る -->
   <footer class="app-footer">
     <div class="footer-inner">
-      <div class="footer-brand">
-        <p class="footer-name">
-          <svg class="footer-bolt" viewBox="0 0 16 20" aria-hidden="true">
-            <path d="M10 0 1 11h6l-2 9 10-12H9l3-8z" />
-          </svg>
-          <span>Short<em>Movie</em>Creater</span>
-        </p>
-        <p class="footer-tagline">Instagram 向けのショート動画を、手元のPCでつくる。</p>
-      </div>
+      <p class="footer-name">
+        <svg class="footer-bolt" viewBox="0 0 16 20" aria-hidden="true">
+          <path d="M10 0 1 11h6l-2 9 10-12H9l3-8z" />
+        </svg>
+        <span>Short<em>Movie</em>Creater</span>
+      </p>
 
       <nav class="footer-nav" aria-label="フッター">
         <a v-for="item in TABS" :key="item.id" :href="hrefOf(item.id)" @click.prevent="go(item.id)">{{
