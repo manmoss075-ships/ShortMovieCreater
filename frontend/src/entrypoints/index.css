@@ -14,7 +14,6 @@
   font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
   line-height: 1.6;
   color: var(--text);
-  background: var(--bg);
   accent-color: var(--accent);
 }
 
