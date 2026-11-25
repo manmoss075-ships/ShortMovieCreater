@@ -102,6 +102,8 @@ body {
   gap: 0.25rem;
   margin-top: 1rem;
   border-bottom: 1px solid #8c959f66;
+  /* 狭い画面では、タブの名前を折り返さずに横へ流す */
+  overflow-x: auto;
 }
 
 .tab {
@@ -114,6 +116,7 @@ body {
   color: inherit;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   opacity: 0.7;
 }
 
