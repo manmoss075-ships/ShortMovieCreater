@@ -101,16 +101,16 @@ body {
   display: flex;
   gap: 0.25rem;
   margin-top: 1rem;
-  border-bottom: 1px solid #8c959f66;
-  /* 狭い画面では、タブの名前を折り返さずに横へ流す */
+  /* 狭い画面では、タブの名前を折り返さずに横へ流す。
+     はみ出す部分は切り取られるので、下の線は枠の内側に引き、選んだタブの下線がその上に重なるようにする */
   overflow-x: auto;
+  box-shadow: inset 0 -1px 0 #8c959f66;
 }
 
 .tab {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: -1px;
   padding: 0.5rem 1rem;
   border-bottom: 2px solid transparent;
   color: inherit;
