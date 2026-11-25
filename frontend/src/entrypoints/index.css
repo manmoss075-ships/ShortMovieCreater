@@ -1,15 +1,50 @@
+/*
+ * 稲妻のテーマ。黒を地にして、黄色を差し色にする。
+ * 色はここの変数か、黄色（#ffd400）・赤（#ff5c5c）・緑（#4ade80）・灰（#a39e85）の16進で書く
+ */
 :root {
-  color-scheme: light dark;
+  --bg: #0b0b0b;
+  --surface: #151512;
+  --text: #f5f1e0;
+  --accent: #ffd400;
+  --accent-hot: #fff3a0;
+  --glow: 0 0 6px #ffd400b3, 0 0 18px #ffd40066;
+
+  color-scheme: dark;
   font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
   line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  accent-color: var(--accent);
 }
 
 body {
+  min-height: 100vh;
   margin: 0;
+  /* 右上から差し込む淡い光と、細かい斜めの線 */
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, #ffd4001f, transparent 70%),
+    repeating-linear-gradient(135deg, #ffffff05 0 2px, transparent 2px 14px), var(--bg);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 上部の見出しとタブ */
 .app-header {
+  position: relative;
   box-sizing: border-box;
   max-width: 64rem;
   margin: 0 auto;
@@ -19,13 +54,116 @@ body {
 .app-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0 1rem;
 }
 
 .app-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+/* 題字の「Movie」だけを黄色に光らせ、ときどき電気が走ったように瞬かせる */
+.app-title h1 em {
+  color: var(--accent);
+  text-shadow: var(--glow);
+  animation: flicker 7s infinite;
+}
+
+/* 題字の前の稲妻のマーク。ときどき光る */
+.logo-bolt {
+  width: 1.6rem;
+  height: 2rem;
+  fill: var(--accent);
+  filter: drop-shadow(0 0 6px #ffd400b3);
+  animation: strike 4s infinite;
+}
+
+@keyframes strike {
+  0%,
+  86%,
+  100% {
+    transform: none;
+    filter: drop-shadow(0 0 6px #ffd400b3);
+  }
+  88% {
+    transform: translateY(-2px) scale(1.12);
+    filter: drop-shadow(0 0 14px #fff3a0) brightness(1.4);
+  }
+  90% {
+    transform: none;
+    filter: drop-shadow(0 0 2px #ffd40066);
+  }
+  92% {
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 18px #fff3a0) brightness(1.5);
+  }
+}
+
+@keyframes flicker {
+  0%,
+  89%,
+  91%,
+  93%,
+  100% {
+    opacity: 1;
+  }
+  90%,
+  92% {
+    opacity: 0.35;
+  }
+}
+
+/* タブの下を走る稲妻の線。線を描いては消すのを繰り返す */
+.header-bolt {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin-top: -7px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.header-bolt path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: miter;
+  stroke-dasharray: 60 1400;
+  filter: drop-shadow(0 0 4px #ffd400);
+  animation: bolt-run 3.2s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+}
+
+@keyframes bolt-run {
+  from {
+    stroke-dashoffset: 60;
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: -1400;
+    opacity: 0;
+  }
+}
+
+/* 画面の切り替わりの、稲妻のように斜めから差し込む入り方 */
+main > * {
+  animation: zap-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes zap-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) skewX(-6deg);
+  }
 }
 
 .app-title p {
@@ -39,7 +177,7 @@ body {
   height: 0.5rem;
   margin-left: 0.35rem;
   border-radius: 50%;
-  background: #cf222e;
+  background: #ff5c5c;
   vertical-align: middle;
 }
 
@@ -81,49 +219,78 @@ body {
 /* ヘッダーの「設定」。上部のタブとは別の、小さな枠付きのボタン */
 .settings-link {
   padding: 0.2rem 0.75rem;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
   color: inherit;
   font-size: 0.85rem;
   text-decoration: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .settings-link:hover {
-  background: #8c959f1a;
+  border-color: #ffd400;
+  box-shadow: var(--glow);
 }
 
 .settings-link.selected {
-  border-color: #0969da;
-  color: #0969da;
+  border-color: #ffd400;
+  color: #ffd400;
 }
 
 .tabs {
   display: flex;
   gap: 0.25rem;
   margin-top: 1rem;
-  border-bottom: 1px solid #8c959f66;
+  border-bottom: 1px solid #a39e8566;
 }
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   margin-bottom: -1px;
   padding: 0.5rem 1rem;
-  border-bottom: 2px solid transparent;
   color: inherit;
   font-weight: 600;
   text-decoration: none;
-  opacity: 0.7;
+  opacity: 0.65;
+  transition:
+    opacity 0.15s,
+    color 0.15s,
+    text-shadow 0.15s;
+}
+
+/* 下線は斜めに切った黄色の帯。選ぶと左から走って伸びる */
+.tab::after {
+  position: absolute;
+  right: 0.5rem;
+  bottom: -1px;
+  left: 0.5rem;
+  height: 3px;
+  background: #ffd400;
+  box-shadow: var(--glow);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s cubic-bezier(0.7, 0, 0.2, 1);
+  content: '';
 }
 
 .tab:hover {
   opacity: 1;
+  text-shadow: 0 0 8px #ffd40080;
 }
 
 .tab.selected {
-  border-bottom-color: #0969da;
+  color: #ffd400;
   opacity: 1;
+}
+
+.tab.selected::after {
+  transform: none;
 }
 
 main {
@@ -169,24 +336,37 @@ main.page-assets {
   cursor: pointer;
 }
 
+.task-list button {
+  transition: background 0.15s;
+}
+
 .task-list button:hover {
-  background: #8c959f26;
+  background: #a39e8526;
 }
 
 .task-list button.selected {
-  background: #0969da26;
+  background: #ffd4001f;
+  box-shadow: inset 3px 0 0 #ffd400;
 }
 
 .badge {
   min-width: 1.25rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: #0969da;
-  color: #fff;
+  background: #ffd400;
+  color: #0b0b0b;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
   text-align: center;
+  box-shadow: var(--glow);
+  animation: pulse-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  50% {
+    box-shadow: 0 0 2px #ffd40066;
+  }
 }
 
 @media (max-width: 48rem) {
@@ -204,9 +384,9 @@ main.page-assets {
 .guide {
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
-  background: #8c959f14;
+  background: #a39e8514;
   font-size: 0.9rem;
 }
 
@@ -215,7 +395,7 @@ main.page-assets {
 }
 
 .guide-limit strong {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .guide-steps {
@@ -244,7 +424,7 @@ main.page-assets {
   align-items: flex-end;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -290,7 +470,7 @@ main.page-assets {
   gap: 0.75rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -312,7 +492,7 @@ main.page-assets {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.5rem 0.75rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #8c959f33;
+  border-bottom: 1px solid #a39e8533;
 }
 
 .subtitle-number {
@@ -379,7 +559,7 @@ main.page-assets {
   width: 100%;
   max-width: 18rem;
   aspect-ratio: 9 / 16;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -410,12 +590,12 @@ main.page-assets {
 
 .create-switch a,
 .create-back a {
-  color: #57606a;
+  color: #a8a290;
 }
 
 .create-switch a:hover,
 .create-back a:hover {
-  color: #0969da;
+  color: #ffd400;
 }
 
 /* 取り込み済みの動画（URL の入力の下に、直近の数件を並べる） */
@@ -444,7 +624,7 @@ main.page-assets {
   display: flex;
   width: fit-content;
   overflow: hidden;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
 }
 
@@ -472,11 +652,16 @@ main.page-assets {
 }
 
 .segmented label + label {
-  border-left: 1px solid #8c959f80;
+  border-left: 1px solid #a39e8580;
+}
+
+.segmented label {
+  transition: background 0.15s;
 }
 
 .segmented label.selected {
-  background: #0969da26;
+  background: #ffd400;
+  color: #0b0b0b;
   font-weight: 600;
 }
 
@@ -490,7 +675,7 @@ main.page-assets {
 }
 
 .segmented label:has(input:focus-visible) {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: -2px;
 }
 
@@ -499,7 +684,7 @@ main.page-assets {
   justify-self: auto;
   padding: 0;
   background: none;
-  color: #0969da;
+  color: #ffd400;
   font-size: inherit;
   font-weight: 400;
 }
@@ -523,16 +708,26 @@ main.page-assets {
   cursor: pointer;
 }
 
+.library .asset-select {
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
 .library .asset-select:hover {
-  border-color: #0969da80;
+  border-color: #ffd40080;
 }
 
 .library .asset-select[aria-pressed='true'] {
-  border-color: #0969da;
+  box-shadow: var(--glow);
+}
+
+.library .asset-select[aria-pressed='true'] {
+  border-color: #ffd400;
 }
 
 .library .asset-select:focus-visible {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: 2px;
 }
 
@@ -548,21 +743,21 @@ main.page-assets {
   left: 0.4rem;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  background: #ffffffe6;
-  color: #1f2328;
+  background: #0b0b0be6;
+  color: #f5f1e0;
   font-size: 0.75rem;
   font-weight: 600;
 }
 
 .library .chip.selected {
-  background: #0969da;
-  color: #fff;
+  background: #ffd400;
+  color: #0b0b0b;
 }
 
 .layout-target {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #8c959f66;
+  border-top: 1px solid #a39e8566;
 }
 
 .layout-target .page-head h3 {
@@ -624,7 +819,7 @@ main.page-assets {
   width: 2rem;
   height: 2rem;
   padding: 0;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -642,16 +837,16 @@ main.page-assets {
 }
 
 .library-actions .icon-button:hover {
-  background: #8c959f26;
+  background: #a39e8526;
 }
 
 .library-actions .icon-button.danger {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .library-actions .icon-button.danger:hover {
-  border-color: #cf222e;
-  background: #cf222e14;
+  border-color: #ff5c5c;
+  background: #ff5c5c14;
 }
 
 .tasks {
@@ -698,16 +893,17 @@ main.page-assets {
 }
 
 .dot.running {
-  background: #0969da;
-  animation: pulse 1.2s ease-in-out infinite;
+  background: #ffd400;
+  box-shadow: 0 0 8px #ffd400;
+  animation: pulse 1.2s steps(2, jump-none) infinite;
 }
 
 .dot.done {
-  background: #1a7f37;
+  background: #4ade80;
 }
 
 .dot.failed {
-  background: #cf222e;
+  background: #ff5c5c;
 }
 
 @keyframes pulse {
@@ -722,30 +918,21 @@ main.page-assets {
   gap: 0.5rem;
 }
 
-/* 終わりの時刻が分からないので、行き来する帯で動いていることだけを示す */
+/* 終わりの時刻が分からないので、黄色と黒の縞を流して動いていることだけを示す */
 .progress {
-  height: 4px;
+  height: 8px;
   overflow: hidden;
+  border: 1px solid #ffd40099;
   border-radius: 2px;
-  background: #8c959f40;
+  background: repeating-linear-gradient(-45deg, #ffd400 0 8px, #0b0b0b 8px 16px);
+  background-size: 22.63px 100%;
+  box-shadow: 0 0 10px #ffd40055;
+  animation: hazard 0.6s linear infinite;
 }
 
-.progress::before {
-  display: block;
-  width: 30%;
-  height: 100%;
-  border-radius: 2px;
-  background: #0969da;
-  animation: slide 1.4s ease-in-out infinite alternate;
-  content: '';
-}
-
-@keyframes slide {
-  from {
-    transform: translateX(0);
-  }
+@keyframes hazard {
   to {
-    transform: translateX(233%);
+    background-position: 22.63px 0;
   }
 }
 
@@ -756,7 +943,7 @@ main.page-assets {
 /* 削除などの、取り返しの付きにくい操作のリンク */
 button.link.danger,
 .script-form button.link.danger {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .task-foot {
@@ -781,16 +968,18 @@ button.link {
   padding: 0;
   border: none;
   background: none;
-  color: #0969da;
+  color: #ffd400;
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot.running,
-  .progress::before {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -799,11 +988,11 @@ button.link {
 }
 
 .status.ok {
-  color: #1a7f37;
+  color: #4ade80;
 }
 
 .status.error {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .script-form {
@@ -830,38 +1019,73 @@ button.link {
   box-sizing: border-box;
   width: 100%;
   padding: 0.5rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e8599;
   border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
   font: inherit;
   font-weight: 400;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.script-form textarea:focus,
+.script-form input:focus,
+.script-form select:focus {
+  border-color: #ffd400;
+  outline: none;
+  box-shadow: var(--glow);
 }
 
 .script-form textarea {
   resize: vertical;
 }
 
+/* 主なボタンは黄色。触れると光の筋が走り、押すと沈む */
 .script-form button {
   justify-self: start;
   padding: 0.6rem 1.5rem;
   border: none;
-  border-radius: 6px;
-  background: #0969da;
-  color: #fff;
+  border-radius: 4px;
+  background: linear-gradient(110deg, #ffd400 40%, #fff3a0 50%, #ffd400 60%) 100% 0 / 250% 100%;
+  color: #0b0b0b;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+
+.script-form button:hover:not(:disabled) {
+  box-shadow: var(--glow);
+  animation: shine 0.7s ease-out;
+}
+
+.script-form button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+@keyframes shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
 }
 
 .script-form button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: wait;
 }
 
 .error {
   padding: 0.75rem 1rem;
-  border: 1px solid #cf222e;
+  border: 1px solid #ff5c5c;
   border-radius: 6px;
-  color: #cf222e;
+  color: #ff5c5c;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -892,7 +1116,7 @@ button.link {
   display: grid;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e85;
   border-radius: 6px;
 }
 
@@ -921,11 +1145,18 @@ button.link {
 /* 場面の追加・削除など、主でない操作のボタン */
 .script-form button.plain {
   padding: 0.25rem 0.75rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e85;
   background: transparent;
   color: inherit;
   font-size: 0.85rem;
   font-weight: 400;
+}
+
+.script-form button.plain:hover:not(:disabled) {
+  border-color: #ffd400;
+  color: #ffd400;
+  box-shadow: none;
+  animation: none;
 }
 
 .script-form button.plain:disabled {
@@ -935,7 +1166,7 @@ button.link {
 /* AIへの書き直しの指示 */
 .revision {
   padding-top: 1rem;
-  border-top: 1px solid #8c959f;
+  border-top: 1px solid #a39e85;
 }
 
 .revision-history {
@@ -952,7 +1183,7 @@ button.link {
   max-width: 85%;
   padding: 0.4rem 0.75rem;
   border-radius: 12px 12px 2px 12px;
-  background: rgb(9 105 218 / 12%);
+  background: rgb(255 212 0 / 14%);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -978,14 +1209,16 @@ button.link {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e85;
   border-radius: 6px;
   cursor: pointer;
 }
 
 .script-form .choice:has(input:checked) {
-  border-color: #0969da;
-  outline: 1px solid #0969da;
+  border-color: #ffd400;
+  outline: 1px solid #ffd400;
+  background: #ffd40014;
+  box-shadow: var(--glow);
 }
 
 .script-form .choice input {
@@ -1034,7 +1267,7 @@ button.link {
 .note {
   margin: 0;
   font-size: 0.9rem;
-  color: #9a6700;
+  color: #ffe27a;
 }
 
 .video {
@@ -1062,7 +1295,7 @@ button.link {
   gap: 0.5rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
 }
 
@@ -1101,7 +1334,7 @@ button.link {
   justify-self: start;
   padding: 0;
   background: none;
-  color: #0969da;
+  color: #ffd400;
   font-size: inherit;
   font-weight: 400;
 }
@@ -1178,7 +1411,7 @@ button.link {
   left: 0;
   height: 6px;
   border-radius: 3px;
-  background: #8c959f40;
+  background: #a39e8540;
   transform: translateY(-50%);
 }
 
@@ -1187,7 +1420,8 @@ button.link {
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: #0969da;
+  background: #ffd400;
+  box-shadow: var(--glow);
 }
 
 .range-slider input[type='range'] {
@@ -1214,10 +1448,10 @@ button.link {
 .range-slider input[type='range']::-webkit-slider-thumb {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid #fff;
+  border: 2px solid #0b0b0b;
   border-radius: 50%;
-  background: #0969da;
-  box-shadow: 0 0 0 1px #0969da;
+  background: #ffd400;
+  box-shadow: 0 0 0 1px #ffd400;
   cursor: grab;
   pointer-events: auto;
   appearance: none;
@@ -1226,16 +1460,16 @@ button.link {
 .range-slider input[type='range']::-moz-range-thumb {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid #fff;
+  border: 2px solid #0b0b0b;
   border-radius: 50%;
-  background: #0969da;
-  box-shadow: 0 0 0 1px #0969da;
+  background: #ffd400;
+  box-shadow: 0 0 0 1px #ffd400;
   cursor: grab;
   pointer-events: auto;
 }
 
 .range-slider input[type='range']:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: 2px;
 }
 
@@ -1308,7 +1542,7 @@ button.link {
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
 }
 
@@ -1389,7 +1623,8 @@ button.link {
 .guide-section h3 {
   margin: 0;
   padding-bottom: 0.4rem;
-  border-bottom: 2px solid #0969da;
+  border-bottom: 2px solid #ffd400;
+  box-shadow: 0 6px 8px -8px #ffd400;
   font-size: 1.25rem;
 }
 
@@ -1423,8 +1658,8 @@ button.link {
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
-  background: #0969da;
-  color: #fff;
+  background: #ffd400;
+  color: #0b0b0b;
   font-size: 1rem;
 }
 
@@ -1436,7 +1671,7 @@ button.link {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -1455,5 +1690,43 @@ button.link {
 .saved-message {
   margin: 0;
   font-size: 0.9rem;
-  color: #1a7f37;
+  color: #4ade80;
+}
+
+/* 枠で囲んだ欄は、地より少し明るい面にして、触れると枠を黄色く光らせる */
+.guide,
+.style-editor,
+.subtitle-editor,
+.script ol > li,
+.assets,
+.concat-items li,
+.concat-candidates li {
+  background: var(--surface);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.concat-items li:hover,
+.concat-candidates li:hover,
+.script ol > li:focus-within {
+  border-color: #ffd40099;
+  box-shadow: 0 0 12px #ffd40026;
+}
+
+/* 見出しの頭に、斜めに切った黄色の印を付ける */
+main h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+main h2::before {
+  flex: none;
+  width: 0.5rem;
+  height: 1.1em;
+  background: #ffd400;
+  box-shadow: var(--glow);
+  clip-path: polygon(40% 0, 100% 0, 60% 100%, 0 100%);
+  content: '';
 }
