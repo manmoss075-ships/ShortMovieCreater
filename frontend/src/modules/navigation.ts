@@ -3,13 +3,14 @@
 
 // settings（設定）と guide（使い方）は上部のタブには出さず、ヘッダーの「設定」ボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
-export type Tab = 'create' | 'concat' | 'tasks' | 'assets' | 'guide' | 'settings'
+export type Tab = 'create' | 'concat' | 'beats' | 'tasks' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // 並び順どおりにタブを出す
 export const TABS: { id: Tab; label: string }[] = [
   { id: 'create', label: '動画を作成' },
   { id: 'concat', label: '動画をつなげる' },
+  { id: 'beats', label: 'ビートを作る' },
   { id: 'tasks', label: 'タスク' },
   { id: 'assets', label: '素材' },
 ]
@@ -37,7 +38,9 @@ export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Locati
   if (first === 'settings') return { tab: second === 'guide' ? 'guide' : 'settings', createTab: fallback }
   // 「#/guide」は、使い方が上部のタブだったころの URL
   if (first === 'guide') return { tab: 'guide', createTab: fallback }
-  if (first === 'tasks' || first === 'concat' || first === 'assets') return { tab: first, createTab: fallback }
+  if (first === 'tasks' || first === 'concat' || first === 'beats' || first === 'assets') {
+    return { tab: first, createTab: fallback }
+  }
   const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'
   return { tab: 'create', createTab }
 }

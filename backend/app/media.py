@@ -1,4 +1,4 @@
-"""画像・動画の加工。ffmpeg を呼ぶ（バックエンドのコンテナに入っている）。
+"""画像・動画・音声の加工。ffmpeg を呼ぶ（バックエンドのコンテナに入っている）。
 
 AIに渡す前に、素材を小さくしたり、動画からコマを抜き出したりするのに使う。
 """
@@ -104,6 +104,11 @@ def to_h264_mp4(
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
     )
+
+
+def to_mp3(source: Path, destination: Path) -> None:
+    """音声を mp3（192kbps）にして destination に書く。"""
+    _run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vn", "-c:a", "libmp3lame", "-b:a", "192k", str(destination)])
 
 
 def compose_layers(

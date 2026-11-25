@@ -1,0 +1,312 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useBeatMaker } from '../composables/useBeatMaker.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
+import {
+  EXPORT_SECONDS_CHOICES,
+  INSTRUMENT_IDS,
+  INSTRUMENTS,
+  isPitched,
+  MAX_BARS,
+  MAX_BPM,
+  MAX_REPEAT,
+  MAX_TRACKS,
+  MIN_BPM,
+  STEPS_PER_BAR,
+} from '../modules/beat.ts'
+import type { BeatInstrument } from '../types/api.ts'
+
+const {
+  pattern,
+  beatId,
+  dirty,
+  beats,
+  saving,
+  exporting,
+  error,
+  notice,
+  exportMode,
+  repeatTimes,
+  exportSecondsChoice,
+  format,
+  exportDuration,
+  exportProblem,
+  playing,
+  currentStep,
+  loadingSounds,
+  setBpm,
+  setBars,
+  addTrack,
+  removeTrack,
+  toggle,
+  shiftPitch,
+  audition,
+  togglePlay,
+  stop,
+  dispose,
+  newBeat,
+  refresh,
+  open,
+  save,
+  remove,
+  exportAudio,
+} = useBeatMaker()
+const { tab } = useNavigation()
+
+const instrumentToAdd = ref<BeatInstrument>('kick')
+const BAR_CHOICES = Array.from({ length: MAX_BARS }, (_, i) => i + 1)
+
+// ほかのタブに移ったら、鳴らしっぱなしにしない
+watch(tab, (next) => {
+  if (next !== 'beats') stop()
+})
+
+onMounted(refresh)
+onBeforeUnmount(dispose)
+
+// 保存していない変更を捨ててよいか聞く
+function canDiscard(): boolean {
+  return !dirty.value || window.confirm('保存していない変更があります。捨てて進めますか？')
+}
+
+function openBeat(id: string) {
+  if (canDiscard()) void open(id)
+}
+
+function startNew() {
+  if (canDiscard()) newBeat()
+}
+
+function removeBeat(id: string, name: string) {
+  if (window.confirm(`「${name}」を一覧から削除しますか？`)) void remove(id)
+}
+
+// 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける
+function stepClass(trackInstrument: BeatInstrument, index: number, on: boolean) {
+  return [
+    'beat-step',
+    {
+      on,
+      pitched: on && isPitched(trackInstrument),
+      'beat-head': index % 4 === 0,
+      'bar-head': index % STEPS_PER_BAR === 0 && index > 0,
+      current: index === currentStep.value,
+    },
+  ]
+}
+
+function stepLabel(trackIndex: number, index: number): string {
+  const track = pattern.value.tracks[trackIndex]
+  const bar = Math.floor(index / STEPS_PER_BAR) + 1
+  const position = (index % STEPS_PER_BAR) + 1
+  const step = track.steps[index]
+  const state = step ? (step.note ? `オン、高さ ${step.note}` : 'オン') : 'オフ'
+  return `${INSTRUMENTS[track.instrument].label} ${bar}小節目の${position}マス目（${state}）`
+}
+
+// 点いている音程のマスは、↑↓ キー（Shift で1オクターブ）で高さを変える
+function onStepKey(event: KeyboardEvent, trackIndex: number, index: number) {
+  const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
+  if (direction === 0 || !pattern.value.tracks[trackIndex].steps[index]) return
+  if (!isPitched(pattern.value.tracks[trackIndex].instrument)) return
+  event.preventDefault()
+  shiftPitch(trackIndex, index, direction * (event.shiftKey ? 12 : 1))
+}
+
+// 点いている音程のマスは、ホイールでも高さを変える
+function onStepWheel(event: WheelEvent, trackIndex: number, index: number) {
+  if (!pattern.value.tracks[trackIndex].steps[index] || !isPitched(pattern.value.tracks[trackIndex].instrument)) return
+  event.preventDefault()
+  if (event.deltaY !== 0) shiftPitch(trackIndex, index, event.deltaY < 0 ? 1 : -1)
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleString('ja-JP', { dateStyle: 'short', timeStyle: 'short' })
+}
+</script>
+
+<template>
+  <section class="beat-maker">
+    <h2>ビートを作る</h2>
+    <p class="hint">
+      マスを押すと、そのタイミングで音が鳴ります。808ベースとエアホーンは、点いているマスの上でホイールを回すか、マスを選んで
+      ↑↓ キー（Shift で1オクターブ）を押すと、音の高さを変えられます。
+    </p>
+
+    <form class="script-form beat-settings" @submit.prevent>
+      <label class="beat-name">
+        名前
+        <input v-model="pattern.name" type="text" maxlength="100" />
+      </label>
+      <label class="beat-bpm">
+        テンポ（BPM）
+        <input
+          type="number"
+          :min="MIN_BPM"
+          :max="MAX_BPM"
+          :value="pattern.bpm"
+          @change="setBpm(Number(($event.target as HTMLInputElement).value))"
+        />
+      </label>
+      <label class="beat-bars">
+        小節
+        <select :value="pattern.bars" @change="setBars(Number(($event.target as HTMLSelectElement).value))">
+          <option v-for="bars in BAR_CHOICES" :key="bars" :value="bars">{{ bars }}小節</option>
+        </select>
+      </label>
+    </form>
+
+    <div class="beat-transport">
+      <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
+        {{ loadingSounds ? '読み込み中…' : playing ? '■ 停止' : '▶ 再生' }}
+      </button>
+      <span class="beat-status">
+        {{ beatId ? (dirty ? '保存していない変更があります' : '保存済み') : 'まだ保存していません' }}
+      </span>
+    </div>
+
+    <div class="beat-grid" role="group" aria-label="打ち込み">
+      <div class="beat-row beat-ruler" aria-hidden="true">
+        <span class="beat-track-name" />
+        <span class="beat-steps">
+          <span
+            v-for="index in pattern.bars * STEPS_PER_BAR"
+            :key="index"
+            :class="['beat-ruler-cell', { 'beat-head': (index - 1) % 4 === 0, 'bar-head': (index - 1) % STEPS_PER_BAR === 0 && index > 1 }]"
+          >
+            {{
+              (index - 1) % 4 === 0
+                ? `${Math.floor((index - 1) / STEPS_PER_BAR) + 1}.${(((index - 1) % STEPS_PER_BAR) / 4) + 1}`
+                : ''
+            }}
+          </span>
+        </span>
+      </div>
+      <div v-for="(track, trackIndex) in pattern.tracks" :key="track.key" class="beat-row">
+        <button
+          type="button"
+          class="beat-track-name"
+          :title="`${INSTRUMENTS[track.instrument].label}を鳴らしてみる`"
+          @click="audition(trackIndex)"
+        >
+          {{ INSTRUMENTS[track.instrument].label }}
+        </button>
+        <span class="beat-steps">
+          <button
+            v-for="(step, index) in track.steps"
+            :key="index"
+            type="button"
+            :class="stepClass(track.instrument, index, step !== null)"
+            :aria-pressed="step !== null"
+            :aria-label="stepLabel(trackIndex, index)"
+            @click="toggle(trackIndex, index)"
+            @keydown="onStepKey($event, trackIndex, index)"
+            @wheel="onStepWheel($event, trackIndex, index)"
+          >
+            {{ step?.note ?? '' }}
+          </button>
+        </span>
+        <label class="beat-volume">
+          <span class="visually-hidden">{{ INSTRUMENTS[track.instrument].label }}の音量</span>
+          <input v-model.number="track.volume" type="range" min="0" max="1" step="0.05" />
+        </label>
+        <button
+          type="button"
+          class="link danger beat-remove"
+          :aria-label="`${INSTRUMENTS[track.instrument].label}の行を消す`"
+          @click="removeTrack(trackIndex)"
+        >
+          消す
+        </button>
+      </div>
+    </div>
+
+    <div class="beat-add">
+      <select v-model="instrumentToAdd" aria-label="追加する音">
+        <option v-for="id in INSTRUMENT_IDS" :key="id" :value="id">{{ INSTRUMENTS[id].label }}</option>
+      </select>
+      <button
+        type="button"
+        class="plain"
+        :disabled="pattern.tracks.length >= MAX_TRACKS"
+        @click="addTrack(instrumentToAdd)"
+      >
+        音を追加
+      </button>
+      <span v-if="pattern.tracks.length >= MAX_TRACKS" class="note">行は{{ MAX_TRACKS }}行までです。</span>
+    </div>
+
+    <div class="beat-actions">
+      <button type="button" :disabled="saving" @click="save()">
+        {{ saving ? '保存中…' : beatId ? '上書き保存' : '保存' }}
+      </button>
+      <button v-if="beatId" type="button" class="plain" :disabled="saving" @click="save(true)">別のビートとして保存</button>
+      <button type="button" class="plain" @click="startNew">新しいビート</button>
+    </div>
+
+    <h3>音声ファイルに書き出す</h3>
+    <form class="script-form beat-export" @submit.prevent="exportAudio">
+      <fieldset class="beat-length">
+        <legend>長さ</legend>
+        <label class="check">
+          <input v-model="exportMode" type="radio" value="repeat" />
+          <span>
+            パターンを
+            <input
+              v-model.number="repeatTimes"
+              class="beat-repeat"
+              type="number"
+              min="1"
+              :max="MAX_REPEAT"
+              :disabled="exportMode !== 'repeat'"
+              aria-label="くり返す回数"
+            />
+            回くり返す
+          </span>
+        </label>
+        <label class="check">
+          <input v-model="exportMode" type="radio" value="seconds" />
+          <span>
+            秒数で決める
+            <select v-model.number="exportSecondsChoice" :disabled="exportMode !== 'seconds'" aria-label="秒数">
+              <option v-for="seconds in EXPORT_SECONDS_CHOICES" :key="seconds" :value="seconds">{{ seconds }}秒</option>
+            </select>
+            <small>パターンをくり返し、最後は途中でも切ります</small>
+          </span>
+        </label>
+      </fieldset>
+      <fieldset class="beat-format">
+        <legend>形式</legend>
+        <label class="check">
+          <input v-model="format" type="radio" value="wav" />
+          <span>WAV<small>音が劣化しません。あとで加工するとき向き</small></span>
+        </label>
+        <label class="check">
+          <input v-model="format" type="radio" value="mp3" />
+          <span>mp3<small>ファイルが小さく、どこでも再生できます</small></span>
+        </label>
+      </fieldset>
+      <p class="hint">書き出す長さ: {{ exportDuration.toFixed(1) }}秒</p>
+      <p v-if="exportProblem" class="note">{{ exportProblem }}</p>
+      <button type="submit" :disabled="exporting || exportProblem !== ''">
+        {{ exporting ? '書き出し中…' : '書き出す' }}
+      </button>
+    </form>
+
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="beat-notice" role="status">{{ notice }}</p>
+
+    <h3>保存したビート</h3>
+    <p v-if="beats.length === 0" class="placeholder">まだありません。「保存」を押すと、ここに並びます。</p>
+    <ul v-else class="beat-list">
+      <li v-for="beat in beats" :key="beat.id" :class="{ selected: beat.id === beatId }">
+        <span class="beat-list-text">
+          <span class="beat-list-name">{{ beat.name }}</span>
+          <span class="beat-list-meta">BPM {{ beat.bpm }}・{{ beat.bars }}小節・{{ formatDate(beat.updated_at) }}</span>
+        </span>
+        <button type="button" class="link" @click="openBeat(beat.id)">開く</button>
+        <button type="button" class="link danger" @click="removeBeat(beat.id, beat.name)">削除</button>
+      </li>
+    </ul>
+  </section>
+</template>

@@ -136,6 +136,7 @@ main {
 
 /* タスクのページは、左に一覧、右に選んだタスク */
 main.page-tasks,
+main.page-beats,
 main.page-assets {
   max-width: 64rem;
 }
@@ -1456,4 +1457,312 @@ button.link {
   margin: 0;
   font-size: 0.9rem;
   color: #1a7f37;
+}
+
+/* ビートを作る */
+.beat-maker h2 {
+  margin-top: 0;
+}
+
+.beat-maker .hint {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+.beat-settings {
+  grid-template-columns: minmax(10rem, 1fr) 9rem 8rem;
+  align-items: end;
+}
+
+.beat-transport {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.beat-transport .beat-play {
+  min-width: 7rem;
+  padding: 0.6rem 1.25rem;
+  border: none;
+  border-radius: 6px;
+  background: #1a7f37;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.beat-transport .beat-play.playing {
+  background: #cf222e;
+}
+
+.beat-transport .beat-play:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.beat-status {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+/* 打ち込みのマス。小節が増えたら横に流す */
+.beat-grid {
+  display: grid;
+  gap: 0.3rem;
+  padding-bottom: 0.5rem;
+  overflow-x: auto;
+}
+
+.beat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+}
+
+.beat-track-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  box-sizing: border-box;
+  width: 10.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #8c959f66;
+  border-radius: 6px;
+  background: Canvas;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.beat-ruler .beat-track-name {
+  border-color: transparent;
+}
+
+button.beat-track-name:hover {
+  border-color: #0969da;
+}
+
+.beat-steps {
+  display: flex;
+  gap: 3px;
+}
+
+.beat-step,
+.beat-ruler-cell {
+  flex: none;
+  box-sizing: border-box;
+  width: 2rem;
+}
+
+.beat-ruler-cell {
+  font-size: 0.7rem;
+  opacity: 0.6;
+}
+
+.beat-step {
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: #8c959f2e;
+  color: #fff;
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 拍の頭は少し濃くして、どこが拍か分かるようにする */
+.beat-step.beat-head {
+  background: #8c959f4d;
+}
+
+.beat-step.beat-head,
+.beat-ruler-cell.beat-head {
+  margin-left: 0.3rem;
+}
+
+.beat-step.bar-head,
+.beat-ruler-cell.bar-head {
+  margin-left: 0.9rem;
+}
+
+.beat-step:hover {
+  border-color: #0969da;
+}
+
+.beat-step.on {
+  background: #0969da;
+}
+
+.beat-step.on.pitched {
+  background: #8250df;
+}
+
+.beat-step.current {
+  outline: 2px solid #bf8700;
+  outline-offset: 1px;
+}
+
+.beat-step:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+.beat-volume input {
+  width: 6rem;
+}
+
+.beat-remove {
+  font-size: 0.85rem;
+}
+
+.beat-add,
+.beat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.beat-add select {
+  padding: 0.4rem;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.beat-maker button.plain {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.beat-maker button.plain:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.beat-actions > button:not(.plain) {
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  background: #0969da;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.beat-actions > button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.beat-maker h3 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+.beat-export {
+  max-width: 40rem;
+}
+
+.beat-export fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.beat-export legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.beat-export .check {
+  font-weight: 400;
+}
+
+.script-form.beat-export input.beat-repeat,
+.script-form.beat-export .check select {
+  display: inline-block;
+  width: 5rem;
+  margin: 0 0.25rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-export .hint {
+  margin: 0;
+}
+
+.beat-notice {
+  color: #1a7f37;
+}
+
+.beat-list {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beat-list li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #8c959f66;
+  border-radius: 6px;
+}
+
+.beat-list li.selected {
+  border-color: #0969da;
+}
+
+.beat-list-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.beat-list-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.beat-list-meta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+@media (max-width: 40rem) {
+  .beat-settings {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .beat-settings .beat-name {
+    grid-column: 1 / -1;
+  }
+
+  .beat-track-name {
+    width: 7rem;
+  }
 }
