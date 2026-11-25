@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useConcatForm } from '../composables/useConcatForm.ts'
 import { CONCAT_TRANSITION_GROUPS, MAX_CONCAT_VIDEOS } from '../modules/concat.ts'
+import { formatDuration } from '../modules/video.ts'
+import VideoThumbnail from './VideoThumbnail.vue'
 
 const { items, title, transition, loading, error, candidates, problem, full, add, remove, move, submit } = useConcatForm()
 
@@ -20,10 +22,10 @@ const ORIENTATION_LABELS = { vertical: '縦型', horizontal: '横型' } as const
     <ol v-else class="concat-items">
       <li v-for="(item, index) in items" :key="item.key">
         <span class="concat-number">{{ index + 1 }}</span>
-        <video :class="['concat-thumb', item.video.orientation]" :src="`${item.video.url}#t=0.1`" preload="metadata" muted />
+        <VideoThumbnail :class="['concat-thumb', item.video.orientation]" :src="item.video.url" />
         <span class="concat-text">
           <span class="concat-title">{{ item.title }}</span>
-          <span class="concat-meta">{{ ORIENTATION_LABELS[item.video.orientation] }}・{{ item.video.duration_seconds }}秒</span>
+          <span class="concat-meta">{{ ORIENTATION_LABELS[item.video.orientation] }}・{{ formatDuration(item.video.duration_seconds) }}</span>
         </span>
         <span class="concat-actions">
           <button type="button" class="link" :disabled="index === 0" aria-label="前へ" @click="move(index, -1)">↑</button>
@@ -71,18 +73,13 @@ const ORIENTATION_LABELS = { vertical: '縦型', horizontal: '横型' } as const
     </p>
     <ul v-else class="concat-candidates">
       <li v-for="candidate in candidates" :key="candidate.jobId">
-        <video
-          :class="['concat-thumb', candidate.video.orientation]"
-          :src="`${candidate.video.url}#t=0.1`"
-          preload="metadata"
-          muted
-        />
+        <VideoThumbnail :class="['concat-thumb', candidate.video.orientation]" :src="candidate.video.url" />
         <span class="concat-text">
           <span class="concat-title">{{ candidate.title }}</span>
           <span class="concat-meta"
             >{{ candidate.label }}・{{ ORIENTATION_LABELS[candidate.video.orientation] }}・{{
-              candidate.video.duration_seconds
-            }}秒</span
+              formatDuration(candidate.video.duration_seconds)
+            }}</span
           >
         </span>
         <button type="button" class="link" :disabled="full" @click="add(candidate)">追加</button>

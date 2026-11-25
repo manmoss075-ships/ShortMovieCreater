@@ -4,9 +4,11 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
+import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
+import LightningBackground from './LightningBackground.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
@@ -27,6 +29,8 @@ onMounted(() => {
 </script>
 
 <template>
+  <LightningBackground />
+
   <header class="app-header">
     <div class="app-title">
       <h1>
@@ -77,4 +81,6 @@ onMounted(() => {
     <!-- 使い方は設定のページの中のタブ -->
     <SettingsPage v-if="isSettingsTab(tab)" />
   </main>
+
+  <AppFooter />
 </template>

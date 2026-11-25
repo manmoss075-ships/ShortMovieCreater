@@ -20,3 +20,13 @@ export const NARRATOR_VOICES: { value: NarratorVoice; label: string }[] = [
 export function canGenerate(seconds: number): boolean {
   return seconds >= MIN_SECONDS && seconds <= MAX_SECONDS
 }
+
+// 再生時間を「1:05」「1:02:03」の形にする。長さが分からなければ空文字
+export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return ''
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = String(total % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}

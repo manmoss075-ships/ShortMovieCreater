@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
+import VideoThumbnail from './VideoThumbnail.vue'
 
 // 保存してある素材（backend/data/assets/）の一覧。
 // action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
@@ -81,7 +82,7 @@ function confirmRemove(asset: Asset) {
           @click="toggle(asset)"
         >
           <img v-if="asset.kind === 'image'" :src="asset.url" alt="" loading="lazy" />
-          <video v-else :src="`${asset.url}#t=0.1`" muted playsinline preload="metadata" />
+          <VideoThumbnail v-else :src="asset.url" />
           <span :class="['chip', { selected: isSelected(asset) }]">{{ chipLabel(asset) }}</span>
         </button>
         <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
