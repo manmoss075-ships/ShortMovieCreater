@@ -4,6 +4,7 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
+import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
@@ -77,4 +78,6 @@ onMounted(() => {
     <!-- 使い方は設定のページの中のタブ -->
     <SettingsPage v-if="isSettingsTab(tab)" />
   </main>
+
+  <AppFooter />
 </template>

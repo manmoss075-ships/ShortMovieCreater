@@ -28,6 +28,19 @@ body {
   background-attachment: fixed;
 }
 
+/* フッターは固定しない。中身が短いページでも画面の下端に来るよう、縦に並べて main を伸ばす */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 ::selection {
   background: var(--accent);
   color: var(--bg);
@@ -46,6 +59,7 @@ a {
 .app-header {
   position: relative;
   box-sizing: border-box;
+  width: 100%;
   max-width: 64rem;
   margin: 0 auto;
   padding: 2rem 1rem 0;
@@ -295,6 +309,8 @@ main > * {
 
 main {
   box-sizing: border-box;
+  flex: 1 0 auto;
+  width: 100%;
   min-width: 0;
   max-width: 40rem;
   margin: 0 auto;
@@ -1729,4 +1745,156 @@ main h2::before {
   box-shadow: var(--glow);
   clip-path: polygon(40% 0, 100% 0, 60% 100%, 0 100%);
   content: '';
+}
+
+/* フッター。上端は黄色と黒の縞の帯で区切り、稲妻の光が横切る */
+.app-footer {
+  position: relative;
+  margin-top: 3rem;
+  border-top: 6px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #ffd400 0 10px, #0b0b0b 10px 20px) 6;
+  background: linear-gradient(#151512, #0b0b0b);
+  overflow: hidden;
+}
+
+/* 上端の縞の帯を、ときどき光の筋が走る */
+.app-footer::before {
+  position: absolute;
+  top: 0;
+  left: -30%;
+  width: 30%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, #ffd4001a 45%, #fff3a033 50%, #ffd4001a 55%, transparent);
+  animation: footer-sweep 6s ease-in-out infinite;
+  pointer-events: none;
+  content: '';
+}
+
+@keyframes footer-sweep {
+  0%,
+  60% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(450%);
+  }
+}
+
+.footer-inner {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1.25rem 2rem;
+  align-items: start;
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 2.5rem;
+}
+
+.footer-brand p {
+  margin: 0;
+}
+
+.footer-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.15rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.footer-name em {
+  color: #ffd400;
+  text-shadow: var(--glow);
+}
+
+.footer-bolt {
+  width: 1rem;
+  height: 1.25rem;
+  fill: #ffd400;
+  filter: drop-shadow(0 0 4px #ffd400b3);
+  animation: strike 4s infinite;
+}
+
+.footer-tagline {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  gap: 0.4rem 1.25rem;
+  font-size: 0.9rem;
+}
+
+.footer-nav a {
+  color: inherit;
+  opacity: 0.75;
+  text-decoration: none;
+  transition:
+    color 0.15s,
+    opacity 0.15s,
+    text-shadow 0.15s;
+}
+
+.footer-nav a:hover {
+  color: #ffd400;
+  opacity: 1;
+  text-shadow: 0 0 8px #ffd40080;
+}
+
+/* 先頭へ戻るボタン。触れると稲妻が跳ねる */
+.footer-top {
+  display: inline-flex;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: center;
+  padding: 0.5rem 1rem;
+  border: 1px solid #ffd400;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffd400;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+
+.footer-top svg {
+  width: 0.8rem;
+  height: 1rem;
+  fill: currentColor;
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.footer-top:hover {
+  background: #ffd400;
+  color: #0b0b0b;
+  box-shadow: var(--glow);
+}
+
+.footer-top:hover svg {
+  transform: translateY(-3px) rotate(-12deg) scale(1.2);
+}
+
+@media (max-width: 30rem) {
+  .footer-inner {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-top {
+    grid-row: auto;
+    grid-column: 1;
+    justify-self: start;
+  }
 }
