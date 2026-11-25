@@ -22,7 +22,7 @@ function toTop() {
           <svg class="footer-bolt" viewBox="0 0 16 20" aria-hidden="true">
             <path d="M10 0 1 11h6l-2 9 10-12H9l3-8z" />
           </svg>
-          Short<em>Movie</em>Creater
+          <span>Short<em>Movie</em>Creater</span>
         </p>
         <p class="footer-tagline">Instagram 向けのショート動画を、手元のPCでつくる。</p>
       </div>
