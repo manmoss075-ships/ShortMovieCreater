@@ -19,6 +19,10 @@ const EXPORT_SAMPLE_RATE = 44100
 const EXPORT_CHANNELS = 2
 // 書き出しの終わりを絞る長さ（秒）
 const EXPORT_FADE_SECONDS = 0.03
+// 全体の音量（dB）。どの音も最大の大きさで作ってあり、何行も同時に鳴ると足し合わさって大きくなるので、
+// 先に下げてからリミッターで頭を抑える（リミッターだけで抑えると、つぶれて歪む）
+const MASTER_DB = -9
+const LIMITER_DB = -1
 
 // 1行ぶんの音を鳴らす部品
 type Voice = {
@@ -82,6 +86,12 @@ function createVoice(instrument: BeatInstrument, buffers: Tone.ToneAudioBuffers,
   }
 }
 
+// 全部の行の音が集まる出口。全体の音量を下げ、リミッターを通して出す
+function createOutput(): Tone.Volume {
+  const limiter = new Tone.Limiter(LIMITER_DB).toDestination()
+  return new Tone.Volume(MASTER_DB).connect(limiter)
+}
+
 function setVolume(voice: Voice, volume: number) {
   voice.volume.mute = volume <= 0
   if (volume > 0) voice.volume.volume.value = Tone.gainToDb(volume)
@@ -96,12 +106,12 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
   const loading = ref(false)
 
   const voices = new Map<string, Voice>()
-  let output: Tone.Limiter | null = null
+  let output: Tone.Volume | null = null
   let repeatId: number | null = null
 
   // 行ごとの部品。行の音を変えたら作り直す
   function voiceFor(track: BeatTrack & { key: string }, buffers: Tone.ToneAudioBuffers): Voice {
-    output ??= new Tone.Limiter(-1).toDestination()
+    output ??= createOutput()
     let voice = voices.get(track.key)
     if (!voice || voice.instrument !== track.instrument) {
       voice?.dispose()
@@ -193,9 +203,9 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
     const total = pattern.bars * STEPS_PER_BAR
     const rendered = await Tone.Offline(
       () => {
-        const limiter = new Tone.Limiter(-1).toDestination()
+        const output = createOutput()
         for (const track of pattern.tracks) {
-          const voice = createVoice(track.instrument, buffers, limiter)
+          const voice = createVoice(track.instrument, buffers, output)
           setVolume(voice, track.volume)
           for (let loop = 0; loop < loops; loop += 1) {
             for (let i = 0; i < total; i += 1) {
