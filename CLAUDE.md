@@ -59,7 +59,7 @@ docker compose exec frontend npm run lint              # lint
 - 台本を作るAIのプロバイダーは、依頼の `provider` → 画面の「設定」で保存した値（`GET`/`PUT /api/settings`、`backend/data/settings.json`、`services/app_settings.py`）→ 環境変数 `LLM_PROVIDER` の順に決まる。台本の画面からは選ばない。
 - 台本は画面で手直しできる。AIに書き直してもらうときは、同じ `POST /api/scripts` に今の台本（`current_script`、手直しを含む）と指示（`revision_instructions`）を付ける。指示が空なら別の案を作る。
 - 作ってある動画の修正も同じジョブの仕組みで進める。`POST /api/videos/{動画ID}/edits` が、もとの動画を入力にして直した動画を作る新しいジョブを返す（もとの動画は残る）。
-- 参考にする素材（画像・動画）は `POST /api/assets` で受け取り、`backend/data/assets/` に保存する。YouTube の動画の一部（60秒まで）も、`POST /api/assets/youtube` で取り込みのジョブにして素材にできる（取り込む前の確認は `GET /api/assets/youtube/info`）。台本と動画の依頼には素材のIDを `asset_ids` で付け、並び順を「参考1」「参考2」…の番号として両方のエージェントに同じ順で渡す。AIに渡す形への加工（台本用は画像と動画のコマ、動画用は縮めた画像と先頭3秒の動画）は `services/asset.py` が行い、エージェントは加工済みのものを受け取る。
+- 参考にする素材（画像・動画）は `POST /api/assets` で受け取り、`backend/data/assets/` に保存する。YouTube の動画の一部（90秒まで）も、`POST /api/assets/youtube` で取り込みのジョブにして素材にできる（取り込む前の確認は `GET /api/assets/youtube/info`）。台本と動画の依頼には素材のIDを `asset_ids` で付け、並び順を「参考1」「参考2」…の番号として両方のエージェントに同じ順で渡す。AIに渡す形への加工（台本用は画像と動画のコマ、動画用は縮めた画像と先頭3秒の動画）は `services/asset.py` が行い、エージェントは加工済みのものを受け取る。
 - 基底クラス・抽象クラスは先に作らない。同じコードが実際に2か所に現れてから共通化する。
 - テストは AI も AWS も YouTube も呼ばない（`get_chat_model` や `youtube.fetch_info` などを差し替える）。ffmpeg は本物を使う。
 

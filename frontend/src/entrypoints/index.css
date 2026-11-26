@@ -1490,10 +1490,46 @@ button.link {
 
 .range-values {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
   font-size: 0.85rem;
   font-weight: 400;
+}
+
+/* 開始・終了のそれぞれ。時刻の入力欄と、少しずつずらすボタン */
+.range-time {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.range-time label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.range-time input {
+  width: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-nudges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.range-nudges button {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-length {
+  margin: 0;
+  font-size: 0.85rem;
 }
 
 .range-actions {
