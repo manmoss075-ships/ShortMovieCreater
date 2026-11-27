@@ -58,7 +58,7 @@ a {
 /* ヘッダーの高さ。スクロールで隠れないよう、上に貼り付ける要素やスクロール先の位置をこの分ずらす。
    実際の高さは composables/useHeaderHeight.ts が測って入れ直す（タブが折り返すと変わるため） */
 :root {
-  --header-height: 8.5rem;
+  --header-height: 4rem;
 }
 
 html {
@@ -66,14 +66,14 @@ html {
 }
 
 /* 上部の見出しとタブ。スクロールしても画面の上に残す。
-   帯は画面の幅いっぱいに敷いた青で、題字は画面の左上、「設定」は右上に置く */
+   帯は画面の幅いっぱいに敷いた青で、題字（左）・タブ・「設定」（右）を1段に並べる */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 10;
   box-sizing: border-box;
   width: 100%;
-  padding: 1.25rem 1.5rem 0;
+  padding: 0 1.5rem;
   background: linear-gradient(180deg, #0d3b66f2, #0a2f52e6);
   box-shadow: 0 4px 16px #020b1a80;
   backdrop-filter: blur(8px);
@@ -81,17 +81,18 @@ html {
 
 .app-title {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 1rem;
+  align-items: stretch;
+  gap: 1.5rem;
+  min-height: 4rem;
 }
 
 .app-title h1 {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
+  font-size: 1.6rem;
   font-style: italic;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -178,6 +179,8 @@ main > * {
 
 /* ヘッダーの「設定」。上部のタブとは別の、小さな枠付きのボタン */
 .settings-link {
+  flex: none;
+  align-self: center;
   padding: 0.2rem 0.75rem;
   border: 1px solid #7d9bb380;
   border-radius: 6px;
@@ -199,14 +202,35 @@ main > * {
   color: #38e1f0;
 }
 
+/* 狭い画面では題字を小さくして、タブを並べる幅を空ける */
+@media (max-width: 40rem) {
+  .app-header {
+    padding: 0 1rem;
+  }
+
+  .app-title {
+    gap: 0.75rem;
+    min-height: 3.25rem;
+  }
+
+  .app-title h1 {
+    font-size: 1.1rem;
+  }
+
+  .tab {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+/* 題字と「設定」の間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
 .tabs {
   display: flex;
+  flex: 1;
   gap: 0.25rem;
-  margin-top: 1rem;
-  /* 狭い画面では、タブの名前を折り返さずに横へ流す。
-     はみ出す部分は切り取られるので、下の線は枠の内側に引き、選んだタブの下線がその上に重なるようにする */
+  min-width: 0;
+  /* 狭い画面では、タブの名前を折り返さずに横へ流す */
   overflow-x: auto;
-  box-shadow: inset 0 -1px 0 #7d9bb366;
+  scrollbar-width: none;
 }
 
 .tab {

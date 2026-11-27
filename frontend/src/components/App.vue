@@ -39,6 +39,22 @@ onMounted(() => {
       <h1>
         <span>Short<em>Movie</em>Creater</span>
       </h1>
+      <!-- 題字・タブ・「設定」を1段に並べる -->
+      <nav class="tabs" aria-label="ページ">
+        <a
+          v-for="item in TABS"
+          :key="item.id"
+          :href="hrefOf(item.id)"
+          :class="['tab', { selected: tab === item.id }]"
+          :aria-current="tab === item.id ? 'page' : undefined"
+          @click.prevent="go(item.id)"
+        >
+          {{ item.label }}
+          <span v-if="item.id === 'tasks' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
+            runningCount
+          }}</span>
+        </a>
+      </nav>
       <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
       <a
         href="#/settings"
@@ -51,21 +67,6 @@ onMounted(() => {
         <span v-if="api === 'error'" class="alert-dot" aria-label="バックエンドに接続できません" />
       </a>
     </div>
-    <nav class="tabs" aria-label="ページ">
-      <a
-        v-for="item in TABS"
-        :key="item.id"
-        :href="hrefOf(item.id)"
-        :class="['tab', { selected: tab === item.id }]"
-        :aria-current="tab === item.id ? 'page' : undefined"
-        @click.prevent="go(item.id)"
-      >
-        {{ item.label }}
-        <span v-if="item.id === 'tasks' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
-          runningCount
-        }}</span>
-      </a>
-    </nav>
   </header>
 
   <main :class="`page-${tab}`">
