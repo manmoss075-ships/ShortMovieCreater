@@ -66,15 +66,16 @@ html {
 }
 
 /* 上部の見出しとタブ。スクロールしても画面の上に残す。
-   帯は画面の幅いっぱいに敷き、中身は 64rem の幅で真ん中に寄せる */
+   帯は画面の幅いっぱいに敷いた青で、題字は画面の左上、「設定」は右上に置く */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 10;
   box-sizing: border-box;
   width: 100%;
-  padding: 2rem max(1rem, calc((100% - 62rem) / 2)) 0;
-  background: #020b1ae6;
+  padding: 1.25rem 1.5rem 0;
+  background: linear-gradient(180deg, #0d3b66f2, #0a2f52e6);
+  box-shadow: 0 4px 16px #020b1a80;
   backdrop-filter: blur(8px);
 }
 
