@@ -1,0 +1,199 @@
+"""ビートを作る画面に同梱する音（frontend/public/beat-samples/*.wav）を合成して書き出す。
+
+他人の音源を使わず、ここで音を一から合成するので、配布しても権利の心配がない。
+音を作り直したいときだけ実行する（できた WAV はコミットしてあるので、ふだんは実行しなくてよい）。
+
+    docker run --rm -v "$PWD:/work" -w /work python:3.13-slim \\
+        python backend/tools/make_beat_samples.py frontend/public/beat-samples
+
+標準ライブラリだけで動く。
+"""
+
+import math
+import random
+import struct
+import sys
+import wave
+from pathlib import Path
+
+RATE = 44100
+# 書き出す音の最大の大きさ（-1dB）。音どうしのバランスは画面の音量で取る
+PEAK = 0.89
+
+# 音程のある音を、どの高さで作るか。画面（frontend/src/modules/beat.ts の INSTRUMENTS）の root と合わせる
+BASS_808_HZ = 65.406  # C2
+AIR_HORN_HZ = 523.251  # C5
+
+
+def seconds(length: float) -> range:
+    return range(int(length * RATE))
+
+
+def noise(length: float, seed: int) -> list[float]:
+    rng = random.Random(seed)
+    return [rng.uniform(-1.0, 1.0) for _ in seconds(length)]
+
+
+def biquad(samples: list[float], kind: str, freq: float, q: float) -> list[float]:
+    """2次のフィルター（RBJ の式）。kind は lowpass / highpass / bandpass。"""
+    w = 2 * math.pi * freq / RATE
+    alpha = math.sin(w) / (2 * q)
+    cos = math.cos(w)
+    if kind == "lowpass":
+        b = [(1 - cos) / 2, 1 - cos, (1 - cos) / 2]
+    elif kind == "highpass":
+        b = [(1 + cos) / 2, -(1 + cos), (1 + cos) / 2]
+    else:
+        b = [alpha, 0.0, -alpha]
+    a = [1 + alpha, -2 * cos, 1 - alpha]
+    b = [x / a[0] for x in b]
+    a1, a2 = a[1] / a[0], a[2] / a[0]
+    out = []
+    x1 = x2 = y1 = y2 = 0.0
+    for x in samples:
+        y = b[0] * x + b[1] * x1 + b[2] * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, x, y1, y
+        out.append(y)
+    return out
+
+
+def normalize(samples: list[float]) -> list[float]:
+    """最大の大きさを PEAK にそろえ、最後の 5ms を絞ってプツッと鳴らないようにする。"""
+    peak = max(abs(x) for x in samples) or 1.0
+    out = [x * PEAK / peak for x in samples]
+    fade = int(0.005 * RATE)
+    for i in range(fade):
+        out[-1 - i] *= i / fade
+    return out
+
+
+def kick() -> list[float]:
+    """キック。高い音から一気に下がるサイン波に、叩いた瞬間のカチッという音を足す。"""
+    out = []
+    phase = 0.0
+    click = biquad(noise(0.004, seed=1), "highpass", 3000, 0.7)
+    for i in seconds(0.6):
+        t = i / RATE
+        freq = 45 + 115 * math.exp(-t / 0.035)
+        phase += 2 * math.pi * freq / RATE
+        attack = min(1.0, t / 0.001)
+        body = math.sin(phase) * math.exp(-t / 0.2) * attack
+        tick = click[i] * 0.35 if i < len(click) else 0.0
+        out.append(math.tanh(1.6 * (body + tick)))
+    return normalize(out)
+
+
+def snare() -> list[float]:
+    """スネア。胴鳴りの2つの音と、響き線のシャーという雑音を混ぜる。"""
+    rattle = biquad(noise(0.35, seed=2), "highpass", 1800, 0.7)
+    rattle = biquad(rattle, "lowpass", 9000, 0.7)
+    out = []
+    for i in seconds(0.35):
+        t = i / RATE
+        bend = 1 + 0.15 * math.exp(-t / 0.01)
+        tone = (math.sin(2 * math.pi * 185 * bend * t) + 0.6 * math.sin(2 * math.pi * 330 * bend * t)) * math.exp(-t / 0.05)
+        out.append(0.5 * tone + 0.9 * rattle[i] * math.exp(-t / 0.11))
+    return normalize(out)
+
+
+def clap() -> list[float]:
+    """クラップ。少しずつずれた手拍子（短い雑音）を3回重ね、残響を足す。"""
+    source = biquad(noise(0.4, seed=3), "bandpass", 1200, 1.1)
+    out = []
+    for i in seconds(0.4):
+        t = i / RATE
+        level = 0.0
+        for start in (0.0, 0.011, 0.022):
+            if t >= start:
+                level = max(level, math.exp(-(t - start) / 0.006))
+        if t >= 0.031:
+            level = max(level, 0.6 * math.exp(-(t - 0.031) / 0.13))
+        out.append(source[i] * level)
+    return normalize(out)
+
+
+def hihat(length: float, decay: float, seed: int) -> list[float]:
+    """ハイハット。金属らしく聞こえる半端な高さの矩形波を6つ重ね、高い音だけを残す（TR-808 と同じ作り方）。"""
+    freqs = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)
+    metal = []
+    for i in seconds(length):
+        t = i / RATE
+        metal.append(sum(1.0 if math.sin(2 * math.pi * f * 1.7 * t) >= 0 else -1.0 for f in freqs) / len(freqs))
+    hiss = noise(length, seed)
+    mixed = [m + 0.5 * h for m, h in zip(metal, hiss)]
+    mixed = biquad(mixed, "bandpass", 10000, 0.9)
+    mixed = biquad(mixed, "highpass", 7000, 0.7)
+    return normalize([x * math.exp(-(i / RATE) / decay) for i, x in enumerate(mixed)])
+
+
+def bass_808() -> list[float]:
+    """808ベース。C2 の長く伸びるサイン波。少し歪ませて、スマホのスピーカーでも聞こえる倍音を足す。"""
+    out = []
+    phase = 0.0
+    for i in seconds(1.6):
+        t = i / RATE
+        freq = BASS_808_HZ * (1 + 0.5 * math.exp(-t / 0.025))
+        phase += 2 * math.pi * freq / RATE
+        attack = min(1.0, t / 0.002)
+        level = math.exp(-t / 0.75) * attack
+        out.append(math.tanh(2.2 * math.sin(phase) * level) / math.tanh(2.2))
+    return normalize(out)
+
+
+def air_horn() -> list[float]:
+    """エアホーン。少し下から持ち上がる、ずらして重ねたノコギリ波を、歪ませて大きく鳴らす。"""
+    # (高さの倍率, 大きさ)。長3度上と、1オクターブ下を重ねて、ラッパを何本も鳴らしたような厚みにする
+    voices = ((1.0, 1.0), (1.006, 0.8), (0.994, 0.8), (1.26, 0.55), (0.5, 0.35))
+    length = 1.2
+    phases = [0.0] * len(voices)
+    out = []
+    for i in seconds(length):
+        t = i / RATE
+        # 吹き始めは2半音低く、40ms で正しい高さに上がる
+        bend = 2 ** (-2 * math.exp(-t / 0.04) / 12)
+        # 少しだけ揺らす
+        wobble = 1 + 0.004 * math.sin(2 * math.pi * 6 * t)
+        value = 0.0
+        for n, (ratio, gain) in enumerate(voices):
+            freq = AIR_HORN_HZ * ratio * bend * wobble
+            phases[n] += 2 * math.pi * freq / RATE
+            # ナイキスト周波数を超えない倍音だけを足したノコギリ波（折り返しの雑音を出さない）
+            harmonics = int((RATE / 2 - 1000) / freq)
+            value += gain * sum(math.sin(k * phases[n]) / k for k in range(1, harmonics + 1))
+        attack = min(1.0, t / 0.015)
+        release = min(1.0, (length - t) / 0.15)
+        out.append(math.tanh(0.9 * value) * attack * release)
+    out = biquad(out, "lowpass", 4500, 0.7)
+    out = biquad(out, "highpass", 180, 0.7)
+    return normalize(out)
+
+
+SAMPLES = {
+    "kick.wav": kick,
+    "snare.wav": snare,
+    "clap.wav": clap,
+    "hihat-closed.wav": lambda: hihat(0.12, 0.025, seed=4),
+    "hihat-open.wav": lambda: hihat(0.6, 0.22, seed=5),
+    "808.wav": bass_808,
+    "air-horn.wav": air_horn,
+}
+
+
+def write_wav(path: Path, samples: list[float]) -> None:
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes(b"".join(struct.pack("<h", round(max(-1.0, min(1.0, x)) * 32767)) for x in samples))
+
+
+def main() -> None:
+    out_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "frontend/public/beat-samples")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, make in SAMPLES.items():
+        write_wav(out_dir / name, make())
+        print(f"{out_dir / name}")
+
+
+if __name__ == "__main__":
+    main()

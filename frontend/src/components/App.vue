@@ -6,6 +6,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
+import BeatMaker from './BeatMaker.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
 import LightningBackground from './LightningBackground.vue'
@@ -76,6 +77,8 @@ onMounted(() => {
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
     <ConcatForm v-if="tab === 'concat'" />
+    <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
+    <BeatMaker v-show="tab === 'beats'" />
     <TasksPage v-if="tab === 'tasks'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->

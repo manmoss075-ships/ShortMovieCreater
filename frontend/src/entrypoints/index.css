@@ -256,7 +256,10 @@ main > * {
   display: flex;
   gap: 0.25rem;
   margin-top: 1rem;
-  border-bottom: 1px solid #a39e8566;
+  /* 狭い画面では、タブの名前を折り返さずに横へ流す。
+     はみ出す部分は切り取られるので、下の線は枠の内側に引き、選んだタブの下線がその上に重なるようにする */
+  overflow-x: auto;
+  box-shadow: inset 0 -1px 0 #a39e8566;
 }
 
 .tab {
@@ -264,11 +267,11 @@ main > * {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: -1px;
   padding: 0.5rem 1rem;
   color: inherit;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   opacity: 0.65;
   transition:
     opacity 0.15s,
@@ -280,7 +283,8 @@ main > * {
 .tab::after {
   position: absolute;
   right: 0.5rem;
-  bottom: -1px;
+  /* .tabs は横に流せるので枠の外は切り取られる。下線は枠の内側に置く */
+  bottom: 0;
   left: 0.5rem;
   height: 3px;
   background: #ffd400;
@@ -318,6 +322,7 @@ main {
 
 /* タスクのページは、左に一覧、右に選んだタスク */
 main.page-tasks,
+main.page-beats,
 main.page-assets {
   max-width: 64rem;
 }
@@ -1933,4 +1938,363 @@ main h2::before {
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
   pointer-events: none;
+}
+
+/* ビートを作る */
+.beat-maker h2 {
+  margin-top: 0;
+}
+
+.beat-maker .hint {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+.beat-settings {
+  grid-template-columns: minmax(10rem, 1fr) 9rem 8rem;
+  align-items: end;
+}
+
+.beat-transport {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.beat-transport .beat-play {
+  min-width: 7rem;
+  padding: 0.6rem 1.25rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+
+.beat-transport .beat-play:hover:not(:disabled) {
+  box-shadow: var(--glow);
+}
+
+.beat-transport .beat-play:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* 鳴らしている間は、止めるボタンとして赤にする */
+.beat-transport .beat-play.playing {
+  background: #ff5c5c;
+}
+
+.beat-transport .beat-play.playing:hover:not(:disabled) {
+  box-shadow: 0 0 6px #ff5c5cb3, 0 0 18px #ff5c5c66;
+}
+
+.beat-transport .beat-play:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.beat-status {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+/* 打ち込みのマス。小節が増えたら横に流す */
+.beat-grid {
+  display: grid;
+  gap: 0.3rem;
+  padding-bottom: 0.5rem;
+  overflow-x: auto;
+}
+
+.beat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+}
+
+.beat-track-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  box-sizing: border-box;
+  width: 10.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #a39e8566;
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.beat-ruler .beat-track-name {
+  border-color: transparent;
+}
+
+button.beat-track-name:hover {
+  border-color: #ffd400;
+  color: #ffd400;
+}
+
+.beat-steps {
+  display: flex;
+  gap: 3px;
+}
+
+.beat-step,
+.beat-ruler-cell {
+  flex: none;
+  box-sizing: border-box;
+  width: 2rem;
+}
+
+.beat-ruler-cell {
+  font-size: 0.7rem;
+  opacity: 0.6;
+}
+
+.beat-step {
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: #a39e852e;
+  color: var(--bg);
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.1s,
+    box-shadow 0.1s;
+}
+
+/* 拍の頭は少し濃くして、どこが拍か分かるようにする */
+.beat-step.beat-head {
+  background: #a39e854d;
+}
+
+.beat-step.beat-head,
+.beat-ruler-cell.beat-head {
+  margin-left: 0.3rem;
+}
+
+.beat-step.bar-head,
+.beat-ruler-cell.bar-head {
+  margin-left: 0.9rem;
+}
+
+.beat-step:hover {
+  border-color: #ffd400;
+}
+
+/* 打ったマスは黄色に光らせる。音の高さを持つ音は緑にして見分ける */
+.beat-step.on {
+  background: #ffd400;
+  box-shadow: 0 0 6px #ffd400b3;
+}
+
+.beat-step.on.pitched {
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80b3;
+}
+
+/* 鳴らしている位置 */
+.beat-step.current {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.beat-step:focus-visible {
+  outline: 2px solid #ffd400;
+  outline-offset: 2px;
+}
+
+.beat-volume input {
+  width: 6rem;
+}
+
+.beat-remove {
+  font-size: 0.85rem;
+}
+
+.beat-add,
+.beat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.beat-add select {
+  padding: 0.4rem;
+  border: 1px solid #a39e8599;
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.beat-add select:focus {
+  border-color: #ffd400;
+  outline: none;
+  box-shadow: var(--glow);
+}
+
+.beat-maker button.plain {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #a39e85;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.beat-maker button.plain:hover:not(:disabled) {
+  border-color: #ffd400;
+  color: #ffd400;
+}
+
+.beat-maker button.plain:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.beat-actions > button:not(.plain) {
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  background: linear-gradient(110deg, #ffd400 40%, #fff3a0 50%, #ffd400 60%) 100% 0 / 250% 100%;
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+
+.beat-actions > button:not(.plain):hover:not(:disabled) {
+  box-shadow: var(--glow);
+  animation: shine 0.7s ease-out;
+}
+
+.beat-actions > button:not(.plain):active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.beat-actions > button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.beat-maker h3 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+.beat-export {
+  max-width: 40rem;
+}
+
+.beat-export fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.beat-export legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.beat-export .check {
+  font-weight: 400;
+}
+
+.script-form.beat-export input.beat-repeat,
+.script-form.beat-export .check select {
+  display: inline-block;
+  width: 5rem;
+  margin: 0 0.25rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-export .hint {
+  margin: 0;
+}
+
+.beat-notice {
+  color: #4ade80;
+}
+
+.beat-list {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beat-list li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #a39e8566;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.beat-list li.selected {
+  border-color: #ffd400;
+  box-shadow: var(--glow);
+}
+
+.beat-list-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.beat-list-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.beat-list-meta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+@media (max-width: 40rem) {
+  .beat-settings {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .beat-settings .beat-name {
+    grid-column: 1 / -1;
+  }
+
+  .beat-track-name {
+    width: 7rem;
+  }
 }

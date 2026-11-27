@@ -185,3 +185,39 @@ export type ApiState = 'checking' | 'ok' | 'error'
 
 // 入力の検証エラー（FastAPI の 422 応答の1件分）
 export type ValidationIssue = { loc: (string | number)[]; msg: string }
+
+// ビートを作る画面の同梱の音。バックエンドの Instrument と同じ値
+export type BeatInstrument = 'kick' | 'snare' | 'clap' | 'hihat_closed' | 'hihat_open' | 'bass_808' | 'air_horn'
+
+// 鳴らすマス。音程のある音は note に高さ（C2 など）を持つ。ドラムは null
+export type BeatStep = { note: string | null }
+
+// ビートの1行。steps の null は鳴らさないマス
+export type BeatTrack = {
+  instrument: BeatInstrument
+  volume: number
+  steps: (BeatStep | null)[]
+}
+
+// 保存するビートの中身。バックエンドの BeatInput と同じ形
+export type BeatInput = {
+  name: string
+  bpm: number
+  bars: number
+  tracks: BeatTrack[]
+}
+
+// 保存してあるビート
+export type Beat = BeatInput & {
+  id: string
+  updated_at: string
+}
+
+// 保存してあるビートの一覧に出す項目
+export type BeatSummary = {
+  id: string
+  name: string
+  bpm: number
+  bars: number
+  updated_at: string
+}

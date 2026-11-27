@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     app_settings_file: Path = Path("data/settings.json")
     # 画面の「字幕を細かく設定」で保存した文字の見た目。ここにあれば layout.toml の文字の見た目より優先する
     layout_styles_file: Path = Path("data/layout_styles.json")
+    # 画面の「ビートを作る」で保存したビート（マスの並び）の保存先
+    beat_dir: Path = Path("data/beats")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。
