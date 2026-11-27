@@ -7,7 +7,7 @@ from app.schemas.asset import Asset
 from app.schemas.job import JobStatus
 
 # 1回で取り込める長さ（秒）。参考の素材には十分で、ダウンロードと変換の時間も抑えられる
-MAX_IMPORT_SECONDS = 60
+MAX_IMPORT_SECONDS = 90
 # 短すぎる範囲は、切り出しても動画として扱いにくいので断る
 MIN_IMPORT_SECONDS = 1
 

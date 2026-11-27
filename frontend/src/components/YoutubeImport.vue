@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useYoutubeImport } from '../composables/useYoutubeImport.ts'
 import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
-import { formatLength, formatTime, MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
+import { formatLength, formatPreciseTime, formatTime, MAX_IMPORT_SECONDS, parseTime } from '../modules/youtube.ts'
 
 const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport()
 
@@ -28,6 +28,30 @@ function percent(seconds: number): number {
 function onSlide(handle: 'start' | 'end', event: Event) {
   move(handle, Number((event.target as HTMLInputElement).value))
   player.seek(range.value[handle])
+}
+
+// 開始・終了を少しずつずらす（秒）。ずらした位置のコマをプレーヤーで見せる
+const NUDGES = [-1, -0.1, 0.1, 1]
+
+function nudge(handle: 'start' | 'end', delta: number) {
+  move(handle, range.value[handle] + delta)
+  player.seek(range.value[handle])
+}
+
+// 時刻を直接入力した。読めなければ元の値に戻す
+function onTyped(handle: 'start' | 'end', event: Event) {
+  const input = event.target as HTMLInputElement
+  const seconds = parseTime(input.value)
+  if (seconds !== null) {
+    move(handle, seconds)
+    player.seek(range.value[handle])
+  }
+  // 範囲に収めた結果が同じ値だと表示が書き換わらないので、ここで合わせる
+  input.value = formatPreciseTime(range.value[handle])
+}
+
+function nudgeLabel(delta: number): string {
+  return `${delta > 0 ? '+' : '−'}${Math.abs(delta)}秒`
 }
 
 // プレーヤーで見つけた位置を、開始または終了にする
@@ -76,7 +100,7 @@ function useCurrent(handle: 'start' | 'end') {
           step="0.1"
           :value="range.start"
           aria-label="切り出しの開始"
-          :aria-valuetext="formatTime(range.start)"
+          :aria-valuetext="formatPreciseTime(range.start)"
           @input="onSlide('start', $event)"
         />
         <input
@@ -87,16 +111,41 @@ function useCurrent(handle: 'start' | 'end') {
           step="0.1"
           :value="range.end"
           aria-label="切り出しの終了"
-          :aria-valuetext="formatTime(range.end)"
+          :aria-valuetext="formatPreciseTime(range.end)"
           @input="onSlide('end', $event)"
         />
       </div>
 
       <div class="range-values">
-        <span>開始 <strong>{{ formatTime(range.start) }}</strong></span>
-        <span>長さ <strong>{{ formatLength(range) }}</strong>（{{ MAX_IMPORT_SECONDS }}秒まで）</span>
-        <span>終了 <strong>{{ formatTime(range.end) }}</strong></span>
+        <div v-for="handle in ['start', 'end'] as const" :key="handle" class="range-time">
+          <label>
+            {{ handle === 'start' ? '開始' : '終了' }}
+            <input
+              type="text"
+              inputmode="decimal"
+              :value="formatPreciseTime(range[handle])"
+              :aria-label="`切り出しの${handle === 'start' ? '開始' : '終了'}（分:秒.小数）`"
+              @change="onTyped(handle, $event)"
+              @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+            />
+          </label>
+          <div class="range-nudges">
+            <button
+              v-for="delta in NUDGES"
+              :key="delta"
+              type="button"
+              class="plain"
+              :aria-label="`${handle === 'start' ? '開始' : '終了'}を${nudgeLabel(delta)}ずらす`"
+              @click="nudge(handle, delta)"
+            >
+              {{ nudgeLabel(delta) }}
+            </button>
+          </div>
+        </div>
       </div>
+      <p class="range-length">
+        長さ <strong>{{ formatLength(range) }}</strong>（{{ MAX_IMPORT_SECONDS }}秒まで）。時刻は「1:05.3」や「65.3」の形で入力できます。
+      </p>
 
       <div class="range-actions">
         <button type="button" class="plain" :disabled="!player.ready.value" @click="useCurrent('start')">

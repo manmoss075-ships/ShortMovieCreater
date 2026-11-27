@@ -11,7 +11,7 @@ from pathlib import Path
 
 # 1回の加工を待つ上限（秒）
 _TIMEOUT_SECONDS = 120
-# 動画を丸ごと変換するときの上限（秒）。4K・60秒の動画で数分かかる
+# 動画を丸ごと変換するときの上限（秒）。4K・90秒の動画で数分かかる
 _CONVERT_TIMEOUT_SECONDS = 900
 # 取り消しの合図を確かめる間隔（秒）
 _CANCEL_CHECK_SECONDS = 0.5

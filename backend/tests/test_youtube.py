@@ -323,7 +323,7 @@ def test_ジョブの開始と終了をログに出す(fake_youtube, caplog):
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ({"url": URL, "start_seconds": 0, "end_seconds": 61}, "60秒まで"),
+        ({"url": URL, "start_seconds": 0, "end_seconds": 91}, "90秒まで"),
         ({"url": URL, "start_seconds": 10, "end_seconds": 10.5}, "1秒以上あと"),
         ({"url": URL, "start_seconds": 10, "end_seconds": 5}, "1秒以上あと"),
         ({"url": URL, "start_seconds": -1, "end_seconds": 5}, "greater than or equal to 0"),

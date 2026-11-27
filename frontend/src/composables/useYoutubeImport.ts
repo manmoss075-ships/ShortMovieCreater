@@ -41,10 +41,10 @@ export function useYoutubeImport() {
     }
   }
 
-  // つまみを動かした。もう一方のつまみは、範囲が1〜60秒に収まるよう押される
+  // つまみを動かした。もう一方のつまみは、範囲が1〜90秒に収まるよう押される
   function move(handle: 'start' | 'end', seconds: number) {
     if (!info.value) return
-    // 0.1秒単位にそろえてから収めるので、送るときに丸めても60秒を超えない
+    // 0.1秒単位にそろえてから収めるので、送るときに丸めても90秒を超えない
     range.value = moveRange(range.value, handle, round(seconds), info.value.duration_seconds)
   }
 
