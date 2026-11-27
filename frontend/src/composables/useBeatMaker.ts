@@ -1,0 +1,302 @@
+import { computed, ref, watch } from 'vue'
+import { errorMessage } from '../modules/apiError.ts'
+import {
+  defaultPattern,
+  exportFileName,
+  exportSeconds,
+  fromInput,
+  isPitched,
+  MAX_BPM,
+  MAX_EXPORT_SECONDS,
+  MAX_TRACKS,
+  MIN_BPM,
+  newTrack,
+  resizeSteps,
+  shiftNote,
+  toggleStep,
+  toInput,
+  type BeatPattern,
+  type ExportLength,
+} from '../modules/beat.ts'
+import type { Beat, BeatInstrument, BeatSummary } from '../types/api.ts'
+import { useBeatAudio } from './useBeatAudio.ts'
+
+export type ExportFormat = 'wav' | 'mp3'
+
+// 「ビートを作る」の画面の状態。打ち込み・再生・保存・書き出し
+export function useBeatMaker() {
+  const pattern = ref<BeatPattern>(defaultPattern())
+  // 開いているビートのID。まだ保存していなければ null
+  const beatId = ref<string | null>(null)
+  // 最後に保存した（開いた）ときの中身。変更があるか（保存が要るか）を見分けるのに使う
+  const savedContent = ref(JSON.stringify(toInput(pattern.value)))
+  const dirty = computed(() => JSON.stringify(toInput(pattern.value)) !== savedContent.value)
+
+  const beats = ref<BeatSummary[]>([])
+  const saving = ref(false)
+  const exporting = ref(false)
+  const error = ref('')
+  const notice = ref('')
+
+  const exportMode = ref<ExportLength['mode']>('repeat')
+  const repeatTimes = ref(8)
+  const exportSecondsChoice = ref(30)
+  const format = ref<ExportFormat>('wav')
+
+  const audio = useBeatAudio(() => pattern.value)
+
+  watch(
+    () => pattern.value.bpm,
+    (bpm) => audio.setBpm(bpm),
+  )
+  // 消した行の音の部品を片付ける
+  watch(
+    () => pattern.value.tracks.map((track) => track.key).join(','),
+    () => audio.prune(new Set(pattern.value.tracks.map((track) => track.key))),
+  )
+
+  const exportLength = computed<ExportLength>(() =>
+    exportMode.value === 'repeat'
+      ? { mode: 'repeat', times: Math.max(1, Math.round(repeatTimes.value) || 1) }
+      : { mode: 'seconds', seconds: exportSecondsChoice.value },
+  )
+  const exportDuration = computed(() => exportSeconds(exportLength.value, pattern.value.bpm, pattern.value.bars))
+  const exportProblem = computed(() =>
+    exportDuration.value > MAX_EXPORT_SECONDS
+      ? `書き出せるのは${MAX_EXPORT_SECONDS}秒までです。くり返す回数を減らしてください。`
+      : '',
+  )
+
+  function clearMessages() {
+    error.value = ''
+    notice.value = ''
+  }
+
+  // テンポは整数で、決められた範囲に収める
+  function setBpm(value: number) {
+    if (!Number.isFinite(value)) return
+    pattern.value.bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(value)))
+  }
+
+  function setBars(bars: number) {
+    pattern.value.bars = bars
+    for (const track of pattern.value.tracks) track.steps = resizeSteps(track.steps, bars)
+  }
+
+  function addTrack(instrument: BeatInstrument) {
+    if (pattern.value.tracks.length >= MAX_TRACKS) return
+    pattern.value.tracks.push(newTrack(instrument, pattern.value.bars))
+  }
+
+  function removeTrack(index: number) {
+    pattern.value.tracks.splice(index, 1)
+  }
+
+  function toggle(trackIndex: number, stepIndex: number) {
+    const track = pattern.value.tracks[trackIndex]
+    track.steps = toggleStep(track, stepIndex)
+    const step = track.steps[stepIndex]
+    // 点けたときは、止まっていれば音を試しに鳴らす
+    if (step && !audio.playing.value) void audition(trackIndex, stepIndex)
+  }
+
+  // 点いているマスの高さを半音 semitones だけ動かす
+  function shiftPitch(trackIndex: number, stepIndex: number, semitones: number) {
+    const track = pattern.value.tracks[trackIndex]
+    const step = track.steps[stepIndex]
+    if (!step || !isPitched(track.instrument)) return
+    const note = shiftNote(track.instrument, step.note ?? '', semitones)
+    if (note === step.note) return
+    track.steps[stepIndex] = { note }
+    if (!audio.playing.value) void audition(trackIndex, stepIndex)
+  }
+
+  // 行の音を試しに鳴らす。stepIndex を省くと、その音の基本の高さで鳴らす
+  async function audition(trackIndex: number, stepIndex?: number) {
+    const track = pattern.value.tracks[trackIndex]
+    const step = (stepIndex === undefined ? null : track.steps[stepIndex]) ?? { note: null }
+    try {
+      await audio.audition(track, step)
+    } catch {
+      error.value = '音を読み込めませんでした。画面を読み込み直してください。'
+    }
+  }
+
+  async function togglePlay() {
+    if (audio.playing.value) {
+      audio.stop()
+      return
+    }
+    try {
+      await audio.play()
+    } catch {
+      error.value = '音を読み込めませんでした。画面を読み込み直してください。'
+    }
+  }
+
+  function replace(next: BeatPattern, id: string | null) {
+    audio.stop()
+    pattern.value = next
+    beatId.value = id
+    savedContent.value = JSON.stringify(toInput(next))
+  }
+
+  function newBeat() {
+    clearMessages()
+    replace(defaultPattern(), null)
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch('/api/beats')
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        error.value = errorMessage(body, res.status, '保存したビートの一覧')
+        return
+      }
+      beats.value = body as BeatSummary[]
+    } catch {
+      error.value = 'バックエンドに接続できません。'
+    }
+  }
+
+  async function open(id: string) {
+    clearMessages()
+    try {
+      const res = await fetch(`/api/beats/${id}`)
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        error.value = errorMessage(body, res.status, 'ビート')
+        return
+      }
+      const beat = body as Beat
+      replace(fromInput(beat), beat.id)
+    } catch {
+      error.value = 'バックエンドに接続できません。'
+    }
+  }
+
+  // 開いているビートを保存する。asNew なら、別のビートとして保存する
+  async function save(asNew = false) {
+    saving.value = true
+    clearMessages()
+    const content = toInput(pattern.value)
+    const id = asNew ? null : beatId.value
+    try {
+      const res = await fetch(id ? `/api/beats/${id}` : '/api/beats', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(content),
+      })
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        error.value = errorMessage(body, res.status, 'ビート')
+        return
+      }
+      const beat = body as Beat
+      beatId.value = beat.id
+      pattern.value.name = beat.name
+      savedContent.value = JSON.stringify(toInput(pattern.value))
+      notice.value = '保存しました。'
+      await refresh()
+    } catch {
+      error.value = 'バックエンドに接続できません。'
+    } finally {
+      saving.value = false
+    }
+  }
+
+  async function remove(id: string) {
+    clearMessages()
+    try {
+      const res = await fetch(`/api/beats/${id}`, { method: 'DELETE' })
+      if (!res.ok && res.status !== 404) {
+        const body: unknown = await res.json().catch(() => null)
+        error.value = errorMessage(body, res.status, 'ビート')
+        return
+      }
+      // 開いているビートを消したら、画面の中身は残して「まだ保存していない」扱いにする
+      if (beatId.value === id) {
+        beatId.value = null
+        savedContent.value = ''
+      }
+      await refresh()
+    } catch {
+      error.value = 'バックエンドに接続できません。'
+    }
+  }
+
+  // ビートを音声ファイルにしてダウンロードする。mp3 はバックエンド（ffmpeg）で変換する
+  async function exportAudio() {
+    if (exportProblem.value) return
+    exporting.value = true
+    clearMessages()
+    try {
+      const wav = await audio.render(pattern.value, exportLength.value)
+      let file = new Blob([wav], { type: 'audio/wav' })
+      if (format.value === 'mp3') {
+        const form = new FormData()
+        form.append('file', file, 'beat.wav')
+        const res = await fetch('/api/beats/mp3', { method: 'POST', body: form })
+        if (!res.ok) {
+          const body: unknown = await res.json().catch(() => null)
+          error.value = errorMessage(body, res.status, 'mp3')
+          return
+        }
+        file = await res.blob()
+      }
+      download(file, exportFileName(pattern.value.name, format.value))
+      notice.value = `${exportFileName(pattern.value.name, format.value)} を書き出しました（${exportDuration.value.toFixed(1)}秒）。`
+    } catch {
+      error.value = '書き出せませんでした。バックエンドが動いているか確かめて、もう一度試してください。'
+    } finally {
+      exporting.value = false
+    }
+  }
+
+  return {
+    pattern,
+    beatId,
+    dirty,
+    beats,
+    saving,
+    exporting,
+    error,
+    notice,
+    exportMode,
+    repeatTimes,
+    exportSecondsChoice,
+    format,
+    exportDuration,
+    exportProblem,
+    playing: audio.playing,
+    currentStep: audio.currentStep,
+    loadingSounds: audio.loading,
+    setBpm,
+    setBars,
+    addTrack,
+    removeTrack,
+    toggle,
+    shiftPitch,
+    audition,
+    togglePlay,
+    stop: audio.stop,
+    dispose: audio.dispose,
+    newBeat,
+    refresh,
+    open,
+    save,
+    remove,
+    exportAudio,
+  }
+}
+
+function download(file: Blob, name: string) {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  // ダウンロードが始まってから片付ける
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}

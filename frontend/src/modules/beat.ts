@@ -1,0 +1,251 @@
+import type { BeatInput, BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
+
+// 1小節のマスの数（16分音符で16マス）。バックエンドの STEPS_PER_BAR と同じ値
+export const STEPS_PER_BAR = 16
+// バックエンドの BeatInput の範囲と同じ値
+export const MAX_BARS = 4
+export const MAX_TRACKS = 16
+export const MIN_BPM = 40
+export const MAX_BPM = 240
+// 書き出せる長さの上限（秒）。バックエンドが受け付ける WAV の大きさ（ステレオで3分ほど）に収める
+export const MAX_EXPORT_SECONDS = 180
+// 「秒数で決める」ときの選択肢
+export const EXPORT_SECONDS_CHOICES = [15, 30, 60]
+// 「くり返す」ときの上限
+export const MAX_REPEAT = 64
+
+export type InstrumentInfo = {
+  label: string
+  // frontend/public/beat-samples/ の中のファイル名
+  file: string
+  // 音程のある音は、ファイルの音の高さ（backend/tools/make_beat_samples.py で作った高さ）。ドラムは null
+  root: string | null
+  // マスを点けたときの高さ（音程のある音だけ）
+  defaultNote: string
+  // 選べる高さの範囲
+  lowest: string
+  highest: string
+  defaultVolume: number
+  // 新しい音が鳴ったら、前の音を止める（808ベースは1音ずつ鳴らす）
+  mono: boolean
+}
+
+// 同梱の音。並び順どおりに「音を追加」の選択肢に出す
+export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
+  kick: drum('キック', 'kick.wav', 0.9),
+  snare: drum('スネア', 'snare.wav', 0.7),
+  clap: drum('クラップ', 'clap.wav', 0.7),
+  hihat_closed: drum('ハイハット（クローズ）', 'hihat-closed.wav', 0.45),
+  hihat_open: drum('ハイハット（オープン）', 'hihat-open.wav', 0.4),
+  bass_808: {
+    label: '808ベース',
+    file: '808.wav',
+    root: 'C2',
+    defaultNote: 'C2',
+    lowest: 'C1',
+    highest: 'C4',
+    defaultVolume: 0.8,
+    mono: true,
+  },
+  air_horn: {
+    label: 'エアホーン',
+    file: 'air-horn.wav',
+    root: 'C5',
+    defaultNote: 'C5',
+    lowest: 'C4',
+    highest: 'C6',
+    defaultVolume: 0.5,
+    mono: false,
+  },
+}
+
+function drum(label: string, file: string, defaultVolume: number): InstrumentInfo {
+  return { label, file, root: null, defaultNote: '', lowest: '', highest: '', defaultVolume, mono: false }
+}
+
+export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS) as BeatInstrument[]
+
+export function isPitched(instrument: BeatInstrument): boolean {
+  return INSTRUMENTS[instrument].root !== null
+}
+
+// 画面で扱う1行。key は v-for と音を鳴らす部品を見分けるためのもので、保存しない
+export type TrackState = BeatTrack & { key: string }
+
+export type BeatPattern = {
+  name: string
+  bpm: number
+  bars: number
+  tracks: TrackState[]
+}
+
+let nextKey = 0
+function newKey(): string {
+  nextKey += 1
+  return `track-${nextKey}`
+}
+
+export function newTrack(instrument: BeatInstrument, bars: number): TrackState {
+  return {
+    key: newKey(),
+    instrument,
+    volume: INSTRUMENTS[instrument].defaultVolume,
+    steps: Array.from({ length: bars * STEPS_PER_BAR }, () => null),
+  }
+}
+
+// 開いたときのビート。すぐに鳴らして試せるよう、トラップ風の1小節を打ち込んでおく
+export function defaultPattern(): BeatPattern {
+  const tracks = INSTRUMENT_IDS.map((instrument) => newTrack(instrument, 1))
+  const on = (instrument: BeatInstrument, steps: number[], note: string | null = null) => {
+    const track = tracks.find((t) => t.instrument === instrument)!
+    for (const step of steps) track.steps[step] = { note }
+  }
+  on('kick', [0, 7, 10])
+  on('clap', [8])
+  on('hihat_closed', [0, 2, 4, 6, 8, 10, 12, 13, 14, 15])
+  on('bass_808', [0, 7], 'C2')
+  on('bass_808', [10], 'A#1')
+  on('air_horn', [0], 'C5')
+  return { name: '新しいビート', bpm: 140, bars: 1, tracks }
+}
+
+// 保存してあるビートを、画面で扱う形にする
+export function fromInput(input: BeatInput): BeatPattern {
+  return {
+    name: input.name,
+    bpm: input.bpm,
+    bars: input.bars,
+    tracks: input.tracks.map((track) => ({ ...track, key: newKey(), steps: track.steps.map((s) => (s ? { ...s } : null)) })),
+  }
+}
+
+// 保存する形にする（画面だけで使う key を外す）
+export function toInput(pattern: BeatPattern): BeatInput {
+  return {
+    name: pattern.name.trim() || '名前のないビート',
+    bpm: pattern.bpm,
+    bars: pattern.bars,
+    tracks: pattern.tracks.map(({ instrument, volume, steps }) => ({ instrument, volume, steps })),
+  }
+}
+
+// 小節の数を変える。増やしたときは、今のパターンをくり返して埋める。減らしたときは後ろを切る
+export function resizeSteps(steps: (BeatStep | null)[], bars: number): (BeatStep | null)[] {
+  const length = bars * STEPS_PER_BAR
+  if (steps.length === 0) return Array.from({ length }, () => null)
+  return Array.from({ length }, (_, i) => {
+    const step = steps[i % steps.length]
+    return step ? { ...step } : null
+  })
+}
+
+// マスを点ける・消す。音程のある音は、その行で直前に点いているマスと同じ高さで点ける
+export function toggleStep(track: BeatTrack, index: number): (BeatStep | null)[] {
+  const steps = [...track.steps]
+  if (steps[index]) {
+    steps[index] = null
+  } else {
+    steps[index] = { note: isPitched(track.instrument) ? noteBefore(track, index) : null }
+  }
+  return steps
+}
+
+function noteBefore(track: BeatTrack, index: number): string {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const note = track.steps[i]?.note
+    if (note) return note
+  }
+  const later = track.steps.find((step) => step?.note)?.note
+  return later ?? INSTRUMENTS[track.instrument].defaultNote
+}
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+// 「C2」を MIDI の番号（36）にする。読めなければ null
+export function noteToMidi(note: string): number | null {
+  const match = /^([A-G]#?)(\d)$/.exec(note)
+  if (!match) return null
+  return NOTE_NAMES.indexOf(match[1]) + (Number(match[2]) + 1) * 12
+}
+
+export function midiToNote(midi: number): string {
+  return `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`
+}
+
+// 高さを半音 semitones だけ動かす。その音で選べる範囲に収める
+export function shiftNote(instrument: BeatInstrument, note: string, semitones: number): string {
+  const info = INSTRUMENTS[instrument]
+  const current = noteToMidi(note) ?? noteToMidi(info.defaultNote)!
+  const next = Math.min(noteToMidi(info.highest)!, Math.max(noteToMidi(info.lowest)!, current + semitones))
+  return midiToNote(next)
+}
+
+// 1マスの長さ（秒）
+export function stepSeconds(bpm: number): number {
+  return 60 / bpm / 4
+}
+
+// パターン1回ぶんの長さ（秒）
+export function patternSeconds(bpm: number, bars: number): number {
+  return stepSeconds(bpm) * bars * STEPS_PER_BAR
+}
+
+export type ExportLength = { mode: 'repeat'; times: number } | { mode: 'seconds'; seconds: number }
+
+// 書き出す長さ（秒）
+export function exportSeconds(length: ExportLength, bpm: number, bars: number): number {
+  return length.mode === 'repeat' ? patternSeconds(bpm, bars) * length.times : length.seconds
+}
+
+// 書き出す長さのうちに、パターンを何回鳴らすか（最後の1回は途中で切れることがある）
+export function exportLoops(length: ExportLength, bpm: number, bars: number): number {
+  return Math.ceil(exportSeconds(length, bpm, bars) / patternSeconds(bpm, bars) - 1e-9)
+}
+
+// 最後の seconds 秒を絞って、切れ目でプツッと鳴らないようにする（channels を書き換える）
+export function fadeOut(channels: Float32Array[], sampleRate: number, seconds: number): void {
+  for (const channel of channels) {
+    const length = Math.min(channel.length, Math.round(seconds * sampleRate))
+    for (let i = 0; i < length; i += 1) channel[channel.length - 1 - i] *= i / length
+  }
+}
+
+// 音（チャンネルごとの -1〜1 の値）を 16bit の WAV ファイルにする
+export function encodeWav(channels: Float32Array[], sampleRate: number): ArrayBuffer {
+  const frames = channels[0]?.length ?? 0
+  const blockAlign = channels.length * 2
+  const buffer = new ArrayBuffer(44 + frames * blockAlign)
+  const view = new DataView(buffer)
+  const text = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i))
+  }
+  text(0, 'RIFF')
+  view.setUint32(4, 36 + frames * blockAlign, true)
+  text(8, 'WAVE')
+  text(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true) // PCM
+  view.setUint16(22, channels.length, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * blockAlign, true)
+  view.setUint16(32, blockAlign, true)
+  view.setUint16(34, 16, true)
+  text(36, 'data')
+  view.setUint32(40, frames * blockAlign, true)
+  let offset = 44
+  for (let i = 0; i < frames; i += 1) {
+    for (const channel of channels) {
+      const value = Math.max(-1, Math.min(1, channel[i]))
+      view.setInt16(offset, Math.round(value * 32767), true)
+      offset += 2
+    }
+  }
+  return buffer
+}
+
+// 書き出すファイルの名前。ファイル名に使えない文字は「_」にする
+export function exportFileName(name: string, format: 'wav' | 'mp3'): string {
+  const base = name.trim().replace(/[\\/:*?"<>|]/g, '_') || 'beat'
+  return `${base}.${format}`
+}

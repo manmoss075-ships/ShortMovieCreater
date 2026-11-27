@@ -1,0 +1,231 @@
+import { ref } from 'vue'
+import * as Tone from 'tone'
+import {
+  encodeWav,
+  exportLoops,
+  exportSeconds,
+  fadeOut,
+  INSTRUMENT_IDS,
+  INSTRUMENTS,
+  STEPS_PER_BAR,
+  stepSeconds,
+  type BeatPattern,
+  type ExportLength,
+} from '../modules/beat.ts'
+import type { BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
+
+// 書き出す WAV の形
+const EXPORT_SAMPLE_RATE = 44100
+const EXPORT_CHANNELS = 2
+// 書き出しの終わりを絞る長さ（秒）
+const EXPORT_FADE_SECONDS = 0.03
+// 全体の音量（dB）。どの音も最大の大きさで作ってあり、何行も同時に鳴ると足し合わさって大きくなるので、
+// 先に下げてからリミッターで頭を抑える（リミッターだけで抑えると、つぶれて歪む）
+const MASTER_DB = -9
+const LIMITER_DB = -1
+
+// 1行ぶんの音を鳴らす部品
+type Voice = {
+  instrument: BeatInstrument
+  volume: Tone.Volume
+  play(step: BeatStep, time: number): void
+  dispose(): void
+}
+
+// 同梱の音（frontend/public/beat-samples/）は、最初に鳴らすときに1回だけ読み込む
+let buffersPromise: Promise<Tone.ToneAudioBuffers> | null = null
+
+function loadBuffers(): Promise<Tone.ToneAudioBuffers> {
+  buffersPromise ??= new Promise<Tone.ToneAudioBuffers>((resolve, reject) => {
+    const buffers: Tone.ToneAudioBuffers = new Tone.ToneAudioBuffers({
+      urls: Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, INSTRUMENTS[id].file])),
+      baseUrl: '/beat-samples/',
+      onload: () => resolve(buffers),
+      onerror: (error) => reject(error),
+    })
+  }).catch((error: unknown) => {
+    // 次に押したときに読み込み直せるようにする
+    buffersPromise = null
+    throw error
+  })
+  return buffersPromise
+}
+
+// 今の Tone.js の音の場（画面で鳴らすときと、書き出すとき）に、1行ぶんの部品を作る
+function createVoice(instrument: BeatInstrument, buffers: Tone.ToneAudioBuffers, output: Tone.ToneAudioNode): Voice {
+  const info = INSTRUMENTS[instrument]
+  const volume = new Tone.Volume().connect(output)
+  const buffer = buffers.get(instrument)
+  if (info.root) {
+    // ファイルの音を速く・遅く再生して、ほかの高さを作る
+    const sampler = new Tone.Sampler({ urls: { [info.root]: buffer }, release: 0.05 }).connect(volume)
+    return {
+      instrument,
+      volume,
+      play(step, time) {
+        if (info.mono) sampler.releaseAll(time)
+        sampler.triggerAttack(step.note ?? info.defaultNote, time)
+      },
+      dispose() {
+        sampler.dispose()
+        volume.dispose()
+      },
+    }
+  }
+  const player = new Tone.Player(buffer).connect(volume)
+  return {
+    instrument,
+    volume,
+    play(_step, time) {
+      player.start(time)
+    },
+    dispose() {
+      player.dispose()
+      volume.dispose()
+    },
+  }
+}
+
+// 全部の行の音が集まる出口。全体の音量を下げ、リミッターを通して出す
+function createOutput(): Tone.Volume {
+  const limiter = new Tone.Limiter(LIMITER_DB).toDestination()
+  return new Tone.Volume(MASTER_DB).connect(limiter)
+}
+
+function setVolume(voice: Voice, volume: number) {
+  voice.volume.mute = volume <= 0
+  if (volume > 0) voice.volume.volume.value = Tone.gainToDb(volume)
+}
+
+// ビートを鳴らす・WAV に書き出す。getPattern は鳴らしている間も毎マス読み直すので、
+// 再生中にマスや音量を変えると、次に鳴るマスから反映される
+export function useBeatAudio(getPattern: () => BeatPattern) {
+  const playing = ref(false)
+  // 鳴っているマスの番号。止まっているときは -1
+  const currentStep = ref(-1)
+  const loading = ref(false)
+
+  const voices = new Map<string, Voice>()
+  let output: Tone.Volume | null = null
+  let repeatId: number | null = null
+
+  // 行ごとの部品。行の音を変えたら作り直す
+  function voiceFor(track: BeatTrack & { key: string }, buffers: Tone.ToneAudioBuffers): Voice {
+    output ??= createOutput()
+    let voice = voices.get(track.key)
+    if (!voice || voice.instrument !== track.instrument) {
+      voice?.dispose()
+      voice = createVoice(track.instrument, buffers, output)
+      voices.set(track.key, voice)
+    }
+    setVolume(voice, track.volume)
+    return voice
+  }
+
+  // 音を鳴らせるようにする。ブラウザーは、利用者が押したときにしか音を出させないので、ボタンから呼ぶ
+  async function prepare(): Promise<Tone.ToneAudioBuffers> {
+    loading.value = true
+    try {
+      await Tone.start()
+      return await loadBuffers()
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function play() {
+    const buffers = await prepare()
+    const transport = Tone.getTransport()
+    transport.stop()
+    transport.position = 0
+    transport.bpm.value = getPattern().bpm
+    repeatId = transport.scheduleRepeat(
+      (time) => {
+        const pattern = getPattern()
+        const total = pattern.bars * STEPS_PER_BAR
+        const step = Math.round(transport.getTicksAtTime(time) / (transport.PPQ / 4)) % total
+        for (const track of pattern.tracks) {
+          const note = track.steps[step]
+          if (note) voiceFor(track, buffers).play(note, time)
+        }
+        // 鳴った瞬間に画面の印を動かす
+        Tone.getDraw().schedule(() => {
+          if (playing.value) currentStep.value = step
+        }, time)
+      },
+      '16n',
+      0,
+    )
+    transport.start('+0.05')
+    playing.value = true
+  }
+
+  function stop() {
+    const transport = Tone.getTransport()
+    transport.stop()
+    if (repeatId !== null) transport.clear(repeatId)
+    repeatId = null
+    playing.value = false
+    currentStep.value = -1
+  }
+
+  // 1つの音を試しに鳴らす（マスを点けたときや、高さを変えたとき）
+  async function audition(track: BeatTrack & { key: string }, step: BeatStep) {
+    const buffers = await prepare()
+    voiceFor(track, buffers).play(step, Tone.now())
+  }
+
+  function setBpm(bpm: number) {
+    Tone.getTransport().bpm.value = bpm
+  }
+
+  // 消した行の部品を片付ける
+  function prune(keys: Set<string>) {
+    for (const [key, voice] of voices) {
+      if (!keys.has(key)) {
+        voice.dispose()
+        voices.delete(key)
+      }
+    }
+  }
+
+  function dispose() {
+    stop()
+    prune(new Set())
+  }
+
+  // ビートを length の長さだけ鳴らした音を、画面の外（Tone.Offline）で作って WAV にする
+  async function render(pattern: BeatPattern, length: ExportLength): Promise<ArrayBuffer> {
+    const buffers = await prepare()
+    const seconds = exportSeconds(length, pattern.bpm, pattern.bars)
+    const loops = exportLoops(length, pattern.bpm, pattern.bars)
+    const step = stepSeconds(pattern.bpm)
+    const total = pattern.bars * STEPS_PER_BAR
+    const rendered = await Tone.Offline(
+      () => {
+        const output = createOutput()
+        for (const track of pattern.tracks) {
+          const voice = createVoice(track.instrument, buffers, output)
+          setVolume(voice, track.volume)
+          for (let loop = 0; loop < loops; loop += 1) {
+            for (let i = 0; i < total; i += 1) {
+              const note = track.steps[i]
+              const time = (loop * total + i) * step
+              if (note && time < seconds) voice.play(note, time)
+            }
+          }
+        }
+      },
+      seconds,
+      EXPORT_CHANNELS,
+      EXPORT_SAMPLE_RATE,
+    )
+    const audio = rendered.get()
+    if (!audio) throw new Error('音を作れませんでした')
+    const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i).slice())
+    fadeOut(channels, audio.sampleRate, EXPORT_FADE_SECONDS)
+    return encodeWav(channels, audio.sampleRate)
+  }
+
+  return { playing, currentStep, loading, play, stop, audition, setBpm, prune, dispose, render }
+}
