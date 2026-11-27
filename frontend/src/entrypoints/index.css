@@ -217,7 +217,8 @@ main > * {
     font-size: 1.1rem;
   }
 
-  .tab {
+  /* .tab の定義より前にあるので、.tabs から指定して上書きする */
+  .tabs .tab {
     padding: 0.5rem 0.6rem;
   }
 }
