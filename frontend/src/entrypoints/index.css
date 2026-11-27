@@ -55,14 +55,27 @@ a {
   outline-offset: 2px;
 }
 
-/* 上部の見出しとタブ */
+/* ヘッダーの高さ。スクロールで隠れないよう、上に貼り付ける要素やスクロール先の位置をこの分ずらす。
+   実際の高さは composables/useHeaderHeight.ts が測って入れ直す（タブが折り返すと変わるため） */
+:root {
+  --header-height: 8.5rem;
+}
+
+html {
+  scroll-padding-top: var(--header-height);
+}
+
+/* 上部の見出しとタブ。スクロールしても画面の上に残す。
+   帯は画面の幅いっぱいに敷き、中身は 64rem の幅で真ん中に寄せる */
 .app-header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 10;
   box-sizing: border-box;
   width: 100%;
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 2rem 1rem 0;
+  padding: 2rem max(1rem, calc((100% - 62rem) / 2)) 0;
+  background: #020b1ae6;
+  backdrop-filter: blur(8px);
 }
 
 .app-title {
@@ -269,8 +282,8 @@ main.page-assets {
 
 .task-list {
   position: sticky;
-  top: 0.75rem;
-  max-height: calc(100vh - 1.5rem);
+  top: calc(var(--header-height) + 0.75rem);
+  max-height: calc(100vh - var(--header-height) - 1.5rem);
   overflow-y: auto;
 }
 

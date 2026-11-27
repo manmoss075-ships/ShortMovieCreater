@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
+import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
@@ -16,6 +17,10 @@ const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
 const { tab, createTab, go } = useNavigation()
 
+// ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
+const header = ref<HTMLElement | null>(null)
+useHeaderHeight(header)
+
 // 上部のタブの行き先。「動画を作成」は、中で最後に開いていたタブへ
 function hrefOf(id: Tab): string {
   return hashOf({ tab: id, createTab: createTab.value })
@@ -29,7 +34,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <header class="app-header">
+  <header ref="header" class="app-header">
     <div class="app-title">
       <h1>
         <span>Short<em>Movie</em>Creater</span>
