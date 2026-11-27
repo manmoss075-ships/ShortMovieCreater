@@ -61,6 +61,13 @@ a {
   --header-height: 4rem;
 }
 
+/* ページの端を越えてスクロールしたときの、ページごと引っ張られて跳ね返る動き（macOS・iOS）を止める。
+   止めないと、上に貼り付けたヘッダーまで一緒に動いてしまう */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 html {
   scroll-padding-top: var(--header-height);
 }
