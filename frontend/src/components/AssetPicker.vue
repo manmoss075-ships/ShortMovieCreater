@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
 import { ACCEPT, MAX_ASSETS } from '../modules/asset.ts'
 import AssetGrid from './AssetGrid.vue'
+import VideoThumbnail from './VideoThumbnail.vue'
 
 const { assets, uploading, error, addFiles, removeAsset } = useAssets()
 
@@ -24,7 +25,7 @@ function onChange(event: Event) {
     <ul v-if="assets.length > 0" class="asset-list">
       <li v-for="(asset, index) in assets" :key="asset.id">
         <img v-if="asset.kind === 'image'" :src="asset.url" :alt="`参考${index + 1}の画像`" />
-        <video v-else :src="asset.url" muted playsinline preload="metadata" />
+        <VideoThumbnail v-else :src="asset.url" />
         <span class="asset-label">参考{{ index + 1 }}・{{ asset.kind === 'image' ? '画像' : '動画' }}</span>
         <button type="button" class="link" :aria-label="`参考${index + 1}を外す`" @click="removeAsset(asset.id)">
           外す

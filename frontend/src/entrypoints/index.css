@@ -1,16 +1,64 @@
+/*
+ * 稲妻のテーマ。黒を地にして、黄色を差し色にする。
+ * 色はここの変数か、黄色（#ffd400）・赤（#ff5c5c）・緑（#4ade80）・灰（#a39e85）の16進で書く
+ */
 :root {
-  color-scheme: light dark;
+  --bg: #0b0b0b;
+  --surface: #151512;
+  --text: #f5f1e0;
+  --accent: #ffd400;
+  --accent-hot: #fff3a0;
+  --glow: 0 0 6px #ffd400b3, 0 0 18px #ffd40066;
+
+  color-scheme: dark;
   font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
   line-height: 1.6;
+  color: var(--text);
+  accent-color: var(--accent);
 }
 
 body {
+  min-height: 100vh;
   margin: 0;
+  /* 右上から差し込む淡い光と、細かい斜めの線 */
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, #ffd4001f, transparent 70%),
+    repeating-linear-gradient(135deg, #ffffff05 0 2px, transparent 2px 14px), var(--bg);
+  background-attachment: fixed;
+}
+
+/* フッターは固定しない。中身が短いページでも画面の下端に来るよう、縦に並べて main を伸ばす */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 上部の見出しとタブ */
 .app-header {
+  position: relative;
   box-sizing: border-box;
+  width: 100%;
   max-width: 64rem;
   margin: 0 auto;
   padding: 2rem 1rem 0;
@@ -19,13 +67,116 @@ body {
 .app-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0 1rem;
 }
 
 .app-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+/* 題字の「Movie」だけを黄色に光らせ、ときどき電気が走ったように瞬かせる */
+.app-title h1 em {
+  color: var(--accent);
+  text-shadow: var(--glow);
+  animation: flicker 7s infinite;
+}
+
+/* 題字の前の稲妻のマーク。ときどき光る */
+.logo-bolt {
+  width: 1.6rem;
+  height: 2rem;
+  fill: var(--accent);
+  filter: drop-shadow(0 0 6px #ffd400b3);
+  animation: strike 4s infinite;
+}
+
+@keyframes strike {
+  0%,
+  86%,
+  100% {
+    transform: none;
+    filter: drop-shadow(0 0 6px #ffd400b3);
+  }
+  88% {
+    transform: translateY(-2px) scale(1.12);
+    filter: drop-shadow(0 0 14px #fff3a0) brightness(1.4);
+  }
+  90% {
+    transform: none;
+    filter: drop-shadow(0 0 2px #ffd40066);
+  }
+  92% {
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 18px #fff3a0) brightness(1.5);
+  }
+}
+
+@keyframes flicker {
+  0%,
+  89%,
+  91%,
+  93%,
+  100% {
+    opacity: 1;
+  }
+  90%,
+  92% {
+    opacity: 0.35;
+  }
+}
+
+/* タブの下を走る稲妻の線。線を描いては消すのを繰り返す */
+.header-bolt {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin-top: -7px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.header-bolt path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: miter;
+  stroke-dasharray: 60 1400;
+  filter: drop-shadow(0 0 4px #ffd400);
+  animation: bolt-run 3.2s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+}
+
+@keyframes bolt-run {
+  from {
+    stroke-dashoffset: 60;
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: -1400;
+    opacity: 0;
+  }
+}
+
+/* 画面の切り替わりの、稲妻のように斜めから差し込む入り方 */
+main > * {
+  animation: zap-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes zap-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) skewX(-6deg);
+  }
 }
 
 .app-title p {
@@ -39,7 +190,7 @@ body {
   height: 0.5rem;
   margin-left: 0.35rem;
   border-radius: 50%;
-  background: #cf222e;
+  background: #ff5c5c;
   vertical-align: middle;
 }
 
@@ -81,20 +232,24 @@ body {
 /* ヘッダーの「設定」。上部のタブとは別の、小さな枠付きのボタン */
 .settings-link {
   padding: 0.2rem 0.75rem;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
   color: inherit;
   font-size: 0.85rem;
   text-decoration: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .settings-link:hover {
-  background: #8c959f1a;
+  border-color: #ffd400;
+  box-shadow: var(--glow);
 }
 
 .settings-link.selected {
-  border-color: #0969da;
-  color: #0969da;
+  border-color: #ffd400;
+  color: #ffd400;
 }
 
 .tabs {
@@ -104,33 +259,61 @@ body {
   /* 狭い画面では、タブの名前を折り返さずに横へ流す。
      はみ出す部分は切り取られるので、下の線は枠の内側に引き、選んだタブの下線がその上に重なるようにする */
   overflow-x: auto;
-  box-shadow: inset 0 -1px 0 #8c959f66;
+  box-shadow: inset 0 -1px 0 #a39e8566;
 }
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0.5rem 1rem;
-  border-bottom: 2px solid transparent;
   color: inherit;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  opacity: 0.7;
+  opacity: 0.65;
+  transition:
+    opacity 0.15s,
+    color 0.15s,
+    text-shadow 0.15s;
+}
+
+/* 下線は斜めに切った黄色の帯。選ぶと左から走って伸びる */
+.tab::after {
+  position: absolute;
+  right: 0.5rem;
+  /* .tabs は横に流せるので枠の外は切り取られる。下線は枠の内側に置く */
+  bottom: 0;
+  left: 0.5rem;
+  height: 3px;
+  background: #ffd400;
+  box-shadow: var(--glow);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s cubic-bezier(0.7, 0, 0.2, 1);
+  content: '';
 }
 
 .tab:hover {
   opacity: 1;
+  text-shadow: 0 0 8px #ffd40080;
 }
 
 .tab.selected {
-  border-bottom-color: #0969da;
+  color: #ffd400;
   opacity: 1;
+}
+
+.tab.selected::after {
+  transform: none;
 }
 
 main {
   box-sizing: border-box;
+  flex: 1 0 auto;
+  width: 100%;
   min-width: 0;
   max-width: 40rem;
   margin: 0 auto;
@@ -173,24 +356,37 @@ main.page-assets {
   cursor: pointer;
 }
 
+.task-list button {
+  transition: background 0.15s;
+}
+
 .task-list button:hover {
-  background: #8c959f26;
+  background: #a39e8526;
 }
 
 .task-list button.selected {
-  background: #0969da26;
+  background: #ffd4001f;
+  box-shadow: inset 3px 0 0 #ffd400;
 }
 
 .badge {
   min-width: 1.25rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: #0969da;
-  color: #fff;
+  background: #ffd400;
+  color: #0b0b0b;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
   text-align: center;
+  box-shadow: var(--glow);
+  animation: pulse-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  50% {
+    box-shadow: 0 0 2px #ffd40066;
+  }
 }
 
 @media (max-width: 48rem) {
@@ -208,9 +404,9 @@ main.page-assets {
 .guide {
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
-  background: #8c959f14;
+  background: #a39e8514;
   font-size: 0.9rem;
 }
 
@@ -219,7 +415,7 @@ main.page-assets {
 }
 
 .guide-limit strong {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .guide-steps {
@@ -248,7 +444,7 @@ main.page-assets {
   align-items: flex-end;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -294,7 +490,7 @@ main.page-assets {
   gap: 0.75rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -316,7 +512,7 @@ main.page-assets {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.5rem 0.75rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #8c959f33;
+  border-bottom: 1px solid #a39e8533;
 }
 
 .subtitle-number {
@@ -383,7 +579,7 @@ main.page-assets {
   width: 100%;
   max-width: 18rem;
   aspect-ratio: 9 / 16;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -414,12 +610,12 @@ main.page-assets {
 
 .create-switch a,
 .create-back a {
-  color: #57606a;
+  color: #a8a290;
 }
 
 .create-switch a:hover,
 .create-back a:hover {
-  color: #0969da;
+  color: #ffd400;
 }
 
 /* 取り込み済みの動画（URL の入力の下に、直近の数件を並べる） */
@@ -448,7 +644,7 @@ main.page-assets {
   display: flex;
   width: fit-content;
   overflow: hidden;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
 }
 
@@ -476,11 +672,16 @@ main.page-assets {
 }
 
 .segmented label + label {
-  border-left: 1px solid #8c959f80;
+  border-left: 1px solid #a39e8580;
+}
+
+.segmented label {
+  transition: background 0.15s;
 }
 
 .segmented label.selected {
-  background: #0969da26;
+  background: #ffd400;
+  color: #0b0b0b;
   font-weight: 600;
 }
 
@@ -494,7 +695,7 @@ main.page-assets {
 }
 
 .segmented label:has(input:focus-visible) {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: -2px;
 }
 
@@ -503,7 +704,7 @@ main.page-assets {
   justify-self: auto;
   padding: 0;
   background: none;
-  color: #0969da;
+  color: #ffd400;
   font-size: inherit;
   font-weight: 400;
 }
@@ -527,16 +728,26 @@ main.page-assets {
   cursor: pointer;
 }
 
+.library .asset-select {
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
 .library .asset-select:hover {
-  border-color: #0969da80;
+  border-color: #ffd40080;
 }
 
 .library .asset-select[aria-pressed='true'] {
-  border-color: #0969da;
+  box-shadow: var(--glow);
+}
+
+.library .asset-select[aria-pressed='true'] {
+  border-color: #ffd400;
 }
 
 .library .asset-select:focus-visible {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: 2px;
 }
 
@@ -552,21 +763,21 @@ main.page-assets {
   left: 0.4rem;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  background: #ffffffe6;
-  color: #1f2328;
+  background: #0b0b0be6;
+  color: #f5f1e0;
   font-size: 0.75rem;
   font-weight: 600;
 }
 
 .library .chip.selected {
-  background: #0969da;
-  color: #fff;
+  background: #ffd400;
+  color: #0b0b0b;
 }
 
 .layout-target {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #8c959f66;
+  border-top: 1px solid #a39e8566;
 }
 
 .layout-target .page-head h3 {
@@ -628,7 +839,7 @@ main.page-assets {
   width: 2rem;
   height: 2rem;
   padding: 0;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -646,16 +857,16 @@ main.page-assets {
 }
 
 .library-actions .icon-button:hover {
-  background: #8c959f26;
+  background: #a39e8526;
 }
 
 .library-actions .icon-button.danger {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .library-actions .icon-button.danger:hover {
-  border-color: #cf222e;
-  background: #cf222e14;
+  border-color: #ff5c5c;
+  background: #ff5c5c14;
 }
 
 .tasks {
@@ -702,16 +913,17 @@ main.page-assets {
 }
 
 .dot.running {
-  background: #0969da;
-  animation: pulse 1.2s ease-in-out infinite;
+  background: #ffd400;
+  box-shadow: 0 0 8px #ffd400;
+  animation: pulse 1.2s steps(2, jump-none) infinite;
 }
 
 .dot.done {
-  background: #1a7f37;
+  background: #4ade80;
 }
 
 .dot.failed {
-  background: #cf222e;
+  background: #ff5c5c;
 }
 
 @keyframes pulse {
@@ -726,30 +938,21 @@ main.page-assets {
   gap: 0.5rem;
 }
 
-/* 終わりの時刻が分からないので、行き来する帯で動いていることだけを示す */
+/* 終わりの時刻が分からないので、黄色と黒の縞を流して動いていることだけを示す */
 .progress {
-  height: 4px;
+  height: 8px;
   overflow: hidden;
+  border: 1px solid #ffd40099;
   border-radius: 2px;
-  background: #8c959f40;
+  background: repeating-linear-gradient(-45deg, #ffd400 0 8px, #0b0b0b 8px 16px);
+  background-size: 22.63px 100%;
+  box-shadow: 0 0 10px #ffd40055;
+  animation: hazard 0.6s linear infinite;
 }
 
-.progress::before {
-  display: block;
-  width: 30%;
-  height: 100%;
-  border-radius: 2px;
-  background: #0969da;
-  animation: slide 1.4s ease-in-out infinite alternate;
-  content: '';
-}
-
-@keyframes slide {
-  from {
-    transform: translateX(0);
-  }
+@keyframes hazard {
   to {
-    transform: translateX(233%);
+    background-position: 22.63px 0;
   }
 }
 
@@ -760,7 +963,7 @@ main.page-assets {
 /* 削除などの、取り返しの付きにくい操作のリンク */
 button.link.danger,
 .script-form button.link.danger {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .task-foot {
@@ -785,16 +988,18 @@ button.link {
   padding: 0;
   border: none;
   background: none;
-  color: #0969da;
+  color: #ffd400;
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot.running,
-  .progress::before {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -803,11 +1008,11 @@ button.link {
 }
 
 .status.ok {
-  color: #1a7f37;
+  color: #4ade80;
 }
 
 .status.error {
-  color: #cf222e;
+  color: #ff5c5c;
 }
 
 .script-form {
@@ -834,38 +1039,73 @@ button.link {
   box-sizing: border-box;
   width: 100%;
   padding: 0.5rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e8599;
   border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
   font: inherit;
   font-weight: 400;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.script-form textarea:focus,
+.script-form input:focus,
+.script-form select:focus {
+  border-color: #ffd400;
+  outline: none;
+  box-shadow: var(--glow);
 }
 
 .script-form textarea {
   resize: vertical;
 }
 
+/* 主なボタンは黄色。触れると光の筋が走り、押すと沈む */
 .script-form button {
   justify-self: start;
   padding: 0.6rem 1.5rem;
   border: none;
-  border-radius: 6px;
-  background: #0969da;
-  color: #fff;
+  border-radius: 4px;
+  background: linear-gradient(110deg, #ffd400 40%, #fff3a0 50%, #ffd400 60%) 100% 0 / 250% 100%;
+  color: #0b0b0b;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+
+.script-form button:hover:not(:disabled) {
+  box-shadow: var(--glow);
+  animation: shine 0.7s ease-out;
+}
+
+.script-form button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+@keyframes shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
 }
 
 .script-form button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: wait;
 }
 
 .error {
   padding: 0.75rem 1rem;
-  border: 1px solid #cf222e;
+  border: 1px solid #ff5c5c;
   border-radius: 6px;
-  color: #cf222e;
+  color: #ff5c5c;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -896,7 +1136,7 @@ button.link {
   display: grid;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e85;
   border-radius: 6px;
 }
 
@@ -925,11 +1165,18 @@ button.link {
 /* 場面の追加・削除など、主でない操作のボタン */
 .script-form button.plain {
   padding: 0.25rem 0.75rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e85;
   background: transparent;
   color: inherit;
   font-size: 0.85rem;
   font-weight: 400;
+}
+
+.script-form button.plain:hover:not(:disabled) {
+  border-color: #ffd400;
+  color: #ffd400;
+  box-shadow: none;
+  animation: none;
 }
 
 .script-form button.plain:disabled {
@@ -939,7 +1186,7 @@ button.link {
 /* AIへの書き直しの指示 */
 .revision {
   padding-top: 1rem;
-  border-top: 1px solid #8c959f;
+  border-top: 1px solid #a39e85;
 }
 
 .revision-history {
@@ -956,7 +1203,7 @@ button.link {
   max-width: 85%;
   padding: 0.4rem 0.75rem;
   border-radius: 12px 12px 2px 12px;
-  background: rgb(9 105 218 / 12%);
+  background: rgb(255 212 0 / 14%);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -982,14 +1229,16 @@ button.link {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e85;
   border-radius: 6px;
   cursor: pointer;
 }
 
 .script-form .choice:has(input:checked) {
-  border-color: #0969da;
-  outline: 1px solid #0969da;
+  border-color: #ffd400;
+  outline: 1px solid #ffd400;
+  background: #ffd40014;
+  box-shadow: var(--glow);
 }
 
 .script-form .choice input {
@@ -1038,7 +1287,7 @@ button.link {
 .note {
   margin: 0;
   font-size: 0.9rem;
-  color: #9a6700;
+  color: #ffe27a;
 }
 
 .video {
@@ -1066,7 +1315,7 @@ button.link {
   gap: 0.5rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
 }
 
@@ -1105,7 +1354,7 @@ button.link {
   justify-self: start;
   padding: 0;
   background: none;
-  color: #0969da;
+  color: #ffd400;
   font-size: inherit;
   font-weight: 400;
 }
@@ -1182,7 +1431,7 @@ button.link {
   left: 0;
   height: 6px;
   border-radius: 3px;
-  background: #8c959f40;
+  background: #a39e8540;
   transform: translateY(-50%);
 }
 
@@ -1191,7 +1440,8 @@ button.link {
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: #0969da;
+  background: #ffd400;
+  box-shadow: var(--glow);
 }
 
 .range-slider input[type='range'] {
@@ -1218,10 +1468,10 @@ button.link {
 .range-slider input[type='range']::-webkit-slider-thumb {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid #fff;
+  border: 2px solid #0b0b0b;
   border-radius: 50%;
-  background: #0969da;
-  box-shadow: 0 0 0 1px #0969da;
+  background: #ffd400;
+  box-shadow: 0 0 0 1px #ffd400;
   cursor: grab;
   pointer-events: auto;
   appearance: none;
@@ -1230,16 +1480,16 @@ button.link {
 .range-slider input[type='range']::-moz-range-thumb {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid #fff;
+  border: 2px solid #0b0b0b;
   border-radius: 50%;
-  background: #0969da;
-  box-shadow: 0 0 0 1px #0969da;
+  background: #ffd400;
+  box-shadow: 0 0 0 1px #ffd400;
   cursor: grab;
   pointer-events: auto;
 }
 
 .range-slider input[type='range']:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: 2px;
 }
 
@@ -1312,7 +1562,7 @@ button.link {
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #8c959f80;
+  border: 1px solid #a39e8580;
   border-radius: 6px;
 }
 
@@ -1326,9 +1576,20 @@ button.link {
 /* 動画の最初のコマを小さく見せる */
 .concat-thumb {
   flex: none;
+  overflow: hidden;
   border-radius: 4px;
   background: #000;
+}
+
+.concat-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+
+.concat-thumb .video-duration {
+  font-size: 0.6rem;
 }
 
 .concat-thumb.vertical {
@@ -1393,7 +1654,8 @@ button.link {
 .guide-section h3 {
   margin: 0;
   padding-bottom: 0.4rem;
-  border-bottom: 2px solid #0969da;
+  border-bottom: 2px solid #ffd400;
+  box-shadow: 0 6px 8px -8px #ffd400;
   font-size: 1.25rem;
 }
 
@@ -1427,8 +1689,8 @@ button.link {
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
-  background: #0969da;
-  color: #fff;
+  background: #ffd400;
+  color: #0b0b0b;
   font-size: 1rem;
 }
 
@@ -1440,7 +1702,7 @@ button.link {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
 }
 
@@ -1459,7 +1721,223 @@ button.link {
 .saved-message {
   margin: 0;
   font-size: 0.9rem;
-  color: #1a7f37;
+  color: #4ade80;
+}
+
+/* 枠で囲んだ欄は、地より少し明るい面にして、触れると枠を黄色く光らせる */
+.guide,
+.style-editor,
+.subtitle-editor,
+.script ol > li,
+.assets,
+.concat-items li,
+.concat-candidates li {
+  background: var(--surface);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.concat-items li:hover,
+.concat-candidates li:hover,
+.script ol > li:focus-within {
+  border-color: #ffd40099;
+  box-shadow: 0 0 12px #ffd40026;
+}
+
+/* 見出しの頭に、斜めに切った黄色の印を付ける */
+main h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+main h2::before {
+  flex: none;
+  width: 0.5rem;
+  height: 1.1em;
+  background: #ffd400;
+  box-shadow: var(--glow);
+  clip-path: polygon(40% 0, 100% 0, 60% 100%, 0 100%);
+  content: '';
+}
+
+/* 背景に落ちる稲妻。画面いっぱいの奥に置き、中身の表示や操作には関わらない */
+.lightning {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* フッター。上端は黄色と黒の縞の帯で区切り、光の筋がときどき横切る。1行に収めて小さくする */
+.app-footer {
+  position: relative;
+  margin-top: 2rem;
+  padding-top: 3px;
+  background: #151512;
+  overflow: hidden;
+}
+
+/* 上端の黄色と黒の縞の帯。右へ流れ続ける。
+   縞は斜め45度・6pxごとなので、横に 12px × √2 ≒ 16.97px 進むと同じ模様に戻る */
+.app-footer::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: repeating-linear-gradient(-45deg, #ffd400 0 6px, #0b0b0b 6px 12px) 0 0 / 16.97px 100%;
+  box-shadow: 0 0 8px #ffd40066;
+  animation: footer-stripe 0.8s linear infinite;
+  pointer-events: none;
+  content: '';
+}
+
+@keyframes footer-stripe {
+  to {
+    background-position-x: 16.97px;
+  }
+}
+
+.app-footer::before {
+  position: absolute;
+  top: 0;
+  left: -30%;
+  width: 30%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, #ffd4001a 45%, #fff3a033 50%, #ffd4001a 55%, transparent);
+  animation: footer-sweep 6s ease-in-out infinite;
+  pointer-events: none;
+  content: '';
+}
+
+@keyframes footer-sweep {
+  0%,
+  60% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(450%);
+  }
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+}
+
+.footer-name {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.footer-name em {
+  color: #ffd400;
+  text-shadow: var(--glow);
+}
+
+.footer-bolt {
+  width: 0.7rem;
+  height: 0.9rem;
+  fill: #ffd400;
+  filter: drop-shadow(0 0 4px #ffd400b3);
+  animation: strike 4s infinite;
+}
+
+.footer-nav {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.footer-nav a {
+  color: inherit;
+  opacity: 0.7;
+  text-decoration: none;
+  transition:
+    color 0.15s,
+    opacity 0.15s,
+    text-shadow 0.15s;
+}
+
+.footer-nav a:hover {
+  color: #ffd400;
+  opacity: 1;
+  text-shadow: 0 0 8px #ffd40080;
+}
+
+/* 先頭へ戻るボタン。触れると稲妻が跳ねる */
+.footer-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #ffd400;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffd400;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+
+.footer-top svg {
+  width: 0.6rem;
+  height: 0.75rem;
+  fill: currentColor;
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.footer-top:hover {
+  background: #ffd400;
+  color: #0b0b0b;
+  box-shadow: var(--glow);
+}
+
+.footer-top:hover svg {
+  transform: translateY(-2px) rotate(-12deg) scale(1.2);
+}
+
+/* 一覧の動画の絵。右下に再生時間を重ねる */
+.video-thumb {
+  position: relative;
+  display: block;
+}
+
+.video-duration {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+  padding: 0 0.35rem;
+  border-radius: 3px;
+  background: #0b0b0bd9;
+  color: #ffd400;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  pointer-events: none;
 }
 
 /* ビートを作る */
@@ -1488,16 +1966,32 @@ button.link {
   min-width: 7rem;
   padding: 0.6rem 1.25rem;
   border: none;
-  border-radius: 6px;
-  background: #1a7f37;
-  color: #fff;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--bg);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    transform 0.1s;
 }
 
+.beat-transport .beat-play:hover:not(:disabled) {
+  box-shadow: var(--glow);
+}
+
+.beat-transport .beat-play:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* 鳴らしている間は、止めるボタンとして赤にする */
 .beat-transport .beat-play.playing {
-  background: #cf222e;
+  background: #ff5c5c;
+}
+
+.beat-transport .beat-play.playing:hover:not(:disabled) {
+  box-shadow: 0 0 6px #ff5c5cb3, 0 0 18px #ff5c5c66;
 }
 
 .beat-transport .beat-play:disabled {
@@ -1533,9 +2027,9 @@ button.link {
   box-sizing: border-box;
   width: 10.5rem;
   padding: 0.35rem 0.5rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
-  background: Canvas;
+  background: var(--surface);
   color: inherit;
   font: inherit;
   font-size: 0.85rem;
@@ -1548,7 +2042,8 @@ button.link {
 }
 
 button.beat-track-name:hover {
-  border-color: #0969da;
+  border-color: #ffd400;
+  color: #ffd400;
 }
 
 .beat-steps {
@@ -1573,17 +2068,20 @@ button.beat-track-name:hover {
   padding: 0;
   border: 1px solid transparent;
   border-radius: 4px;
-  background: #8c959f2e;
-  color: #fff;
+  background: #a39e852e;
+  color: var(--bg);
   font: inherit;
   font-size: 0.65rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color 0.1s,
+    box-shadow 0.1s;
 }
 
 /* 拍の頭は少し濃くして、どこが拍か分かるようにする */
 .beat-step.beat-head {
-  background: #8c959f4d;
+  background: #a39e854d;
 }
 
 .beat-step.beat-head,
@@ -1597,24 +2095,28 @@ button.beat-track-name:hover {
 }
 
 .beat-step:hover {
-  border-color: #0969da;
+  border-color: #ffd400;
 }
 
+/* 打ったマスは黄色に光らせる。音の高さを持つ音は緑にして見分ける */
 .beat-step.on {
-  background: #0969da;
+  background: #ffd400;
+  box-shadow: 0 0 6px #ffd400b3;
 }
 
 .beat-step.on.pitched {
-  background: #8250df;
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80b3;
 }
 
+/* 鳴らしている位置 */
 .beat-step.current {
-  outline: 2px solid #bf8700;
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 
 .beat-step:focus-visible {
-  outline: 2px solid #0969da;
+  outline: 2px solid #ffd400;
   outline-offset: 2px;
 }
 
@@ -1637,20 +2139,33 @@ button.beat-track-name:hover {
 
 .beat-add select {
   padding: 0.4rem;
-  border: 1px solid #8c959f;
+  border: 1px solid #a39e8599;
   border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
   font: inherit;
+}
+
+.beat-add select:focus {
+  border-color: #ffd400;
+  outline: none;
+  box-shadow: var(--glow);
 }
 
 .beat-maker button.plain {
   padding: 0.4rem 0.9rem;
-  border: 1px solid #8c959f;
-  border-radius: 6px;
+  border: 1px solid #a39e85;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
   font-size: 0.9rem;
   cursor: pointer;
+}
+
+.beat-maker button.plain:hover:not(:disabled) {
+  border-color: #ffd400;
+  color: #ffd400;
 }
 
 .beat-maker button.plain:disabled {
@@ -1661,12 +2176,24 @@ button.beat-track-name:hover {
 .beat-actions > button:not(.plain) {
   padding: 0.6rem 1.5rem;
   border: none;
-  border-radius: 6px;
-  background: #0969da;
-  color: #fff;
+  border-radius: 4px;
+  background: linear-gradient(110deg, #ffd400 40%, #fff3a0 50%, #ffd400 60%) 100% 0 / 250% 100%;
+  color: var(--bg);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+
+.beat-actions > button:not(.plain):hover:not(:disabled) {
+  box-shadow: var(--glow);
+  animation: shine 0.7s ease-out;
+}
+
+.beat-actions > button:not(.plain):active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
 }
 
 .beat-actions > button:disabled {
@@ -1715,7 +2242,7 @@ button.beat-track-name:hover {
 }
 
 .beat-notice {
-  color: #1a7f37;
+  color: #4ade80;
 }
 
 .beat-list {
@@ -1732,12 +2259,14 @@ button.beat-track-name:hover {
   align-items: center;
   gap: 1rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #8c959f66;
+  border: 1px solid #a39e8566;
   border-radius: 6px;
+  background: var(--surface);
 }
 
 .beat-list li.selected {
-  border-color: #0969da;
+  border-color: #ffd400;
+  box-shadow: var(--glow);
 }
 
 .beat-list-text {
