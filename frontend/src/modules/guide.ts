@@ -1,5 +1,5 @@
 // 設定のページの「使い方」のタブに出す手順。上から順に番号を振って出す。
-// 画像は frontend/public/guide/ に置き、image にファイル名を書く（画面の写真が届くまでは仮の画像）
+// 画像は frontend/public/guide/ に置き、image にファイル名を書く（画面の写真。押すところは赤い枠で囲む）
 
 export type GuideStep = {
   // 見出し（何をするか）
@@ -27,32 +27,32 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         title: '「動画を作成」を開く',
         text: '上の「動画を作成」を押すと、URLを入れる欄が出ます。',
-        image: 'youtube-1.svg',
+        image: 'youtube-1.png',
       },
       {
         title: 'URLを読み込む',
         text: 'YouTubeのURLを貼り付けて「読み込む」を押します。',
-        image: 'youtube-2.svg',
+        image: 'youtube-2.png',
       },
       {
         title: '使う範囲を決める',
         text: '「今の位置を開始に」「今の位置を終了に」や、時刻の入力・±0.1秒のボタンで範囲を決めます（90秒まで）。',
-        image: 'youtube-3.svg',
+        image: 'youtube-3.png',
       },
       {
         title: '取り込む',
         text: '「この範囲を取り込む」を押すと、「タスク」のタブに移ります。',
-        image: 'youtube-4.svg',
+        image: 'youtube-4.png',
       },
       {
         title: '文字を入れる',
         text: 'タイトルと字幕を入れ、「仕上がりを見る」で文字の位置を確かめます。',
-        image: 'youtube-5.svg',
+        image: 'youtube-5.png',
       },
       {
         title: '縦型動画を作る',
         text: '「縦型動画を作成」を押し、できた動画を「ダウンロード」します。',
-        image: 'youtube-6.svg',
+        image: 'youtube-6.png',
       },
     ],
   },
@@ -64,27 +64,27 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         title: '「AIで動画を作る」を開く',
         text: '「動画を作成」の画面のいちばん下にある「AIで動画を作る」を押します。',
-        image: 'ai-1.svg',
+        image: 'ai-1.png',
       },
       {
         title: '台本を作る',
         text: 'テーマと長さを入れて「台本を作成」を押します。',
-        image: 'ai-2.svg',
+        image: 'ai-2.png',
       },
       {
         title: '台本を直す',
         text: 'できた台本を読み、直したいところを書き換えます。',
-        image: 'ai-3.svg',
+        image: 'ai-3.png',
       },
       {
         title: '動画を作る',
         text: '向きと声を選んで「動画を作成」を押します。',
-        image: 'ai-4.svg',
+        image: 'ai-4.png',
       },
       {
         title: 'できた動画を受け取る',
         text: '「タスク」のタブで完成した動画を開き、「ダウンロード」を押します。',
-        image: 'ai-5.svg',
+        image: 'ai-5.png',
       },
     ],
   },
@@ -96,17 +96,17 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         title: '「動画をつなげる」を開く',
         text: '上の「動画をつなげる」のタブを押します。',
-        image: 'concat-1.svg',
+        image: 'concat-1.png',
       },
       {
         title: '動画を並べる',
         text: '「追加」で動画を選び、↑↓で順番を決めます。',
-        image: 'concat-2.svg',
+        image: 'concat-2.png',
       },
       {
         title: 'つなげる',
         text: 'つなぎ目の効果を選んで「つなげる」を押すと、1本の動画ができます。',
-        image: 'concat-3.svg',
+        image: 'concat-3.png',
       },
     ],
   },
