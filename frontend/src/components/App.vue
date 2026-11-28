@@ -16,7 +16,7 @@ import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
 const { api, check } = useApiHealth()
-const { runningCount, refresh } = useJobs()
+const { refresh } = useJobs()
 const { tab, go, goCreate } = useNavigation()
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
@@ -39,30 +39,8 @@ onMounted(() => {
           Short<em>Movie</em>Creater
         </a>
       </h1>
-      <!-- 題字・メニュー・タスク・素材・通知・設定を1段に並べる -->
+      <!-- 題字・メニュー（Jobs を含む）・素材・通知・設定を1段に並べる -->
       <HeaderMenu />
-      <!-- タスク。実行中の数を右上に出す -->
-      <a
-        href="#/tasks"
-        :class="['icon-button', { selected: tab === 'tasks' }]"
-        :aria-current="tab === 'tasks' ? 'page' : undefined"
-        :aria-label="runningCount > 0 ? `タスク（実行中 ${runningCount}件）` : 'タスク'"
-        title="タスク"
-        @click.prevent="go('tasks')"
-      >
-        <!-- チェックの付いた一覧 -->
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path
-            d="M4 6.5l1.5 1.5 2.5-3M4 12.5l1.5 1.5 2.5-3M4 18.5l1.5 1.5 2.5-3M11 7h9M11 13h9M11 19h9"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span v-if="runningCount > 0" class="badge icon-badge" aria-hidden="true">{{ runningCount }}</span>
-      </a>
       <!-- 素材 -->
       <a
         href="#/assets"
@@ -112,7 +90,7 @@ onMounted(() => {
     <ConcatForm v-if="tab === 'concat'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />
-    <TasksPage v-if="tab === 'tasks'" />
+    <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->
     <SettingsPage v-if="isSettingsTab(tab)" />

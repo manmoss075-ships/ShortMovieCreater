@@ -176,7 +176,7 @@ function useCurrent(handle: 'start' | 'end') {
     <!-- 取り込みの説明は、範囲を決めるときだけ出す（URL を入れる前の画面は、説明を1行にする） -->
     <small v-if="info">
       動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして素材として保存します。
-      取り込みを始めると「タスク」に移ります。取り込みが終わったら、そのタスクの画面で縦型動画にできます。
+      取り込みを始めると「Jobs」に移ります。取り込みが終わったら、そのタスクの画面で縦型動画にできます。
     </small>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>

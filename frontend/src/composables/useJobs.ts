@@ -61,7 +61,7 @@ async function removeJob(id: string) {
 // タスクのページで、そのタスクを開く
 function openJob(id: string) {
   selectedJobId.value = id
-  go('tasks')
+  go('jobs')
 }
 
 // 作成のページに戻る

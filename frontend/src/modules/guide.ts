@@ -41,7 +41,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: '取り込む',
-        text: '「この範囲を取り込む」を押すと、タスクの画面に移ります。',
+        text: '「この範囲を取り込む」を押すと、「Jobs」の画面に移ります。',
         image: 'youtube-4.png',
       },
       {
@@ -83,7 +83,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: 'できた動画を受け取る',
-        text: '右上のタスクのボタンで完成した動画を開き、「ダウンロード」を押します。',
+        text: '上の「Jobs」で完成した動画を開き、「ダウンロード」を押します。',
         image: 'ai-5.png',
       },
     ],

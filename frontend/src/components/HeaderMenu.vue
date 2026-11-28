@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { hrefOfItem, isCurrentItem, MENUS, type Menu, type MenuItem } from '../modules/navigation.ts'
+import { HEADER_LINKS, hrefOfItem, isCurrentItem, MENUS, type Menu, type MenuItem } from '../modules/navigation.ts'
 
 const { tab, createTab, goItem } = useNavigation()
+// Jobs のリンクの横に、実行中のタスクの数を出す
+const { runningCount } = useJobs()
 
 // 開いているメニュー（大きな項目の名前）。一度に1つだけ開く
 const opened = ref<string | null>(null)
@@ -92,5 +95,19 @@ onUnmounted(() => {
         </li>
       </ul>
     </div>
+    <!-- 中の項目を持たない直接のリンク（Jobs） -->
+    <a
+      v-for="item in HEADER_LINKS"
+      :key="item.label"
+      :href="hrefOfItem(item, createTab)"
+      :class="['tab', { selected: isCurrent(item) }]"
+      :aria-current="isCurrent(item) ? 'page' : undefined"
+      @click.prevent="select(item)"
+    >
+      {{ item.label }}
+      <span v-if="item.tab === 'jobs' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
+        runningCount
+      }}</span>
+    </a>
   </nav>
 </template>
