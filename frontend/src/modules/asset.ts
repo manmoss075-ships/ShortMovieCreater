@@ -1,4 +1,5 @@
 import type { Asset } from '../types/api.ts'
+import type { Localized } from './i18n.ts'
 
 // 1回の依頼に付けられる素材の数。バックエンドの schemas/asset.py と同じ値
 export const MAX_ASSETS = 9
@@ -13,18 +14,24 @@ export function maxReferenceVideos(durationSeconds: number): number {
   return durationSeconds <= 10 ? 3 : 1
 }
 
-// その素材の組み合わせを、その長さの動画の参考にできないときの理由。できるなら空文字
-export function videoReferenceProblem(assets: Asset[], durationSeconds: number): string {
+// その素材の組み合わせを、その長さの動画の参考にできないときの理由。できるなら null
+export function videoReferenceProblem(assets: Asset[], durationSeconds: number): Localized | null {
   const images = assets.filter((asset) => asset.kind === 'image').length
   const videos = assets.length - images
   if (images > MAX_VIDEO_REFERENCE_IMAGES) {
-    return `動画の参考にできる画像は${MAX_VIDEO_REFERENCE_IMAGES}枚までです（いま${images}枚）。`
+    return {
+      en: `Up to ${MAX_VIDEO_REFERENCE_IMAGES} images can be used as references for a video (currently ${images}).`,
+      ja: `動画の参考にできる画像は${MAX_VIDEO_REFERENCE_IMAGES}枚までです（いま${images}枚）。`,
+    }
   }
   const limit = maxReferenceVideos(durationSeconds)
   if (videos > limit) {
-    return `${durationSeconds}秒の動画を作るときに参考にできる動画は${limit}本までです（いま${videos}本）。`
+    return {
+      en: `Up to ${limit} videos can be used as references for a ${durationSeconds}-second video (currently ${videos}).`,
+      ja: `${durationSeconds}秒の動画を作るときに参考にできる動画は${limit}本までです（いま${videos}本）。`,
+    }
   }
-  return ''
+  return null
 }
 
 // 保存した日時を「11/28 14:05」の形にする（今年でなければ年も付ける）。読めなければ空文字

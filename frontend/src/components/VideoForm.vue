@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useLocale } from '../composables/useLocale.ts'
 import { useVideoForm } from '../composables/useVideoForm.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { MAX_SECONDS, MIN_SECONDS, NARRATOR_VOICES, ORIENTATIONS } from '../modules/video.ts'
 import type { Script } from '../types/api.ts'
 
-// scriptProblem は、手で直した台本をAIに渡せない理由。渡せるなら空文字
-const props = defineProps<{ script: Script; scriptProblem: string }>()
+// scriptProblem は、手で直した台本をAIに渡せない理由。渡せるなら null
+const props = defineProps<{ script: Script; scriptProblem: Localized | null }>()
+const { t } = useLocale()
 
 const {
   orientation,
@@ -23,55 +26,71 @@ const {
 
 <template>
   <section>
-    <h2>動画を作る</h2>
+    <h2>{{ t({ en: 'Make the video', ja: '動画を作る' }) }}</h2>
 
     <form class="script-form" @submit.prevent="submit">
       <fieldset class="choices">
-        <legend>動画の向き</legend>
+        <legend>{{ t({ en: 'Orientation', ja: '動画の向き' }) }}</legend>
         <label v-for="option in ORIENTATIONS" :key="option.value" class="choice">
           <input v-model="orientation" type="radio" name="orientation" :value="option.value" />
           <span :class="['frame', option.value]" aria-hidden="true" />
           <span>
-            {{ option.label }}（{{ option.size }}）<small>{{ option.use }}</small>
+            {{ t(option.label) }}{{ t({ en: ` (${option.size})`, ja: `（${option.size}）` }) }}<small>{{ t(option.use) }}</small>
           </span>
         </label>
       </fieldset>
 
       <fieldset class="choices">
-        <legend>ナレーターの声</legend>
+        <legend>{{ t({ en: 'Narrator voice', ja: 'ナレーターの声' }) }}</legend>
         <label v-for="option in NARRATOR_VOICES" :key="option.value" class="choice">
           <input v-model="narratorVoice" type="radio" name="narrator-voice" :value="option.value" />
-          <span>{{ option.label }}</span>
+          <span>{{ t(option.label) }}</span>
         </label>
       </fieldset>
 
       <label class="check">
         <input v-model="subtitles" type="checkbox" />
-        <span>字幕を入れる<small>ナレーションの文章を、そのまま画面に出します</small></span>
+        <span
+          >{{ t({ en: 'Add subtitles', ja: '字幕を入れる' })
+          }}<small>{{
+            t({ en: 'Shows the narration text on screen as is', ja: 'ナレーションの文章を、そのまま画面に出します' })
+          }}</small></span
+        >
       </label>
 
       <label>
-        映像への追加の指示（任意）
+        {{ t({ en: 'Additional instructions for the visuals (optional)', ja: '映像への追加の指示（任意）' }) }}
         <textarea
           v-model="instructions"
-          placeholder="例: 暖色の朝の光で、落ち着いた雰囲気に"
+          :placeholder="t({ en: 'e.g. Warm morning light, a calm mood', ja: '例: 暖色の朝の光で、落ち着いた雰囲気に' })"
           rows="2"
           maxlength="1000"
         />
       </label>
 
       <p v-if="!lengthOk" class="note">
-        1回で作れる動画は{{ MIN_SECONDS }}〜{{ MAX_SECONDS }}秒です（この台本は合計{{ totalSeconds }}秒）。
-        上の台本で、場面の長さを直すか場面を減らしてください。
+        {{
+          t({
+            en: `A video can be ${MIN_SECONDS}–${MAX_SECONDS} seconds long at a time (this script totals ${totalSeconds} seconds). Shorten scenes or remove some in the script above.`,
+            ja: `1回で作れる動画は${MIN_SECONDS}〜${MAX_SECONDS}秒です（この台本は合計${totalSeconds}秒）。上の台本で、場面の長さを直すか場面を減らしてください。`,
+          })
+        }}
       </p>
 
       <p v-if="assets.length > 0" class="note">
-        上で選んだ参考素材（{{ assets.length }}点）を、台本と同じ番号で動画を作るAIにも渡します。
+        {{
+          t({
+            en: `The reference assets chosen above (${assets.length}) are also passed to the video AI, numbered the same as for the script.`,
+            ja: `上で選んだ参考素材（${assets.length}点）を、台本と同じ番号で動画を作るAIにも渡します。`,
+          })
+        }}
       </p>
-      <p v-if="referenceProblem" class="note">{{ referenceProblem }}上の一覧から外してください。</p>
+      <p v-if="referenceProblem" class="note">
+        {{ t(referenceProblem) }}{{ t({ en: ' Remove some from the list above.', ja: '上の一覧から外してください。' }) }}
+      </p>
 
-      <button type="submit" :disabled="loading || !lengthOk || referenceProblem !== '' || scriptProblem !== ''">
-        {{ loading ? '依頼中…' : '動画を作成' }}
+      <button type="submit" :disabled="loading || !lengthOk || referenceProblem !== null || scriptProblem !== null">
+        {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作成' }) }}
       </button>
     </form>
 

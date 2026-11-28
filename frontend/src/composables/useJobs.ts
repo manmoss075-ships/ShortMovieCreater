@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { countRunning, upsertJob } from '../modules/job.ts'
 import type { Job } from '../types/api.ts'
+import { useLocale } from './useLocale.ts'
 import { useNavigation } from './useNavigation.ts'
 
 // 実行中のタスクがある間、状態を聞きに行く間隔（ミリ秒）
@@ -13,6 +14,7 @@ const jobs = ref<Job[]>([])
 const selectedJobId = ref<string | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 const { go } = useNavigation()
+const { t } = useLocale()
 
 const selectedJob = computed(() => jobs.value.find((job) => job.id === selectedJobId.value) ?? null)
 const runningCount = computed(() => countRunning(jobs.value))
@@ -48,13 +50,13 @@ async function removeJob(id: string) {
     // 404 は、もう無い（再起動で消えた、ほかの画面で消した）ということなので、消せたものとして扱う
     if (!res.ok && res.status !== 404) {
       const body: unknown = await res.json().catch(() => null)
-      removeError.value = errorMessage(body, res.status, 'タスクの削除')
+      removeError.value = t(errorMessage(body, res.status, { en: 'Deleting the task', ja: 'タスクの削除' }))
       return
     }
     jobs.value = jobs.value.filter((job) => job.id !== id)
     if (selectedJobId.value === id) selectedJobId.value = null
   } catch {
-    removeError.value = 'バックエンドに接続できません。'
+    removeError.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
   }
 }
 

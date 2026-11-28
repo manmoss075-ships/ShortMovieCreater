@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useFitScale } from '../composables/useFitScale.ts'
 import type { LayoutPlayer } from '../composables/useLayoutPlayer.ts'
+import { useLocale } from '../composables/useLocale.ts'
 import {
   bandCssOf,
   CANVAS_HEIGHT,
@@ -25,6 +26,8 @@ const props = defineProps<{
   bottomText: string
   subtitles: Subtitle[]
 }>()
+
+const { t } = useLocale()
 
 const box = ref<HTMLElement | null>(null)
 const scale = useFitScale(box, CANVAS_WIDTH)
@@ -60,7 +63,7 @@ const bottomText = computed(() => props.bottomText.trim())
 </script>
 
 <template>
-  <figure class="vertical-preview" aria-label="縦型の仕上がりのプレビュー">
+  <figure class="vertical-preview" :aria-label="t({ en: 'Preview of the vertical video', ja: '縦型の仕上がりのプレビュー' })">
     <div ref="box" class="vertical-frame">
       <div
         class="vertical-canvas"
@@ -85,7 +88,7 @@ const bottomText = computed(() => props.bottomText.trim())
             :class="['vp-text', { 'vp-placeholder': !title }]"
             :style="textCssOf(styles.title, layout.top.line_spacing, layout.top.padding_x)"
           >
-            <span :style="bandCssOf(styles.title)">{{ title || 'タイトル' }}</span>
+            <span :style="bandCssOf(styles.title)">{{ title || t({ en: 'Title', ja: 'タイトル' }) }}</span>
           </p>
           <p
             v-if="artist"
@@ -139,7 +142,7 @@ const bottomText = computed(() => props.bottomText.trim())
       <button
         type="button"
         class="vp-play"
-        :aria-label="player.playing.value ? '一時停止' : '再生'"
+        :aria-label="player.playing.value ? t({ en: 'Pause', ja: '一時停止' }) : t({ en: 'Play', ja: '再生' })"
         @click="player.toggle"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -155,7 +158,7 @@ const bottomText = computed(() => props.bottomText.trim())
         step="0.01"
         :value="player.currentTime.value"
         :disabled="player.duration.value === null"
-        aria-label="再生位置"
+        :aria-label="t({ en: 'Playback position', ja: '再生位置' })"
         :aria-valuetext="formatTime(player.currentTime.value)"
         @input="onSeek"
       />

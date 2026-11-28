@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hrefOfItem, isCurrentItem, MENUS, type Menu, type MenuItem } from '../modules/navigation.ts'
 
 const { tab, createTab, goItem } = useNavigation()
+const { t } = useLocale()
 
 // 開いているメニュー（大きな項目の名前）。一度に1つだけ開く
 const opened = ref<string | null>(null)
@@ -60,7 +62,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <nav ref="root" class="tabs" aria-label="ページ">
+  <nav ref="root" class="tabs" :aria-label="t({ en: 'Pages', ja: 'ページ' })">
     <div
       v-for="menu in MENUS"
       :key="menu.label"

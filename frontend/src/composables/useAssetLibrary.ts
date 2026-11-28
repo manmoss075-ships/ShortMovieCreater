@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import type { Asset } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
+import { useLocale } from './useLocale.ts'
 import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
 // 保存してある素材（アップロードしたもの、YouTubeから取り込んだもの）の一覧。新しい順。
@@ -12,6 +13,7 @@ export function useAssetLibrary() {
   const error = ref('')
   const { assets: selected, addAsset, removeAsset } = useAssets()
   const { target, clearVideo } = useYoutubeWorkspace()
+  const { t } = useLocale()
 
   async function reload() {
     loading.value = true
@@ -20,12 +22,12 @@ export function useAssetLibrary() {
       const res = await fetch('/api/assets')
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        error.value = errorMessage(body, res.status, '素材の一覧')
+        error.value = t(errorMessage(body, res.status, { en: 'Loading the asset list', ja: '素材の一覧' }))
         return
       }
       library.value = body as Asset[]
     } catch {
-      error.value = 'バックエンドに接続できません。'
+      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
     } finally {
       loading.value = false
     }
@@ -39,7 +41,12 @@ export function useAssetLibrary() {
   // 参考に選ぶ。上限に達していれば、理由を出して選ばない
   function select(asset: Asset) {
     error.value = ''
-    if (!addAsset(asset)) error.value = '参考にできる素材は上限に達しています。どれかを参考から外してください。'
+    if (!addAsset(asset)) {
+      error.value = t({
+        en: 'You have reached the maximum number of reference assets. Remove one from the references first.',
+        ja: '参考にできる素材は上限に達しています。どれかを参考から外してください。',
+      })
+    }
   }
 
   // 素材を削除する。画面から見えなくなる（ファイルはバックエンドの backend/data/trash/assets/ に移る）。
@@ -51,14 +58,14 @@ export function useAssetLibrary() {
       // 404 は、もう無い（ほかの画面で消した）ということなので、消せたものとして扱う
       if (!res.ok && res.status !== 404) {
         const body: unknown = await res.json().catch(() => null)
-        error.value = errorMessage(body, res.status, '素材の削除')
+        error.value = t(errorMessage(body, res.status, { en: 'Deleting the asset', ja: '素材の削除' }))
         return
       }
       library.value = library.value.filter((a) => a.id !== asset.id)
       removeAsset(asset.id)
       if (target.value?.asset.id === asset.id) clearVideo()
     } catch {
-      error.value = 'バックエンドに接続できません。'
+      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
     }
   }
 

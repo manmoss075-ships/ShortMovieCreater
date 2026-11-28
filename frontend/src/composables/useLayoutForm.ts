@@ -5,6 +5,9 @@ import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../
 import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import type { LayoutPlayer } from './useLayoutPlayer.ts'
+import { useLocale } from './useLocale.ts'
+
+const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
 // 組み立ては裏で進むので、依頼できたら新しいタスクを開く。
@@ -17,6 +20,7 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useJobs()
+  const { t } = useLocale()
 
   // backend/layout.toml の見た目（「layout.toml の設定に戻す」で使う）と、画面で保存した見た目があるか
   const fileStyles = ref<TextStyles | null>(null)
@@ -39,16 +43,21 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   // 字幕を下部に出すときは、下部の文字（固定の文字）は使えない
   const bottomTextDisabled = computed(() => subtitles.value.length > 0 && subtitlePosition.value === 'bottom')
 
+  // 作成できない理由。画面にそのまま出せるよう、今の言語の文にしておく。問題が無ければ空
   const problem = computed(() => {
-    if (!title.value.trim()) return 'タイトルを入れると作成できます。'
+    if (!title.value.trim()) return t({ en: 'Enter a title to create the video.', ja: 'タイトルを入れると作成できます。' })
     if (styles.value) {
-      const styleProblem = stylesProblem(styles.value) || shiftProblem(styles.value.bottom_shift_y)
-      if (styleProblem) return styleProblem
+      const styleProblem = stylesProblem(styles.value) ?? shiftProblem(styles.value.bottom_shift_y)
+      if (styleProblem) return t(styleProblem)
     }
     if (bottomTextDisabled.value && bottomText.value.trim()) {
-      return '時間指定の字幕を下部に出すときは、下部の文字は使えません。どちらかを空にするか、字幕を出す場所を変えてください。'
+      return t({
+        en: 'Bottom text cannot be used while timed subtitles are shown at the bottom. Clear one of them, or change where the subtitles appear.',
+        ja: '時間指定の字幕を下部に出すときは、下部の文字は使えません。どちらかを空にするか、字幕を出す場所を変えてください。',
+      })
     }
-    return subtitlesProblem(subtitles.value, duration.value)
+    const subtitleProblem = subtitlesProblem(subtitles.value, duration.value)
+    return subtitleProblem ? t(subtitleProblem) : ''
   })
 
   // 文字の見た目の既定を、取得・保存・消去する。うまくいけば今の既定を覚えて返す
@@ -61,7 +70,7 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
       })
       const data: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        error.value = errorMessage(data, res.status, '字幕の設定')
+        error.value = t(errorMessage(data, res.status, { en: 'Loading the subtitle settings', ja: '字幕の設定' }))
         return null
       }
       const info = data as LayoutStylesInfo
@@ -70,7 +79,7 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
       layout.value = info.layout
       return info
     } catch {
-      error.value = 'バックエンドに接続できません。'
+      error.value = t(CANNOT_CONNECT)
       return null
     }
   }
@@ -95,16 +104,19 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   // 今の細かい設定を保存し、次からの既定にする
   async function saveStyles() {
     if (!styles.value) return
-    const styleProblem = stylesProblem(styles.value) || shiftProblem(styles.value.bottom_shift_y)
+    const styleProblem = stylesProblem(styles.value) ?? shiftProblem(styles.value.bottom_shift_y)
     if (styleProblem) {
-      error.value = styleProblem
+      error.value = t(styleProblem)
       return
     }
     savingStyles.value = true
     error.value = ''
     stylesMessage.value = ''
     if (await requestStyles('PUT', toRaw(styles.value))) {
-      stylesMessage.value = '保存しました。次からは、この見た目が最初に入ります。'
+      stylesMessage.value = t({
+        en: 'Saved. This style will be used by default from now on.',
+        ja: '保存しました。次からは、この見た目が最初に入ります。',
+      })
     }
     savingStyles.value = false
   }
@@ -115,7 +127,10 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
     error.value = ''
     stylesMessage.value = ''
     if (await requestStyles('DELETE')) {
-      stylesMessage.value = '保存した設定を消しました。次からは layout.toml の見た目が最初に入ります。'
+      stylesMessage.value = t({
+        en: 'Cleared the saved settings. The style from layout.toml will be used by default from now on.',
+        ja: '保存した設定を消しました。次からは layout.toml の見た目が最初に入ります。',
+      })
     }
     savingStyles.value = false
   }
@@ -174,12 +189,12 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
       // JSONでない応答（想定外のエラー）は null にして、決まった文章にまとめる
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        error.value = errorMessage(body, res.status, '縦型の動画')
+        error.value = t(errorMessage(body, res.status, { en: 'Creating the vertical video', ja: '縦型の動画' }))
         return
       }
       addJob(body as LayoutJob)
     } catch {
-      error.value = 'バックエンドに接続できません。'
+      error.value = t(CANNOT_CONNECT)
     } finally {
       loading.value = false
     }

@@ -37,13 +37,13 @@ def providers(monkeypatch):
 
 
 def test_保存していなければ環境変数の既定を返す(storage):
-    assert client.get("/api/settings").json() == {"script_provider": "openai", "script_language": "en"}
+    assert client.get("/api/settings").json() == {"script_provider": "openai", "script_language": "en", "ui_locale": None}
 
 
 def test_選んだAIと言語を保存して返す(storage):
-    response = client.put("/api/settings", json={"script_provider": "gemini", "script_language": "ja"})
+    response = client.put("/api/settings", json={"script_provider": "gemini", "script_language": "ja", "ui_locale": "ja"})
 
-    expected = {"script_provider": "gemini", "script_language": "ja"}
+    expected = {"script_provider": "gemini", "script_language": "ja", "ui_locale": "ja"}
     assert response.status_code == 200
     assert response.json() == expected
     assert json.loads(storage.app_settings_file.read_text()) == expected
@@ -54,7 +54,15 @@ def test_言語の無い前のファイルは英語として読む(storage):
     storage.app_settings_file.parent.mkdir(parents=True)
     storage.app_settings_file.write_text('{"script_provider": "gemini"}')
 
-    assert client.get("/api/settings").json() == {"script_provider": "gemini", "script_language": "en"}
+    assert client.get("/api/settings").json() == {"script_provider": "gemini", "script_language": "en", "ui_locale": None}
+
+
+@pytest.mark.parametrize("ui_locale", ["fr", "JA"])
+def test_知らない表示言語は422で保存しない(storage, ui_locale):
+    response = client.put("/api/settings", json={"script_provider": "openai", "ui_locale": ui_locale})
+
+    assert response.status_code == 422
+    assert not storage.app_settings_file.exists()
 
 
 def test_知らない言語は422で保存しない(storage):
@@ -75,7 +83,7 @@ def test_壊れたファイルは環境変数の既定を使う(storage, caplog)
     storage.app_settings_file.parent.mkdir(parents=True)
     storage.app_settings_file.write_text("{壊れている")
 
-    assert client.get("/api/settings").json() == {"script_provider": "openai", "script_language": "en"}
+    assert client.get("/api/settings").json() == {"script_provider": "openai", "script_language": "en", "ui_locale": None}
     assert "読めないので、環境変数の値を使います" in caplog.text
 
 

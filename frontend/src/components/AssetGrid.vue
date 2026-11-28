@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
+import { useLocale } from '../composables/useLocale.ts'
 import { formatSavedAt } from '../modules/asset.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
@@ -18,6 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
 const { library, loading, error, reload, referenceNumber, select, unselect, remove } = useAssetLibrary()
+const { t } = useLocale()
 
 // 一覧は新しい順なので、先頭から limit 件が直近のもの
 const matched = computed(() => (props.kind ? library.value.filter((asset) => asset.kind === props.kind) : library.value))
@@ -28,7 +30,7 @@ const compact = computed(() => props.limit !== undefined)
 onMounted(reload)
 
 function kindLabel(asset: Asset): string {
-  return asset.kind === 'image' ? '画像' : '動画'
+  return asset.kind === 'image' ? t({ en: 'Image', ja: '画像' }) : t({ en: 'Video', ja: '動画' })
 }
 
 // 参考に選んでいるか（'pick' では選んだままにしない）
@@ -38,12 +40,19 @@ function isSelected(asset: Asset): boolean {
 
 // カードの左上のタグ。参考に選んだものは、その番号（台本の「参考1」などと同じ）を出す
 function chipLabel(asset: Asset): string {
-  return isSelected(asset) ? `✓ 参考${referenceNumber(asset)}` : '選択'
+  return isSelected(asset)
+    ? t({ en: `✓ Reference ${referenceNumber(asset)}`, ja: `✓ 参考${referenceNumber(asset)}` })
+    : t({ en: 'Select', ja: '選択' })
 }
 
 function cardLabel(asset: Asset): string {
-  if (props.action === 'pick') return `${asset.title || kindLabel(asset)}を選ぶ`
-  return `${kindLabel(asset)}を${isSelected(asset) ? '選択から外す' : '選択'}`
+  const kind = kindLabel(asset)
+  if (props.action === 'pick') {
+    const name = asset.title || kind
+    return t({ en: `Choose ${name}`, ja: `${name}を選ぶ` })
+  }
+  if (isSelected(asset)) return t({ en: `Deselect ${kind.toLowerCase()}`, ja: `${kind}を選択から外す` })
+  return t({ en: `Select ${kind.toLowerCase()}`, ja: `${kind}を選択` })
 }
 
 // カードを押した。'pick' なら知らせ、'reference' なら選んでいなければ選び、選んでいれば外す
@@ -56,7 +65,10 @@ function toggle(asset: Asset) {
 function confirmRemove(asset: Asset) {
   const kind = kindLabel(asset)
   const ok = window.confirm(
-    `この${kind}を削除しますか？\n画面から見えなくなります（ファイルは backend/data/trash/assets/ に移るので、あとで戻せます）。`,
+    t({
+      en: `Delete this ${kind.toLowerCase()}?\nIt will disappear from the screen (the file moves to backend/data/trash/assets/, so you can restore it later).`,
+      ja: `この${kind}を削除しますか？\n画面から見えなくなります（ファイルは backend/data/trash/assets/ に移るので、あとで戻せます）。`,
+    }),
   )
   if (ok) void remove(asset)
 }
@@ -67,13 +79,23 @@ function confirmRemove(asset: Asset) {
     <!-- 使う側の見出し（「すべて見る」など） -->
     <slot name="head" />
     <div v-if="!compact" class="grid-head">
-      <small>{{ loading ? '読み込み中…' : `${shown.length}点` }}</small>
-      <button type="button" class="link" :disabled="loading" @click="reload">再読み込み</button>
+      <small>{{
+        loading
+          ? t({ en: 'Loading…', ja: '読み込み中…' })
+          : t({ en: `${shown.length} ${shown.length === 1 ? 'item' : 'items'}`, ja: `${shown.length}点` })
+      }}</small>
+      <button type="button" class="link" :disabled="loading" @click="reload">
+        {{ t({ en: 'Reload', ja: '再読み込み' }) }}
+      </button>
     </div>
 
     <p v-if="error && !compact" class="error" role="alert">{{ error }}</p>
     <p v-if="!compact && !loading && shown.length === 0 && !error" class="placeholder">
-      {{ kind === 'video' ? 'まだ動画の素材がありません。' : 'まだ素材がありません。' }}
+      {{
+        kind === 'video'
+          ? t({ en: 'No video assets yet.', ja: 'まだ動画の素材がありません。' })
+          : t({ en: 'No assets yet.', ja: 'まだ素材がありません。' })
+      }}
     </p>
 
     <ul class="library">
@@ -93,17 +115,31 @@ function confirmRemove(asset: Asset) {
           }}</span>
         </button>
         <span v-if="action === 'pick'" class="library-caption">
-          <span class="library-title" :title="asset.title">{{ asset.title || 'タイトルなし' }}</span>
+          <span class="library-title" :title="asset.title">{{
+            asset.title || t({ en: 'Untitled', ja: 'タイトルなし' })
+          }}</span>
           <small>{{ formatSavedAt(asset.created_at) }}</small>
         </span>
         <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
         <span v-if="!compact" class="library-actions">
-          <a :href="asset.url" download class="icon-button" title="ダウンロード" aria-label="ダウンロード">
+          <a
+            :href="asset.url"
+            download
+            class="icon-button"
+            :title="t({ en: 'Download', ja: 'ダウンロード' })"
+            :aria-label="t({ en: 'Download', ja: 'ダウンロード' })"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
             </svg>
           </a>
-          <button type="button" class="icon-button danger" title="削除" aria-label="削除" @click="confirmRemove(asset)">
+          <button
+            type="button"
+            class="icon-button danger"
+            :title="t({ en: 'Delete', ja: '削除' })"
+            :aria-label="t({ en: 'Delete', ja: '削除' })"
+            @click="confirmRemove(asset)"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
             </svg>

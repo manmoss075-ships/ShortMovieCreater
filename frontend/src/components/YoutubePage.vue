@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
@@ -12,6 +13,7 @@ const RECENT_COUNT = 4
 
 const { useVideo } = useYoutubeWorkspace()
 const { tab, createTab, go, goCreate } = useNavigation()
+const { t } = useLocale()
 
 // URL を読み込んで範囲を決めている間は、取り込み済みの一覧を隠す（2つの動画が並んで迷わないように）
 const editing = ref(false)
@@ -35,7 +37,14 @@ function makeVertical(asset: Asset) {
   <section class="youtube-page">
     <div class="youtube-picker">
       <h2>Import</h2>
-      <p class="note">YouTubeの動画の一部を取り込みます。AIを使わないので料金はかかりません（1回{{ MAX_IMPORT_SECONDS }}秒まで）</p>
+      <p class="note">
+        {{
+          t({
+            en: `Import part of a YouTube video. No AI is used, so it's free (up to ${MAX_IMPORT_SECONDS} seconds at a time).`,
+            ja: `YouTubeの動画の一部を取り込みます。AIを使わないので料金はかかりません（1回${MAX_IMPORT_SECONDS}秒まで）`,
+          })
+        }}
+      </p>
 
       <div class="script-form">
         <YoutubeImport @editing="editing = $event" />
@@ -51,9 +60,13 @@ function makeVertical(asset: Asset) {
         >
           <template #head>
             <div class="page-head">
-              <h3>取り込み済みの動画</h3>
+              <h3>{{ t({ en: 'Imported videos', ja: '取り込み済みの動画' }) }}</h3>
               <button type="button" class="link" @click="showAll = !showAll">
-                {{ showAll ? `最近の${RECENT_COUNT}件だけ見る` : 'すべて見る' }}
+                {{
+                  showAll
+                    ? t({ en: `Show only the latest ${RECENT_COUNT}`, ja: `最近の${RECENT_COUNT}件だけ見る` })
+                    : t({ en: 'See all', ja: 'すべて見る' })
+                }}
               </button>
             </div>
           </template>
@@ -61,8 +74,8 @@ function makeVertical(asset: Asset) {
       </div>
 
       <p class="create-switch">
-        URLがない場合は
-        <a href="#/create/script" @click.prevent="goCreate('script')">AIで動画を作る →</a>
+        {{ t({ en: 'No URL?', ja: 'URLがない場合は' }) }}
+        <a href="#/create/script" @click.prevent="goCreate('script')">{{ t({ en: 'Create a video with AI →', ja: 'AIで動画を作る →' }) }}</a>
       </p>
     </div>
   </section>

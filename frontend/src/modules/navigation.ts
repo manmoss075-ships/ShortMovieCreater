@@ -1,6 +1,8 @@
 // 画面のタブ（ページ）。ヘッダーのメニューから開く画面と、「動画を作成」の中の2つの画面
 // 「動画を作成」はふだん YouTube の画面を開き、AI の画面へは画面の下のリンクから移る
 
+import type { Localized } from './i18n.ts'
+
 // settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
 export type Tab = 'create' | 'vertical' | 'concat' | 'beats' | 'tasks' | 'assets' | 'guide' | 'settings'
@@ -35,9 +37,9 @@ export function hrefOfItem(item: MenuItem, current: CreateTab): string {
 }
 
 // 設定のページの中のタブ
-export const SETTINGS_TABS: { id: Tab; label: string }[] = [
-  { id: 'settings', label: '全般' },
-  { id: 'guide', label: '使い方' },
+export const SETTINGS_TABS: { id: Tab; label: Localized }[] = [
+  { id: 'settings', label: { en: 'General', ja: '全般' } },
+  { id: 'guide', label: { en: 'Guide', ja: '使い方' } },
 ]
 
 // ヘッダーの設定（歯車）のボタンが受け持つタブ

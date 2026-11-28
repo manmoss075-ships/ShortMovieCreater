@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
+import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
@@ -19,6 +20,7 @@ import VerticalPage from './VerticalPage.vue'
 const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
 const { tab, go, goCreate } = useNavigation()
+const { t, loadPreference } = useLocale()
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
 const header = ref<HTMLElement | null>(null)
@@ -26,6 +28,7 @@ useHeaderHeight(header)
 
 // 画面を開いたら、バックエンドへの接続を確かめ、残っているタスクを一覧に出す
 onMounted(() => {
+  void loadPreference()
   void check()
   void refresh()
 })
@@ -36,7 +39,7 @@ onMounted(() => {
     <div class="app-title">
       <h1>
         <!-- 題字を押すと、ホーム（「動画を作成」のふだんの YouTube の画面）に戻る -->
-        <a href="#/create/youtube" class="home-link" title="ホームへ" @click.prevent="goCreate('youtube')">
+        <a href="#/create/youtube" class="home-link" :title="t({ en: 'Home', ja: 'ホームへ' })" @click.prevent="goCreate('youtube')">
           Short<em>Movie</em>Creater
         </a>
       </h1>
@@ -47,8 +50,12 @@ onMounted(() => {
         href="#/tasks"
         :class="['icon-button', { selected: tab === 'tasks' }]"
         :aria-current="tab === 'tasks' ? 'page' : undefined"
-        :aria-label="runningCount > 0 ? `タスク（実行中 ${runningCount}件）` : 'タスク'"
-        title="タスク"
+        :aria-label="
+          runningCount > 0
+            ? t({ en: `Tasks (${runningCount} running)`, ja: `タスク（実行中 ${runningCount}件）` })
+            : t({ en: 'Tasks', ja: 'タスク' })
+        "
+        :title="t({ en: 'Tasks', ja: 'タスク' })"
         @click.prevent="go('tasks')"
       >
         <!-- チェックの付いた一覧 -->
@@ -69,8 +76,8 @@ onMounted(() => {
         href="#/assets"
         :class="['icon-button', { selected: tab === 'assets' }]"
         :aria-current="tab === 'assets' ? 'page' : undefined"
-        aria-label="素材"
-        title="素材"
+        :aria-label="t({ en: 'Assets', ja: '素材' })"
+        :title="t({ en: 'Assets', ja: '素材' })"
         @click.prevent="go('assets')"
       >
         <!-- 写真 -->
@@ -87,8 +94,16 @@ onMounted(() => {
         href="#/settings"
         :class="['icon-button', { selected: isSettingsTab(tab) }]"
         :aria-current="isSettingsTab(tab) ? 'page' : undefined"
-        :aria-label="api === 'error' ? '設定（バックエンドに接続できません）' : '設定'"
-        :title="api === 'error' ? 'バックエンドに接続できません' : '設定'"
+        :aria-label="
+          api === 'error'
+            ? t({ en: 'Settings (cannot connect to the backend)', ja: '設定（バックエンドに接続できません）' })
+            : t({ en: 'Settings', ja: '設定' })
+        "
+        :title="
+          api === 'error'
+            ? t({ en: 'Cannot connect to the backend', ja: 'バックエンドに接続できません' })
+            : t({ en: 'Settings', ja: '設定' })
+        "
         @click.prevent="go('settings')"
       >
         <!-- 歯車 -->
