@@ -379,6 +379,23 @@ main > * {
   .tabs .tab {
     padding: 0.5rem 0.6rem;
   }
+
+  /* 題字とアイコンで1段が埋まるので、メニューは2段目に回す */
+  .app-title {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-top: 0.4rem;
+  }
+
+  .app-title h1 {
+    margin-right: auto;
+  }
+
+  .app-header .tabs {
+    flex-basis: 100%;
+    order: 1;
+    margin-left: -0.6rem;
+  }
 }
 
 /* 題字とアイコンの間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
