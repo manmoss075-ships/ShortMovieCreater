@@ -16,7 +16,7 @@ import TasksPage from './TasksPage.vue'
 
 const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
-const { tab, createTab, go } = useNavigation()
+const { tab, createTab, go, goCreate } = useNavigation()
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
 const header = ref<HTMLElement | null>(null)
@@ -38,7 +38,10 @@ onMounted(() => {
   <header ref="header" class="app-header">
     <div class="app-title">
       <h1>
-        <span>Short<em>Movie</em>Creater</span>
+        <!-- 題字を押すと、ホーム（「動画を作成」のふだんの YouTube の画面）に戻る -->
+        <a href="#/create/youtube" class="home-link" title="ホームへ" @click.prevent="goCreate('youtube')">
+          Short<em>Movie</em>Creater
+        </a>
       </h1>
       <!-- 題字・タブ・通知・設定を1段に並べる -->
       <nav class="tabs" aria-label="ページ">
