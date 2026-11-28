@@ -63,6 +63,8 @@ const {
 const { tab } = useNavigation()
 
 const instrumentToAdd = ref<BeatInstrument>('kick')
+const exportDialog = ref<HTMLDialogElement | null>(null)
+const exportOpen = ref(false)
 const BAR_CHOICES = Array.from({ length: MAX_BARS }, (_, i) => i + 1)
 
 // ほかのタブに移ったら、鳴らしっぱなしにしない
@@ -175,6 +177,29 @@ function onStepWheel(event: WheelEvent, trackIndex: number, index: number) {
   if (!pattern.value.tracks[trackIndex].steps[index] || !isPitched(pattern.value.tracks[trackIndex].instrument)) return
   event.preventDefault()
   if (event.deltaY !== 0) shiftPitch(trackIndex, index, event.deltaY < 0 ? 1 : -1)
+}
+
+// 書き出しの設定を開く。開くときは前の結果の知らせを消す
+function openExport() {
+  error.value = ''
+  notice.value = ''
+  exportDialog.value?.showModal()
+  exportOpen.value = true
+}
+
+function closeExport() {
+  if (!exporting.value) exportDialog.value?.close()
+}
+
+// 書き出している途中は、Esc で閉じない
+function onExportCancel(event: Event) {
+  if (exporting.value) event.preventDefault()
+}
+
+// 書き出せたら閉じて、ページの知らせで結果を見せる。失敗したら開いたままにする
+async function submitExport() {
+  await exportAudio()
+  if (!error.value) exportDialog.value?.close()
 }
 
 function formatDate(value: string): string {
@@ -359,58 +384,74 @@ function formatDate(value: string): string {
       </button>
       <button v-if="beatId" type="button" class="plain" :disabled="saving" @click="save(true)">別のビートとして保存</button>
       <button type="button" class="plain" @click="startNew">新しいビート</button>
+      <button type="button" class="plain beat-export-open" @click="openExport">出力</button>
     </div>
 
-    <h3>音声ファイルに書き出す</h3>
-    <form class="script-form beat-export" @submit.prevent="exportAudio">
-      <fieldset class="beat-length">
-        <legend>長さ</legend>
-        <label class="check">
-          <input v-model="exportMode" type="radio" value="repeat" />
-          <span>
-            パターンを
-            <input
-              v-model.number="repeatTimes"
-              class="beat-repeat"
-              type="number"
-              min="1"
-              :max="MAX_REPEAT"
-              :disabled="exportMode !== 'repeat'"
-              aria-label="くり返す回数"
-            />
-            回くり返す
-          </span>
-        </label>
-        <label class="check">
-          <input v-model="exportMode" type="radio" value="seconds" />
-          <span>
-            秒数で決める
-            <select v-model.number="exportSecondsChoice" :disabled="exportMode !== 'seconds'" aria-label="秒数">
-              <option v-for="seconds in EXPORT_SECONDS_CHOICES" :key="seconds" :value="seconds">{{ seconds }}秒</option>
-            </select>
-            <small>パターンをくり返し、最後は途中でも切ります</small>
-          </span>
-        </label>
-      </fieldset>
-      <fieldset class="beat-format">
-        <legend>形式</legend>
-        <label class="check">
-          <input v-model="format" type="radio" value="wav" />
-          <span>WAV<small>音が劣化しません。あとで加工するとき向き</small></span>
-        </label>
-        <label class="check">
-          <input v-model="format" type="radio" value="mp3" />
-          <span>mp3<small>ファイルが小さく、どこでも再生できます</small></span>
-        </label>
-      </fieldset>
-      <p class="hint">書き出す長さ: {{ exportDuration.toFixed(1) }}秒</p>
-      <p v-if="exportProblem" class="note">{{ exportProblem }}</p>
-      <button type="submit" :disabled="exporting || exportProblem !== ''">
-        {{ exporting ? '書き出し中…' : '書き出す' }}
-      </button>
-    </form>
+    <!-- 書き出しの設定は「出力」を押したときだけ開く -->
+    <dialog
+      ref="exportDialog"
+      class="beat-export-dialog"
+      aria-labelledby="beat-export-title"
+      @cancel="onExportCancel"
+      @close="exportOpen = false"
+      @click.self="closeExport"
+    >
+      <h3 id="beat-export-title">音声ファイルに書き出す</h3>
+      <form class="script-form beat-export" @submit.prevent="submitExport">
+        <fieldset class="beat-length">
+          <legend>長さ</legend>
+          <label class="check">
+            <input v-model="exportMode" type="radio" value="repeat" />
+            <span>
+              パターンを
+              <input
+                v-model.number="repeatTimes"
+                class="beat-repeat"
+                type="number"
+                min="1"
+                :max="MAX_REPEAT"
+                :disabled="exportMode !== 'repeat'"
+                aria-label="くり返す回数"
+              />
+              回くり返す
+            </span>
+          </label>
+          <label class="check">
+            <input v-model="exportMode" type="radio" value="seconds" />
+            <span>
+              秒数で決める
+              <select v-model.number="exportSecondsChoice" :disabled="exportMode !== 'seconds'" aria-label="秒数">
+                <option v-for="seconds in EXPORT_SECONDS_CHOICES" :key="seconds" :value="seconds">{{ seconds }}秒</option>
+              </select>
+              <small>パターンをくり返し、最後は途中でも切ります</small>
+            </span>
+          </label>
+        </fieldset>
+        <fieldset class="beat-format">
+          <legend>形式</legend>
+          <label class="check">
+            <input v-model="format" type="radio" value="wav" />
+            <span>WAV<small>音が劣化しません。あとで加工するとき向き</small></span>
+          </label>
+          <label class="check">
+            <input v-model="format" type="radio" value="mp3" />
+            <span>mp3<small>ファイルが小さく、どこでも再生できます</small></span>
+          </label>
+        </fieldset>
+        <p class="hint">書き出す長さ: {{ exportDuration.toFixed(1) }}秒</p>
+        <p v-if="exportProblem" class="note">{{ exportProblem }}</p>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <div class="beat-export-actions">
+          <button type="button" class="plain" :disabled="exporting" @click="closeExport">閉じる</button>
+          <button type="submit" :disabled="exporting || exportProblem !== ''">
+            {{ exporting ? '書き出し中…' : '書き出す' }}
+          </button>
+        </div>
+      </form>
+    </dialog>
 
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <p v-if="error && !exportOpen" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="beat-notice" role="status">{{ notice }}</p>
 
     <h3>保存したビート</h3>

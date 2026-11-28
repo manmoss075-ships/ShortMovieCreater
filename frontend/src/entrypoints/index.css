@@ -2627,8 +2627,35 @@ button.beat-track-name:hover,
   font-size: 1rem;
 }
 
-.beat-export {
-  max-width: 40rem;
+/* 書き出しの設定のダイアログ。画面の真ん中に浮かせ、後ろは暗くする */
+.beat-export-dialog {
+  box-sizing: border-box;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.5rem;
+  border: 1px solid #38e1f066;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--glow);
+}
+
+.beat-export-dialog::backdrop {
+  background: #020b1acc;
+}
+
+.beat-maker .beat-export-dialog h3 {
+  margin: 0 0 1rem;
+}
+
+.beat-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.beat-export .error {
+  margin: 0;
 }
 
 .beat-export fieldset {
