@@ -1379,6 +1379,11 @@ button.link {
 }
 
 /* 場面の追加・削除など、主でない操作のボタン */
+/* 参考素材の「ファイルを選択」。横に広げず、左に寄せる */
+.assets .file-button {
+  justify-self: start;
+}
+
 .script-form button.plain {
   padding: 0.25rem 0.75rem;
   border: 1px solid #7d9bb3;

@@ -30,7 +30,7 @@ export type ExportFormat = 'wav' | 'mp3'
 
 // 「ビートを作る」の画面の状態。打ち込み・再生・保存・書き出し
 export function useBeatMaker() {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   // 保存する形。名前が空なら、今の言語の「名前のないビート」にする
   const content = (value: BeatPattern) => toInput(value, t(UNTITLED_BEAT_NAME))
   const pattern = ref<BeatPattern>(defaultPattern(t(NEW_BEAT_NAME)))
@@ -54,6 +54,17 @@ export function useBeatMaker() {
   const recording = ref(false)
 
   const audio = useBeatAudio(() => pattern.value)
+
+  // 表示言語が変わったら、まだ保存していない新しいビートの名前（「新しいビート」のまま）も今の言語にする。
+  // 画面を開いた直後は、保存してある表示言語を読み終える前の言語で名前を付けているため
+  watch(locale, () => {
+    const name = pattern.value.name
+    if (beatId.value !== null || (name !== NEW_BEAT_NAME.en && name !== NEW_BEAT_NAME.ja)) return
+    const wasDirty = dirty.value
+    pattern.value.name = t(NEW_BEAT_NAME)
+    // 名前を替えただけで「保存していない変更あり」にしない
+    if (!wasDirty) savedContent.value = JSON.stringify(content(pattern.value))
+  })
 
   watch(
     () => pattern.value.bpm,

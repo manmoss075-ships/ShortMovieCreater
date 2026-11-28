@@ -102,7 +102,8 @@ onMounted(load)
         </fieldset>
 
         <button type="submit" :disabled="loading || saving || !changed">
-          {{ saving ? t({ en: 'Saving…', ja: '保存中…' }) : t({ en: 'Save', ja: '保存' }) }}
+          <!-- 表示言語を選ぶボタンなので、どちらの言語の人にも分かるよう英語で固定する -->
+          {{ saving ? 'Saving…' : 'Save' }}
         </button>
       </form>
 

@@ -12,6 +12,9 @@ const { t } = useLocale()
 // 参考を、保存してある素材から選ぶか、新しくアップロードするか
 const mode = ref<'upload' | 'existing'>('upload')
 
+// ファイルを選ぶ欄。ブラウザーの標準のボタンはブラウザーの言語で出るので隠し、表示言語に合わせたボタンから開く
+const fileInput = ref<HTMLInputElement | null>(null)
+
 function onChange(event: Event) {
   const input = event.target as HTMLInputElement
   void addFiles([...(input.files ?? [])])
@@ -61,13 +64,24 @@ function onChange(event: Event) {
 
     <template v-if="mode === 'upload'">
       <input
+        ref="fileInput"
+        class="visually-hidden"
         type="file"
         multiple
+        tabindex="-1"
+        aria-hidden="true"
         :accept="ACCEPT"
         :disabled="uploading || assets.length >= MAX_ASSETS"
-        :aria-label="t({ en: 'Choose reference images or videos', ja: '参考にする画像・動画を選ぶ' })"
         @change="onChange"
       />
+      <button
+        type="button"
+        class="plain file-button"
+        :disabled="uploading || assets.length >= MAX_ASSETS"
+        @click="fileInput?.click()"
+      >
+        {{ t({ en: 'Choose files', ja: 'ファイルを選択' }) }}
+      </button>
       <small v-if="uploading">{{ t({ en: 'Uploading…', ja: 'アップロード中…' }) }}</small>
     </template>
     <AssetGrid v-else action="reference" />
