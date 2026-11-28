@@ -1,3 +1,4 @@
+from datetime import datetime
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -25,6 +26,9 @@ class Asset(BaseModel):
     kind: AssetKind = Field(description="種類。画像か動画")
     mime_type: str = Field(description="ファイルの種類。image/jpeg など")
     url: str = Field(description="素材ファイルのURL")
+    created_at: datetime = Field(description="保存した日時（YouTube の動画なら取り込んだ日時）")
+    title: str = Field(default="", description="もとの動画のタイトル（YouTube から取り込んだ動画だけ）。無ければ空")
+    artist: str = Field(default="", description="もとの動画のチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空")
 
 
 # ここから下は、エージェントに渡す形。番号（number）は依頼に付けた順の 1, 2, …。

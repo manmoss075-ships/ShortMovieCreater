@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
+import { formatSavedAt } from '../modules/asset.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 // 保存してある素材（backend/data/assets/）の一覧。
 // action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
-// 'pick' なら、カードを押すと pick を出す（もう一度押したときに外すのは、受け取った側が行う）。
+// 'pick' なら、カードを押すと pick を出す。カード全体が押せることは見た目で分かるので「選択」のタグは出さず、
+// 見分けやすいよう、カードの下にもとの動画のタイトルと保存した日時を出す。
 // limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）
 const props = defineProps<{
   action: 'reference' | 'pick'
   kind?: AssetKind
-  pickedId?: string | null
   limit?: number
 }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
@@ -30,18 +31,22 @@ function kindLabel(asset: Asset): string {
   return asset.kind === 'image' ? '画像' : '動画'
 }
 
-// 選んでいるか。'pick' なら選んだ1つ、'reference' なら参考に選んだもの
+// 参考に選んでいるか（'pick' では選んだままにしない）
 function isSelected(asset: Asset): boolean {
-  return props.action === 'pick' ? asset.id === props.pickedId : referenceNumber(asset) > 0
+  return props.action === 'reference' && referenceNumber(asset) > 0
 }
 
 // カードの左上のタグ。参考に選んだものは、その番号（台本の「参考1」などと同じ）を出す
 function chipLabel(asset: Asset): string {
-  if (!isSelected(asset)) return '選択'
-  return props.action === 'pick' ? '✓ 選択中' : `✓ 参考${referenceNumber(asset)}`
+  return isSelected(asset) ? `✓ 参考${referenceNumber(asset)}` : '選択'
 }
 
-// カードを押した。選んでいなければ選び、選んでいれば外す（'pick' の外し方は、受け取った側が決める）
+function cardLabel(asset: Asset): string {
+  if (props.action === 'pick') return `${asset.title || kindLabel(asset)}を選ぶ`
+  return `${kindLabel(asset)}を${isSelected(asset) ? '選択から外す' : '選択'}`
+}
+
+// カードを押した。'pick' なら知らせ、'reference' なら選んでいなければ選び、選んでいれば外す
 function toggle(asset: Asset) {
   if (props.action === 'pick') emit('pick', asset)
   else if (isSelected(asset)) unselect(asset.id)
@@ -77,14 +82,20 @@ function confirmRemove(asset: Asset) {
         <button
           type="button"
           class="asset-select"
-          :aria-pressed="isSelected(asset)"
-          :aria-label="`${kindLabel(asset)}を${isSelected(asset) ? '選択から外す' : '選択'}`"
+          :aria-pressed="action === 'reference' ? isSelected(asset) : undefined"
+          :aria-label="cardLabel(asset)"
           @click="toggle(asset)"
         >
           <img v-if="asset.kind === 'image'" :src="asset.url" alt="" loading="lazy" />
           <VideoThumbnail v-else :src="asset.url" />
-          <span :class="['chip', { selected: isSelected(asset) }]">{{ chipLabel(asset) }}</span>
+          <span v-if="action === 'reference'" :class="['chip', { selected: isSelected(asset) }]">{{
+            chipLabel(asset)
+          }}</span>
         </button>
+        <span v-if="action === 'pick'" class="library-caption">
+          <span class="library-title" :title="asset.title">{{ asset.title || 'タイトルなし' }}</span>
+          <small>{{ formatSavedAt(asset.created_at) }}</small>
+        </span>
         <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
         <span v-if="!compact" class="library-actions">
           <a :href="asset.url" download class="icon-button" title="ダウンロード" aria-label="ダウンロード">

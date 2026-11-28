@@ -156,6 +156,18 @@ def test_ごみ箱から戻せばまた一覧に出る(tmp_path, storage):
     assert [asset["id"] for asset in client.get("/api/assets").json()] == [asset_id]
 
 
+def test_もとの動画の情報も一緒にごみ箱に移る(tmp_path, storage):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(make_video(tmp_path, "640x360"))
+    asset = asset_service.save_video_file(source, title="曲名", artist="歌手")
+    assert (client.get("/api/assets").json()[0]["title"], asset.artist) == ("曲名", "歌手")
+
+    client.delete(f"/api/assets/{asset.id}")
+
+    assert not (storage.asset_dir / f"{asset.id}.json").exists()
+    assert (storage.trash_dir / "assets" / f"{asset.id}.json").is_file()
+
+
 def test_無い素材の削除は404():
     assert client.delete(f"/api/assets/{'0' * 32}").status_code == 404
     assert client.delete("/api/assets/not-an-id").status_code == 404

@@ -111,7 +111,7 @@ def _import(job: _ImportJob, video_id: str) -> Asset:
             raise YoutubeError("映像の始まりを正しく取り出せませんでした。開始の位置を少しずらして試してください")
         # 取り消されていたら、素材として保存しない
         job.raise_if_cancelled()
-        return save_video_file(converted)
+        return save_video_file(converted, title=info.title, artist=info.channel)
 
 
 def _download_and_convert(job: _ImportJob, video_id: str, work_dir: Path, *, force_keyframes: bool) -> Path | None:

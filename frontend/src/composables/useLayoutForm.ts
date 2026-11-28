@@ -1,20 +1,16 @@
-import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
+import { computed, onMounted, ref, toRaw } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
-import type { LayoutJob, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
+import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
+import type { LayoutPlayer } from './useLayoutPlayer.ts'
 
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
 // 組み立ては裏で進むので、依頼できたら新しいタスクを開く。
 // 初期値は、取り込んだ YouTube の動画のタイトルとチャンネル名。
-// getVideo は、時間指定の字幕の「今の位置」に使うプレビューの動画（無ければ null）を返す関数
-export function useLayoutForm(
-  assetId: string,
-  initialTitle: string,
-  initialArtist: string,
-  getVideo: () => HTMLVideoElement | null,
-) {
+// player は、縦型のプレビューのプレーヤー。字幕の「開始」「終了」に、その再生位置を入れる
+export function useLayoutForm(assetId: string, initialTitle: string, initialArtist: string, player: LayoutPlayer) {
   const title = ref(initialTitle)
   const artist = ref(initialArtist)
   const bottomText = ref('')
@@ -22,31 +18,30 @@ export function useLayoutForm(
   const error = ref('')
   const { addJob } = useJobs()
 
-  // 今の既定の文字の見た目（画面で保存した見た目、無ければ backend/layout.toml）。字幕を出す場所の既定を知るために、最初に読む
-  const defaults = ref<TextStyles | null>(null)
   // backend/layout.toml の見た目（「layout.toml の設定に戻す」で使う）と、画面で保存した見た目があるか
   const fileStyles = ref<TextStyles | null>(null)
   const saved = ref(false)
-  // 「字幕を細かく設定」。切れているときは既定の見た目のまま作る
-  const detailed = ref(false)
-  // 細かく設定した見た目。トグルを入れたときに既定の値で埋める
+  // backend/layout.toml の設定（各レイヤーの高さ・余白など）。プレビューで文字を置く位置に使う
+  const layout = ref<LayoutSettings | null>(null)
+  // この動画の文字の見た目。最初は既定の値で埋め、「見た目の詳細設定」で変える。プレビューにもこの値を使う
   const styles = ref<TextStyles | null>(null)
-  const loadingStyles = ref(false)
+  const loadingStyles = ref(true)
   // 見た目の保存・消去の途中か、と、その結果の知らせ
   const savingStyles = ref(false)
   const stylesMessage = ref('')
 
-  // 時間指定の字幕と、プレビューの動画の長さ（読み込めるまでは null）
+  // 時間指定の字幕。動画の長さは、プレビューのプレーヤーが読み込んだもの（読み込めるまでは null）
   const subtitles = ref<Subtitle[]>([])
-  const duration = ref<number | null>(null)
+  const duration = player.duration
 
-  // 字幕を出す場所。細かく設定していればその値、していなければ既定（保存した見た目、無ければ layout.toml）の値
-  const subtitlePosition = computed(() => (detailed.value ? styles.value : defaults.value)?.subtitle_position ?? 'center_lower')
+  // 字幕を出す場所
+  const subtitlePosition = computed(() => styles.value?.subtitle_position ?? 'center_lower')
   // 字幕を下部に出すときは、下部の文字（固定の文字）は使えない
   const bottomTextDisabled = computed(() => subtitles.value.length > 0 && subtitlePosition.value === 'bottom')
 
   const problem = computed(() => {
-    if (detailed.value && styles.value) {
+    if (!title.value.trim()) return 'タイトルを入れると作成できます。'
+    if (styles.value) {
       const styleProblem = stylesProblem(styles.value) || shiftProblem(styles.value.bottom_shift_y)
       if (styleProblem) return styleProblem
     }
@@ -70,9 +65,9 @@ export function useLayoutForm(
         return null
       }
       const info = data as LayoutStylesInfo
-      defaults.value = info.styles
       fileStyles.value = info.file_styles
       saved.value = info.saved
+      layout.value = info.layout
       return info
     } catch {
       error.value = 'バックエンドに接続できません。'
@@ -86,11 +81,7 @@ export function useLayoutForm(
     error.value = ''
     stylesMessage.value = ''
     const info = await requestStyles('GET')
-    if (info) {
-      styles.value = structuredClone(info.styles)
-    } else {
-      detailed.value = false
-    }
+    if (info) styles.value = structuredClone(info.styles)
     loadingStyles.value = false
   }
 
@@ -129,30 +120,15 @@ export function useLayoutForm(
     savingStyles.value = false
   }
 
+  // 最初に既定の見た目を読み、この動画の見た目の初期値にする
   onMounted(() => {
-    void requestStyles('GET')
+    void resetStyles()
   })
 
-  watch(detailed, (on) => {
-    if (!on || styles.value !== null) return
-    if (!defaults.value) {
-      void resetStyles()
-      return
-    }
-    try {
-      // Vue の状態はプロキシで包まれていて structuredClone できないので、包みを外してから複製する
-      styles.value = structuredClone(toRaw(defaults.value))
-    } catch {
-      // 複製できなくても「読み込み中」のまま止まらないよう、読み込み直す
-      void resetStyles()
-    }
-  })
-
-  // 字幕を1つ足す。プレビューを止めた位置があれば、そこから始める
+  // 字幕を1つ足す。プレビューの今の再生位置から始める
   function addSubtitle() {
     if (subtitles.value.length >= MAX_SUBTITLES) return
-    const video = getVideo()
-    const from = video && video.currentTime > 0 ? video.currentTime : undefined
+    const from = player.currentTime.value > 0 ? player.currentTime.value : undefined
     subtitles.value = [...subtitles.value, nextSubtitle(subtitles.value, duration.value, from)]
   }
 
@@ -160,30 +136,19 @@ export function useLayoutForm(
     subtitles.value = subtitles.value.filter((_, i) => i !== index)
   }
 
-  // プレビューの今の位置を、その字幕の開始または終了にする
+  // プレビューの今の再生位置を、その字幕の開始または終了にする
   function useCurrentTime(index: number, field: 'start_seconds' | 'end_seconds') {
-    const video = getVideo()
-    if (!video) return
-    subtitles.value = subtitles.value.map((s, i) => (i === index ? { ...s, [field]: roundSeconds(video.currentTime) } : s))
+    const seconds = roundSeconds(player.currentTime.value)
+    subtitles.value = subtitles.value.map((s, i) => (i === index ? { ...s, [field]: seconds } : s))
   }
 
   // その字幕の始まりから終わりまでをプレビューで再生する
   function playSubtitle(index: number) {
-    const video = getVideo()
     const subtitle = subtitles.value[index]
-    if (!video || !subtitle) return
-    video.currentTime = subtitle.start_seconds
-    void video.play()
-    const stop = () => {
-      if (video.currentTime >= subtitle.end_seconds) {
-        video.pause()
-        video.removeEventListener('timeupdate', stop)
-      }
-    }
-    video.addEventListener('timeupdate', stop)
+    if (subtitle) player.playRange(subtitle.start_seconds, subtitle.end_seconds)
   }
 
-  // 組み立ての依頼の中身。プレビューも同じ中身で頼むので、仕上がりと一致する
+  // 組み立ての依頼の中身
   function requestBody() {
     return {
       asset_id: assetId,
@@ -191,53 +156,9 @@ export function useLayoutForm(
       artist: artist.value,
       bottom_text: bottomTextDisabled.value ? '' : bottomText.value,
       subtitles: subtitles.value,
-      // トグルが切れていれば送らず、既定の見た目（保存した見た目、無ければ layout.toml）に任せる
-      styles: detailed.value ? styles.value : null,
+      // 既定の見た目を読めなかったときは送らず、バックエンドの既定（保存した見た目、無ければ layout.toml）に任せる
+      styles: styles.value,
     }
-  }
-
-  // 仕上がりのプレビュー（1枚の画像）。動画は作らない
-  const previewUrl = ref('')
-  const previewSeconds = ref(0)
-  const previewing = ref(false)
-  const previewError = ref('')
-
-  function clearPreview() {
-    if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
-    previewUrl.value = ''
-  }
-  onBeforeUnmount(clearPreview)
-
-  // at 秒目のコマで、仕上がりを1枚見る。省略したら、プレビューの動画で今止めている位置
-  async function preview(at?: number) {
-    const seconds = roundSeconds(at ?? getVideo()?.currentTime ?? 0)
-    previewing.value = true
-    previewError.value = ''
-    try {
-      const res = await fetch('/api/videos/layouts/preview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...requestBody(), at_seconds: seconds }),
-      })
-      if (!res.ok) {
-        const body: unknown = await res.json().catch(() => null)
-        previewError.value = errorMessage(body, res.status, 'プレビュー')
-        return
-      }
-      clearPreview()
-      previewUrl.value = URL.createObjectURL(await res.blob())
-      previewSeconds.value = seconds
-    } catch {
-      previewError.value = 'バックエンドに接続できません。'
-    } finally {
-      previewing.value = false
-    }
-  }
-
-  // その字幕が出ている時刻（開始と終了の真ん中）で、仕上がりを見る
-  function previewSubtitle(index: number) {
-    const subtitle = subtitles.value[index]
-    if (subtitle) void preview((subtitle.start_seconds + subtitle.end_seconds) / 2)
   }
 
   async function submit() {
@@ -270,7 +191,7 @@ export function useLayoutForm(
     bottomText,
     loading,
     error,
-    detailed,
+    layout,
     styles,
     loadingStyles,
     saved,
@@ -289,12 +210,6 @@ export function useLayoutForm(
     removeSubtitle,
     useCurrentTime,
     playSubtitle,
-    previewUrl,
-    previewSeconds,
-    previewing,
-    previewError,
-    preview,
-    previewSubtitle,
     submit,
   }
 }

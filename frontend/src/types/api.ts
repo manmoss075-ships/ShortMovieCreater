@@ -27,6 +27,11 @@ export type Asset = {
   kind: AssetKind
   mime_type: string
   url: string
+  // 保存した日時（YouTube の動画なら取り込んだ日時）。ISO 8601
+  created_at: string
+  // もとの動画のタイトルとチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空
+  title: string
+  artist: string
 }
 
 // 動画の向き。バックエンドの VideoOrientation と同じ値
@@ -126,6 +131,16 @@ export type LayoutStylesInfo = {
   file_styles: TextStyles
   // 画面で保存した見た目があるか
   saved: boolean
+  // backend/layout.toml の設定。プレビューで、書き出す動画と同じ位置・大きさに文字を置くのに使う
+  layout: LayoutSettings
+}
+
+// 縦型レイアウトの設定（backend/layout.toml）。プレビューに要る項目だけ。バックエンドの LayoutSettings と同じ形
+export type LayoutSettings = {
+  top: { height: number; background: string; padding_x: number; gap: number; line_spacing: number }
+  center: { background: string }
+  bottom: { background: string; padding_x: number; padding_y: number; line_spacing: number }
+  subtitle: { margin: number; padding_x: number; line_spacing: number }
 }
 
 // 時間指定の字幕1つ。start〜end 秒の間だけ text を出す。バックエンドの Subtitle と同じ形

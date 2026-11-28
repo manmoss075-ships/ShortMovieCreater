@@ -348,7 +348,17 @@ def test_素材の一覧を新しい順に返す(tmp_path, storage):
     assets = client.get("/api/assets").json()
 
     assert [asset["id"] for asset in assets] == [second, first]
-    assert assets[0] == {"id": second, "kind": "video", "mime_type": "video/mp4", "url": f"/api/assets/{second}/file"}
+    assert assets[0] == {
+        "id": second,
+        "kind": "video",
+        "mime_type": "video/mp4",
+        "url": f"/api/assets/{second}/file",
+        "created_at": assets[0]["created_at"],
+        "title": "",
+        "artist": "",
+    }
+    # 保存した日時は、並べ替えに使った更新日時と同じ
+    assert assets[1]["created_at"] < assets[0]["created_at"]
 
 
 def test_素材が無ければ空の一覧():
@@ -366,6 +376,9 @@ def test_今の設定の文字の見た目を返す(storage):
 
     assert info["saved"] is False
     assert info["file_styles"] == styles
+    # 画面のプレビューが書き出す動画と同じ位置に文字を置けるよう、レイヤーの寸法も返す
+    assert info["layout"]["top"]["height"] == LayoutSettings().top.height
+    assert info["layout"]["subtitle"]["margin"] == LayoutSettings().subtitle.margin
     assert styles["bottom"] == {"size": 50, "color": "#FFFFFF", "family": "gothic", "bold": False, "highlight": "#000000"}
     assert styles["title"] == {"size": 64, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": ""}
 

@@ -10,24 +10,21 @@ const target = ref<LayoutTarget | null>(null)
 
 const { jobs } = useJobs()
 
-// この動画を縦型にする。フォームの初期値は、その動画を取り込んだタスクの記録（残っていれば）から取る
+// この動画を縦型にする（編集画面に移る）。フォームの初期値は、素材に残したもとの動画のタイトルとチャンネル名。
+// 無ければ、その動画を取り込んだタスクの記録（残っていれば）から取る
 function useVideo(asset: Asset) {
   const imported = jobs.value.find((job) => job.kind === 'youtube_import' && job.asset?.id === asset.id)
   const known = imported?.kind === 'youtube_import' ? imported : null
-  target.value = { asset, title: known?.title ?? '', artist: known?.channel ?? '' }
+  target.value = { asset, title: asset.title || known?.title || '', artist: asset.artist || known?.channel || '' }
+  // 編集画面は、ページの上から見せる
+  window.scrollTo({ top: 0 })
 }
 
 function clearVideo() {
   target.value = null
 }
 
-// 一覧のカードを押した。選んでいる動画なら外し、そうでなければその動画を縦型にする
-function toggleVideo(asset: Asset) {
-  if (target.value?.asset.id === asset.id) clearVideo()
-  else useVideo(asset)
-}
-
 // YouTube のタブで、取り込み済みの動画から選んで縦型にする動画
 export function useYoutubeWorkspace() {
-  return { target, useVideo, clearVideo, toggleVideo }
+  return { target, useVideo, clearVideo }
 }

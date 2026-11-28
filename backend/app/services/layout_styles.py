@@ -41,7 +41,7 @@ def get_styles_info() -> LayoutStylesInfo:
     saved = saved_styles()
     # 保存した見た目を layout.toml の値に重ねて、足りない項目（手で消したものなど）を補う
     styles = layout.current_styles(layout.with_styles(base, saved)) if saved else file_styles
-    return LayoutStylesInfo(styles=styles, file_styles=file_styles, saved=saved is not None)
+    return LayoutStylesInfo(styles=styles, file_styles=file_styles, saved=saved is not None, layout=base)
 
 
 def save_styles(styles: TextStyles) -> LayoutStylesInfo:
