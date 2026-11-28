@@ -56,15 +56,9 @@ function onChange(event: Event) {
         aria-label="参考にする画像・動画を選ぶ"
         @change="onChange"
       />
-      <small>
-        {{ uploading ? 'アップロード中…' : `画像（JPEG・PNG）と動画（MP4・MOV・WebM）を${MAX_ASSETS}点まで。` }}
-      </small>
+      <small v-if="uploading">アップロード中…</small>
     </template>
     <AssetGrid v-else action="reference" />
-
-    <small>
-      台本と動画の両方で、同じ番号の参考として使います。動画を作るときは、参考の動画は先頭3秒だけが使われます。
-    </small>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </fieldset>
