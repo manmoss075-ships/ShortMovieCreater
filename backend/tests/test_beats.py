@@ -93,10 +93,10 @@ def test_上書き保存する(storage):
 
 
 def test_ジャンルを保存して一覧にも出す(storage):
-    saved = client.post("/api/beats", json=beat(genre="boom_bap")).json()
+    saved = client.post("/api/beats", json=beat(genre="drill")).json()
 
-    assert client.get(f"/api/beats/{saved['id']}").json()["genre"] == "boom_bap"
-    assert client.get("/api/beats").json()[0]["genre"] == "boom_bap"
+    assert client.get(f"/api/beats/{saved['id']}").json()["genre"] == "drill"
+    assert client.get("/api/beats").json()[0]["genre"] == "drill"
     # ジャンルを付けずに保存したビートは null
     plain = client.post("/api/beats", json=beat()).json()
     assert plain["genre"] is None
@@ -197,3 +197,42 @@ def test_WAVでなければ400():
 
     assert response.status_code == 400
     assert response.json()["detail"] == "WAV のファイルではありません"
+
+
+def test_One_Dropで保存したビートはReggaeにして返す(storage):
+    old_id = "b" * 32
+    content = beat(genre="reggae")
+    content["genre"] = "one_drop"
+    storage.beat_dir.mkdir(parents=True)
+    (storage.beat_dir / f"{old_id}.json").write_text(json.dumps({**content, "id": old_id, "updated_at": "2026-11-01T00:00:00Z"}))
+
+    assert client.get(f"/api/beats/{old_id}").json()["genre"] == "reggae"
+    assert client.get("/api/beats").json()[0]["genre"] == "reggae"
+
+
+def test_足した音の行を保存できる(storage):
+    piano = [None] * 32
+    piano[0] = {"note": "E4"}
+    content = beat()
+    content["tracks"] += [
+        {"instrument": "piano", "volume": 0.6, "steps": piano},
+        {"instrument": "synth", "volume": 0.5, "steps": piano},
+        *({"instrument": name, "volume": 0.7, "steps": [None] * 32} for name in ("tom_low", "tom_high", "rimshot", "crash", "kick_punch", "snare_lofi", "hihat_half")),
+    ]
+
+    saved = client.post("/api/beats", json=content).json()
+
+    instruments = [track["instrument"] for track in client.get(f"/api/beats/{saved['id']}").json()["tracks"]]
+    assert instruments == [
+        "kick",
+        "bass_808",
+        "piano",
+        "synth",
+        "tom_low",
+        "tom_high",
+        "rimshot",
+        "crash",
+        "kick_punch",
+        "snare_lofi",
+        "hihat_half",
+    ]

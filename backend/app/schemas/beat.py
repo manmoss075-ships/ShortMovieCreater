@@ -12,14 +12,37 @@ MAX_BARS = 4
 MAX_TRACKS = 16
 
 # 同梱の音。画面（frontend/src/modules/beat.ts の INSTRUMENTS）と同じ値
-Instrument = Literal["kick", "snare", "clap", "hihat_closed", "hihat_open", "bass_808", "air_horn"]
+Instrument = Literal[
+    "kick",
+    "kick_punch",
+    "kick_boom",
+    "kick_acoustic",
+    "snare",
+    "snare_tight",
+    "snare_fat",
+    "snare_lofi",
+    "clap",
+    "hihat_closed",
+    "hihat_tight",
+    "hihat_soft",
+    "hihat_half",
+    "hihat_open",
+    "tom_low",
+    "tom_high",
+    "rimshot",
+    "crash",
+    "bass_808",
+    "air_horn",
+    "piano",
+    "synth",
+]
 
 # ジャンル。画面（frontend/src/modules/beat.ts の GENRES）と同じ値
-Genre = Literal["trap", "boom_bap", "one_drop"]
+Genre = Literal["boom_bap", "trap", "drill", "reggae", "dancehall"]
 
 
 class BeatStep(BaseModel):
-    """鳴らすマス。音程のある音（808ベース・エアホーン）は note に高さを持つ。"""
+    """鳴らすマス。音程のある音（808ベース・エアホーン・ピアノ・シンセ）は note に高さを持つ。"""
 
     note: str | None = Field(
         default=None,

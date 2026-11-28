@@ -2247,14 +2247,25 @@ main h2::before {
   width: max-content;
 }
 
-/* 行の名前は、刻印したプレートにする。押すとその音を鳴らしてみる */
-.beat-track-name {
+/* 行の頭（名前と、種類を替える ‹ ›）。横に送っても左に残す */
+.beat-track-head {
   position: sticky;
   left: 0;
   z-index: 1;
+  display: flex;
   flex: none;
+  gap: 2px;
+  width: 12.5rem;
+}
+
+/* 行の名前は、刻印したプレートにする。押すとその音を鳴らしてみる */
+.beat-track-name {
+  flex: 1;
+  min-width: 0;
   box-sizing: border-box;
-  width: 10.5rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 0.35rem 0.5rem;
   border: 1px solid #2d5275;
   border-radius: 4px;
@@ -2269,15 +2280,25 @@ main h2::before {
   cursor: pointer;
 }
 
-.beat-ruler .beat-track-name {
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
-}
-
-button.beat-track-name:hover {
+button.beat-track-name:hover,
+.beat-variant:hover {
   border-color: #38e1f0;
   color: #38e1f0;
+}
+
+.beat-variant {
+  flex: none;
+  width: 1.4rem;
+  padding: 0;
+  border: 1px solid #2d5275;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #13304b, #0b1f33);
+  box-shadow: inset 0 1px 0 #ffffff1a;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .beat-steps {
@@ -2686,8 +2707,8 @@ button.beat-track-name:hover {
 }
 
 @media (max-width: 40rem) {
-  .beat-track-name {
-    width: 7rem;
+  .beat-track-head {
+    width: 8.5rem;
   }
 }
 

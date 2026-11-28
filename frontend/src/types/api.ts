@@ -202,11 +202,33 @@ export type ApiState = 'checking' | 'ok' | 'error'
 export type ValidationIssue = { loc: (string | number)[]; msg: string }
 
 // ビートを作る画面の同梱の音。バックエンドの Instrument と同じ値
-export type BeatInstrument = 'kick' | 'snare' | 'clap' | 'hihat_closed' | 'hihat_open' | 'bass_808' | 'air_horn'
+export type BeatInstrument =
+  | 'kick'
+  | 'kick_punch'
+  | 'kick_boom'
+  | 'kick_acoustic'
+  | 'snare'
+  | 'snare_tight'
+  | 'snare_fat'
+  | 'snare_lofi'
+  | 'clap'
+  | 'hihat_closed'
+  | 'hihat_tight'
+  | 'hihat_soft'
+  | 'hihat_half'
+  | 'hihat_open'
+  | 'tom_low'
+  | 'tom_high'
+  | 'rimshot'
+  | 'crash'
+  | 'bass_808'
+  | 'air_horn'
+  | 'piano'
+  | 'synth'
 
 // 鳴らすマス。音程のある音は note に高さ（C2 など）を持つ。ドラムは null
 // ビートのジャンル。バックエンドの Genre と同じ値
-export type BeatGenre = 'trap' | 'boom_bap' | 'one_drop'
+export type BeatGenre = 'boom_bap' | 'trap' | 'drill' | 'reggae' | 'dancehall'
 
 export type BeatStep = { note: string | null }
 

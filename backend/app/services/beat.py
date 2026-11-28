@@ -44,9 +44,21 @@ def _path(beat_id: str) -> Path | None:
 LEGACY_STEPS_PER_BAR = 16
 
 
+# 名前を変えたジャンル。前の名前で保存してあるビートは、読むときに今の名前にする
+RENAMED_GENRES = {"one_drop": "reggae"}
+
+
 def _upgrade(raw: object) -> object:
-    """1小節16マスで保存してあるビートを、1マスおきに置いて32マスにする（鳴るタイミングは変わらない）。"""
-    if not isinstance(raw, dict) or not isinstance(raw.get("bars"), int) or not isinstance(raw.get("tracks"), list):
+    """前の形で保存してあるビートを、今の形にする。
+
+    - 1小節16マスのものは、1マスおきに置いて32マスにする（鳴るタイミングは変わらない）。
+    - 名前を変えたジャンル（One Drop → Reggae）は、今の名前にする。
+    """
+    if not isinstance(raw, dict):
+        return raw
+    if raw.get("genre") in RENAMED_GENRES:
+        raw["genre"] = RENAMED_GENRES[raw["genre"]]
+    if not isinstance(raw.get("bars"), int) or not isinstance(raw.get("tracks"), list):
         return raw
     legacy_length = raw["bars"] * LEGACY_STEPS_PER_BAR
     for track in raw["tracks"]:

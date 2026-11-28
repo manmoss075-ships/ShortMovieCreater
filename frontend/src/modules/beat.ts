@@ -32,15 +32,33 @@ export type InstrumentInfo = {
   defaultVolume: number
   // 新しい音が鳴ったら、前の音を止める（808ベースは1音ずつ鳴らす）
   mono: boolean
+  // 種類を切り替えられる仲間（キック・スネア・ハイハット）。行の打ち込みを残したまま、仲間の別の種類に替えられる
+  family: InstrumentFamily | null
 }
+
+export type InstrumentFamily = 'kick' | 'snare' | 'hihat'
+
 
 // 同梱の音。並び順どおりに「音を追加」の選択肢に出す
 export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
-  kick: drum('キック', 'kick.wav', 0.9),
-  snare: drum('スネア', 'snare.wav', 0.7),
+  kick: drum('キック（標準）', 'kick.wav', 0.9, 'kick'),
+  kick_punch: drum('キック（パンチ）', 'kick-punch.wav', 0.85, 'kick'),
+  kick_boom: drum('キック（ブーム）', 'kick-boom.wav', 0.85, 'kick'),
+  kick_acoustic: drum('キック（生ドラム）', 'kick-acoustic.wav', 0.9, 'kick'),
+  snare: drum('スネア（標準）', 'snare.wav', 0.7, 'snare'),
+  snare_tight: drum('スネア（タイト）', 'snare-tight.wav', 0.65, 'snare'),
+  snare_fat: drum('スネア（ファット）', 'snare-fat.wav', 0.7, 'snare'),
+  snare_lofi: drum('スネア（ローファイ）', 'snare-lofi.wav', 0.7, 'snare'),
   clap: drum('クラップ', 'clap.wav', 0.7),
-  hihat_closed: drum('ハイハット（クローズ）', 'hihat-closed.wav', 0.45),
-  hihat_open: drum('ハイハット（オープン）', 'hihat-open.wav', 0.4),
+  hihat_closed: drum('ハイハット（クローズ）', 'hihat-closed.wav', 0.45, 'hihat'),
+  hihat_tight: drum('ハイハット（タイト）', 'hihat-tight.wav', 0.45, 'hihat'),
+  hihat_soft: drum('ハイハット（ソフト）', 'hihat-soft.wav', 0.45, 'hihat'),
+  hihat_half: drum('ハイハット（ハーフ）', 'hihat-half.wav', 0.4, 'hihat'),
+  hihat_open: drum('ハイハット（オープン）', 'hihat-open.wav', 0.4, 'hihat'),
+  tom_low: drum('タム（ロー）', 'tom-low.wav', 0.7),
+  tom_high: drum('タム（ハイ）', 'tom-high.wav', 0.7),
+  rimshot: drum('リムショット', 'rimshot.wav', 0.6),
+  crash: drum('クラッシュ', 'crash.wav', 0.4),
   bass_808: {
     label: '808ベース',
     file: '808.wav',
@@ -50,6 +68,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     highest: 'C4',
     defaultVolume: 0.8,
     mono: true,
+    family: null,
   },
   air_horn: {
     label: 'エアホーン',
@@ -60,14 +79,50 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     highest: 'C6',
     defaultVolume: 0.5,
     mono: false,
+    family: null,
+  },
+  piano: {
+    label: 'ピアノ',
+    file: 'piano.wav',
+    root: 'C4',
+    defaultNote: 'C4',
+    lowest: 'C3',
+    highest: 'C6',
+    defaultVolume: 0.6,
+    mono: false,
+    family: null,
+  },
+  synth: {
+    label: 'シンセ',
+    file: 'synth.wav',
+    root: 'C4',
+    defaultNote: 'C4',
+    lowest: 'C3',
+    highest: 'C6',
+    defaultVolume: 0.5,
+    mono: false,
+    family: null,
   },
 }
 
-function drum(label: string, file: string, defaultVolume: number): InstrumentInfo {
-  return { label, file, root: null, defaultNote: '', lowest: '', highest: '', defaultVolume, mono: false }
+function drum(label: string, file: string, defaultVolume: number, family: InstrumentFamily | null = null): InstrumentInfo {
+  return { label, file, root: null, defaultNote: '', lowest: '', highest: '', defaultVolume, mono: false, family }
 }
 
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS) as BeatInstrument[]
+
+// 同じ仲間の種類を、並び順どおりに返す。仲間の無い音は、その音だけ
+export function variantsOf(instrument: BeatInstrument): BeatInstrument[] {
+  const family = INSTRUMENTS[instrument].family
+  return family ? INSTRUMENT_IDS.filter((id) => INSTRUMENTS[id].family === family) : [instrument]
+}
+
+// 同じ仲間の、次（direction が 1）か前（-1）の種類。端まで行ったら反対の端に戻る
+export function nextVariant(instrument: BeatInstrument, direction: 1 | -1): BeatInstrument {
+  const variants = variantsOf(instrument)
+  const index = variants.indexOf(instrument)
+  return variants[(index + direction + variants.length) % variants.length]
+}
 
 export function isPitched(instrument: BeatInstrument): boolean {
   return INSTRUMENTS[instrument].root !== null
@@ -108,22 +163,8 @@ type GenreInfo = {
   hits: { instrument: BeatInstrument; steps: number[]; note?: string }[]
 }
 
-// ジャンルごとの見本。選ぶと、そのテンポと打ち込みの1小節に入れ替わる
+// ジャンルごとの見本。並び順どおりに選ぶ欄に出す。選ぶと、そのテンポと打ち込みの1小節に入れ替わる
 export const GENRES: Record<BeatGenre, GenreInfo> = {
-  // 速いテンポに、細かく刻むハイハットと808ベース
-  trap: {
-    label: 'トラップ',
-    bpm: 140,
-    instruments: INSTRUMENT_IDS,
-    hits: [
-      { instrument: 'kick', steps: [0, 14, 20] },
-      { instrument: 'clap', steps: [16] },
-      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31] },
-      { instrument: 'bass_808', steps: [0, 14], note: 'C2' },
-      { instrument: 'bass_808', steps: [20], note: 'A#1' },
-      { instrument: 'air_horn', steps: [0], note: 'C5' },
-    ],
-  },
   // ゆったりしたテンポで、2拍目と4拍目に強いスネア。裏の16分を少し遅らせて跳ねさせる
   boom_bap: {
     label: 'Boom Bap',
@@ -136,9 +177,38 @@ export const GENRES: Record<BeatGenre, GenreInfo> = {
       { instrument: 'hihat_open', steps: [28] },
     ],
   },
-  // レゲエ。1拍目を空け、3拍目だけにキックとスネアを一緒に置く。ハイハットは跳ねた8分
-  one_drop: {
-    label: 'One Drop',
+  // 速いテンポに、細かく刻むハイハットと808ベース
+  trap: {
+    label: 'Trap',
+    bpm: 140,
+    instruments: ['kick', 'snare', 'clap', 'hihat_closed', 'hihat_open', 'bass_808', 'air_horn'],
+    hits: [
+      { instrument: 'kick', steps: [0, 14, 20] },
+      { instrument: 'clap', steps: [16] },
+      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31] },
+      { instrument: 'bass_808', steps: [0, 14], note: 'C2' },
+      { instrument: 'bass_808', steps: [20], note: 'A#1' },
+      { instrument: 'air_horn', steps: [0], note: 'C5' },
+    ],
+  },
+  // Trap と同じくらいの速さで、スネアは3拍目と、4拍目の手前へずらした位置に置く。
+  // キックと808ベースは拍の頭を外して置き、ベースは音の高さを動かす
+  drill: {
+    label: 'Drill',
+    bpm: 142,
+    instruments: ['kick', 'snare', 'hihat_closed', 'bass_808'],
+    hits: [
+      { instrument: 'kick', steps: [0, 10, 22] },
+      { instrument: 'snare', steps: [16, 28] },
+      { instrument: 'hihat_closed', steps: [0, 4, 6, 12, 16, 20, 22, 26, 30] },
+      { instrument: 'bass_808', steps: [0], note: 'C2' },
+      { instrument: 'bass_808', steps: [10], note: 'D#2' },
+      { instrument: 'bass_808', steps: [22], note: 'G1' },
+    ],
+  },
+  // レゲエのワンドロップ。1拍目を空け、3拍目だけにキックとスネアを一緒に置く。ハイハットは跳ねた8分
+  reggae: {
+    label: 'Reggae',
     bpm: 76,
     instruments: ['kick', 'snare', 'hihat_closed', 'hihat_open'],
     hits: [
@@ -146,6 +216,18 @@ export const GENRES: Record<BeatGenre, GenreInfo> = {
       { instrument: 'snare', steps: [16] },
       { instrument: 'hihat_closed', steps: [0, 5, 8, 13, 16, 21, 24] },
       { instrument: 'hihat_open', steps: [29] },
+    ],
+  },
+  // 4つ打ちのキックに、3+3+2 の位置で鳴らすスネア（デンボウ）
+  dancehall: {
+    label: 'Dancehall',
+    bpm: 100,
+    instruments: ['kick', 'snare', 'clap', 'hihat_closed'],
+    hits: [
+      { instrument: 'kick', steps: [0, 8, 16, 24] },
+      { instrument: 'snare', steps: [6, 12, 22, 28] },
+      { instrument: 'clap', steps: [12, 28] },
+      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 28] },
     ],
   },
 }
