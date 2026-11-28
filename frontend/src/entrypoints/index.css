@@ -55,29 +55,51 @@ a {
   outline-offset: 2px;
 }
 
-/* 上部の見出しとタブ */
+/* ヘッダーの高さ。スクロールで隠れないよう、上に貼り付ける要素やスクロール先の位置をこの分ずらす。
+   実際の高さは composables/useHeaderHeight.ts が測って入れ直す（タブが折り返すと変わるため） */
+:root {
+  --header-height: 4rem;
+}
+
+/* ページの端を越えてスクロールしたときの、ページごと引っ張られて跳ね返る動き（macOS・iOS）を止める。
+   止めないと、上に貼り付けたヘッダーまで一緒に動いてしまう */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+html {
+  scroll-padding-top: var(--header-height);
+}
+
+/* 上部の見出しとタブ。スクロールしても画面の上に残す。
+   帯は画面の幅いっぱいに敷いた青で、題字（左）・タブ・「設定」（右）を1段に並べる */
 .app-header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 10;
   box-sizing: border-box;
   width: 100%;
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 2rem 1rem 0;
+  padding: 0 1.5rem;
+  background: linear-gradient(180deg, #0d3b66f2, #0a2f52e6);
+  box-shadow: 0 4px 16px #020b1a80;
+  backdrop-filter: blur(8px);
 }
 
 .app-title {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 1rem;
+  align-items: stretch;
+  gap: 1.5rem;
+  min-height: 4rem;
 }
 
 .app-title h1 {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
+  font-size: 1.6rem;
   font-style: italic;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -164,6 +186,8 @@ main > * {
 
 /* ヘッダーの「設定」。上部のタブとは別の、小さな枠付きのボタン */
 .settings-link {
+  flex: none;
+  align-self: center;
   padding: 0.2rem 0.75rem;
   border: 1px solid #7d9bb380;
   border-radius: 6px;
@@ -185,14 +209,36 @@ main > * {
   color: #38e1f0;
 }
 
+/* 狭い画面では題字を小さくして、タブを並べる幅を空ける */
+@media (max-width: 40rem) {
+  .app-header {
+    padding: 0 1rem;
+  }
+
+  .app-title {
+    gap: 0.75rem;
+    min-height: 3.25rem;
+  }
+
+  .app-title h1 {
+    font-size: 1.1rem;
+  }
+
+  /* .tab の定義より前にあるので、.tabs から指定して上書きする */
+  .tabs .tab {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+/* 題字と「設定」の間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
 .tabs {
   display: flex;
+  flex: 1;
   gap: 0.25rem;
-  margin-top: 1rem;
-  /* 狭い画面では、タブの名前を折り返さずに横へ流す。
-     はみ出す部分は切り取られるので、下の線は枠の内側に引き、選んだタブの下線がその上に重なるようにする */
+  min-width: 0;
+  /* 狭い画面では、タブの名前を折り返さずに横へ流す */
   overflow-x: auto;
-  box-shadow: inset 0 -1px 0 #7d9bb366;
+  scrollbar-width: none;
 }
 
 .tab {
@@ -269,8 +315,8 @@ main.page-assets {
 
 .task-list {
   position: sticky;
-  top: 0.75rem;
-  max-height: calc(100vh - 1.5rem);
+  top: calc(var(--header-height) + 0.75rem);
+  max-height: calc(100vh - var(--header-height) - 1.5rem);
   overflow-y: auto;
 }
 

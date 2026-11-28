@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
+import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
@@ -16,6 +17,10 @@ const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
 const { tab, createTab, go } = useNavigation()
 
+// ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
+const header = ref<HTMLElement | null>(null)
+useHeaderHeight(header)
+
 // 上部のタブの行き先。「動画を作成」は、中で最後に開いていたタブへ
 function hrefOf(id: Tab): string {
   return hashOf({ tab: id, createTab: createTab.value })
@@ -29,11 +34,27 @@ onMounted(() => {
 </script>
 
 <template>
-  <header class="app-header">
+  <header ref="header" class="app-header">
     <div class="app-title">
       <h1>
         <span>Short<em>Movie</em>Creater</span>
       </h1>
+      <!-- 題字・タブ・「設定」を1段に並べる -->
+      <nav class="tabs" aria-label="ページ">
+        <a
+          v-for="item in TABS"
+          :key="item.id"
+          :href="hrefOf(item.id)"
+          :class="['tab', { selected: tab === item.id }]"
+          :aria-current="tab === item.id ? 'page' : undefined"
+          @click.prevent="go(item.id)"
+        >
+          {{ item.label }}
+          <span v-if="item.id === 'tasks' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
+            runningCount
+          }}</span>
+        </a>
+      </nav>
       <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
       <a
         href="#/settings"
@@ -46,21 +67,6 @@ onMounted(() => {
         <span v-if="api === 'error'" class="alert-dot" aria-label="バックエンドに接続できません" />
       </a>
     </div>
-    <nav class="tabs" aria-label="ページ">
-      <a
-        v-for="item in TABS"
-        :key="item.id"
-        :href="hrefOf(item.id)"
-        :class="['tab', { selected: tab === item.id }]"
-        :aria-current="tab === item.id ? 'page' : undefined"
-        @click.prevent="go(item.id)"
-      >
-        {{ item.label }}
-        <span v-if="item.id === 'tasks' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
-          runningCount
-        }}</span>
-      </a>
-    </nav>
   </header>
 
   <main :class="`page-${tab}`">
