@@ -18,7 +18,13 @@ function isCurrentMenu(menu: Menu): boolean {
   return menu.items.some(isCurrent)
 }
 
-function toggle(menu: Menu) {
+// マウスでは重ねた時点で開いているので、押しても閉じない（閉じるのは外れたとき）。
+// タッチとキーボードでは、押すたびに開け閉めする
+function toggle(menu: Menu, event: MouseEvent) {
+  if (event instanceof PointerEvent && event.pointerType === 'mouse') {
+    opened.value = menu.label
+    return
+  }
   opened.value = opened.value === menu.label ? null : menu.label
 }
 
@@ -67,7 +73,7 @@ onUnmounted(() => {
         :class="['tab', { selected: isCurrentMenu(menu), opened: opened === menu.label }]"
         :aria-expanded="opened === menu.label"
         :aria-controls="`menu-${menu.label}`"
-        @click="toggle(menu)"
+        @click="toggle(menu, $event)"
       >
         {{ menu.label }}
         <svg class="caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">

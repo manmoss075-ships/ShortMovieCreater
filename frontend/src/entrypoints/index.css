@@ -384,6 +384,7 @@ main > * {
   .app-title {
     flex-wrap: wrap;
     row-gap: 0;
+    column-gap: 0.4rem;
     padding-top: 0.4rem;
   }
 
