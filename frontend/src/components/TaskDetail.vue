@@ -38,14 +38,14 @@ function addToReferences() {
   if (importedAsset.value) addAsset(importedAsset.value)
 }
 
-// 取り込んだ動画を縦型にする。「動画を作成」の編集画面（左で入力、右に縦型のプレビュー）に移る
+// 取り込んだ動画を縦型にする。「Vertical」の編集画面（左で入力、右に縦型のプレビュー）に移る
 const { useVideo } = useYoutubeWorkspace()
-const { goCreate } = useNavigation()
+const { go } = useNavigation()
 
 function openLayout() {
   if (!importedAsset.value) return
   useVideo(importedAsset.value)
-  goCreate('youtube')
+  go('vertical')
 }
 
 // できあがった動画なら、「動画をつなげる」の並びに足せる

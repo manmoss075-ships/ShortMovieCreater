@@ -14,6 +14,7 @@ import HeaderMenu from './HeaderMenu.vue'
 import NotificationBell from './NotificationBell.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
+import VerticalPage from './VerticalPage.vue'
 
 const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
@@ -109,6 +110,8 @@ onMounted(() => {
   <main :class="`page-${tab}`">
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
+    <!-- 縦型の編集中の入力は、タスクを見ている間も残しておく -->
+    <VerticalPage v-show="tab === 'vertical'" />
     <ConcatForm v-if="tab === 'concat'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />

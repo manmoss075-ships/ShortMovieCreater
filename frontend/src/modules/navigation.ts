@@ -3,7 +3,7 @@
 
 // settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
-export type Tab = 'create' | 'concat' | 'beats' | 'tasks' | 'assets' | 'guide' | 'settings'
+export type Tab = 'create' | 'vertical' | 'concat' | 'beats' | 'tasks' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
@@ -17,6 +17,7 @@ export const MENUS: Menu[] = [
     label: 'Clips',
     items: [
       { label: 'Import', tab: 'create', createTab: 'youtube' },
+      { label: 'Vertical', tab: 'vertical' },
       { label: 'Merge', tab: 'concat' },
     ],
   },
@@ -56,7 +57,7 @@ export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Locati
   if (first === 'settings') return { tab: second === 'guide' ? 'guide' : 'settings', createTab: fallback }
   // 「#/guide」は、使い方が上部のタブだったころの URL
   if (first === 'guide') return { tab: 'guide', createTab: fallback }
-  if (first === 'tasks' || first === 'concat' || first === 'beats' || first === 'assets') {
+  if (first === 'tasks' || first === 'vertical' || first === 'concat' || first === 'beats' || first === 'assets') {
     return { tab: first, createTab: fallback }
   }
   const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'

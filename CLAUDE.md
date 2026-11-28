@@ -78,11 +78,11 @@ docker compose exec frontend npm run lint              # lint
 | `modules/` | 純粋関数と定数。Vue も `fetch` も使わない |
 | `types/` | 型の定義 |
 
-- 画面はヘッダーのメニュー（`components/HeaderMenu.vue`。項目は `modules/navigation.ts` の `MENUS`）で切り替える。メニューは「Beats」（Beat Editor）・「Clips」（Import＝YouTubeの動画を加工・Merge＝動画をつなげる）・「Shorts」（AI Video＝AI動画を作る）で、押す（マウスなら重ねる）と中の項目が下に開く。メニューの項目は今ある機能だけを載せ、機能ができたら足す。「AI動画を作る」と「YouTubeの動画を加工」は、互いの画面の下のリンクからも移れる（`composables/useNavigation.ts`）。ヘッダーの題字（ShortMovieCreater）を押すとホーム（`#/create/youtube`）に戻る。ヘッダーの右端には、タスク（実行中の数を出す）と素材のアイコンのボタン、通知のベル（`components/NotificationBell.vue`、`composables/useNotifications.ts`。タスクの一覧の状態が変わったら通知を取り直し、開くと既読にし、通知を押すとそのタスクを開く）と設定の歯車がある。歯車で開く設定のページには「全般」「使い方」のタブがある。開いているタブは URL の `#/create/youtube`・`#/concat`・`#/beats`・`#/tasks`・`#/assets`・`#/settings`・`#/settings/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
+- 画面はヘッダーのメニュー（`components/HeaderMenu.vue`。項目は `modules/navigation.ts` の `MENUS`）で切り替える。メニューは「Beats」（Beat Editor）・「Clips」（Import＝YouTubeの動画を取り込む・Vertical＝取り込んだ動画を縦型にする・Merge＝動画をつなげる）・「Shorts」（AI Video＝AI動画を作る）で、押す（マウスなら重ねる）と中の項目が下に開く。メニューの項目は今ある機能だけを載せ、機能ができたら足す。「AI動画を作る」と「Import」は、互いの画面の下のリンクからも移れる（`composables/useNavigation.ts`）。ヘッダーの題字（ShortMovieCreater）を押すとホーム（`#/create/youtube`）に戻る。ヘッダーの右端には、タスク（実行中の数を出す）と素材のアイコンのボタン、通知のベル（`components/NotificationBell.vue`、`composables/useNotifications.ts`。タスクの一覧の状態が変わったら通知を取り直し、開くと既読にし、通知を押すとそのタスクを開く）と設定の歯車がある。歯車で開く設定のページには「全般」「使い方」のタブがある。開いているタブは URL の `#/create/youtube`・`#/vertical`・`#/concat`・`#/beats`・`#/tasks`・`#/assets`・`#/settings`・`#/settings/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
 - 設定のページの「使い方」のタブ（`components/GuidePage.vue`）の手順と画像は `modules/guide.ts` に書き、画像は `frontend/public/guide/` に置く。手順の文は1つにつき簡潔な一文にする。
-- 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考素材（ライブラリから選択）・YouTube の画面（取り込み済みの動画。`limit` で直近の数件だけを軽く並べ、「すべて見る」で全件）で使い回す。
+- 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考素材（ライブラリから選択）・Import の画面（取り込み済みの動画。`limit` で直近の数件だけを軽く並べ、「すべて見る」で全件）・Vertical の画面（縦型にする動画を選ぶ）で使い回す。
 - タスク（ジョブ）を依頼したら、どの種類もタスクの画面に移ってそのタスクを開く（`useJobs` の `addJob`）。依頼したあとの進み具合と結果の扱い（縦型にする、参考に足すなど）はタスクの画面が受け持ち、作成の画面はジョブを見張らない。
-- YouTube のタブで新しく取り込んだ動画は、台本の参考には足さない。縦型にするのは、取り込みのタスクの画面か、YouTube の画面の「取り込み済みの動画」から（`composables/useYoutubeWorkspace.ts`）。どちらも、動画を選ぶと YouTube の画面が編集画面に切り替わる（「選び直す」で選ぶ画面に戻る）。
+- Import の画面（`components/YoutubePage.vue`）で新しく取り込んだ動画は、台本の参考には足さない。縦型にする編集は Vertical の画面（`components/VerticalPage.vue`、`#/vertical`）が受け持つ。取り込みのタスクの画面・Import の画面の「取り込み済みの動画」・Vertical の画面の一覧のどこから動画を選んでも、Vertical の画面が編集画面に切り替わる（`composables/useYoutubeWorkspace.ts`。「選び直す」で選ぶ画面に戻る）。
 - YouTube から取り込んだ素材は、もとの動画のタイトルとチャンネル名を `backend/data/assets/<ID>.json` に残し、素材の `title`・`artist` として返す（取り込み済みの一覧の見分けと、縦型のフォームの初期値に使う）。
 
 ## 規則

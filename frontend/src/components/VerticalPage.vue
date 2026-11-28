@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useNavigation } from '../composables/useNavigation.ts'
+import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
+import AssetGrid from './AssetGrid.vue'
+import LayoutForm from './LayoutForm.vue'
+
+// 取り込み済みの動画から1本を選び、縦型（9:16）の動画に組み立てる画面
+const { target, clearVideo, useVideo } = useYoutubeWorkspace()
+const { tab, goCreate } = useNavigation()
+
+// この画面を開き直すたび・編集画面から選ぶ画面に戻るたびに一覧を作り直し、取り込んだばかりの動画も出す
+const gridKey = ref(0)
+watch(tab, (next) => {
+  if (next === 'vertical') gridKey.value++
+})
+watch(target, (next) => {
+  if (!next) gridKey.value++
+})
+</script>
+
+<template>
+  <section class="youtube-page">
+    <!-- 動画を選ぶ画面。選んだら編集画面に移る -->
+    <div v-if="!target" class="youtube-picker">
+      <h2>Vertical</h2>
+      <p class="note">取り込んだ動画に文字を入れて、縦型（9:16）の動画にします。AIを使わないので料金はかかりません</p>
+
+      <div class="script-form">
+        <AssetGrid :key="gridKey" class="recent-videos" action="pick" kind="video" @pick="useVideo($event)">
+          <template #head>
+            <div class="page-head">
+              <h3>縦型にする動画を選ぶ</h3>
+            </div>
+          </template>
+        </AssetGrid>
+      </div>
+
+      <p class="create-switch">
+        動画がまだ無い場合は
+        <a href="#/create/youtube" @click.prevent="goCreate('youtube')">YouTubeから取り込む →</a>
+      </p>
+    </div>
+
+    <!-- 別の動画を選んだら、入力を初期値に戻す -->
+    <LayoutForm
+      v-else
+      :key="target.asset.id"
+      :asset="target.asset"
+      :initial-title="target.title"
+      :initial-artist="target.artist"
+      @back="clearVideo"
+    />
+  </section>
+</template>
