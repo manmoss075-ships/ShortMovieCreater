@@ -20,7 +20,8 @@ function onChange(event: Event) {
 
 <template>
   <fieldset class="assets">
-    <legend>参考にする画像・動画（任意）</legend>
+    <legend>参考素材</legend>
+    <p class="assets-description">動画制作の参考にする画像・動画を追加できます（任意）</p>
 
     <ul v-if="assets.length > 0" class="asset-list">
       <li v-for="(asset, index) in assets" :key="asset.id">
@@ -33,14 +34,16 @@ function onChange(event: Event) {
       </li>
     </ul>
 
-    <div class="segmented" role="radiogroup" aria-label="参考の用意のしかた">
+    <div class="asset-sources" role="radiogroup" aria-label="参考素材の追加のしかた">
       <label :class="{ selected: mode === 'upload' }">
         <input v-model="mode" type="radio" value="upload" />
-        新しくアップロード
+        <span class="asset-source-title">ファイルをアップロード</span>
+        <span class="asset-source-note">端末から新しい素材を追加</span>
       </label>
       <label :class="{ selected: mode === 'existing' }">
         <input v-model="mode" type="radio" value="existing" />
-        保存済みから選ぶ
+        <span class="asset-source-title">ライブラリから選択</span>
+        <span class="asset-source-note">保存済みの素材を再利用</span>
       </label>
     </div>
 
@@ -53,15 +56,9 @@ function onChange(event: Event) {
         aria-label="参考にする画像・動画を選ぶ"
         @change="onChange"
       />
-      <small>
-        {{ uploading ? 'アップロード中…' : `画像（JPEG・PNG）と動画（MP4・MOV・WebM）を${MAX_ASSETS}点まで。` }}
-      </small>
+      <small v-if="uploading">アップロード中…</small>
     </template>
     <AssetGrid v-else action="reference" />
-
-    <small>
-      台本と動画の両方で、同じ番号の参考として使います。動画を作るときは、参考の動画は先頭3秒だけが使われます。
-    </small>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </fieldset>
