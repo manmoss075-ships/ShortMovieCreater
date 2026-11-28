@@ -11,7 +11,7 @@ const ORIENTATION_LABELS = { vertical: '縦型', horizontal: '横型' } as const
 
 <template>
   <section class="concat-form">
-    <h2>動画をつなげる</h2>
+    <h2>Merge</h2>
     <p class="hint">
       できあがった動画を選んで並べると、その順に1本の動画につなげます。もとの動画は残ります。AIは使わないので、料金はかかりません。
       大きさは1本目の向きに合わせ（縦型なら 1080×1920、横型なら 1920×1080）、向きの違う動画は縦横比を保って収め、余りを黒で埋めます。
