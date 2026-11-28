@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { hashOf, parseHash, type CreateTab, type Tab } from '../modules/navigation.ts'
+import { hashOf, parseHash, type CreateTab, type MenuItem, type Tab } from '../modules/navigation.ts'
 
 // いま開いているタブ。URL の「#/create/youtube」などと合わせるので、再読み込みしても同じタブが開き、
 // ブラウザーの「戻る」でも前のタブに戻れる。どの画面からも同じものを見るので、関数の外に1つだけ持つ
@@ -19,7 +19,7 @@ function update() {
   if (window.location.hash !== hash) window.location.hash = hash
 }
 
-// 上部のタブを切り替える
+// 画面を切り替える
 function go(next: Tab) {
   tab.value = next
   update()
@@ -32,7 +32,13 @@ function goCreate(next: CreateTab) {
   update()
 }
 
+// ヘッダーのメニューの項目を開く
+function goItem(item: MenuItem) {
+  if (item.createTab) goCreate(item.createTab)
+  else go(item.tab)
+}
+
 // タブの切り替え
 export function useNavigation() {
-  return { tab, createTab, go, goCreate }
+  return { tab, createTab, go, goCreate, goItem }
 }

@@ -34,7 +34,7 @@ watch(target, (next) => {
     <!-- 動画を選ぶ画面。選んだら編集画面に移る。取り込みの入力は、編集している間も消さずに残しておく -->
     <div v-show="!target" class="youtube-picker">
       <h2>YouTubeから縦型動画を作る</h2>
-      <p class="note">{{ MAX_IMPORT_SECONDS }}秒まで・無料</p>
+      <p class="note">AIを使わないので料金はかかりません（1回{{ MAX_IMPORT_SECONDS }}秒まで）</p>
 
       <div class="script-form">
         <YoutubeImport @editing="editing = $event" />

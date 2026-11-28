@@ -72,7 +72,7 @@ html {
   scroll-padding-top: var(--header-height);
 }
 
-/* 上部の見出しとタブ。スクロールしても画面の上に残す。
+/* 上部の見出しとメニュー。スクロールしても画面の上に残す。
    帯は画面の幅いっぱいに敷いた青で、題字（左）・タブ・通知と設定のアイコン（右）を1段に並べる */
 .app-header {
   position: sticky;
@@ -196,7 +196,7 @@ main > * {
   white-space: nowrap;
 }
 
-/* ヘッダーの通知（ベル）と設定（歯車）。上部のタブとは別の、小さな丸いアイコンのボタン */
+/* ヘッダーのタスク・素材・通知（ベル）・設定（歯車）。メニューとは別の、小さな丸いアイコンのボタン */
 .icon-button {
   position: relative;
   display: inline-flex;
@@ -379,6 +379,24 @@ main > * {
   .tabs .tab {
     padding: 0.5rem 0.6rem;
   }
+
+  /* 題字とアイコンで1段が埋まるので、メニューは2段目に回す */
+  .app-title {
+    flex-wrap: wrap;
+    row-gap: 0;
+    column-gap: 0.4rem;
+    padding-top: 0.4rem;
+  }
+
+  .app-title h1 {
+    margin-right: auto;
+  }
+
+  .app-header .tabs {
+    flex-basis: 100%;
+    order: 1;
+    margin-left: -0.6rem;
+  }
 }
 
 /* 題字とアイコンの間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
@@ -438,6 +456,84 @@ main > * {
 
 .tab.selected::after {
   transform: none;
+}
+
+/* ヘッダーのメニュー。中の項目が下に開くので、横に流さず枠の外にはみ出せるようにする */
+.app-header .tabs {
+  overflow: visible;
+}
+
+.menu {
+  position: relative;
+  display: flex;
+}
+
+/* 大きな項目はボタン。見た目はほかのタブとそろえる */
+button.tab {
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab.opened {
+  opacity: 1;
+}
+
+.tab .caret {
+  transition: transform 0.15s;
+}
+
+.tab.opened .caret {
+  transform: rotate(180deg);
+}
+
+/* 大きな項目の下に開く項目の一覧。ヘッダーの下端に付ける */
+.menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 11rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  border: 1px solid #38e1f04d;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #020b1acc;
+  list-style: none;
+  animation: rise-in 0.2s ease-out;
+}
+
+.menu-panel a {
+  display: block;
+  padding: 0.5rem 1rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.menu-panel a:hover {
+  background: #38e1f01a;
+  opacity: 1;
+}
+
+.menu-panel a.selected {
+  color: #38e1f0;
+  opacity: 1;
+}
+
+/* タスクのアイコンの右上に出す、実行中の数 */
+.icon-badge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.55rem;
+  min-width: 1.1rem;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
 }
 
 main {
