@@ -2098,31 +2098,9 @@ main h2::before {
   text-shadow: var(--glow);
 }
 
-.footer-nav {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.footer-nav a {
-  color: inherit;
-  opacity: 0.7;
-  text-decoration: none;
-  transition:
-    color 0.15s,
-    opacity 0.15s,
-    text-shadow 0.15s;
-}
-
-.footer-nav a:hover {
-  color: #38e1f0;
-  opacity: 1;
-  text-shadow: 0 0 8px #38e1f080;
-}
-
-/* 先頭へ戻るボタン */
+/* 先頭へ戻るボタン。ロゴの反対の右端に置く */
 .footer-top {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
