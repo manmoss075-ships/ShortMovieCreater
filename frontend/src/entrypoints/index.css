@@ -2282,14 +2282,15 @@ button.beat-track-name:hover {
 
 .beat-steps {
   display: flex;
-  gap: 4px;
+  gap: 2px;
 }
 
 .beat-step,
 .beat-ruler-cell {
   flex: none;
   box-sizing: border-box;
-  width: 2rem;
+  /* 1小節32マス（32分音符）なので、細く並べる */
+  width: 1rem;
 }
 
 /* 記録のボタン。点いている間は赤く光る */
@@ -2384,10 +2385,11 @@ button.beat-track-name:hover {
   box-shadow: 0 0 8px #ff5c5c, 0 0 2px #ff5c5c;
 }
 
-/* マスは、ゴムのパッドのように少し盛り上げる。4マス（1拍）ごとに色の濃さを変えて、拍を見分けやすくする */
+/* マスは、ゴムのパッドのように少し盛り上げる。8マス（1拍）ごとに色の濃さを変えて、拍を見分けやすくする */
 .beat-step {
-  height: 2.25rem;
+  height: 2rem;
   padding: 0;
+  overflow: hidden;
   border: 1px solid #050d17;
   border-radius: 0;
   background: linear-gradient(180deg, #2a4762, #1b3249);
@@ -2397,8 +2399,9 @@ button.beat-track-name:hover {
   color: var(--bg);
   font: inherit;
   font-family: var(--machine-font);
-  font-size: 0.65rem;
+  font-size: 0.5rem;
   font-weight: 700;
+  letter-spacing: -0.04em;
   cursor: pointer;
   transition:
     background 0.08s,

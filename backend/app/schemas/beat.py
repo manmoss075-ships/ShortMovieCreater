@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field, model_validator
 # ビートのIDの形。ファイル名に使うので、これ以外は受け付けない
 BEAT_ID_PATTERN = r"^[0-9a-f]{32}$"
 
-# 1小節のマスの数（16分音符で16マス）
-STEPS_PER_BAR = 16
+# 1小節のマスの数（32分音符で32マス）
+STEPS_PER_BAR = 32
 MAX_BARS = 4
 MAX_TRACKS = 16
 

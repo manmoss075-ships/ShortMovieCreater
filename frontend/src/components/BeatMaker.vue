@@ -14,6 +14,7 @@ import {
   MIN_BPM,
   PAD_KEYS,
   STEPS_PER_BAR,
+  STEPS_PER_BEAT,
 } from '../modules/beat.ts'
 import type { BeatInstrument } from '../types/api.ts'
 
@@ -122,15 +123,15 @@ function removeBeat(id: string, name: string) {
   if (window.confirm(`「${name}」を一覧から削除しますか？`)) void remove(id)
 }
 
-// 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける。1拍（4マス）ごとに色の濃さを変える
+// 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける。1拍（8マス）ごとに色の濃さを変える
 function stepClass(trackInstrument: BeatInstrument, index: number, on: boolean) {
   return [
     'beat-step',
     {
       on,
       pitched: on && isPitched(trackInstrument),
-      'beat-head': index % 4 === 0,
-      'beat-group-even': Math.floor(index / 4) % 2 === 1,
+      'beat-head': index % STEPS_PER_BEAT === 0,
+      'beat-group-even': Math.floor(index / STEPS_PER_BEAT) % 2 === 1,
       'bar-head': index % STEPS_PER_BAR === 0 && index > 0,
       current: index === currentStep.value,
     },
@@ -243,12 +244,12 @@ function formatDate(value: string): string {
             <span
               v-for="index in pattern.bars * STEPS_PER_BAR"
               :key="index"
-              :class="['beat-ruler-cell', { 'beat-head': (index - 1) % 4 === 0, 'bar-head': (index - 1) % STEPS_PER_BAR === 0 && index > 1 }]"
+              :class="['beat-ruler-cell', { 'beat-head': (index - 1) % STEPS_PER_BEAT === 0, 'bar-head': (index - 1) % STEPS_PER_BAR === 0 && index > 1 }]"
             >
               <span :class="['beat-led', { on: index - 1 === currentStep }]" />
               <span class="beat-ruler-label">{{
-                (index - 1) % 4 === 0
-                  ? `${Math.floor((index - 1) / STEPS_PER_BAR) + 1}.${(((index - 1) % STEPS_PER_BAR) / 4) + 1}`
+                (index - 1) % STEPS_PER_BEAT === 0
+                  ? `${Math.floor((index - 1) / STEPS_PER_BAR) + 1}.${(((index - 1) % STEPS_PER_BAR) / STEPS_PER_BEAT) + 1}`
                   : ''
               }}</span>
             </span>

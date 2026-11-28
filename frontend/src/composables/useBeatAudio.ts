@@ -8,6 +8,7 @@ import {
   INSTRUMENT_IDS,
   INSTRUMENTS,
   STEPS_PER_BAR,
+  STEPS_PER_BEAT,
   stepSeconds,
   type BeatPattern,
   type ExportLength,
@@ -143,7 +144,7 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
       (time) => {
         const pattern = getPattern()
         const total = pattern.bars * STEPS_PER_BAR
-        const step = Math.round(transport.getTicksAtTime(time) / (transport.PPQ / 4)) % total
+        const step = Math.round(transport.getTicksAtTime(time) / (transport.PPQ / STEPS_PER_BEAT)) % total
         for (const track of pattern.tracks) {
           const note = track.steps[step]
           if (note) voiceFor(track, buffers).play(note, time)
@@ -153,7 +154,7 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
           if (playing.value) currentStep.value = step
         }, time)
       },
-      '16n',
+      '32n',
       0,
     )
     transport.start('+0.05')
@@ -185,7 +186,7 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
     const transport = Tone.getTransport()
     const pattern = getPattern()
     const total = pattern.bars * STEPS_PER_BAR
-    return Math.round(transport.getTicksAtTime(time) / (transport.PPQ / 4)) % total
+    return Math.round(transport.getTicksAtTime(time) / (transport.PPQ / STEPS_PER_BEAT)) % total
   }
 
   function setBpm(bpm: number) {

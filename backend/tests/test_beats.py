@@ -25,12 +25,12 @@ def storage(monkeypatch, tmp_path):
 
 
 def beat(name="朝のビート", bars=1, **changes):
-    steps = [None] * (16 * bars)
+    steps = [None] * (32 * bars)
     kick = list(steps)
     kick[0] = {"note": None}
     bass = list(steps)
     bass[0] = {"note": "C2"}
-    bass[6] = {"note": "A#1"}
+    bass[12] = {"note": "A#1"}
     return {
         "name": name,
         "bpm": 140,
@@ -60,7 +60,7 @@ def test_保存したビートを一覧と1件で返す(storage):
     assert created.status_code == 201
     saved = created.json()
     assert saved["name"] == "朝のビート"
-    assert saved["tracks"][1]["steps"][6] == {"note": "A#1"}
+    assert saved["tracks"][1]["steps"][12] == {"note": "A#1"}
     assert (storage.beat_dir / f"{saved['id']}.json").is_file()
 
     listed = client.get("/api/beats").json()
@@ -89,7 +89,7 @@ def test_上書き保存する(storage):
     assert response.json()["id"] == saved["id"]
     reloaded = client.get(f"/api/beats/{saved['id']}").json()
     assert (reloaded["name"], reloaded["bars"], reloaded["bpm"]) == ("夜のビート", 2, 90)
-    assert len(reloaded["tracks"][0]["steps"]) == 32
+    assert len(reloaded["tracks"][0]["steps"]) == 64
 
 
 def test_無いビートは404(storage):
@@ -128,13 +128,39 @@ def test_マスの数が小節と合わなければ422で保存しない(storage
         {"bpm": 300},
         {"bars": 5},
         {"name": ""},
-        {"tracks": [{"instrument": "cowbell", "volume": 0.5, "steps": [None] * 16}]},
-        {"tracks": [{"instrument": "bass_808", "volume": 0.5, "steps": [{"note": "H2"}] + [None] * 15}]},
-        {"tracks": [{"instrument": "kick", "volume": 1.5, "steps": [None] * 16}]},
+        {"tracks": [{"instrument": "cowbell", "volume": 0.5, "steps": [None] * 32}]},
+        {"tracks": [{"instrument": "bass_808", "volume": 0.5, "steps": [{"note": "H2"}] + [None] * 31}]},
+        {"tracks": [{"instrument": "kick", "volume": 1.5, "steps": [None] * 32}]},
     ],
 )
 def test_おかしな値は422(storage, changes):
     assert client.post("/api/beats", json=beat(**changes)).status_code == 422
+
+
+def test_1小節16マスで保存したビートは32マスにして返す(storage):
+    old_id = "a" * 32
+    kick = [None] * 32
+    kick[0] = {"note": None}
+    kick[6] = {"note": None}
+    storage.beat_dir.mkdir(parents=True)
+    (storage.beat_dir / f"{old_id}.json").write_text(
+        json.dumps(
+            {
+                "id": old_id,
+                "updated_at": "2026-11-01T00:00:00Z",
+                "name": "前のビート",
+                "bpm": 120,
+                "bars": 2,
+                "tracks": [{"instrument": "kick", "volume": 0.8, "steps": kick}],
+            }
+        )
+    )
+
+    steps = client.get(f"/api/beats/{old_id}").json()["tracks"][0]["steps"]
+
+    assert len(steps) == 64
+    assert [i for i, step in enumerate(steps) if step] == [0, 12]
+    assert [item["id"] for item in client.get("/api/beats").json()] == [old_id]
 
 
 def test_壊れたファイルは一覧に出さない(storage, caplog):

@@ -1,7 +1,9 @@
 import type { BeatInput, BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
 
-// 1小節のマスの数（16分音符で16マス）。バックエンドの STEPS_PER_BAR と同じ値
-export const STEPS_PER_BAR = 16
+// 1拍（4分音符）のマスの数。32分音符の刻み
+export const STEPS_PER_BEAT = 8
+// 1小節のマスの数（32分音符で32マス）。バックエンドの STEPS_PER_BAR と同じ値
+export const STEPS_PER_BAR = STEPS_PER_BEAT * 4
 // バックエンドの BeatInput の範囲と同じ値
 export const MAX_BARS = 4
 export const MAX_TRACKS = 16
@@ -103,11 +105,12 @@ export function defaultPattern(): BeatPattern {
     const track = tracks.find((t) => t.instrument === instrument)!
     for (const step of steps) track.steps[step] = { note }
   }
-  on('kick', [0, 7, 10])
-  on('clap', [8])
-  on('hihat_closed', [0, 2, 4, 6, 8, 10, 12, 13, 14, 15])
-  on('bass_808', [0, 7], 'C2')
-  on('bass_808', [10], 'A#1')
+  // マスの番号は32分音符の刻み。ハイハットの最後は32分で刻む
+  on('kick', [0, 14, 20])
+  on('clap', [16])
+  on('hihat_closed', [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31])
+  on('bass_808', [0, 14], 'C2')
+  on('bass_808', [20], 'A#1')
   on('air_horn', [0], 'C5')
   return { name: '新しいビート', bpm: 140, bars: 1, tracks }
 }
@@ -185,7 +188,7 @@ export function shiftNote(instrument: BeatInstrument, note: string, semitones: n
 
 // 1マスの長さ（秒）
 export function stepSeconds(bpm: number): number {
-  return 60 / bpm / 4
+  return 60 / bpm / STEPS_PER_BEAT
 }
 
 // パターン1回ぶんの長さ（秒）
