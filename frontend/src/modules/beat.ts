@@ -1,4 +1,4 @@
-import type { BeatInput, BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
+import type { BeatGenre, BeatInput, BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
 
 // 1拍（4分音符）のマスの数。32分音符の刻み
 export const STEPS_PER_BEAT = 8
@@ -80,6 +80,7 @@ export type BeatPattern = {
   name: string
   bpm: number
   bars: number
+  genre: BeatGenre | null
   tracks: TrackState[]
 }
 
@@ -98,21 +99,68 @@ export function newTrack(instrument: BeatInstrument, bars: number): TrackState {
   }
 }
 
-// 開いたときのビート。すぐに鳴らして試せるよう、トラップ風の1小節を打ち込んでおく
-export function defaultPattern(): BeatPattern {
-  const tracks = INSTRUMENT_IDS.map((instrument) => newTrack(instrument, 1))
-  const on = (instrument: BeatInstrument, steps: number[], note: string | null = null) => {
-    const track = tracks.find((t) => t.instrument === instrument)!
-    for (const step of steps) track.steps[step] = { note }
+type GenreInfo = {
+  label: string
+  bpm: number
+  // 並べる行（音）
+  instruments: BeatInstrument[]
+  // 点けておくマス（32分音符の刻みの番号。1拍は8マス）。音程のある音は高さも
+  hits: { instrument: BeatInstrument; steps: number[]; note?: string }[]
+}
+
+// ジャンルごとの見本。選ぶと、そのテンポと打ち込みの1小節に入れ替わる
+export const GENRES: Record<BeatGenre, GenreInfo> = {
+  // 速いテンポに、細かく刻むハイハットと808ベース
+  trap: {
+    label: 'トラップ',
+    bpm: 140,
+    instruments: INSTRUMENT_IDS,
+    hits: [
+      { instrument: 'kick', steps: [0, 14, 20] },
+      { instrument: 'clap', steps: [16] },
+      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31] },
+      { instrument: 'bass_808', steps: [0, 14], note: 'C2' },
+      { instrument: 'bass_808', steps: [20], note: 'A#1' },
+      { instrument: 'air_horn', steps: [0], note: 'C5' },
+    ],
+  },
+  // ゆったりしたテンポで、2拍目と4拍目に強いスネア。裏の16分を少し遅らせて跳ねさせる
+  boom_bap: {
+    label: 'Boom Bap',
+    bpm: 90,
+    instruments: ['kick', 'snare', 'hihat_closed', 'hihat_open'],
+    hits: [
+      { instrument: 'kick', steps: [0, 7, 20, 23] },
+      { instrument: 'snare', steps: [8, 24] },
+      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24] },
+      { instrument: 'hihat_open', steps: [28] },
+    ],
+  },
+  // レゲエ。1拍目を空け、3拍目だけにキックとスネアを一緒に置く。ハイハットは跳ねた8分
+  one_drop: {
+    label: 'One Drop',
+    bpm: 76,
+    instruments: ['kick', 'snare', 'hihat_closed', 'hihat_open'],
+    hits: [
+      { instrument: 'kick', steps: [16] },
+      { instrument: 'snare', steps: [16] },
+      { instrument: 'hihat_closed', steps: [0, 5, 8, 13, 16, 21, 24] },
+      { instrument: 'hihat_open', steps: [29] },
+    ],
+  },
+}
+
+export const GENRE_IDS = Object.keys(GENRES) as BeatGenre[]
+
+// 開いたときのビート。すぐに鳴らして試せるよう、選んだジャンルの1小節を打ち込んでおく
+export function defaultPattern(genre: BeatGenre = 'trap'): BeatPattern {
+  const info = GENRES[genre]
+  const tracks = info.instruments.map((instrument) => newTrack(instrument, 1))
+  for (const hit of info.hits) {
+    const track = tracks.find((t) => t.instrument === hit.instrument)!
+    for (const step of hit.steps) track.steps[step] = { note: hit.note ?? null }
   }
-  // マスの番号は32分音符の刻み。ハイハットの最後は32分で刻む
-  on('kick', [0, 14, 20])
-  on('clap', [16])
-  on('hihat_closed', [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31])
-  on('bass_808', [0, 14], 'C2')
-  on('bass_808', [20], 'A#1')
-  on('air_horn', [0], 'C5')
-  return { name: '新しいビート', bpm: 140, bars: 1, tracks }
+  return { name: '新しいビート', bpm: info.bpm, bars: 1, genre, tracks }
 }
 
 // 保存してあるビートを、画面で扱う形にする
@@ -121,6 +169,7 @@ export function fromInput(input: BeatInput): BeatPattern {
     name: input.name,
     bpm: input.bpm,
     bars: input.bars,
+    genre: input.genre,
     tracks: input.tracks.map((track) => ({ ...track, key: newKey(), steps: track.steps.map((s) => (s ? { ...s } : null)) })),
   }
 }
@@ -131,6 +180,7 @@ export function toInput(pattern: BeatPattern): BeatInput {
     name: pattern.name.trim() || '名前のないビート',
     bpm: pattern.bpm,
     bars: pattern.bars,
+    genre: pattern.genre,
     tracks: pattern.tracks.map(({ instrument, volume, steps }) => ({ instrument, volume, steps })),
   }
 }

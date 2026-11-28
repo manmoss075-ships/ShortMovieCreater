@@ -14,6 +14,9 @@ MAX_TRACKS = 16
 # 同梱の音。画面（frontend/src/modules/beat.ts の INSTRUMENTS）と同じ値
 Instrument = Literal["kick", "snare", "clap", "hihat_closed", "hihat_open", "bass_808", "air_horn"]
 
+# ジャンル。画面（frontend/src/modules/beat.ts の GENRES）と同じ値
+Genre = Literal["trap", "boom_bap", "one_drop"]
+
 
 class BeatStep(BaseModel):
     """鳴らすマス。音程のある音（808ベース・エアホーン）は note に高さを持つ。"""
@@ -39,6 +42,7 @@ class BeatInput(BaseModel):
     name: str = Field(min_length=1, max_length=100, description="ビートの名前")
     bpm: int = Field(ge=40, le=240, description="テンポ（1分間の拍の数）")
     bars: int = Field(ge=1, le=MAX_BARS, description="パターンの小節の数")
+    genre: Genre | None = Field(default=None, description="選んだジャンル。選んでいない（前に保存した）ビートは null")
     tracks: list[BeatTrack] = Field(max_length=MAX_TRACKS, description="行（音）の並び")
 
     @model_validator(mode="after")
@@ -64,4 +68,5 @@ class BeatSummary(BaseModel):
     name: str
     bpm: int
     bars: int
+    genre: Genre | None = None
     updated_at: datetime

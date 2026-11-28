@@ -82,7 +82,7 @@ def list_beats() -> list[BeatSummary]:
         return []
     beats = [beat for path in folder.glob("*.json") if (beat := _read(path)) is not None]
     beats.sort(key=lambda beat: beat.updated_at, reverse=True)
-    return [BeatSummary(id=beat.id, name=beat.name, bpm=beat.bpm, bars=beat.bars, updated_at=beat.updated_at) for beat in beats]
+    return [BeatSummary(id=beat.id, name=beat.name, bpm=beat.bpm, bars=beat.bars, genre=beat.genre, updated_at=beat.updated_at) for beat in beats]
 
 
 def get_beat(beat_id: str) -> Beat | None:

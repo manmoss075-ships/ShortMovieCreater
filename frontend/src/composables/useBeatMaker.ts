@@ -19,7 +19,7 @@ import {
   type BeatPattern,
   type ExportLength,
 } from '../modules/beat.ts'
-import type { Beat, BeatInstrument, BeatSummary } from '../types/api.ts'
+import type { Beat, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
 import { useBeatAudio } from './useBeatAudio.ts'
 
 export type ExportFormat = 'wav' | 'mp3'
@@ -157,9 +157,16 @@ export function useBeatMaker() {
     savedContent.value = JSON.stringify(toInput(next))
   }
 
+  // 新しいビートは、今選んでいるジャンルの見本から始める
   function newBeat() {
     clearMessages()
-    replace(defaultPattern(), null)
+    replace(defaultPattern(pattern.value.genre ?? undefined), null)
+  }
+
+  // ジャンルを選ぶと、名前は残して、そのジャンルの見本（テンポと打ち込み）に入れ替える。
+  // 再生中なら止めずに、次のマスから新しい見本を鳴らす
+  function setGenre(genre: BeatGenre) {
+    pattern.value = { ...defaultPattern(genre), name: pattern.value.name }
   }
 
   async function refresh() {
@@ -301,6 +308,7 @@ export function useBeatMaker() {
     stop: audio.stop,
     dispose: audio.dispose,
     newBeat,
+    setGenre,
     refresh,
     open,
     save,

@@ -2120,7 +2120,7 @@ main h2::before {
 /* 液晶の表示窓。名前・テンポ・小節の入力も、液晶の文字のように見せる */
 .beat-display {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 7.5rem 7rem;
+  grid-template-columns: minmax(10rem, 1fr) 8.5rem 7.5rem 7rem;
   align-items: end;
   gap: 1rem;
   padding: 0.75rem 1rem;

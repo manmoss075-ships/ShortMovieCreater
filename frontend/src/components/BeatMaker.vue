@@ -4,6 +4,8 @@ import { useBeatMaker } from '../composables/useBeatMaker.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import {
   EXPORT_SECONDS_CHOICES,
+  GENRE_IDS,
+  GENRES,
   INSTRUMENT_IDS,
   INSTRUMENTS,
   isPitched,
@@ -16,7 +18,7 @@ import {
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
 } from '../modules/beat.ts'
-import type { BeatInstrument } from '../types/api.ts'
+import type { BeatGenre, BeatInstrument } from '../types/api.ts'
 
 const {
   pattern,
@@ -49,6 +51,7 @@ const {
   stop,
   dispose,
   newBeat,
+  setGenre,
   refresh,
   open,
   save,
@@ -113,6 +116,15 @@ function canDiscard(): boolean {
 
 function openBeat(id: string) {
   if (canDiscard()) void open(id)
+}
+
+// ジャンルを選ぶと、打ち込みがそのジャンルの見本に入れ替わる。やめたら選ぶ欄を元に戻す
+function chooseGenre(select: HTMLSelectElement) {
+  const ok =
+    !dirty.value ||
+    window.confirm('ジャンルを選ぶと、打ち込みがそのジャンルの見本に入れ替わります。保存していない変更を捨てて進めますか？')
+  if (ok) setGenre(select.value as BeatGenre)
+  else select.value = pattern.value.genre ?? ''
 }
 
 function startNew() {
@@ -184,6 +196,13 @@ function formatDate(value: string): string {
         <label class="beat-name">
           名前
           <input v-model="pattern.name" type="text" maxlength="100" />
+        </label>
+        <label class="beat-genre">
+          ジャンル
+          <select :value="pattern.genre ?? ''" @change="chooseGenre($event.target as HTMLSelectElement)">
+            <option v-if="pattern.genre === null" value="" disabled>選んでいません</option>
+            <option v-for="genre in GENRE_IDS" :key="genre" :value="genre">{{ GENRES[genre].label }}</option>
+          </select>
         </label>
         <label class="beat-bpm">
           テンポ（BPM）
@@ -376,7 +395,7 @@ function formatDate(value: string): string {
       <li v-for="beat in beats" :key="beat.id" :class="{ selected: beat.id === beatId }">
         <span class="beat-list-text">
           <span class="beat-list-name">{{ beat.name }}</span>
-          <span class="beat-list-meta">BPM {{ beat.bpm }}・{{ beat.bars }}小節・{{ formatDate(beat.updated_at) }}</span>
+          <span class="beat-list-meta">{{ beat.genre ? `${GENRES[beat.genre].label}・` : '' }}BPM {{ beat.bpm }}・{{ beat.bars }}小節・{{ formatDate(beat.updated_at) }}</span>
         </span>
         <button type="button" class="link" @click="openBeat(beat.id)">開く</button>
         <button type="button" class="link danger" @click="removeBeat(beat.id, beat.name)">削除</button>

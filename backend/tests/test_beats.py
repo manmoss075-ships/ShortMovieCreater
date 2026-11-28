@@ -92,6 +92,16 @@ def test_上書き保存する(storage):
     assert len(reloaded["tracks"][0]["steps"]) == 64
 
 
+def test_ジャンルを保存して一覧にも出す(storage):
+    saved = client.post("/api/beats", json=beat(genre="boom_bap")).json()
+
+    assert client.get(f"/api/beats/{saved['id']}").json()["genre"] == "boom_bap"
+    assert client.get("/api/beats").json()[0]["genre"] == "boom_bap"
+    # ジャンルを付けずに保存したビートは null
+    plain = client.post("/api/beats", json=beat()).json()
+    assert plain["genre"] is None
+
+
 def test_無いビートは404(storage):
     missing = "0" * 32
 
@@ -128,6 +138,7 @@ def test_マスの数が小節と合わなければ422で保存しない(storage
         {"bpm": 300},
         {"bars": 5},
         {"name": ""},
+        {"genre": "polka"},
         {"tracks": [{"instrument": "cowbell", "volume": 0.5, "steps": [None] * 32}]},
         {"tracks": [{"instrument": "bass_808", "volume": 0.5, "steps": [{"note": "H2"}] + [None] * 31}]},
         {"tracks": [{"instrument": "kick", "volume": 1.5, "steps": [None] * 32}]},
