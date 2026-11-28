@@ -526,16 +526,6 @@ button.tab {
   opacity: 1;
 }
 
-/* タスクのアイコンの右上に出す、実行中の数 */
-.icon-badge {
-  position: absolute;
-  top: -0.45rem;
-  right: -0.55rem;
-  min-width: 1.1rem;
-  font-size: 0.7rem;
-  line-height: 1.1rem;
-}
-
 main {
   box-sizing: border-box;
   flex: 1 0 auto;
@@ -547,7 +537,7 @@ main {
 }
 
 /* タスクのページは、左に一覧、右に選んだタスク */
-main.page-tasks,
+main.page-jobs,
 main.page-beats,
 main.page-assets {
   max-width: 64rem;
