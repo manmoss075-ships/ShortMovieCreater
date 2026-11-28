@@ -1,14 +1,15 @@
-"""画面の「設定」（台本を作るAIの選択）の保存と、台本の作成への反映を、AIを呼ばずに確かめる。"""
+"""画面の「設定」（台本を作るAIと言語の選択）の保存と、台本・動画の作成への反映を、AIを呼ばずに確かめる。"""
 
 import json
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.agents import script_writer
+from app.agents import script_writer, video_maker
 from app.config import Settings
 from app.main import app
 from app.services import app_settings as app_settings_service
+from app.services import video_job
 from tests.test_scripts import FakeChatModel
 
 client = TestClient(app)
@@ -36,16 +37,31 @@ def providers(monkeypatch):
 
 
 def test_保存していなければ環境変数の既定を返す(storage):
-    assert client.get("/api/settings").json() == {"script_provider": "openai"}
+    assert client.get("/api/settings").json() == {"script_provider": "openai", "script_language": "en"}
 
 
-def test_選んだAIを保存して返す(storage):
-    response = client.put("/api/settings", json={"script_provider": "gemini"})
+def test_選んだAIと言語を保存して返す(storage):
+    response = client.put("/api/settings", json={"script_provider": "gemini", "script_language": "ja"})
 
+    expected = {"script_provider": "gemini", "script_language": "ja"}
     assert response.status_code == 200
-    assert response.json() == {"script_provider": "gemini"}
-    assert json.loads(storage.app_settings_file.read_text()) == {"script_provider": "gemini"}
-    assert client.get("/api/settings").json() == {"script_provider": "gemini"}
+    assert response.json() == expected
+    assert json.loads(storage.app_settings_file.read_text()) == expected
+    assert client.get("/api/settings").json() == expected
+
+
+def test_言語の無い前のファイルは英語として読む(storage):
+    storage.app_settings_file.parent.mkdir(parents=True)
+    storage.app_settings_file.write_text('{"script_provider": "gemini"}')
+
+    assert client.get("/api/settings").json() == {"script_provider": "gemini", "script_language": "en"}
+
+
+def test_知らない言語は422で保存しない(storage):
+    response = client.put("/api/settings", json={"script_provider": "openai", "script_language": "fr"})
+
+    assert response.status_code == 422
+    assert not storage.app_settings_file.exists()
 
 
 def test_知らないAIは422で保存しない(storage):
@@ -59,7 +75,7 @@ def test_壊れたファイルは環境変数の既定を使う(storage, caplog)
     storage.app_settings_file.parent.mkdir(parents=True)
     storage.app_settings_file.write_text("{壊れている")
 
-    assert client.get("/api/settings").json() == {"script_provider": "openai"}
+    assert client.get("/api/settings").json() == {"script_provider": "openai", "script_language": "en"}
     assert "読めないので、環境変数の値を使います" in caplog.text
 
 
@@ -84,3 +100,47 @@ def test_依頼でAIを指定すればそちらを使う(storage, providers):
     client.post("/api/scripts", json={"theme": "朝", "duration_seconds": 10, "provider": "openai"})
 
     assert providers == ["openai"]
+
+
+@pytest.fixture
+def prompts(monkeypatch):
+    """台本を作るときにAIへ渡した依頼文を記録する。"""
+    fake = FakeChatModel()
+    monkeypatch.setattr(script_writer, "get_chat_model", lambda provider=None: fake)
+    return fake.calls
+
+
+@pytest.mark.parametrize(("saved", "language"), [(None, "英語（English）"), ("ja", "日本語")])
+def test_台本は保存した言語で作る(storage, prompts, saved, language):
+    if saved:
+        client.put("/api/settings", json={"script_provider": "openai", "script_language": saved})
+
+    client.post("/api/scripts", json={"theme": "朝", "duration_seconds": 10})
+
+    human = prompts[0][1][1]
+    assert f"言語: {language}" in human
+
+
+def test_依頼で言語を指定すればそちらを使う(storage, prompts):
+    client.put("/api/settings", json={"script_provider": "openai", "script_language": "ja"})
+
+    client.post("/api/scripts", json={"theme": "朝", "duration_seconds": 10, "language": "en"})
+
+    assert "言語: 英語（English）" in prompts[0][1][1]
+
+
+@pytest.mark.parametrize(("saved", "language"), [("en", "English"), ("ja", "Japanese")])
+def test_動画は保存した言語で読み上げる(storage, monkeypatch, saved, language):
+    client.put("/api/settings", json={"script_provider": "openai", "script_language": saved})
+    request = video_job.VideoRequest.model_validate(
+        {"script": {"title": "朝", "scenes": [{"narration": "Hi", "visual": "人", "seconds": 5}]}}
+    )
+    captured = []
+    monkeypatch.setattr(video_job, "create_video", lambda r: captured.append(r))
+    monkeypatch.setattr(video_job.runner, "start", lambda job, *_args, **_kwargs: job.work())
+
+    video_job.start_video_job(request)
+
+    assert captured[0].language == saved
+    assert f"Language: {language}" in video_maker.build_user_prompt(captured[0])
+    assert f'Voice-over ({language}): "Hi"' in video_maker.build_user_prompt(captured[0])

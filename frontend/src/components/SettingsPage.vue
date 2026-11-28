@@ -5,16 +5,21 @@ import { useAppSettings } from '../composables/useAppSettings.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { API_STATE_LABELS } from '../modules/apiHealth.ts'
 import { hashOf, SETTINGS_TABS } from '../modules/navigation.ts'
-import type { Provider } from '../types/api.ts'
+import type { Provider, ScriptLanguage } from '../types/api.ts'
 import GuidePage from './GuidePage.vue'
 
-const { scriptProvider, saved, loading, saving, error, notice, load, save } = useAppSettings()
+const { scriptProvider, scriptLanguage, changed, loading, saving, error, notice, load, save } = useAppSettings()
 const { api, check } = useApiHealth()
 const { tab, createTab, go } = useNavigation()
 
 const PROVIDERS: { id: Provider; label: string; key: string }[] = [
   { id: 'openai', label: 'OpenAI', key: 'OPENAI_API_KEY' },
   { id: 'gemini', label: 'Gemini', key: 'GEMINI_API_KEY' },
+]
+
+const LANGUAGES: { id: ScriptLanguage; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'ja', label: '日本語' },
 ]
 
 // 開くたびに、保存してある値を読み直す
@@ -53,11 +58,11 @@ onMounted(load)
         </p>
       </section>
 
-      <h3>台本を作るAI</h3>
+      <h3>台本の作成</h3>
 
       <form class="script-form" @submit.prevent="save">
         <fieldset class="choices">
-          <legend class="visually-hidden">台本を作るAI</legend>
+          <legend>AI</legend>
           <label v-for="item in PROVIDERS" :key="item.id" class="choice">
             <input v-model="scriptProvider" type="radio" name="script-provider" :value="item.id" :disabled="loading" />
             <span>
@@ -67,18 +72,21 @@ onMounted(load)
           </label>
         </fieldset>
 
-        <button type="submit" :disabled="loading || saving || scriptProvider === saved">
+        <fieldset class="choices">
+          <legend>言語</legend>
+          <label v-for="item in LANGUAGES" :key="item.id" class="choice">
+            <input v-model="scriptLanguage" type="radio" name="script-language" :value="item.id" :disabled="loading" />
+            <span>{{ item.label }}</span>
+          </label>
+        </fieldset>
+
+        <button type="submit" :disabled="loading || saving || !changed">
           {{ saving ? '保存中…' : '保存' }}
         </button>
       </form>
 
       <p v-if="notice" class="note">{{ notice }}</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
-
-      <p class="guide-note">
-        選んだAIは backend/data/settings.json に保存し、「AI動画を作る」で台本を作るときに使います。動画を作るAIは常に Gemini です。
-        APIキーは backend/.env（または AWS Secrets Manager）に設定してください。
-      </p>
     </template>
   </section>
 </template>

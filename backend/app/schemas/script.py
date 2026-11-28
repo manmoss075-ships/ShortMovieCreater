@@ -3,6 +3,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Provider
+from app.schemas.app_settings import ScriptLanguage
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
 
 
@@ -44,6 +45,7 @@ class ScriptRequest(BaseModel):
     duration_seconds: int = Field(default=15, ge=5, le=15, description="動画全体の長さ（秒）")
     instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
     provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
+    language: ScriptLanguage | None = Field(default=None, description="台本を書く言語。省略時は設定の値")
     current_script: Script | None = Field(
         default=None,
         description="書き直してもらう今の台本（画面で手直しした内容を含む）。新しく作るときは null",

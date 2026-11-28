@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.app_settings import ScriptLanguage
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
 from app.schemas.job import JobStatus
 from app.schemas.script import Script
@@ -57,6 +58,9 @@ class VideoRequest(BaseModel):
     orientation: VideoOrientation = Field(default=VideoOrientation.VERTICAL, description="動画の向き")
     narrator_voice: NarratorVoice = Field(default=NarratorVoice.FEMALE, description="ナレーターの声")
     subtitles: bool = Field(default=True, description="ナレーションを字幕として画面に出すか")
+    language: ScriptLanguage | None = Field(
+        default=None, description="ナレーション（台本）の言語。省略時は設定の値（台本を作ったときの言語）"
+    )
     instructions: str = Field(default="", max_length=1000, description="映像への追加の指示（雰囲気、色味など）")
     asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
         default_factory=list,

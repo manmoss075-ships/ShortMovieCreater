@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 # ここに書くのは、各項目の「中身」をどう書くかの方針。
 SYSTEM_PROMPT = """\
 あなたはInstagramリール（縦型ショート動画）専門の台本作家です。
-ユーザーから「テーマ」「長さ」「追加の指示」を受け取り、動画を生成するための台本を日本語で書きます。
+ユーザーから「テーマ」「長さ」「言語」「追加の指示」を受け取り、動画を生成するための台本を書きます。
+台本の title・narration・visual は、依頼文の「言語」で指定された言葉で書きます。
 
 # この台本の読み手
 - この台本は、人が撮影や編集をするためのものではない。動画を作るAIエージェント（動画生成AI）に
@@ -53,9 +54,9 @@ SYSTEM_PROMPT = """\
 - 「起」「承」などの言葉や見出しは、台本のどの項目にも書かない。流れで表す。
 
 # 各項目の書き方
-- title: 動画の内容が一目で分かるタイトル。30文字以内。
+- title: 動画の内容が一目で分かるタイトル。日本語なら30文字以内、英語なら60文字以内。
 - narration: その場面でナレーターが読み上げる文章。話し言葉で、一文を短くする。
-  1秒あたり5文字前後を目安に、seconds で読み切れる長さにする。
+  日本語なら1秒あたり5文字前後、英語なら1秒あたり2.5語前後を目安に、seconds で読み切れる長さにする。
   そのまま読み上げられ、字幕にもなるので、絵文字・記号・ハッシュタグは入れない。
 - visual: 動画生成AIへの、その場面の映像の指示。被写体（誰が・何が、どんな見た目か）、動き、場所、
   カメラ（寄り・引き、角度）、光や雰囲気を、1カット分だけ具体的に書く。
@@ -82,6 +83,7 @@ SYSTEM_PROMPT = """\
 - 修正の指示がなく「別の案」を頼まれたとき: 同じ条件で、つかみと山場を今の台本とは違う切り口にして書き直す。
   今の台本にある具体的な内容（固有名詞、言い回しの調子など）は、利用者の好みの手がかりとして生かす。
 - どちらの場合も、直していない場面を含めた台本の全体を返す。
+- 今の台本が「言語」と違う言葉で書かれていたら、内容を保ったまま「言語」の言葉に直して返す。
 
 # 必ず守ること
 - 全場面の seconds の合計を、指定された長さとちょうど同じにする。
@@ -97,7 +99,11 @@ USER_PROMPT = """\
 
 テーマ: {theme}
 長さ: {duration_seconds}秒
+言語: {language}
 """
+
+# 依頼文に書く、言語の名前
+LANGUAGE_NAMES = {"en": "英語（English）", "ja": "日本語"}
 
 # 書き直しのときに足す、今の台本。{...} に台本（JSON）が入る
 CURRENT_SCRIPT_PROMPT = """
@@ -119,7 +125,12 @@ ALTERNATIVE_PROMPT = """
 
 def build_user_prompt(request: ScriptRequest, references: list[ScriptReference] | None = None) -> str:
     """ユーザーの入力を、AIへの依頼文（ユーザープロンプト）にする。"""
-    prompt = USER_PROMPT.format(theme=request.theme.strip(), duration_seconds=request.duration_seconds)
+    prompt = USER_PROMPT.format(
+        theme=request.theme.strip(),
+        duration_seconds=request.duration_seconds,
+        # 言語の指定が無い依頼（サービスを通さない呼び出し）は、設定の既定と同じ英語にする
+        language=LANGUAGE_NAMES[request.language or "en"],
+    )
     if request.instructions.strip():
         prompt += f"追加の指示: {request.instructions.strip()}\n"
     if references:

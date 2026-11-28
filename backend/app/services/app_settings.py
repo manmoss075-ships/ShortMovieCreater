@@ -43,5 +43,5 @@ def save_app_settings(new: AppSettings) -> AppSettings:
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(new.model_dump(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(path)
-    logger.info("設定を保存: 台本を作るAI=%s", new.script_provider)
+    logger.info("設定を保存: 台本を作るAI=%s 言語=%s", new.script_provider, new.script_language)
     return new
