@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBeatMaker } from '../composables/useBeatMaker.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import {
@@ -12,6 +12,7 @@ import {
   MAX_REPEAT,
   MAX_TRACKS,
   MIN_BPM,
+  PAD_KEYS,
   STEPS_PER_BAR,
 } from '../modules/beat.ts'
 import type { BeatInstrument } from '../types/api.ts'
@@ -29,6 +30,7 @@ const {
   repeatTimes,
   exportSecondsChoice,
   format,
+  recording,
   exportDuration,
   exportProblem,
   playing,
@@ -41,6 +43,7 @@ const {
   toggle,
   shiftPitch,
   audition,
+  hitPad,
   togglePlay,
   stop,
   dispose,
@@ -61,8 +64,46 @@ watch(tab, (next) => {
   if (next !== 'beats') stop()
 })
 
-onMounted(refresh)
-onBeforeUnmount(dispose)
+onMounted(() => {
+  void refresh()
+  window.addEventListener('keydown', onPadKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onPadKey)
+  dispose()
+})
+
+// 叩いたパッドを、少しのあいだ光らせる
+const PAD_FLASH_MS = 120
+const litPads = ref(new Set<string>())
+const padTimers = new Map<string, number>()
+
+function strike(trackIndex: number) {
+  const track = pattern.value.tracks[trackIndex]
+  if (!track) return
+  void hitPad(trackIndex)
+  litPads.value = new Set(litPads.value).add(track.key)
+  window.clearTimeout(padTimers.get(track.key))
+  padTimers.set(
+    track.key,
+    window.setTimeout(() => {
+      const next = new Set(litPads.value)
+      next.delete(track.key)
+      litPads.value = next
+    }, PAD_FLASH_MS),
+  )
+}
+
+// キーボードでパッドを叩く。文字を入力している欄では叩かない
+function onPadKey(event: KeyboardEvent) {
+  if (tab.value !== 'beats' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, select, textarea, [contenteditable="true"]')) return
+  const trackIndex = PAD_KEYS.indexOf(event.key.toLowerCase())
+  if (trackIndex < 0 || trackIndex >= pattern.value.tracks.length) return
+  event.preventDefault()
+  strike(trackIndex)
+}
 
 // 保存していない変更を捨ててよいか聞く
 function canDiscard(): boolean {
@@ -121,13 +162,6 @@ function onStepWheel(event: WheelEvent, trackIndex: number, index: number) {
   if (event.deltaY !== 0) shiftPitch(trackIndex, index, event.deltaY < 0 ? 1 : -1)
 }
 
-// 表示窓に出す、鳴っている位置（止まっているときは --）
-const stepReadout = computed(() => {
-  const total = String(pattern.value.bars * STEPS_PER_BAR).padStart(2, '0')
-  const now = currentStep.value < 0 ? '--' : String(currentStep.value + 1).padStart(2, '0')
-  return `${now}/${total}`
-})
-
 function formatDate(value: string): string {
   return new Date(value).toLocaleString('ja-JP', { dateStyle: 'short', timeStyle: 'short' })
 }
@@ -139,17 +173,12 @@ function formatDate(value: string): string {
     <p class="hint">
       マスを押すと、そのタイミングで音が鳴ります。808ベースとエアホーンは、点いているマスの上でホイールを回すか、マスを選んで
       ↑↓ キー（Shift で1オクターブ）を押すと、音の高さを変えられます。
+      パッドを押すか、パッドに書いたキーを押すとドラムを叩けます。「記録」を点けて再生しながら叩くと、叩いたタイミングのマスに打ち込まれます。
     </p>
 
     <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる -->
     <div class="beat-machine">
-      <div class="beat-machine-head" aria-hidden="true">
-        <span class="beat-machine-model">DS-16</span>
-        <span class="beat-machine-kind">STEP SEQUENCER</span>
-        <span :class="['beat-led', { on: playing }]" />
-      </div>
-
-      <!-- 液晶の表示窓。名前・テンポ・小節と、鳴っている位置を出す -->
+      <!-- 液晶の表示窓。名前・テンポ・小節 -->
       <form class="beat-settings beat-display" @submit.prevent>
         <label class="beat-name">
           名前
@@ -171,19 +200,40 @@ function formatDate(value: string): string {
             <option v-for="bars in BAR_CHOICES" :key="bars" :value="bars">{{ bars }}小節</option>
           </select>
         </label>
-        <p class="beat-readout" aria-hidden="true">
-          <span>{{ playing ? 'PLAY' : 'STOP' }}</span>
-          <span>STEP {{ stepReadout }}</span>
-        </p>
       </form>
 
       <div class="beat-transport">
         <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
           {{ loadingSounds ? '読み込み中…' : playing ? '■ 停止' : '▶ 再生' }}
         </button>
+        <button
+          type="button"
+          :class="['beat-record', { on: recording }]"
+          :aria-pressed="recording"
+          title="点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます"
+          @click="recording = !recording"
+        >
+          ● 記録
+        </button>
         <span class="beat-status">
           {{ beatId ? (dirty ? '保存していない変更があります' : '保存済み') : 'まだ保存していません' }}
         </span>
+      </div>
+
+      <div class="beat-pads" role="group" aria-label="パッド">
+        <button
+          v-for="(track, trackIndex) in pattern.tracks"
+          :key="track.key"
+          type="button"
+          :class="['beat-pad', { lit: litPads.has(track.key) }]"
+          :aria-keyshortcuts="PAD_KEYS[trackIndex]"
+          @pointerdown.prevent="strike(trackIndex)"
+          @keydown.enter.prevent="strike(trackIndex)"
+          @keydown.space.prevent="strike(trackIndex)"
+        >
+          <span class="beat-pad-name">{{ INSTRUMENTS[track.instrument].label }}</span>
+          <kbd class="beat-pad-key">{{ PAD_KEYS[trackIndex]?.toUpperCase() }}</kbd>
+        </button>
       </div>
 
       <div class="beat-grid" role="group" aria-label="打ち込み">

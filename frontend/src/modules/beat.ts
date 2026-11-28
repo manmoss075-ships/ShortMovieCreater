@@ -13,6 +13,8 @@ export const MAX_EXPORT_SECONDS = 180
 export const EXPORT_SECONDS_CHOICES = [15, 30, 60]
 // 「くり返す」ときの上限
 export const MAX_REPEAT = 64
+// パッドを叩くキー。上の行から順に、1行目のパッドに a、2行目に s … と割り当てる（行の上限の16個）
+export const PAD_KEYS = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'z', 'x', 'c', 'v', 'b', 'n', 'm']
 
 export type InstrumentInfo = {
   label: string

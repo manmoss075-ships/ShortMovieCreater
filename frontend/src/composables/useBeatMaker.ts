@@ -5,6 +5,7 @@ import {
   exportFileName,
   exportSeconds,
   fromInput,
+  INSTRUMENTS,
   isPitched,
   MAX_BPM,
   MAX_EXPORT_SECONDS,
@@ -42,6 +43,8 @@ export function useBeatMaker() {
   const repeatTimes = ref(8)
   const exportSecondsChoice = ref(30)
   const format = ref<ExportFormat>('wav')
+  // 再生中にパッドを叩いたら、そのタイミングのマスに打ち込むか
+  const recording = ref(false)
 
   const audio = useBeatAudio(() => pattern.value)
 
@@ -117,6 +120,19 @@ export function useBeatMaker() {
     const step = (stepIndex === undefined ? null : track.steps[stepIndex]) ?? { note: null }
     try {
       await audio.audition(track, step)
+    } catch {
+      error.value = '音を読み込めませんでした。画面を読み込み直してください。'
+    }
+  }
+
+  // 行のパッドを叩く。音をすぐ鳴らし、記録中で再生中なら、いちばん近いマスに打ち込む（点いていれば、そのまま）
+  async function hitPad(trackIndex: number) {
+    const track = pattern.value.tracks[trackIndex]
+    if (!track) return
+    const note = isPitched(track.instrument) ? INSTRUMENTS[track.instrument].defaultNote : null
+    try {
+      const step = await audio.hit(track, { note })
+      if (recording.value && step >= 0 && !track.steps[step]) track.steps = toggleStep(track, step)
     } catch {
       error.value = '音を読み込めませんでした。画面を読み込み直してください。'
     }
@@ -267,6 +283,7 @@ export function useBeatMaker() {
     repeatTimes,
     exportSecondsChoice,
     format,
+    recording,
     exportDuration,
     exportProblem,
     playing: audio.playing,
@@ -279,6 +296,7 @@ export function useBeatMaker() {
     toggle,
     shiftPitch,
     audition,
+    hitPad,
     togglePlay,
     stop: audio.stop,
     dispose: audio.dispose,

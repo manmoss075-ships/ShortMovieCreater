@@ -175,6 +175,19 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
     voiceFor(track, buffers).play(step, Tone.now())
   }
 
+  // パッドを叩いた音を、待たせずにすぐ鳴らす（Tone.now() は先読みのぶん遅れるので使わない）。
+  // 再生中なら、叩いた瞬間にいちばん近いマスの番号を返す。止まっていれば -1
+  async function hit(track: BeatTrack & { key: string }, step: BeatStep): Promise<number> {
+    const buffers = await prepare()
+    const time = Tone.immediate()
+    voiceFor(track, buffers).play(step, time)
+    if (!playing.value) return -1
+    const transport = Tone.getTransport()
+    const pattern = getPattern()
+    const total = pattern.bars * STEPS_PER_BAR
+    return Math.round(transport.getTicksAtTime(time) / (transport.PPQ / 4)) % total
+  }
+
   function setBpm(bpm: number) {
     Tone.getTransport().bpm.value = bpm
   }
@@ -227,5 +240,5 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
     return encodeWav(channels, audio.sampleRate)
   }
 
-  return { playing, currentStep, loading, play, stop, audition, setBpm, prune, dispose, render }
+  return { playing, currentStep, loading, play, stop, audition, hit, setBpm, prune, dispose, render }
 }

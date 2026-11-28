@@ -2103,31 +2103,6 @@ main h2::before {
   content: '';
 }
 
-/* 本体の上の、型番を刻んだ帯と、鳴っている間に点く緑のランプ */
-.beat-machine-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid #00000066;
-  box-shadow: 0 1px 0 #ffffff14;
-  font-family: var(--machine-font);
-  letter-spacing: 0.2em;
-}
-
-.beat-machine-model {
-  color: #38e1f0;
-  font-size: 1.1rem;
-  font-weight: 800;
-  text-shadow: 0 0 8px #38e1f080;
-}
-
-.beat-machine-kind {
-  flex: 1;
-  font-size: 0.7rem;
-  opacity: 0.6;
-}
-
 /* ランプ。消えているときは暗いガラス、点くと光る */
 .beat-led {
   display: inline-block;
@@ -2142,21 +2117,10 @@ main h2::before {
     box-shadow 0.05s;
 }
 
-.beat-machine-head .beat-led {
-  align-self: center;
-  width: 0.65rem;
-  height: 0.65rem;
-}
-
-.beat-machine-head .beat-led.on {
-  background: radial-gradient(circle at 35% 35%, #d9ffe6, #4ade80 60%);
-  box-shadow: 0 0 8px #4ade80, 0 0 2px #4ade80;
-}
-
 /* 液晶の表示窓。名前・テンポ・小節の入力も、液晶の文字のように見せる */
 .beat-display {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 7.5rem 7rem auto;
+  grid-template-columns: minmax(10rem, 1fr) 7.5rem 7rem;
   align-items: end;
   gap: 1rem;
   padding: 0.75rem 1rem;
@@ -2209,17 +2173,6 @@ main h2::before {
 .beat-display select:focus {
   border-bottom-color: #a7fff1;
   outline: none;
-}
-
-.beat-readout {
-  display: grid;
-  gap: 0.2rem;
-  margin: 0;
-  font-size: 0.85rem;
-  letter-spacing: 0.12em;
-  text-align: right;
-  text-shadow: 0 0 6px #5eead499;
-  white-space: nowrap;
 }
 
 /* 再生のボタンは、押すと沈むハードウェアのキーにする */
@@ -2337,6 +2290,78 @@ button.beat-track-name:hover {
   flex: none;
   box-sizing: border-box;
   width: 2rem;
+}
+
+/* 記録のボタン。点いている間は赤く光る */
+.beat-transport .beat-record {
+  padding: 0.6rem 1rem;
+  border: 1px solid #3c6487;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2c5274, #1a3652);
+  color: #c9d8e3;
+  font-family: var(--machine-font);
+  box-shadow: inset 0 1px 0 #ffffff33;
+}
+
+.beat-transport .beat-record.on {
+  border-color: #ff5c5c;
+  color: #ffd6d6;
+  box-shadow:
+    inset 0 1px 0 #ffffff33,
+    0 0 10px #ff5c5c99;
+}
+
+/* 叩くパッド。行ごとに1つ。押した瞬間に光る */
+.beat-pads {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.6rem;
+}
+
+.beat-pad {
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: 0.4rem;
+  min-height: 4.5rem;
+  padding: 0.6rem;
+  border: 1px solid #050d17;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #2a4a68, #173149);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 3px 0 #07121f;
+  color: #c9d8e3;
+  text-align: left;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    background 0.06s,
+    box-shadow 0.06s,
+    transform 0.06s;
+}
+
+.beat-pad.lit {
+  background: linear-gradient(180deg, #38e1f0, #1b8fa0);
+  box-shadow:
+    inset 0 1px 0 #ffffff66,
+    0 0 14px #38e1f0aa;
+  color: #04202a;
+  transform: translateY(2px);
+}
+
+.beat-pad-name {
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.beat-pad-key {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid #ffffff33;
+  border-radius: 4px;
+  font-family: var(--machine-font);
+  font-size: 0.75rem;
+  opacity: 0.8;
 }
 
 /* 目盛り。マスごとのランプが、鳴っている位置で赤く点く */
@@ -2492,11 +2517,6 @@ button.beat-track-name:hover {
     grid-column: 1 / -1;
   }
 
-  .beat-readout {
-    grid-column: 1 / -1;
-    grid-template-columns: auto auto;
-    justify-content: space-between;
-  }
 }
 
 .beat-add,
