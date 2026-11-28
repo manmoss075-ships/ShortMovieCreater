@@ -2300,6 +2300,7 @@ button.beat-track-name:hover {
   background: linear-gradient(180deg, #2c5274, #1a3652);
   color: #c9d8e3;
   font-family: var(--machine-font);
+  white-space: nowrap;
   box-shadow: inset 0 1px 0 #ffffff33;
 }
 
