@@ -252,6 +252,9 @@ def test_範囲を切り出してmp4にし素材として保存する(fake_youtu
         "kind": "video",
         "mime_type": "video/mp4",
         "url": f"/api/assets/{asset['id']}/file",
+        "created_at": asset["created_at"],
+        "title": "Big Buck Bunny",
+        "artist": "Blender",
     }
     assert fake_youtube == [("info", VIDEO_ID), ("download", VIDEO_ID, 10, 13.5)]
 
@@ -263,6 +266,9 @@ def test_範囲を切り出してmp4にし素材として保存する(fake_youtu
 
     # 取り込んだ素材は、アップロードした素材と同じように取得できる
     assert client.get(asset["url"]).headers["content-type"] == "video/mp4"
+    # 一覧でも、もとの動画のタイトルとチャンネル名が分かる（取り込み済みの一覧で見分けるため）
+    listed = next(item for item in client.get("/api/assets").json() if item["id"] == asset["id"])
+    assert (listed["title"], listed["artist"]) == ("Big Buck Bunny", "Blender")
 
 
 def test_範囲が動画の長さを超えていたら失敗にする(fake_youtube, storage):

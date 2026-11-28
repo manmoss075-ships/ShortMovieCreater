@@ -65,6 +65,10 @@ def test_画像を受け取って保存し取得できる(samples):
         "kind": "image",
         "mime_type": "image/png",
         "url": f"/api/assets/{asset['id']}/file",
+        "created_at": asset["created_at"],
+        # YouTube から取り込んだ動画でなければ、もとの動画のタイトル・チャンネル名は空
+        "title": "",
+        "artist": "",
     }
     file_response = client.get(asset["url"])
     assert file_response.headers["content-type"] == "image/png"

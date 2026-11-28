@@ -1,9 +1,11 @@
 """参考にする素材（画像・動画）の保存と、AIに渡す形への加工。"""
 
+import json
 import logging
 import re
 import shutil
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app import media
@@ -82,10 +84,11 @@ def save_asset(filename: str | None, content_type: str | None, content: bytes) -
     return _to_schema(path)
 
 
-def save_video_file(source: Path) -> Asset:
+def save_video_file(source: Path, *, title: str = "", artist: str = "") -> Asset:
     """手元で作った動画（mp4）を素材として保存する。source は保存先へ移す。
 
     YouTubeから取り込んだ動画など、こちらで変換したファイルに使う。中身を確かめ、読めなければ AssetError。
+    title・artist（もとの動画のタイトルとチャンネル名）は、素材の横に <素材ID>.json として残し、一覧で見せる。
     """
     try:
         media.video_seconds(source)
@@ -97,6 +100,10 @@ def save_video_file(source: Path) -> Asset:
     path = get_settings().asset_dir / f"{asset_id}.mp4"
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(source, path)
+    if title or artist:
+        _info_file(path).write_text(
+            json.dumps({"title": title, "artist": artist}, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     logger.info("素材を保存: 素材ID=%s 種類=video 大きさ=%.1fMB", asset_id, path.stat().st_size / 1e6)
     return _to_schema(path)
 
@@ -133,6 +140,9 @@ def delete_asset(asset_id: str) -> bool:
     trash = get_settings().trash_dir / "assets"
     trash.mkdir(parents=True, exist_ok=True)
     shutil.move(path, trash / path.name)
+    info = _info_file(path)
+    if info.is_file():
+        shutil.move(info, trash / info.name)
     logger.info("素材を削除（%s へ移動）: 素材ID=%s", trash, asset_id)
     return True
 
@@ -215,6 +225,33 @@ def _kind(path: Path) -> AssetKind:
     return _TYPES[path.suffix][0]
 
 
+def _info_file(path: Path) -> Path:
+    """素材の横に置く、もとの動画の情報（タイトル・チャンネル名）のファイル。"""
+    return path.with_suffix(".json")
+
+
+def _read_info(path: Path) -> dict[str, str]:
+    """もとの動画の情報を読む。無い・壊れているなら空。"""
+    info = _info_file(path)
+    if not info.is_file():
+        return {}
+    try:
+        data = json.loads(info.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        logger.warning("素材の情報（%s）を読めません: %s", info.name, exc)
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {key: value for key in ("title", "artist") if isinstance(value := data.get(key), str)}
+
+
 def _to_schema(path: Path) -> Asset:
     kind, mime_type = _TYPES[path.suffix]
-    return Asset(id=path.stem, kind=kind, mime_type=mime_type, url=f"/api/assets/{path.stem}/file")
+    return Asset(
+        id=path.stem,
+        kind=kind,
+        mime_type=mime_type,
+        url=f"/api/assets/{path.stem}/file",
+        created_at=datetime.fromtimestamp(path.stat().st_mtime, tz=UTC),
+        **_read_info(path),
+    )

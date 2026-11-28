@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.layout import TextStyles
+from app.layout import LayoutSettings, TextStyles
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.job import JobStatus
 from app.schemas.video import Video
@@ -75,6 +75,10 @@ class LayoutStylesInfo(BaseModel):
     styles: TextStyles = Field(description="今の既定の見た目。保存した見た目があればそれ、無ければ layout.toml のもの")
     file_styles: TextStyles = Field(description="backend/layout.toml の見た目")
     saved: bool = Field(description="画面で保存した見た目があるか")
+    layout: LayoutSettings = Field(
+        description="backend/layout.toml の設定（各レイヤーの高さ・余白・行の高さなど）。"
+        "画面のプレビューは、この値で書き出す動画と同じ位置・大きさに文字を置く"
+    )
 
 
 class LayoutJob(BaseModel):
