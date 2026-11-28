@@ -23,6 +23,8 @@ PEAK = 0.89
 # 音程のある音を、どの高さで作るか。画面（frontend/src/modules/beat.ts の INSTRUMENTS）の root と合わせる
 BASS_808_HZ = 65.406  # C2
 AIR_HORN_HZ = 523.251  # C5
+PIANO_HZ = 261.626  # C4
+SYNTH_HZ = 261.626  # C4
 
 
 def seconds(length: float) -> range:
@@ -168,6 +170,102 @@ def air_horn() -> list[float]:
     return normalize(out)
 
 
+def tom(base_hz: float, seed: int) -> list[float]:
+    """タム。叩いた瞬間に少し高く、すぐ落ち着くサイン波に、皮を叩いた雑音を少し足す。"""
+    hit = biquad(noise(0.03, seed), "bandpass", base_hz * 6, 1.0)
+    out = []
+    phase = 0.0
+    for i in seconds(0.7):
+        t = i / RATE
+        freq = base_hz * (1 + 0.6 * math.exp(-t / 0.02))
+        phase += 2 * math.pi * freq / RATE
+        attack = min(1.0, t / 0.001)
+        body = (math.sin(phase) + 0.25 * math.sin(2.1 * phase)) * math.exp(-t / 0.22) * attack
+        tick = hit[i] * 0.4 * math.exp(-t / 0.008) if i < len(hit) else 0.0
+        out.append(math.tanh(1.3 * (body + tick)))
+    return normalize(out)
+
+
+def rimshot() -> list[float]:
+    """リムショット。ふちを叩いた、短く硬いカンという音。高めの2つの音と雑音をすぐ消す。"""
+    click = biquad(noise(0.1, seed=6), "bandpass", 3500, 1.5)
+    out = []
+    for i in seconds(0.1):
+        t = i / RATE
+        tone = (math.sin(2 * math.pi * 1700 * t) + 0.7 * math.sin(2 * math.pi * 820 * t)) * math.exp(-t / 0.012)
+        out.append(0.6 * tone + 0.8 * click[i] * math.exp(-t / 0.006))
+    return normalize(out)
+
+
+def crash() -> list[float]:
+    """クラッシュ。ハイハットと同じ金属の音を、低めまで残して長く響かせる。"""
+    length = 2.0
+    freqs = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)
+    hiss = noise(length, seed=7)
+    mixed = []
+    for i in seconds(length):
+        t = i / RATE
+        metal = sum(1.0 if math.sin(2 * math.pi * f * 1.3 * t) >= 0 else -1.0 for f in freqs) / len(freqs)
+        mixed.append(0.6 * metal + hiss[i])
+    mixed = biquad(mixed, "highpass", 3500, 0.7)
+    mixed = biquad(mixed, "lowpass", 13000, 0.7)
+    return normalize([x * min(1.0, (i / RATE) / 0.002) * math.exp(-(i / RATE) / 0.7) for i, x in enumerate(mixed)])
+
+
+def piano() -> list[float]:
+    """ピアノ。C4 の倍音を、高い倍音ほど早く消えるように重ねる。弦の硬さで倍音を少しずつ高くずらし、
+    わずかにずらした2本の弦で揺らぎを出す。打鍵の瞬間に軽い雑音を足す。"""
+    length = 2.5
+    hammer = biquad(noise(0.02, seed=8), "lowpass", 2500, 0.7)
+    inharmonicity = 0.0004
+    partials = [(k, 1.0 / k**1.3) for k in range(1, 13)]
+    out = []
+    for i in seconds(length):
+        t = i / RATE
+        value = 0.0
+        for k, gain in partials:
+            freq = PIANO_HZ * k * math.sqrt(1 + inharmonicity * k * k)
+            if freq > RATE / 2 - 1000:
+                break
+            decay = math.exp(-t * (0.9 + 0.55 * k))
+            value += gain * decay * (math.sin(2 * math.pi * freq * t) + math.sin(2 * math.pi * freq * 1.0012 * t)) / 2
+        attack = min(1.0, t / 0.002)
+        tick = hammer[i] * 0.15 * math.exp(-t / 0.005) if i < len(hammer) else 0.0
+        out.append(value * attack + tick)
+    return normalize(out)
+
+
+def synth() -> list[float]:
+    """シンセ。C4 の少しずつずらしたノコギリ波を3つ重ね、鳴り始めに開いたフィルターを閉じていく（シンセリード）。"""
+    length = 1.2
+    detunes = (1.0, 1.007, 0.993)
+    phases = [0.0] * len(detunes)
+    raw = []
+    for i in seconds(length):
+        t = i / RATE
+        value = 0.0
+        for n, ratio in enumerate(detunes):
+            freq = SYNTH_HZ * ratio
+            phases[n] += 2 * math.pi * freq / RATE
+            harmonics = int((RATE / 2 - 1000) / freq)
+            value += sum(math.sin(k * phases[n]) / k for k in range(1, harmonics + 1))
+        attack = min(1.0, t / 0.005)
+        release = min(1.0, (length - t) / 0.2)
+        raw.append(value * attack * release * (0.55 + 0.45 * math.exp(-t / 0.4)))
+    # 鳴り始めの明るい音から、丸い音へフィルターを閉じていく（1サンプルごとに高さを変えられる状態変数フィルター）
+    out = []
+    low = band = 0.0
+    damping = 1 / 0.9
+    for i, x in enumerate(raw):
+        cutoff = 900 + 4000 * math.exp(-(i / RATE) / 0.15)
+        f = 2 * math.sin(math.pi * cutoff / RATE)
+        low += f * band
+        high = x - low - damping * band
+        band += f * high
+        out.append(low)
+    return normalize(out)
+
+
 SAMPLES = {
     "kick.wav": kick,
     "snare.wav": snare,
@@ -176,6 +274,12 @@ SAMPLES = {
     "hihat-open.wav": lambda: hihat(0.6, 0.22, seed=5),
     "808.wav": bass_808,
     "air-horn.wav": air_horn,
+    "tom-low.wav": lambda: tom(98, seed=9),
+    "tom-high.wav": lambda: tom(165, seed=10),
+    "rimshot.wav": rimshot,
+    "crash.wav": crash,
+    "piano.wav": piano,
+    "synth.wav": synth,
 }
 
 
