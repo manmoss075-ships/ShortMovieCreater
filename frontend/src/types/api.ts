@@ -221,3 +221,14 @@ export type BeatSummary = {
   bars: number
   updated_at: string
 }
+
+// ヘッダーのベルに出す通知。いまはタスクが終わった（完了・失敗した）ときに来る
+export type AppNotification = {
+  id: string
+  job_id: string
+  status: Exclude<JobStatus, 'running'>
+  title: string
+  message: string
+  created_at: string
+  read: boolean
+}

@@ -73,7 +73,7 @@ html {
 }
 
 /* 上部の見出しとタブ。スクロールしても画面の上に残す。
-   帯は画面の幅いっぱいに敷いた青で、題字（左）・タブ・「設定」（右）を1段に並べる */
+   帯は画面の幅いっぱいに敷いた青で、題字（左）・タブ・通知と設定のアイコン（右）を1段に並べる */
 .app-header {
   position: sticky;
   top: 0;
@@ -138,7 +138,7 @@ main > * {
   margin: 0;
 }
 
-/* つながらないときに「設定」ボタンに出す赤い印 */
+/* つながらないときに設定（歯車）のボタンに出す赤い印 */
 .alert-dot {
   display: inline-block;
   width: 0.5rem;
@@ -184,29 +184,168 @@ main > * {
   white-space: nowrap;
 }
 
-/* ヘッダーの「設定」。上部のタブとは別の、小さな枠付きのボタン */
-.settings-link {
+/* ヘッダーの通知（ベル）と設定（歯車）。上部のタブとは別の、小さな丸いアイコンのボタン */
+.icon-button {
+  position: relative;
+  display: inline-flex;
   flex: none;
   align-self: center;
-  padding: 0.2rem 0.75rem;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
   border: 1px solid #7d9bb380;
-  border-radius: 6px;
+  border-radius: 50%;
+  background: none;
   color: inherit;
-  font-size: 0.85rem;
-  text-decoration: none;
+  cursor: pointer;
   transition:
     border-color 0.15s,
-    box-shadow 0.15s;
+    box-shadow 0.15s,
+    color 0.15s;
 }
 
-.settings-link:hover {
+.icon-button:hover {
   border-color: #38e1f0;
   box-shadow: var(--glow);
 }
 
-.settings-link.selected {
+.icon-button.selected {
   border-color: #38e1f0;
   color: #38e1f0;
+}
+
+/* つながらないときの印は、歯車の右上に重ねる */
+.icon-button .alert-dot {
+  position: absolute;
+  top: -0.1rem;
+  right: -0.1rem;
+  margin: 0;
+}
+
+/* ベルの右上の未読の数 */
+.unread-count {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.55rem;
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: #ff5c5c;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+/* ベルの位置を基準に、通知の一覧を右寄せで下に開く */
+.notification-bell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-self: center;
+}
+
+.notification-panel {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: -3rem;
+  z-index: 20;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(28rem, calc(100vh - var(--header-height) - 2rem));
+  overflow-y: auto;
+  border: 1px solid #38e1f04d;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #020b1acc;
+  animation: rise-in 0.2s ease-out;
+}
+
+.notification-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid #7d9bb333;
+}
+
+.notification-panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.notification-panel .placeholder {
+  margin: 0;
+  padding: 1rem 0.9rem;
+}
+
+.notification-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-panel li + li {
+  border-top: 1px solid #7d9bb31f;
+}
+
+.notification {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.9rem 0.6rem 1.1rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.notification:hover:not(:disabled) {
+  background: #7d9bb326;
+}
+
+.notification:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* 開いたときに未読だった通知は、左に水色の線を引く */
+.notification.unread {
+  background: #38e1f014;
+  box-shadow: inset 3px 0 0 #38e1f0;
+}
+
+.notification-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.notification.done .notification-title {
+  color: #4ade80;
+}
+
+.notification.failed .notification-title {
+  color: #ff5c5c;
+}
+
+.notification-message {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.notification time {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 0.75rem;
+  opacity: 0.6;
 }
 
 /* 狭い画面では題字を小さくして、タブを並べる幅を空ける */
@@ -230,7 +369,7 @@ main > * {
   }
 }
 
-/* 題字と「設定」の間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
+/* 題字とアイコンの間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
 .tabs {
   display: flex;
   flex: 1;

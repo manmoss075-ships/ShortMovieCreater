@@ -1,7 +1,7 @@
 // 画面のタブ（ページ）。上部の大きなタブと、「動画を作成」の中の2つの画面
 // 「動画を作成」はふだん YouTube の画面を開き、AI の画面へは画面の下のリンクから移る
 
-// settings（設定）と guide（使い方）は上部のタブには出さず、ヘッダーの「設定」ボタンから開く。
+// settings（設定）と guide（使い方）は上部のタブには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
 export type Tab = 'create' | 'concat' | 'beats' | 'tasks' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
@@ -21,7 +21,7 @@ export const SETTINGS_TABS: { id: Tab; label: string }[] = [
   { id: 'guide', label: '使い方' },
 ]
 
-// ヘッダーの「設定」ボタンが受け持つタブ
+// ヘッダーの設定（歯車）のボタンが受け持つタブ
 export function isSettingsTab(tab: Tab): boolean {
   return tab === 'settings' || tab === 'guide'
 }

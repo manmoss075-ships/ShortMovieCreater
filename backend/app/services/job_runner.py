@@ -1,7 +1,7 @@
 """裏のスレッドで進めるジョブの共通の土台。動画の作成も、YouTubeからの取り込みもこれに載せる。
 
 ジョブの記録はメモリーに置く。バックエンドを再起動すると消える。
-開始・終了・失敗・削除のログはここでまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出せばよい。
+開始・終了・失敗・削除のログと、終わったときの通知（画面のベル）はここでまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出せばよい。
 
 実行中のジョブを削除すると、取り消しの合図（Job.cancelled）を立てて記録から外す。
 処理は合図を見て、止められるところで JobCancelled を投げて止まる（ffmpeg などは途中で止める）。
@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.schemas.job import JobStatus
+from app.services.notifications import notify_job_finished
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +141,8 @@ class JobRunner[J: Job]:
         logger.info(
             "%sのジョブが終了: ジョブID=%s 状態=%s 所要=%d秒", self._label, job.id, job.status.value, job.elapsed_seconds
         )
+        # 取り消したジョブは上で戻っているので、通知は出さない
+        notify_job_finished(label=self._label, job_id=job.id, job_title=job.title, status=job.status, error=job.error)
 
     def _error_message(self, job: J, exc: Exception) -> str:
         """失敗を、利用者に見せる文面にし、ログに残す。"""
