@@ -15,6 +15,7 @@ import {
   MAX_TRACKS,
   MIN_BPM,
   PAD_KEYS,
+  variantsOf,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
 } from '../modules/beat.ts'
@@ -42,6 +43,7 @@ const {
   setBpm,
   setBars,
   addTrack,
+  switchVariant,
   removeTrack,
   toggle,
   shiftPitch,
@@ -258,7 +260,7 @@ function formatDate(value: string): string {
 
       <div class="beat-grid" role="group" aria-label="打ち込み">
         <div class="beat-row beat-ruler" aria-hidden="true">
-          <span class="beat-track-name" />
+          <span class="beat-track-head" />
           <span class="beat-steps">
             <span
               v-for="index in pattern.bars * STEPS_PER_BAR"
@@ -275,14 +277,36 @@ function formatDate(value: string): string {
           </span>
         </div>
         <div v-for="(track, trackIndex) in pattern.tracks" :key="track.key" class="beat-row">
-          <button
-            type="button"
-            class="beat-track-name"
-            :title="`${INSTRUMENTS[track.instrument].label}を鳴らしてみる`"
-            @click="audition(trackIndex)"
-          >
-            {{ INSTRUMENTS[track.instrument].label }}
-          </button>
+          <span class="beat-track-head">
+            <button
+              type="button"
+              class="beat-track-name"
+              :title="`${INSTRUMENTS[track.instrument].label}を鳴らしてみる`"
+              @click="audition(trackIndex)"
+            >
+              {{ INSTRUMENTS[track.instrument].label }}
+            </button>
+            <template v-if="variantsOf(track.instrument).length > 1">
+              <button
+                type="button"
+                class="beat-variant"
+                title="前の種類に替える（打ち込みはそのまま）"
+                :aria-label="`${INSTRUMENTS[track.instrument].label}を前の種類に替える`"
+                @click="switchVariant(trackIndex, -1)"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                class="beat-variant"
+                title="次の種類に替える（打ち込みはそのまま）"
+                :aria-label="`${INSTRUMENTS[track.instrument].label}を次の種類に替える`"
+                @click="switchVariant(trackIndex, 1)"
+              >
+                ›
+              </button>
+            </template>
+          </span>
           <span class="beat-steps">
             <button
               v-for="(step, index) in track.steps"

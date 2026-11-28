@@ -69,33 +69,92 @@ def normalize(samples: list[float]) -> list[float]:
     return out
 
 
-def kick() -> list[float]:
-    """キック。高い音から一気に下がるサイン波に、叩いた瞬間のカチッという音を足す。"""
+def kick_drum(length: float, low: float, sweep: float, sweep_tau: float, decay: float, click_gain: float, drive: float, seed: int) -> list[float]:
+    """キックの作り方。高い音（low + sweep）から low へ一気に下がるサイン波に、叩いた瞬間のカチッという音を足す。"""
     out = []
     phase = 0.0
-    click = biquad(noise(0.004, seed=1), "highpass", 3000, 0.7)
-    for i in seconds(0.6):
+    click = biquad(noise(0.004, seed=seed), "highpass", 3000, 0.7)
+    for i in seconds(length):
         t = i / RATE
-        freq = 45 + 115 * math.exp(-t / 0.035)
+        freq = low + sweep * math.exp(-t / sweep_tau)
         phase += 2 * math.pi * freq / RATE
         attack = min(1.0, t / 0.001)
-        body = math.sin(phase) * math.exp(-t / 0.2) * attack
-        tick = click[i] * 0.35 if i < len(click) else 0.0
-        out.append(math.tanh(1.6 * (body + tick)))
+        body = math.sin(phase) * math.exp(-t / decay) * attack
+        tick = click[i] * click_gain if i < len(click) else 0.0
+        out.append(math.tanh(drive * (body + tick)))
+    return normalize(out)
+
+
+def kick() -> list[float]:
+    """キック（標準）。"""
+    return kick_drum(0.6, low=45, sweep=115, sweep_tau=0.035, decay=0.2, click_gain=0.35, drive=1.6, seed=1)
+
+
+def kick_punch() -> list[float]:
+    """キック（パンチ）。高めから速く下げて短く切り、強く歪ませた、アタックの立つ音。"""
+    return kick_drum(0.35, low=58, sweep=220, sweep_tau=0.018, decay=0.09, click_gain=0.7, drive=3.0, seed=11)
+
+
+def kick_boom() -> list[float]:
+    """キック（ブーム）。低いところで長く伸びる、808 らしい重い音。"""
+    return kick_drum(1.3, low=42, sweep=90, sweep_tau=0.05, decay=0.55, click_gain=0.2, drive=1.8, seed=12)
+
+
+def kick_acoustic() -> list[float]:
+    """キック（生ドラム）。短い胴鳴りに、ビーターが皮を叩くパタッという雑音を足す。"""
+    beater = biquad(noise(0.05, seed=13), "lowpass", 4000, 0.7)
+    beater = biquad(beater, "highpass", 600, 0.7)
+    out = []
+    phase = 0.0
+    for i in seconds(0.45):
+        t = i / RATE
+        freq = 55 + 70 * math.exp(-t / 0.012)
+        phase += 2 * math.pi * freq / RATE
+        attack = min(1.0, t / 0.001)
+        body = (math.sin(phase) + 0.3 * math.sin(1.6 * phase)) * math.exp(-t / 0.13) * attack
+        tick = beater[i] * 0.8 * math.exp(-t / 0.01) if i < len(beater) else 0.0
+        out.append(math.tanh(1.4 * (body + tick)))
+    return normalize(out)
+
+
+def snare_drum(
+    length: float, tones: tuple[float, float], tone_decay: float, rattle_band: tuple[float, float], rattle_decay: float, seed: int
+) -> list[float]:
+    """スネアの作り方。胴鳴りの2つの音（tones）と、響き線のシャーという雑音（rattle_band の間だけ残す）を混ぜる。"""
+    rattle = biquad(noise(length, seed=seed), "highpass", rattle_band[0], 0.7)
+    rattle = biquad(rattle, "lowpass", rattle_band[1], 0.7)
+    out = []
+    for i in seconds(length):
+        t = i / RATE
+        bend = 1 + 0.15 * math.exp(-t / 0.01)
+        tone = (math.sin(2 * math.pi * tones[0] * bend * t) + 0.6 * math.sin(2 * math.pi * tones[1] * bend * t)) * math.exp(-t / tone_decay)
+        out.append(0.5 * tone + 0.9 * rattle[i] * math.exp(-t / rattle_decay))
     return normalize(out)
 
 
 def snare() -> list[float]:
-    """スネア。胴鳴りの2つの音と、響き線のシャーという雑音を混ぜる。"""
-    rattle = biquad(noise(0.35, seed=2), "highpass", 1800, 0.7)
-    rattle = biquad(rattle, "lowpass", 9000, 0.7)
-    out = []
-    for i in seconds(0.35):
-        t = i / RATE
-        bend = 1 + 0.15 * math.exp(-t / 0.01)
-        tone = (math.sin(2 * math.pi * 185 * bend * t) + 0.6 * math.sin(2 * math.pi * 330 * bend * t)) * math.exp(-t / 0.05)
-        out.append(0.5 * tone + 0.9 * rattle[i] * math.exp(-t / 0.11))
-    return normalize(out)
+    """スネア（標準）。"""
+    return snare_drum(0.35, tones=(185, 330), tone_decay=0.05, rattle_band=(1800, 9000), rattle_decay=0.11, seed=2)
+
+
+def snare_tight() -> list[float]:
+    """スネア（タイト）。高く張った胴と、短く切れる響き線。トラップやドリルの、パシッと抜ける音。"""
+    return snare_drum(0.2, tones=(260, 480), tone_decay=0.03, rattle_band=(3000, 11000), rattle_decay=0.05, seed=14)
+
+
+def snare_fat() -> list[float]:
+    """スネア（ファット）。低く太い胴と、長めに残る響き線。Boom Bap の、ドスッと重い音。"""
+    return snare_drum(0.6, tones=(150, 270), tone_decay=0.09, rattle_band=(900, 6000), rattle_decay=0.2, seed=15)
+
+
+def snare_lofi() -> list[float]:
+    """スネア（ローファイ）。スネアを、帯域を狭め、粗い刻みに落として、古いサンプラーのようにざらつかせる。"""
+    source = snare_drum(0.35, tones=(200, 350), tone_decay=0.06, rattle_band=(1500, 8000), rattle_decay=0.13, seed=16)
+    source = biquad(biquad(source, "lowpass", 3800, 0.7), "highpass", 250, 0.7)
+    # サンプリング周波数を 1/4 に落とし（同じ値を4回続ける）、大きさを 32 段に丸める
+    levels = 16
+    out = [round(source[i - i % 4] * levels) / levels for i in range(len(source))]
+    return normalize(biquad(out, "lowpass", 7000, 0.7))
 
 
 def clap() -> list[float]:
@@ -126,6 +185,13 @@ def hihat(length: float, decay: float, seed: int) -> list[float]:
     mixed = biquad(mixed, "bandpass", 10000, 0.9)
     mixed = biquad(mixed, "highpass", 7000, 0.7)
     return normalize([x * math.exp(-(i / RATE) / decay) for i, x in enumerate(mixed)])
+
+
+def hihat_soft() -> list[float]:
+    """ハイハット（ソフト）。金属の矩形波を使わず、雑音だけを柔らかく残した、軽く刻むための音。"""
+    hiss = biquad(noise(0.15, seed=17), "highpass", 6000, 0.7)
+    hiss = biquad(hiss, "lowpass", 11000, 0.7)
+    return normalize([x * min(1.0, (i / RATE) / 0.002) * math.exp(-(i / RATE) / 0.035) for i, x in enumerate(hiss)])
 
 
 def bass_808() -> list[float]:
@@ -272,6 +338,15 @@ SAMPLES = {
     "clap.wav": clap,
     "hihat-closed.wav": lambda: hihat(0.12, 0.025, seed=4),
     "hihat-open.wav": lambda: hihat(0.6, 0.22, seed=5),
+    "kick-punch.wav": kick_punch,
+    "kick-boom.wav": kick_boom,
+    "kick-acoustic.wav": kick_acoustic,
+    "snare-tight.wav": snare_tight,
+    "snare-fat.wav": snare_fat,
+    "snare-lofi.wav": snare_lofi,
+    "hihat-tight.wav": lambda: hihat(0.06, 0.01, seed=18),
+    "hihat-soft.wav": hihat_soft,
+    "hihat-half.wav": lambda: hihat(0.3, 0.08, seed=19),
     "808.wav": bass_808,
     "air-horn.wav": air_horn,
     "tom-low.wav": lambda: tom(98, seed=9),

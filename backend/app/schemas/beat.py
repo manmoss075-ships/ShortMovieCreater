@@ -14,9 +14,18 @@ MAX_TRACKS = 16
 # 同梱の音。画面（frontend/src/modules/beat.ts の INSTRUMENTS）と同じ値
 Instrument = Literal[
     "kick",
+    "kick_punch",
+    "kick_boom",
+    "kick_acoustic",
     "snare",
+    "snare_tight",
+    "snare_fat",
+    "snare_lofi",
     "clap",
     "hihat_closed",
+    "hihat_tight",
+    "hihat_soft",
+    "hihat_half",
     "hihat_open",
     "tom_low",
     "tom_high",

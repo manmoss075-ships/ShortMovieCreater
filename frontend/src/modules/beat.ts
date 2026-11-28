@@ -32,15 +32,29 @@ export type InstrumentInfo = {
   defaultVolume: number
   // 新しい音が鳴ったら、前の音を止める（808ベースは1音ずつ鳴らす）
   mono: boolean
+  // 種類を切り替えられる仲間（キック・スネア・ハイハット）。行の打ち込みを残したまま、仲間の別の種類に替えられる
+  family: InstrumentFamily | null
 }
+
+export type InstrumentFamily = 'kick' | 'snare' | 'hihat'
+
 
 // 同梱の音。並び順どおりに「音を追加」の選択肢に出す
 export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
-  kick: drum('キック', 'kick.wav', 0.9),
-  snare: drum('スネア', 'snare.wav', 0.7),
+  kick: drum('キック（標準）', 'kick.wav', 0.9, 'kick'),
+  kick_punch: drum('キック（パンチ）', 'kick-punch.wav', 0.85, 'kick'),
+  kick_boom: drum('キック（ブーム）', 'kick-boom.wav', 0.85, 'kick'),
+  kick_acoustic: drum('キック（生ドラム）', 'kick-acoustic.wav', 0.9, 'kick'),
+  snare: drum('スネア（標準）', 'snare.wav', 0.7, 'snare'),
+  snare_tight: drum('スネア（タイト）', 'snare-tight.wav', 0.65, 'snare'),
+  snare_fat: drum('スネア（ファット）', 'snare-fat.wav', 0.7, 'snare'),
+  snare_lofi: drum('スネア（ローファイ）', 'snare-lofi.wav', 0.7, 'snare'),
   clap: drum('クラップ', 'clap.wav', 0.7),
-  hihat_closed: drum('ハイハット（クローズ）', 'hihat-closed.wav', 0.45),
-  hihat_open: drum('ハイハット（オープン）', 'hihat-open.wav', 0.4),
+  hihat_closed: drum('ハイハット（クローズ）', 'hihat-closed.wav', 0.45, 'hihat'),
+  hihat_tight: drum('ハイハット（タイト）', 'hihat-tight.wav', 0.45, 'hihat'),
+  hihat_soft: drum('ハイハット（ソフト）', 'hihat-soft.wav', 0.45, 'hihat'),
+  hihat_half: drum('ハイハット（ハーフ）', 'hihat-half.wav', 0.4, 'hihat'),
+  hihat_open: drum('ハイハット（オープン）', 'hihat-open.wav', 0.4, 'hihat'),
   tom_low: drum('タム（ロー）', 'tom-low.wav', 0.7),
   tom_high: drum('タム（ハイ）', 'tom-high.wav', 0.7),
   rimshot: drum('リムショット', 'rimshot.wav', 0.6),
@@ -54,6 +68,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     highest: 'C4',
     defaultVolume: 0.8,
     mono: true,
+    family: null,
   },
   air_horn: {
     label: 'エアホーン',
@@ -64,6 +79,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     highest: 'C6',
     defaultVolume: 0.5,
     mono: false,
+    family: null,
   },
   piano: {
     label: 'ピアノ',
@@ -74,6 +90,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     highest: 'C6',
     defaultVolume: 0.6,
     mono: false,
+    family: null,
   },
   synth: {
     label: 'シンセ',
@@ -84,14 +101,28 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     highest: 'C6',
     defaultVolume: 0.5,
     mono: false,
+    family: null,
   },
 }
 
-function drum(label: string, file: string, defaultVolume: number): InstrumentInfo {
-  return { label, file, root: null, defaultNote: '', lowest: '', highest: '', defaultVolume, mono: false }
+function drum(label: string, file: string, defaultVolume: number, family: InstrumentFamily | null = null): InstrumentInfo {
+  return { label, file, root: null, defaultNote: '', lowest: '', highest: '', defaultVolume, mono: false, family }
 }
 
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS) as BeatInstrument[]
+
+// 同じ仲間の種類を、並び順どおりに返す。仲間の無い音は、その音だけ
+export function variantsOf(instrument: BeatInstrument): BeatInstrument[] {
+  const family = INSTRUMENTS[instrument].family
+  return family ? INSTRUMENT_IDS.filter((id) => INSTRUMENTS[id].family === family) : [instrument]
+}
+
+// 同じ仲間の、次（direction が 1）か前（-1）の種類。端まで行ったら反対の端に戻る
+export function nextVariant(instrument: BeatInstrument, direction: 1 | -1): BeatInstrument {
+  const variants = variantsOf(instrument)
+  const index = variants.indexOf(instrument)
+  return variants[(index + direction + variants.length) % variants.length]
+}
 
 export function isPitched(instrument: BeatInstrument): boolean {
   return INSTRUMENTS[instrument].root !== null

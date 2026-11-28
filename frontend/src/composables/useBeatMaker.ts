@@ -12,6 +12,7 @@ import {
   MAX_TRACKS,
   MIN_BPM,
   newTrack,
+  nextVariant,
   resizeSteps,
   shiftNote,
   toggleStep,
@@ -89,6 +90,16 @@ export function useBeatMaker() {
   function addTrack(instrument: BeatInstrument) {
     if (pattern.value.tracks.length >= MAX_TRACKS) return
     pattern.value.tracks.push(newTrack(instrument, pattern.value.bars))
+  }
+
+  // 行の音を、同じ仲間の次（direction が 1）か前（-1）の種類に替える。打ち込みと音量はそのまま。
+  // 止まっていれば、替えた音をすぐ鳴らして聴き比べられるようにする
+  function switchVariant(trackIndex: number, direction: 1 | -1) {
+    const track = pattern.value.tracks[trackIndex]
+    const next = nextVariant(track.instrument, direction)
+    if (next === track.instrument) return
+    track.instrument = next
+    if (!audio.playing.value) void audition(trackIndex)
   }
 
   function removeTrack(index: number) {
@@ -299,6 +310,7 @@ export function useBeatMaker() {
     setBpm,
     setBars,
     addTrack,
+    switchVariant,
     removeTrack,
     toggle,
     shiftPitch,

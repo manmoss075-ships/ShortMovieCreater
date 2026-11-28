@@ -210,17 +210,29 @@ def test_One_Dropで保存したビートはReggaeにして返す(storage):
     assert client.get("/api/beats").json()[0]["genre"] == "reggae"
 
 
-def test_ピアノ・シンセ・足したドラムの行を保存できる(storage):
+def test_足した音の行を保存できる(storage):
     piano = [None] * 32
     piano[0] = {"note": "E4"}
     content = beat()
     content["tracks"] += [
         {"instrument": "piano", "volume": 0.6, "steps": piano},
         {"instrument": "synth", "volume": 0.5, "steps": piano},
-        *({"instrument": name, "volume": 0.7, "steps": [None] * 32} for name in ("tom_low", "tom_high", "rimshot", "crash")),
+        *({"instrument": name, "volume": 0.7, "steps": [None] * 32} for name in ("tom_low", "tom_high", "rimshot", "crash", "kick_punch", "snare_lofi", "hihat_half")),
     ]
 
     saved = client.post("/api/beats", json=content).json()
 
     instruments = [track["instrument"] for track in client.get(f"/api/beats/{saved['id']}").json()["tracks"]]
-    assert instruments == ["kick", "bass_808", "piano", "synth", "tom_low", "tom_high", "rimshot", "crash"]
+    assert instruments == [
+        "kick",
+        "bass_808",
+        "piano",
+        "synth",
+        "tom_low",
+        "tom_high",
+        "rimshot",
+        "crash",
+        "kick_punch",
+        "snare_lofi",
+        "hihat_half",
+    ]

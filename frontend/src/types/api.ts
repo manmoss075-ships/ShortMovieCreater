@@ -204,9 +204,18 @@ export type ValidationIssue = { loc: (string | number)[]; msg: string }
 // ビートを作る画面の同梱の音。バックエンドの Instrument と同じ値
 export type BeatInstrument =
   | 'kick'
+  | 'kick_punch'
+  | 'kick_boom'
+  | 'kick_acoustic'
   | 'snare'
+  | 'snare_tight'
+  | 'snare_fat'
+  | 'snare_lofi'
   | 'clap'
   | 'hihat_closed'
+  | 'hihat_tight'
+  | 'hihat_soft'
+  | 'hihat_half'
   | 'hihat_open'
   | 'tom_low'
   | 'tom_high'
