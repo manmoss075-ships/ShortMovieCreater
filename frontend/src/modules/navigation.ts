@@ -1,19 +1,37 @@
-// 画面のタブ（ページ）。上部の大きなタブと、「動画を作成」の中の2つの画面
+// 画面のタブ（ページ）。ヘッダーのメニューから開く画面と、「動画を作成」の中の2つの画面
 // 「動画を作成」はふだん YouTube の画面を開き、AI の画面へは画面の下のリンクから移る
 
-// settings（設定）と guide（使い方）は上部のタブには出さず、ヘッダーの設定（歯車）のボタンから開く。
+// settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
 export type Tab = 'create' | 'concat' | 'beats' | 'tasks' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
-// 並び順どおりにタブを出す
-export const TABS: { id: Tab; label: string }[] = [
-  { id: 'create', label: '動画を作成' },
-  { id: 'concat', label: '動画をつなげる' },
-  { id: 'beats', label: 'ビートを作る' },
-  { id: 'tasks', label: 'タスク' },
-  { id: 'assets', label: '素材' },
+// ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
+// タスク（tasks）と素材（assets）はメニューに入れず、ヘッダーの右のアイコンのボタンから開く
+export type MenuItem = { label: string; tab: Tab; createTab?: CreateTab }
+export type Menu = { label: string; items: MenuItem[] }
+
+export const MENUS: Menu[] = [
+  { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats' }] },
+  {
+    label: 'Clips',
+    items: [
+      { label: 'Import', tab: 'create', createTab: 'youtube' },
+      { label: 'Merge', tab: 'concat' },
+    ],
+  },
+  { label: 'Shorts', items: [{ label: 'AI Video', tab: 'create', createTab: 'script' }] },
 ]
+
+// いま開いている画面が、メニューの項目の行き先か
+export function isCurrentItem(item: MenuItem, location: Location): boolean {
+  return item.tab === location.tab && (item.createTab === undefined || item.createTab === location.createTab)
+}
+
+// メニューの項目の URL。「動画を作成」の中の画面を指していない項目は、中の画面を今のままにする
+export function hrefOfItem(item: MenuItem, current: CreateTab): string {
+  return hashOf({ tab: item.tab, createTab: item.createTab ?? current })
+}
 
 // 設定のページの中のタブ
 export const SETTINGS_TABS: { id: Tab; label: string }[] = [

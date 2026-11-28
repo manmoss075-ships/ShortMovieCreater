@@ -4,28 +4,24 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { hashOf, isSettingsTab, TABS, type Tab } from '../modules/navigation.ts'
+import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
+import HeaderMenu from './HeaderMenu.vue'
 import NotificationBell from './NotificationBell.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
 const { api, check } = useApiHealth()
 const { runningCount, refresh } = useJobs()
-const { tab, createTab, go, goCreate } = useNavigation()
+const { tab, go, goCreate } = useNavigation()
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
 const header = ref<HTMLElement | null>(null)
 useHeaderHeight(header)
-
-// 上部のタブの行き先。「動画を作成」は、中で最後に開いていたタブへ
-function hrefOf(id: Tab): string {
-  return hashOf({ tab: id, createTab: createTab.value })
-}
 
 // 画面を開いたら、バックエンドへの接続を確かめ、残っているタスクを一覧に出す
 onMounted(() => {
@@ -43,22 +39,46 @@ onMounted(() => {
           Short<em>Movie</em>Creater
         </a>
       </h1>
-      <!-- 題字・タブ・通知・設定を1段に並べる -->
-      <nav class="tabs" aria-label="ページ">
-        <a
-          v-for="item in TABS"
-          :key="item.id"
-          :href="hrefOf(item.id)"
-          :class="['tab', { selected: tab === item.id }]"
-          :aria-current="tab === item.id ? 'page' : undefined"
-          @click.prevent="go(item.id)"
-        >
-          {{ item.label }}
-          <span v-if="item.id === 'tasks' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
-            runningCount
-          }}</span>
-        </a>
-      </nav>
+      <!-- 題字・メニュー・タスク・素材・通知・設定を1段に並べる -->
+      <HeaderMenu />
+      <!-- タスク。実行中の数を右上に出す -->
+      <a
+        href="#/tasks"
+        :class="['icon-button', { selected: tab === 'tasks' }]"
+        :aria-current="tab === 'tasks' ? 'page' : undefined"
+        :aria-label="runningCount > 0 ? `タスク（実行中 ${runningCount}件）` : 'タスク'"
+        title="タスク"
+        @click.prevent="go('tasks')"
+      >
+        <!-- チェックの付いた一覧 -->
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path
+            d="M4 6.5l1.5 1.5 2.5-3M4 12.5l1.5 1.5 2.5-3M4 18.5l1.5 1.5 2.5-3M11 7h9M11 13h9M11 19h9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span v-if="runningCount > 0" class="badge icon-badge" aria-hidden="true">{{ runningCount }}</span>
+      </a>
+      <!-- 素材 -->
+      <a
+        href="#/assets"
+        :class="['icon-button', { selected: tab === 'assets' }]"
+        :aria-current="tab === 'assets' ? 'page' : undefined"
+        aria-label="素材"
+        title="素材"
+        @click.prevent="go('assets')"
+      >
+        <!-- 写真 -->
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <circle cx="9" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="M4 17l5-4.5 3.5 3 3-2.5L20 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+        </svg>
+      </a>
       <!-- タスクが終わったなどの知らせ -->
       <NotificationBell />
       <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
