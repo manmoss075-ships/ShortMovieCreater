@@ -26,3 +26,12 @@ export function videoReferenceProblem(assets: Asset[], durationSeconds: number):
   }
   return ''
 }
+
+// 保存した日時を「11/28 14:05」の形にする（今年でなければ年も付ける）。読めなければ空文字
+export function formatSavedAt(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`
+  const day = `${date.getMonth() + 1}/${date.getDate()}`
+  return date.getFullYear() === now.getFullYear() ? `${day} ${time}` : `${date.getFullYear()}/${day} ${time}`
+}

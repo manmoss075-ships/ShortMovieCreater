@@ -1,91 +1,74 @@
 <script setup lang="ts">
 import { MAX_SUBTITLES } from '../modules/subtitles.ts'
-import { formatTime } from '../modules/youtube.ts'
+import { formatPreciseTime } from '../modules/youtube.ts'
 import type { Subtitle } from '../types/api.ts'
 
-// 時間指定の字幕の欄。1行ずつ、開始・終了（秒）とテキストを入れる。
-// 「今の位置」と「この字幕を再生」は、プレビューの動画があるときだけ使える
-defineProps<{ hasVideo: boolean; duration: number | null }>()
+// 時間指定の字幕の欄。1行に「開始」「終了」のボタン・文字・削除を並べる。
+// 「開始」「終了」を押すと、プレビューのいまの再生位置がその字幕の時間に入る
 const subtitles = defineModel<Subtitle[]>({ required: true })
 const emit = defineEmits<{
   add: []
   remove: [index: number]
   useCurrent: [index: number, field: 'start_seconds' | 'end_seconds']
   play: [index: number]
-  preview: [index: number]
 }>()
 
 function update(index: number, changes: Partial<Subtitle>) {
   subtitles.value = subtitles.value.map((s, i) => (i === index ? { ...s, ...changes } : s))
 }
-
-function seconds(event: Event): number {
-  return Number((event.target as HTMLInputElement).value)
-}
 </script>
 
 <template>
   <fieldset class="subtitle-editor">
-    <legend>時間指定の字幕（任意）</legend>
-    <small>
-      「n秒〜n秒にこの文字」を入れると、その時間だけ字幕を出します。上の動画を再生して止め、「今の位置」で時間を入れられます。
-      <template v-if="duration !== null">動画の長さは {{ formatTime(duration) }}（{{ duration.toFixed(1) }}秒）です。</template>
-    </small>
+    <legend>時間指定の字幕</legend>
+    <small>プレビューを再生して止め、「開始」「終了」を押すと、その位置が入ります。</small>
 
     <ol v-if="subtitles.length > 0" class="subtitle-rows">
       <li v-for="(subtitle, index) in subtitles" :key="index" class="subtitle-row">
-        <span class="subtitle-number">{{ index + 1 }}</span>
-        <div class="subtitle-times">
-          <label>
-            開始（秒）
-            <input
-              class="seconds"
-              type="number"
-              min="0"
-              step="0.1"
-              :value="subtitle.start_seconds"
-              @input="update(index, { start_seconds: seconds($event) })"
-            />
-          </label>
-          <button
-            type="button"
-            class="plain"
-            :disabled="!hasVideo"
-            @click="emit('useCurrent', index, 'start_seconds')"
-          >
-            今の位置
-          </button>
-          <span aria-hidden="true">〜</span>
-          <label>
-            終了（秒）
-            <input
-              class="seconds"
-              type="number"
-              min="0"
-              step="0.1"
-              :value="subtitle.end_seconds"
-              @input="update(index, { end_seconds: seconds($event) })"
-            />
-          </label>
-          <button type="button" class="plain" :disabled="!hasVideo" @click="emit('useCurrent', index, 'end_seconds')">
-            今の位置
-          </button>
-        </div>
-        <label class="subtitle-text">
-          テキスト
-          <textarea
-            rows="2"
-            maxlength="200"
-            :value="subtitle.text"
-            placeholder="この時間に出す文字"
-            @input="update(index, { text: ($event.target as HTMLTextAreaElement).value })"
-          />
-        </label>
-        <div class="subtitle-actions">
-          <button type="button" class="link" :disabled="!hasVideo" @click="emit('play', index)">この字幕の間を再生</button>
-          <button type="button" class="link" @click="emit('preview', index)">仕上がりを見る</button>
-          <button type="button" class="link danger" @click="emit('remove', index)">削除</button>
-        </div>
+        <button
+          type="button"
+          class="plain subtitle-time"
+          :aria-label="`${index + 1}行目の開始に、いまの再生位置を入れる（いまは ${formatPreciseTime(subtitle.start_seconds)}）`"
+          @click="emit('useCurrent', index, 'start_seconds')"
+        >
+          <small>開始</small>{{ formatPreciseTime(subtitle.start_seconds) }}
+        </button>
+        <button
+          type="button"
+          class="plain subtitle-time"
+          :aria-label="`${index + 1}行目の終了に、いまの再生位置を入れる（いまは ${formatPreciseTime(subtitle.end_seconds)}）`"
+          @click="emit('useCurrent', index, 'end_seconds')"
+        >
+          <small>終了</small>{{ formatPreciseTime(subtitle.end_seconds) }}
+        </button>
+        <!-- 改行も入れられるよう、1行の高さの textarea にする -->
+        <textarea
+          class="subtitle-text"
+          rows="1"
+          maxlength="200"
+          :value="subtitle.text"
+          placeholder="この時間に出す文字"
+          :aria-label="`${index + 1}行目の字幕の文字`"
+          @input="update(index, { text: ($event.target as HTMLTextAreaElement).value })"
+        />
+        <button
+          type="button"
+          class="icon-button"
+          title="この字幕の間を再生"
+          :aria-label="`${index + 1}行目の字幕の間を再生`"
+          @click="emit('play', index)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+        <button
+          type="button"
+          class="icon-button danger"
+          title="削除"
+          :aria-label="`${index + 1}行目の字幕を削除`"
+          @click="emit('remove', index)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
       </li>
     </ol>
 

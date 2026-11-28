@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
 import { useConcatForm } from '../composables/useConcatForm.ts'
 import { useJobs } from '../composables/useJobs.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
+import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
 import { concatCandidates, transitionLabel } from '../modules/concat.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
-import LayoutForm from './LayoutForm.vue'
 import VideoEditForm from './VideoEditForm.vue'
 
 const props = defineProps<{ job: Job }>()
-
-// 取り込んだ動画のプレビュー。縦型にするときの、時間指定の字幕の「今の位置」に使う
-const preview = ref<HTMLVideoElement | null>(null)
 
 const { assets, addAsset } = useAssets()
 const { removeError, removeJob } = useJobs()
@@ -38,6 +36,16 @@ const selected = computed(() => assets.value.some((asset) => asset.id === import
 
 function addToReferences() {
   if (importedAsset.value) addAsset(importedAsset.value)
+}
+
+// 取り込んだ動画を縦型にする。「動画を作成」の編集画面（左で入力、右に縦型のプレビュー）に移る
+const { useVideo } = useYoutubeWorkspace()
+const { goCreate } = useNavigation()
+
+function openLayout() {
+  if (!importedAsset.value) return
+  useVideo(importedAsset.value)
+  goCreate('youtube')
 }
 
 // できあがった動画なら、「動画をつなげる」の並びに足せる
@@ -66,14 +74,14 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
         <div class="progress" role="progressbar" aria-label="YouTubeから取り込み中" />
         <p class="note">
           YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。
-          終わると、下で縦型動画にしたり、「AI動画を作る」の参考に選んだりできます。
+          終わると、縦型動画にしたり、「AI動画を作る」の参考に選んだりできます。
         </p>
       </template>
 
       <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
 
       <article v-else-if="job.asset" class="video">
-        <video ref="preview" class="horizontal" :src="job.asset.url" controls playsinline />
+        <video class="horizontal" :src="job.asset.url" controls playsinline />
         <p class="total">素材として保存しました（backend/data/assets/）。<a :href="job.asset.url" download>ダウンロード</a></p>
         <p v-if="selected" class="note">「AI動画を作る」で、参考に選んであります。</p>
         <template v-else>
@@ -90,14 +98,9 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
             参考の素材が{{ MAX_ASSETS }}点あります。どれかを外すと追加できます。
           </p>
         </template>
-        <!-- 別のタスクを開いたら、書きかけの入力を持ち越さない -->
-        <LayoutForm
-          :key="job.asset.id"
-          :asset-id="job.asset.id"
-          :initial-title="job.title"
-          :initial-artist="job.channel"
-          :video="preview"
-        />
+        <div class="script-form">
+          <button type="button" @click="openLayout">縦型動画を作る</button>
+        </div>
       </article>
     </template>
 

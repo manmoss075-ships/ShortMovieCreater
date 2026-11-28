@@ -486,85 +486,84 @@ main.page-assets {
   list-style: none;
 }
 
+/* 1行に「開始」「終了」・文字・再生・削除を並べる。狭い画面では、文字を次の段に回す */
 .subtitle-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem 0.75rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid #7d9bb333;
-}
-
-.subtitle-number {
-  grid-row: span 3;
-  font-weight: 600;
-  opacity: 0.6;
-}
-
-.subtitle-times {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: 0.5rem;
 }
 
-.subtitle-times > span {
-  padding-bottom: 0.5rem;
+@media (max-width: 30rem) {
+  .subtitle-row {
+    grid-template-columns: auto auto 1fr auto auto;
+  }
+
+  .subtitle-row .subtitle-text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 
-.script-form .subtitle-times button.plain,
+/* 押すと、いまの再生位置が入る。上に小さく「開始」「終了」、下に今の値 */
+.script-form .subtitle-row button.subtitle-time {
+  display: grid;
+  justify-items: center;
+  min-width: 4.5rem;
+  padding: 0.2rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.subtitle-time small {
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.script-form .subtitle-row textarea.subtitle-text {
+  min-height: 2.5rem;
+  resize: vertical;
+}
+
 .script-form .subtitle-editor > button.plain {
   justify-self: start;
   padding: 0.4rem 0.75rem;
 }
 
-.subtitle-actions {
-  display: flex;
-  gap: 1rem;
+/* 字幕の行の、再生・削除のアイコンのボタン */
+.script-form .subtitle-row .icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid #7d9bb380;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.subtitle-row .icon-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.script-form .subtitle-row .icon-button:hover:not(:disabled) {
+  background: #7d9bb326;
+  box-shadow: none;
+  animation: none;
+}
+
+.script-form .subtitle-row .icon-button.danger {
+  color: #ff5c5c;
 }
 
 .script-form .subtitle-position select {
   width: auto;
-}
-
-/* 縦型動画の、仕上がりのプレビュー */
-.layout-preview {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.layout-preview-head {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.script-form .layout-preview-head button.plain {
-  justify-self: start;
-  padding: 0.5rem 1rem;
-  font-size: 0.9rem;
-}
-
-.layout-preview-head small {
-  font-weight: 400;
-  opacity: 0.75;
-}
-
-.layout-preview-image {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0;
-}
-
-.layout-preview-image img {
-  width: 100%;
-  max-width: 18rem;
-  aspect-ratio: 9 / 16;
-  border: 1px solid #7d9bb366;
-  border-radius: 6px;
-}
-
-.layout-preview-image figcaption {
-  font-size: 0.8rem;
-  opacity: 0.75;
 }
 
 .script-form .shift-y small {
@@ -753,22 +752,8 @@ main.page-assets {
   color: #020b1a;
 }
 
-.layout-target {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid #7d9bb366;
-}
-
-.layout-target .page-head h3 {
-  margin: 0 0 0.75rem;
-}
-
-.layout-target section h3 {
-  margin: 1.5rem 0 0.75rem;
-}
-
 /* 説明文と、その下の入力の間をあける */
-.youtube-page > .note,
+.youtube-picker > .note,
 .assets-page > .note {
   margin-bottom: 1rem;
 }
@@ -2529,4 +2514,277 @@ button.beat-track-name:hover {
   .beat-track-name {
     width: 7rem;
   }
+}
+
+/* 縦型動画の編集画面。左で入力し、右に縦型のプレビュー。
+   本文（main）は40remの幅なので、この画面だけ左右に広げる（transform を使うと、下に貼り付けるボタンの位置がずれるので margin で広げる） */
+.layout-editor {
+  --editor-width: min(60rem, calc(100vw - 2rem));
+
+  width: var(--editor-width);
+  margin-left: calc(50% - var(--editor-width) / 2);
+  /* 下に貼り付けた作成のボタンに、最後の入力が隠れないようにする */
+  padding-bottom: 5rem;
+}
+
+/* 選んでいる動画を1行で出す */
+.layout-target-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #7d9bb366;
+  border-radius: 8px;
+  background: #061a2ecc;
+}
+
+.layout-target-bar .video-thumb {
+  flex: none;
+  width: 5.5rem;
+}
+
+.layout-target-bar .video-thumb video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  background: #000;
+  object-fit: cover;
+}
+
+.layout-target-bar .video-duration {
+  display: none;
+}
+
+.layout-target-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.layout-target-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-target-name small {
+  flex: none;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout-target-bar button.link {
+  flex: none;
+}
+
+/* 左に入力、右にプレビュー。狭い画面ではプレビューを下に回す */
+.script-form.layout-columns {
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: 2rem;
+  align-items: start;
+}
+
+.layout-fields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.layout-preview-column {
+  position: sticky;
+  top: calc(var(--header-height) + 1rem);
+}
+
+@media (max-width: 48rem) {
+  .script-form.layout-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout-preview-column {
+    position: static;
+    width: min(20rem, 100%);
+    margin: 0 auto;
+  }
+}
+
+.required {
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: #38e1f0;
+  color: #020b1a;
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: 0.1em;
+}
+
+/* 開閉式の「見た目の詳細設定」 */
+.style-details {
+  padding: 0.5rem 1rem;
+  border: 1px solid #7d9bb366;
+  border-radius: 6px;
+}
+
+.style-details summary {
+  padding: 0.25rem 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.style-details[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+/* 縦型のプレビュー。1080×1920 で描いたものを、枠の幅に縮めて見せる */
+.vertical-preview {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.vertical-frame {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border: 1px solid #7d9bb366;
+  border-radius: 8px;
+  background: #000;
+}
+
+.vertical-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+
+.vp-region {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+}
+
+.vp-subtitle {
+  pointer-events: none;
+}
+
+/* 書き出しと同じく、改行はそのまま、長い行は幅で折り返し、句読点を行の頭に置かない */
+.vp-text {
+  margin: 0;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-break: strict;
+  hanging-punctuation: allow-end;
+}
+
+.vp-placeholder {
+  opacity: 0.35;
+}
+
+.vp-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+/* プレビューの下の、再生・一時停止・再生位置・時間 */
+.vp-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.script-form .vp-controls button.vp-play {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.vp-play svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+}
+
+.script-form .vp-controls input.vp-seek {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.vp-time {
+  flex: none;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+/* 作成のボタン。画面の下に貼り付け、スクロールの位置にかかわらず押せるようにする */
+.layout-submit-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: 0.75rem max(1rem, calc((100vw - 60rem) / 2));
+  border-top: 1px solid #7d9bb366;
+  background: #061a2ef2;
+  box-shadow: 0 -4px 16px #020b1a80;
+  backdrop-filter: blur(8px);
+}
+
+.layout-submit-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #8eeaf5;
+}
+
+.script-form .layout-submit-bar button {
+  flex: none;
+}
+
+/* 取り込み済みの動画のカードの下の、タイトルと取り込んだ日時 */
+.library-caption {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.library-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-caption small {
+  opacity: 0.7;
 }
