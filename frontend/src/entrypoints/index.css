@@ -2389,7 +2389,7 @@ button.beat-track-name:hover {
   height: 2.25rem;
   padding: 0;
   border: 1px solid #050d17;
-  border-radius: 5px;
+  border-radius: 0;
   background: linear-gradient(180deg, #2a4762, #1b3249);
   box-shadow:
     inset 0 1px 0 #ffffff1f,
