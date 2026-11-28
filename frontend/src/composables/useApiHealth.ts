@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { ApiState } from '../types/api.ts'
 
-// バックエンドへ接続できるか。ヘッダーの「設定」ボタンと設定のページで同じものを見るので、関数の外に1つだけ持つ
+// バックエンドへ接続できるか。ヘッダーの設定（歯車）のボタンと設定のページで同じものを見るので、関数の外に1つだけ持つ
 const api = ref<ApiState>('checking')
 
 // バックエンドへ接続できるかを確かめる

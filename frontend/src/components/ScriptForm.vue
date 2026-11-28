@@ -54,7 +54,7 @@ const { goCreate } = useNavigation()
         </li>
       </ol>
       <p class="guide-note">
-        台本はOpenAIかGemini（右上の「設定」で選べます）、動画はGeminiで作ります。動画まで作るには GEMINI_API_KEY が必要です。
+        台本はOpenAIかGemini（右上の歯車の「設定」で選べます）、動画はGeminiで作ります。動画まで作るには GEMINI_API_KEY が必要です。
       </p>
     </div>
 

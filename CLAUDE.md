@@ -50,6 +50,7 @@ docker compose exec frontend npm run lint              # lint
 | `logging_setup.py` | ログの設定。出力の直前でAPIキーを伏せ字にする。APIキーを新しい経路で扱うときは `hide_in_logs()` に登録する |
 | `config.py` | 設定。環境変数または `backend/.env` から読む |
 
+- ジョブが終わる（完了・失敗する）と、`JobRunner` が通知を足す（`services/notifications.py`。取り消したジョブは通知しない）。通知もメモリーにあり、再起動すると消える。画面は `GET /api/notifications` で一覧を取り、`POST /api/notifications/read` ですべて既読に、`DELETE /api/notifications` ですべて消す。
 - ジョブは `DELETE /api/jobs/{ID}` で一覧から消せる（ファイルは消さない）。実行中なら `Job.cancelled` を立て、処理は区切りで `raise_if_cancelled()`、ffmpeg は `media` の `cancel` 引数で途中で止まる。止められない処理（動画生成AI）は終わるまで続き、結果は捨てる。素材は `DELETE /api/assets/{ID}` で `TRASH_DIR`（`backend/data/trash/assets/`）へ移す。
 - 時間のかかる処理（動画の作成・修正、YouTubeからの取り込み、縦型の組み立て、動画のつなぎ合わせ）は、ジョブにして裏のスレッドで進める。ジョブの土台は `services/job_runner.py` の `JobRunner` で、種類ごとに `services/video_job.py`・`services/youtube_import.py`・`services/layout_video.py`・`services/concat_video.py` が使う。開始・終了・失敗のログは土台がまとめて出すので、ジョブの中の処理は自分の仕事の詳細だけをログに出す。依頼の API はジョブをすぐ返し、画面は `GET /api/jobs`（全種類のジョブを新しい順に返す。種類は `kind` で見分ける）で状態を聞く。ジョブの記録はメモリーにあり、バックエンドを再起動すると消える。
 - YouTube から取り込んだ動画は、AI を通さずに縦型（9:16）の動画に組み立てられる（`POST /api/videos/layouts`、`services/layout_video.py`）。上部（タイトル・アーティスト名）・中央（動画）・下部（固定表示の文字）の3つのレイヤーに分け、時間指定の字幕（`subtitles`）は字幕1つごとに透明な絵にして、ffmpeg の `enable` で指定した時間だけ重ねる。文字のレイヤーはジョブを始める前に描いて、収まらなければその場で 400 を返す。できた動画は AI の動画と同じく `backend/data/videos/` に置く。`POST /api/videos/layouts/preview` は同じ依頼に `at_seconds` を足して、その時刻のコマに文字のレイヤーを重ねた1枚（JPEG）を返す（材料は本番と同じ `_prepare()` で作るので、仕上がりと一致する）。
@@ -76,7 +77,7 @@ docker compose exec frontend npm run lint              # lint
 | `modules/` | 純粋関数と定数。Vue も `fetch` も使わない |
 | `types/` | 型の定義 |
 
-- 画面は上部のタブで「動画を作成」「動画をつなげる」「ビートを作る」「タスク」「素材」を切り替え、「動画を作成」はふだん「YouTubeの動画を加工」の画面（URL の入力と、取り込み済みの直近の動画）を開き、「AI動画を作る」の画面へは下の控えめなリンクから移る（`composables/useNavigation.ts`）。ヘッダーの「設定」ボタンで開く設定のページには「全般」「使い方」のタブがある。開いているタブは URL の `#/create/youtube`・`#/concat`・`#/beats`・`#/tasks`・`#/assets`・`#/settings`・`#/settings/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
+- 画面は上部のタブで「動画を作成」「動画をつなげる」「ビートを作る」「タスク」「素材」を切り替え、「動画を作成」はふだん「YouTubeの動画を加工」の画面（URL の入力と、取り込み済みの直近の動画）を開き、「AI動画を作る」の画面へは下の控えめなリンクから移る（`composables/useNavigation.ts`）。ヘッダーの右端には通知のベル（`components/NotificationBell.vue`、`composables/useNotifications.ts`。タスクの一覧の状態が変わったら通知を取り直し、開くと既読にし、通知を押すとそのタスクを開く）と設定の歯車がある。歯車で開く設定のページには「全般」「使い方」のタブがある。開いているタブは URL の `#/create/youtube`・`#/concat`・`#/beats`・`#/tasks`・`#/assets`・`#/settings`・`#/settings/guide` などに合わせるので、再読み込みや「戻る」でも保たれる。ルーターのライブラリは使っていない。
 - 設定のページの「使い方」のタブ（`components/GuidePage.vue`）の手順と画像は `modules/guide.ts` に書き、画像は `frontend/public/guide/` に置く。手順の文は1つにつき簡潔な一文にする。
 - 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考（保存済みから選ぶ）・YouTube の画面（取り込み済みの動画。`limit` で直近の数件だけを軽く並べ、「すべて見る」で全件）で使い回す。
 - タスク（ジョブ）を依頼したら、どの種類も「タスク」のタブに移ってそのタスクを開く（`useJobs` の `addJob`）。依頼したあとの進み具合と結果の扱い（縦型にする、参考に足すなど）はタスクの画面が受け持ち、作成の画面はジョブを見張らない。

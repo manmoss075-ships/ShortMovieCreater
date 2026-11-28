@@ -10,6 +10,7 @@ import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
+import NotificationBell from './NotificationBell.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 
@@ -39,7 +40,7 @@ onMounted(() => {
       <h1>
         <span>Short<em>Movie</em>Creater</span>
       </h1>
-      <!-- 題字・タブ・「設定」を1段に並べる -->
+      <!-- 題字・タブ・通知・設定を1段に並べる -->
       <nav class="tabs" aria-label="ページ">
         <a
           v-for="item in TABS"
@@ -55,16 +56,29 @@ onMounted(() => {
           }}</span>
         </a>
       </nav>
+      <!-- タスクが終わったなどの知らせ -->
+      <NotificationBell />
       <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
       <a
         href="#/settings"
-        :class="['settings-link', { selected: isSettingsTab(tab) }]"
+        :class="['icon-button', { selected: isSettingsTab(tab) }]"
         :aria-current="isSettingsTab(tab) ? 'page' : undefined"
-        :title="api === 'error' ? 'バックエンドに接続できません' : undefined"
+        :aria-label="api === 'error' ? '設定（バックエンドに接続できません）' : '設定'"
+        :title="api === 'error' ? 'バックエンドに接続できません' : '設定'"
         @click.prevent="go('settings')"
       >
-        設定
-        <span v-if="api === 'error'" class="alert-dot" aria-label="バックエンドに接続できません" />
+        <!-- 歯車 -->
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path
+            d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9.5-2.4Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          />
+          <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+        <span v-if="api === 'error'" class="alert-dot" aria-hidden="true" />
       </a>
     </div>
   </header>
