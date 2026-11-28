@@ -25,8 +25,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使わないので、料金はかかりません。',
     steps: [
       {
-        title: '「動画を作成」を開く',
-        text: '上の「動画を作成」を押すと、URLを入れる欄が出ます。',
+        title: '「Import」を開く',
+        text: '上の「Clips」から「Import」を選ぶと、URLを入れる欄が出ます。',
         image: 'youtube-1.png',
       },
       {
@@ -41,7 +41,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: '取り込む',
-        text: '「この範囲を取り込む」を押すと、「タスク」のタブに移ります。',
+        text: '「この範囲を取り込む」を押すと、タスクの画面に移ります。',
         image: 'youtube-4.png',
       },
       {
@@ -63,7 +63,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: '「AIで動画を作る」を開く',
-        text: '「動画を作成」の画面のいちばん下にある「AIで動画を作る」を押します。',
+        text: '上の「Shorts」から「AI Video」を選びます。',
         image: 'ai-1.png',
       },
       {
@@ -83,7 +83,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: 'できた動画を受け取る',
-        text: '「タスク」のタブで完成した動画を開き、「ダウンロード」を押します。',
+        text: '右上のタスクのボタンで完成した動画を開き、「ダウンロード」を押します。',
         image: 'ai-5.png',
       },
     ],
@@ -94,8 +94,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: 'AIを使わないので、料金はかかりません。',
     steps: [
       {
-        title: '「動画をつなげる」を開く',
-        text: '上の「動画をつなげる」のタブを押します。',
+        title: '「Merge」を開く',
+        text: '上の「Clips」から「Merge」を選びます。',
         image: 'concat-1.png',
       },
       {

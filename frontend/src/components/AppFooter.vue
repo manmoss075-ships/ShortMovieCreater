@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { useNavigation } from '../composables/useNavigation.ts'
-import { hashOf, TABS, type Tab } from '../modules/navigation.ts'
+import { hrefOfItem, MENUS } from '../modules/navigation.ts'
 
-const { createTab, go } = useNavigation()
+const { createTab, go, goItem } = useNavigation()
 
-function hrefOf(id: Tab): string {
-  return hashOf({ tab: id, createTab: createTab.value })
-}
+// メニューの中の項目を、大きな項目の順にすべて並べる
+const items = MENUS.flatMap((menu) => menu.items)
 
 function toTop() {
   window.scrollTo({ top: 0 })
@@ -22,9 +21,11 @@ function toTop() {
       </p>
 
       <nav class="footer-nav" aria-label="フッター">
-        <a v-for="item in TABS" :key="item.id" :href="hrefOf(item.id)" @click.prevent="go(item.id)">{{
+        <a v-for="item in items" :key="item.label" :href="hrefOfItem(item, createTab)" @click.prevent="goItem(item)">{{
           item.label
         }}</a>
+        <a href="#/tasks" @click.prevent="go('tasks')">タスク</a>
+        <a href="#/assets" @click.prevent="go('assets')">素材</a>
         <a href="#/settings" @click.prevent="go('settings')">設定</a>
         <a href="#/settings/guide" @click.prevent="go('guide')">使い方</a>
       </nav>
