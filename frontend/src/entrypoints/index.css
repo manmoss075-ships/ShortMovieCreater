@@ -105,6 +105,18 @@ html {
   letter-spacing: 0.02em;
 }
 
+/* 題字はホームへのリンク。リンクの色と下線は付けない */
+.home-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-link:hover em {
+  text-shadow:
+    var(--glow),
+    0 0 28px #38e1f0;
+}
+
 /* 題字の「Movie」だけを水色に光らせ、深海の生き物のようにゆっくり明滅させる */
 .app-title h1 em {
   color: var(--accent);
