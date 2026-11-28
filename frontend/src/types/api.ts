@@ -205,6 +205,9 @@ export type ValidationIssue = { loc: (string | number)[]; msg: string }
 export type BeatInstrument = 'kick' | 'snare' | 'clap' | 'hihat_closed' | 'hihat_open' | 'bass_808' | 'air_horn'
 
 // 鳴らすマス。音程のある音は note に高さ（C2 など）を持つ。ドラムは null
+// ビートのジャンル。バックエンドの Genre と同じ値
+export type BeatGenre = 'trap' | 'boom_bap' | 'one_drop'
+
 export type BeatStep = { note: string | null }
 
 // ビートの1行。steps の null は鳴らさないマス
@@ -219,6 +222,8 @@ export type BeatInput = {
   name: string
   bpm: number
   bars: number
+  // 選んだジャンル。選んでいない（前に保存した）ビートは null
+  genre: BeatGenre | null
   tracks: BeatTrack[]
 }
 
@@ -234,6 +239,7 @@ export type BeatSummary = {
   name: string
   bpm: number
   bars: number
+  genre: BeatGenre | null
   updated_at: string
 }
 

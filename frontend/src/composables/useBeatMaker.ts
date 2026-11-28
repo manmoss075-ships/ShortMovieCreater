@@ -5,6 +5,7 @@ import {
   exportFileName,
   exportSeconds,
   fromInput,
+  INSTRUMENTS,
   isPitched,
   MAX_BPM,
   MAX_EXPORT_SECONDS,
@@ -18,7 +19,7 @@ import {
   type BeatPattern,
   type ExportLength,
 } from '../modules/beat.ts'
-import type { Beat, BeatInstrument, BeatSummary } from '../types/api.ts'
+import type { Beat, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
 import { useBeatAudio } from './useBeatAudio.ts'
 
 export type ExportFormat = 'wav' | 'mp3'
@@ -42,6 +43,8 @@ export function useBeatMaker() {
   const repeatTimes = ref(8)
   const exportSecondsChoice = ref(30)
   const format = ref<ExportFormat>('wav')
+  // 再生中にパッドを叩いたら、そのタイミングのマスに打ち込むか
+  const recording = ref(false)
 
   const audio = useBeatAudio(() => pattern.value)
 
@@ -122,6 +125,19 @@ export function useBeatMaker() {
     }
   }
 
+  // 行のパッドを叩く。音をすぐ鳴らし、記録中で再生中なら、いちばん近いマスに打ち込む（点いていれば、そのまま）
+  async function hitPad(trackIndex: number) {
+    const track = pattern.value.tracks[trackIndex]
+    if (!track) return
+    const note = isPitched(track.instrument) ? INSTRUMENTS[track.instrument].defaultNote : null
+    try {
+      const step = await audio.hit(track, { note })
+      if (recording.value && step >= 0 && !track.steps[step]) track.steps = toggleStep(track, step)
+    } catch {
+      error.value = '音を読み込めませんでした。画面を読み込み直してください。'
+    }
+  }
+
   async function togglePlay() {
     if (audio.playing.value) {
       audio.stop()
@@ -141,9 +157,16 @@ export function useBeatMaker() {
     savedContent.value = JSON.stringify(toInput(next))
   }
 
+  // 新しいビートは、今選んでいるジャンルの見本から始める
   function newBeat() {
     clearMessages()
-    replace(defaultPattern(), null)
+    replace(defaultPattern(pattern.value.genre ?? undefined), null)
+  }
+
+  // ジャンルを選ぶと、名前は残して、そのジャンルの見本（テンポと打ち込み）に入れ替える。
+  // 再生中なら止めずに、次のマスから新しい見本を鳴らす
+  function setGenre(genre: BeatGenre) {
+    pattern.value = { ...defaultPattern(genre), name: pattern.value.name }
   }
 
   async function refresh() {
@@ -267,6 +290,7 @@ export function useBeatMaker() {
     repeatTimes,
     exportSecondsChoice,
     format,
+    recording,
     exportDuration,
     exportProblem,
     playing: audio.playing,
@@ -279,10 +303,12 @@ export function useBeatMaker() {
     toggle,
     shiftPitch,
     audition,
+    hitPad,
     togglePlay,
     stop: audio.stop,
     dispose: audio.dispose,
     newBeat,
+    setGenre,
     refresh,
     open,
     save,

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBeatMaker } from '../composables/useBeatMaker.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import {
   EXPORT_SECONDS_CHOICES,
+  GENRE_IDS,
+  GENRES,
   INSTRUMENT_IDS,
   INSTRUMENTS,
   isPitched,
@@ -12,9 +14,11 @@ import {
   MAX_REPEAT,
   MAX_TRACKS,
   MIN_BPM,
+  PAD_KEYS,
   STEPS_PER_BAR,
+  STEPS_PER_BEAT,
 } from '../modules/beat.ts'
-import type { BeatInstrument } from '../types/api.ts'
+import type { BeatGenre, BeatInstrument } from '../types/api.ts'
 
 const {
   pattern,
@@ -29,6 +33,7 @@ const {
   repeatTimes,
   exportSecondsChoice,
   format,
+  recording,
   exportDuration,
   exportProblem,
   playing,
@@ -41,10 +46,12 @@ const {
   toggle,
   shiftPitch,
   audition,
+  hitPad,
   togglePlay,
   stop,
   dispose,
   newBeat,
+  setGenre,
   refresh,
   open,
   save,
@@ -61,8 +68,46 @@ watch(tab, (next) => {
   if (next !== 'beats') stop()
 })
 
-onMounted(refresh)
-onBeforeUnmount(dispose)
+onMounted(() => {
+  void refresh()
+  window.addEventListener('keydown', onPadKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onPadKey)
+  dispose()
+})
+
+// 叩いたパッドを、少しのあいだ光らせる
+const PAD_FLASH_MS = 120
+const litPads = ref(new Set<string>())
+const padTimers = new Map<string, number>()
+
+function strike(trackIndex: number) {
+  const track = pattern.value.tracks[trackIndex]
+  if (!track) return
+  void hitPad(trackIndex)
+  litPads.value = new Set(litPads.value).add(track.key)
+  window.clearTimeout(padTimers.get(track.key))
+  padTimers.set(
+    track.key,
+    window.setTimeout(() => {
+      const next = new Set(litPads.value)
+      next.delete(track.key)
+      litPads.value = next
+    }, PAD_FLASH_MS),
+  )
+}
+
+// キーボードでパッドを叩く。文字を入力している欄では叩かない
+function onPadKey(event: KeyboardEvent) {
+  if (tab.value !== 'beats' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, select, textarea, [contenteditable="true"]')) return
+  const trackIndex = PAD_KEYS.indexOf(event.key.toLowerCase())
+  if (trackIndex < 0 || trackIndex >= pattern.value.tracks.length) return
+  event.preventDefault()
+  strike(trackIndex)
+}
 
 // 保存していない変更を捨ててよいか聞く
 function canDiscard(): boolean {
@@ -73,6 +118,15 @@ function openBeat(id: string) {
   if (canDiscard()) void open(id)
 }
 
+// ジャンルを選ぶと、打ち込みがそのジャンルの見本に入れ替わる。やめたら選ぶ欄を元に戻す
+function chooseGenre(select: HTMLSelectElement) {
+  const ok =
+    !dirty.value ||
+    window.confirm('ジャンルを選ぶと、打ち込みがそのジャンルの見本に入れ替わります。保存していない変更を捨てて進めますか？')
+  if (ok) setGenre(select.value as BeatGenre)
+  else select.value = pattern.value.genre ?? ''
+}
+
 function startNew() {
   if (canDiscard()) newBeat()
 }
@@ -81,15 +135,15 @@ function removeBeat(id: string, name: string) {
   if (window.confirm(`「${name}」を一覧から削除しますか？`)) void remove(id)
 }
 
-// 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける。1拍（4マス）ごとに色の濃さを変える
+// 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける。1拍（8マス）ごとに色の濃さを変える
 function stepClass(trackInstrument: BeatInstrument, index: number, on: boolean) {
   return [
     'beat-step',
     {
       on,
       pitched: on && isPitched(trackInstrument),
-      'beat-head': index % 4 === 0,
-      'beat-group-even': Math.floor(index / 4) % 2 === 1,
+      'beat-head': index % STEPS_PER_BEAT === 0,
+      'beat-group-even': Math.floor(index / STEPS_PER_BEAT) % 2 === 1,
       'bar-head': index % STEPS_PER_BAR === 0 && index > 0,
       current: index === currentStep.value,
     },
@@ -121,13 +175,6 @@ function onStepWheel(event: WheelEvent, trackIndex: number, index: number) {
   if (event.deltaY !== 0) shiftPitch(trackIndex, index, event.deltaY < 0 ? 1 : -1)
 }
 
-// 表示窓に出す、鳴っている位置（止まっているときは --）
-const stepReadout = computed(() => {
-  const total = String(pattern.value.bars * STEPS_PER_BAR).padStart(2, '0')
-  const now = currentStep.value < 0 ? '--' : String(currentStep.value + 1).padStart(2, '0')
-  return `${now}/${total}`
-})
-
 function formatDate(value: string): string {
   return new Date(value).toLocaleString('ja-JP', { dateStyle: 'short', timeStyle: 'short' })
 }
@@ -139,21 +186,23 @@ function formatDate(value: string): string {
     <p class="hint">
       マスを押すと、そのタイミングで音が鳴ります。808ベースとエアホーンは、点いているマスの上でホイールを回すか、マスを選んで
       ↑↓ キー（Shift で1オクターブ）を押すと、音の高さを変えられます。
+      パッドを押すか、パッドに書いたキーを押すとドラムを叩けます。「記録」を点けて再生しながら叩くと、叩いたタイミングのマスに打ち込まれます。
     </p>
 
     <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる -->
     <div class="beat-machine">
-      <div class="beat-machine-head" aria-hidden="true">
-        <span class="beat-machine-model">DS-16</span>
-        <span class="beat-machine-kind">STEP SEQUENCER</span>
-        <span :class="['beat-led', { on: playing }]" />
-      </div>
-
-      <!-- 液晶の表示窓。名前・テンポ・小節と、鳴っている位置を出す -->
+      <!-- 液晶の表示窓。名前・テンポ・小節 -->
       <form class="beat-settings beat-display" @submit.prevent>
         <label class="beat-name">
           名前
           <input v-model="pattern.name" type="text" maxlength="100" />
+        </label>
+        <label class="beat-genre">
+          ジャンル
+          <select :value="pattern.genre ?? ''" @change="chooseGenre($event.target as HTMLSelectElement)">
+            <option v-if="pattern.genre === null" value="" disabled>選んでいません</option>
+            <option v-for="genre in GENRE_IDS" :key="genre" :value="genre">{{ GENRES[genre].label }}</option>
+          </select>
         </label>
         <label class="beat-bpm">
           テンポ（BPM）
@@ -171,19 +220,40 @@ function formatDate(value: string): string {
             <option v-for="bars in BAR_CHOICES" :key="bars" :value="bars">{{ bars }}小節</option>
           </select>
         </label>
-        <p class="beat-readout" aria-hidden="true">
-          <span>{{ playing ? 'PLAY' : 'STOP' }}</span>
-          <span>STEP {{ stepReadout }}</span>
-        </p>
       </form>
 
       <div class="beat-transport">
         <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
           {{ loadingSounds ? '読み込み中…' : playing ? '■ 停止' : '▶ 再生' }}
         </button>
+        <button
+          type="button"
+          :class="['beat-record', { on: recording }]"
+          :aria-pressed="recording"
+          title="点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます"
+          @click="recording = !recording"
+        >
+          ● 記録
+        </button>
         <span class="beat-status">
           {{ beatId ? (dirty ? '保存していない変更があります' : '保存済み') : 'まだ保存していません' }}
         </span>
+      </div>
+
+      <div class="beat-pads" role="group" aria-label="パッド">
+        <button
+          v-for="(track, trackIndex) in pattern.tracks"
+          :key="track.key"
+          type="button"
+          :class="['beat-pad', { lit: litPads.has(track.key) }]"
+          :aria-keyshortcuts="PAD_KEYS[trackIndex]"
+          @pointerdown.prevent="strike(trackIndex)"
+          @keydown.enter.prevent="strike(trackIndex)"
+          @keydown.space.prevent="strike(trackIndex)"
+        >
+          <span class="beat-pad-name">{{ INSTRUMENTS[track.instrument].label }}</span>
+          <kbd class="beat-pad-key">{{ PAD_KEYS[trackIndex]?.toUpperCase() }}</kbd>
+        </button>
       </div>
 
       <div class="beat-grid" role="group" aria-label="打ち込み">
@@ -193,12 +263,12 @@ function formatDate(value: string): string {
             <span
               v-for="index in pattern.bars * STEPS_PER_BAR"
               :key="index"
-              :class="['beat-ruler-cell', { 'beat-head': (index - 1) % 4 === 0, 'bar-head': (index - 1) % STEPS_PER_BAR === 0 && index > 1 }]"
+              :class="['beat-ruler-cell', { 'beat-head': (index - 1) % STEPS_PER_BEAT === 0, 'bar-head': (index - 1) % STEPS_PER_BAR === 0 && index > 1 }]"
             >
               <span :class="['beat-led', { on: index - 1 === currentStep }]" />
               <span class="beat-ruler-label">{{
-                (index - 1) % 4 === 0
-                  ? `${Math.floor((index - 1) / STEPS_PER_BAR) + 1}.${(((index - 1) % STEPS_PER_BAR) / 4) + 1}`
+                (index - 1) % STEPS_PER_BEAT === 0
+                  ? `${Math.floor((index - 1) / STEPS_PER_BAR) + 1}.${(((index - 1) % STEPS_PER_BAR) / STEPS_PER_BEAT) + 1}`
                   : ''
               }}</span>
             </span>
@@ -325,7 +395,7 @@ function formatDate(value: string): string {
       <li v-for="beat in beats" :key="beat.id" :class="{ selected: beat.id === beatId }">
         <span class="beat-list-text">
           <span class="beat-list-name">{{ beat.name }}</span>
-          <span class="beat-list-meta">BPM {{ beat.bpm }}・{{ beat.bars }}小節・{{ formatDate(beat.updated_at) }}</span>
+          <span class="beat-list-meta">{{ beat.genre ? `${GENRES[beat.genre].label}・` : '' }}BPM {{ beat.bpm }}・{{ beat.bars }}小節・{{ formatDate(beat.updated_at) }}</span>
         </span>
         <button type="button" class="link" @click="openBeat(beat.id)">開く</button>
         <button type="button" class="link danger" @click="removeBeat(beat.id, beat.name)">削除</button>

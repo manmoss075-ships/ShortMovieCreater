@@ -4,6 +4,7 @@
 バックエンドは保存と、ブラウザーではできない mp3 への変換だけを行う。
 """
 
+import json
 import logging
 import re
 import shutil
@@ -39,9 +40,25 @@ def _path(beat_id: str) -> Path | None:
     return get_settings().beat_dir / f"{beat_id}.json"
 
 
+# 1小節を16マス（16分音符）で保存していたころのビートの、1小節のマスの数
+LEGACY_STEPS_PER_BAR = 16
+
+
+def _upgrade(raw: object) -> object:
+    """1小節16マスで保存してあるビートを、1マスおきに置いて32マスにする（鳴るタイミングは変わらない）。"""
+    if not isinstance(raw, dict) or not isinstance(raw.get("bars"), int) or not isinstance(raw.get("tracks"), list):
+        return raw
+    legacy_length = raw["bars"] * LEGACY_STEPS_PER_BAR
+    for track in raw["tracks"]:
+        steps = track.get("steps") if isinstance(track, dict) else None
+        if isinstance(steps, list) and len(steps) == legacy_length:
+            track["steps"] = [cell for step in steps for cell in (step, None)]
+    return raw
+
+
 def _read(path: Path) -> Beat | None:
     try:
-        return Beat.model_validate_json(path.read_text(encoding="utf-8"))
+        return Beat.model_validate(_upgrade(json.loads(path.read_text(encoding="utf-8"))))
     except (OSError, ValueError, ValidationError) as exc:
         # 手で書き換えて壊れたファイルは一覧に出さず、直し方はログで伝える
         logger.warning("%s を読めないので、一覧に出しません: %s", path, exc)
@@ -65,7 +82,7 @@ def list_beats() -> list[BeatSummary]:
         return []
     beats = [beat for path in folder.glob("*.json") if (beat := _read(path)) is not None]
     beats.sort(key=lambda beat: beat.updated_at, reverse=True)
-    return [BeatSummary(id=beat.id, name=beat.name, bpm=beat.bpm, bars=beat.bars, updated_at=beat.updated_at) for beat in beats]
+    return [BeatSummary(id=beat.id, name=beat.name, bpm=beat.bpm, bars=beat.bars, genre=beat.genre, updated_at=beat.updated_at) for beat in beats]
 
 
 def get_beat(beat_id: str) -> Beat | None:
