@@ -1,4 +1,5 @@
 import type { BeatGenre, BeatInput, BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
+import type { Localized } from './i18n.ts'
 
 // 1拍（4分音符）のマスの数。32分音符の刻み
 export const STEPS_PER_BEAT = 8
@@ -19,7 +20,7 @@ export const MAX_REPEAT = 64
 export const PAD_KEYS = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'z', 'x', 'c', 'v', 'b', 'n', 'm']
 
 export type InstrumentInfo = {
-  label: string
+  label: Localized
   // frontend/public/beat-samples/ の中のファイル名
   file: string
   // 音程のある音は、ファイルの音の高さ（backend/tools/make_beat_samples.py で作った高さ）。ドラムは null
@@ -41,26 +42,26 @@ export type InstrumentFamily = 'kick' | 'snare' | 'hihat'
 
 // 同梱の音。並び順どおりに「音を追加」の選択肢に出す
 export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
-  kick: drum('キック（標準）', 'kick.wav', 0.9, 'kick'),
-  kick_punch: drum('キック（パンチ）', 'kick-punch.wav', 0.85, 'kick'),
-  kick_boom: drum('キック（ブーム）', 'kick-boom.wav', 0.85, 'kick'),
-  kick_acoustic: drum('キック（生ドラム）', 'kick-acoustic.wav', 0.9, 'kick'),
-  snare: drum('スネア（標準）', 'snare.wav', 0.7, 'snare'),
-  snare_tight: drum('スネア（タイト）', 'snare-tight.wav', 0.65, 'snare'),
-  snare_fat: drum('スネア（ファット）', 'snare-fat.wav', 0.7, 'snare'),
-  snare_lofi: drum('スネア（ローファイ）', 'snare-lofi.wav', 0.7, 'snare'),
-  clap: drum('クラップ', 'clap.wav', 0.7),
-  hihat_closed: drum('ハイハット（クローズ）', 'hihat-closed.wav', 0.45, 'hihat'),
-  hihat_tight: drum('ハイハット（タイト）', 'hihat-tight.wav', 0.45, 'hihat'),
-  hihat_soft: drum('ハイハット（ソフト）', 'hihat-soft.wav', 0.45, 'hihat'),
-  hihat_half: drum('ハイハット（ハーフ）', 'hihat-half.wav', 0.4, 'hihat'),
-  hihat_open: drum('ハイハット（オープン）', 'hihat-open.wav', 0.4, 'hihat'),
-  tom_low: drum('タム（ロー）', 'tom-low.wav', 0.7),
-  tom_high: drum('タム（ハイ）', 'tom-high.wav', 0.7),
-  rimshot: drum('リムショット', 'rimshot.wav', 0.6),
-  crash: drum('クラッシュ', 'crash.wav', 0.4),
+  kick: drum({ en: 'Kick (standard)', ja: 'キック（標準）' }, 'kick.wav', 0.9, 'kick'),
+  kick_punch: drum({ en: 'Kick (punch)', ja: 'キック（パンチ）' }, 'kick-punch.wav', 0.85, 'kick'),
+  kick_boom: drum({ en: 'Kick (boom)', ja: 'キック（ブーム）' }, 'kick-boom.wav', 0.85, 'kick'),
+  kick_acoustic: drum({ en: 'Kick (acoustic)', ja: 'キック（生ドラム）' }, 'kick-acoustic.wav', 0.9, 'kick'),
+  snare: drum({ en: 'Snare (standard)', ja: 'スネア（標準）' }, 'snare.wav', 0.7, 'snare'),
+  snare_tight: drum({ en: 'Snare (tight)', ja: 'スネア（タイト）' }, 'snare-tight.wav', 0.65, 'snare'),
+  snare_fat: drum({ en: 'Snare (fat)', ja: 'スネア（ファット）' }, 'snare-fat.wav', 0.7, 'snare'),
+  snare_lofi: drum({ en: 'Snare (lo-fi)', ja: 'スネア（ローファイ）' }, 'snare-lofi.wav', 0.7, 'snare'),
+  clap: drum({ en: 'Clap', ja: 'クラップ' }, 'clap.wav', 0.7),
+  hihat_closed: drum({ en: 'Hi-hat (closed)', ja: 'ハイハット（クローズ）' }, 'hihat-closed.wav', 0.45, 'hihat'),
+  hihat_tight: drum({ en: 'Hi-hat (tight)', ja: 'ハイハット（タイト）' }, 'hihat-tight.wav', 0.45, 'hihat'),
+  hihat_soft: drum({ en: 'Hi-hat (soft)', ja: 'ハイハット（ソフト）' }, 'hihat-soft.wav', 0.45, 'hihat'),
+  hihat_half: drum({ en: 'Hi-hat (half-open)', ja: 'ハイハット（ハーフ）' }, 'hihat-half.wav', 0.4, 'hihat'),
+  hihat_open: drum({ en: 'Hi-hat (open)', ja: 'ハイハット（オープン）' }, 'hihat-open.wav', 0.4, 'hihat'),
+  tom_low: drum({ en: 'Tom (low)', ja: 'タム（ロー）' }, 'tom-low.wav', 0.7),
+  tom_high: drum({ en: 'Tom (high)', ja: 'タム（ハイ）' }, 'tom-high.wav', 0.7),
+  rimshot: drum({ en: 'Rimshot', ja: 'リムショット' }, 'rimshot.wav', 0.6),
+  crash: drum({ en: 'Crash', ja: 'クラッシュ' }, 'crash.wav', 0.4),
   bass_808: {
-    label: '808ベース',
+    label: { en: '808 bass', ja: '808ベース' },
     file: '808.wav',
     root: 'C2',
     defaultNote: 'C2',
@@ -71,7 +72,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     family: null,
   },
   air_horn: {
-    label: 'エアホーン',
+    label: { en: 'Air horn', ja: 'エアホーン' },
     file: 'air-horn.wav',
     root: 'C5',
     defaultNote: 'C5',
@@ -82,7 +83,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     family: null,
   },
   piano: {
-    label: 'ピアノ',
+    label: { en: 'Piano', ja: 'ピアノ' },
     file: 'piano.wav',
     root: 'C4',
     defaultNote: 'C4',
@@ -93,7 +94,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
     family: null,
   },
   synth: {
-    label: 'シンセ',
+    label: { en: 'Synth', ja: 'シンセ' },
     file: 'synth.wav',
     root: 'C4',
     defaultNote: 'C4',
@@ -105,7 +106,7 @@ export const INSTRUMENTS: Record<BeatInstrument, InstrumentInfo> = {
   },
 }
 
-function drum(label: string, file: string, defaultVolume: number, family: InstrumentFamily | null = null): InstrumentInfo {
+function drum(label: Localized, file: string, defaultVolume: number, family: InstrumentFamily | null = null): InstrumentInfo {
   return { label, file, root: null, defaultNote: '', lowest: '', highest: '', defaultVolume, mono: false, family }
 }
 
@@ -234,15 +235,19 @@ export const GENRES: Record<BeatGenre, GenreInfo> = {
 
 export const GENRE_IDS = Object.keys(GENRES) as BeatGenre[]
 
-// 開いたときのビート。すぐに鳴らして試せるよう、選んだジャンルの1小節を打ち込んでおく
-export function defaultPattern(genre: BeatGenre = 'trap'): BeatPattern {
+// 新しいビートの名前と、名前が空のまま保存するときの名前。呼ぶ側が今の言語にして渡す
+export const NEW_BEAT_NAME: Localized = { en: 'New beat', ja: '新しいビート' }
+export const UNTITLED_BEAT_NAME: Localized = { en: 'Untitled beat', ja: '名前のないビート' }
+
+// 開いたときのビート。すぐに鳴らして試せるよう、選んだジャンルの1小節を打ち込んでおく。name はビートの名前
+export function defaultPattern(name: string, genre: BeatGenre = 'trap'): BeatPattern {
   const info = GENRES[genre]
   const tracks = info.instruments.map((instrument) => newTrack(instrument, 1))
   for (const hit of info.hits) {
     const track = tracks.find((t) => t.instrument === hit.instrument)!
     for (const step of hit.steps) track.steps[step] = { note: hit.note ?? null }
   }
-  return { name: '新しいビート', bpm: info.bpm, bars: 1, genre, tracks }
+  return { name, bpm: info.bpm, bars: 1, genre, tracks }
 }
 
 // 保存してあるビートを、画面で扱う形にする
@@ -256,10 +261,10 @@ export function fromInput(input: BeatInput): BeatPattern {
   }
 }
 
-// 保存する形にする（画面だけで使う key を外す）
-export function toInput(pattern: BeatPattern): BeatInput {
+// 保存する形にする（画面だけで使う key を外す）。名前が空なら untitledName にする
+export function toInput(pattern: BeatPattern, untitledName: string): BeatInput {
   return {
-    name: pattern.name.trim() || '名前のないビート',
+    name: pattern.name.trim() || untitledName,
     bpm: pattern.bpm,
     bars: pattern.bars,
     genre: pattern.genre,

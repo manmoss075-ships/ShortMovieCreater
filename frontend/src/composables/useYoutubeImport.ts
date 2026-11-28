@@ -3,8 +3,11 @@ import { errorMessage } from '../modules/apiError.ts'
 import { initialRange, moveRange, type Range } from '../modules/youtube.ts'
 import type { YoutubeImportJob, YoutubeInfo } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
+import { useLocale } from './useLocale.ts'
 
 const { addJob } = useJobs()
+const { t } = useLocale()
+const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // YouTube の URL を読み込み、範囲を決めて取り込みを依頼する。
 // 依頼したあと（進み具合、できた素材、縦型にすること）は、タスクの画面が受け持つ
@@ -20,7 +23,7 @@ export function useYoutubeImport() {
   async function load() {
     error.value = ''
     if (!url.value.trim()) {
-      error.value = 'YouTubeの動画のURLを入力してください。'
+      error.value = t({ en: 'Enter the URL of a YouTube video.', ja: 'YouTubeの動画のURLを入力してください。' })
       return
     }
     loading.value = true
@@ -29,13 +32,13 @@ export function useYoutubeImport() {
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {
         info.value = null
-        error.value = errorMessage(body, res.status, '動画の情報')
+        error.value = t(errorMessage(body, res.status, { en: 'Loading the video info', ja: '動画の情報' }))
         return
       }
       info.value = body as YoutubeInfo
       range.value = initialRange(info.value.duration_seconds)
     } catch {
-      error.value = 'バックエンドに接続できません。'
+      error.value = t(CANNOT_CONNECT)
     } finally {
       loading.value = false
     }
@@ -65,14 +68,14 @@ export function useYoutubeImport() {
       })
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        error.value = errorMessage(body, res.status, '取り込み')
+        error.value = t(errorMessage(body, res.status, { en: 'Importing', ja: '取り込み' }))
         return
       }
       url.value = ''
       info.value = null
       addJob(body as YoutubeImportJob)
     } catch {
-      error.value = 'バックエンドに接続できません。'
+      error.value = t(CANNOT_CONNECT)
     } finally {
       starting.value = false
     }

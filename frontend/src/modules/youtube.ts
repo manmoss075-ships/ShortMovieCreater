@@ -1,5 +1,7 @@
 // YouTube から取り込むときの範囲の決め方
 
+import type { Localized } from './i18n.ts'
+
 // 1回で取り込める長さ（秒）。バックエンドの schemas/youtube.py と同じ値
 export const MAX_IMPORT_SECONDS = 90
 export const MIN_IMPORT_SECONDS = 1
@@ -55,9 +57,9 @@ export function moveRange(range: Range, handle: 'start' | 'end', seconds: number
 }
 
 // 範囲の長さを「12秒」の形にする
-export function formatLength(range: Range): string {
+export function formatLength(range: Range): Localized {
   const length = Math.round((range.end - range.start) * 10) / 10
-  return `${length}秒`
+  return { en: `${length}s`, ja: `${length}秒` }
 }
 
 function clamp(value: number, min: number, max: number): number {

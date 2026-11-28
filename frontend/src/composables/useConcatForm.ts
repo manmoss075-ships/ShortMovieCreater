@@ -10,7 +10,10 @@ import {
 } from '../modules/concat.ts'
 import type { ConcatJob, ConcatTransition } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
+import { useLocale } from './useLocale.ts'
 import { useNavigation } from './useNavigation.ts'
+
+const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // 動画をつなげるフォームの状態。ほかのタスクを見に行っても選んだ並びが残るよう、関数の外に1つだけ持つ
 const items = ref<ConcatItem[]>([])
@@ -22,9 +25,14 @@ let nextKey = 0
 
 const { jobs, addJob } = useJobs()
 const { go } = useNavigation()
+const { t } = useLocale()
 
 const candidates = computed(() => concatCandidates(jobs.value))
-const problem = computed(() => concatProblem(items.value.length))
+// 画面にそのまま出せるよう、今の言語の文にしておく。問題が無ければ空
+const problem = computed(() => {
+  const found = concatProblem(items.value.length)
+  return found ? t(found) : ''
+})
 const full = computed(() => items.value.length >= MAX_CONCAT_VIDEOS)
 
 // つなげる並びの最後に足す
@@ -64,14 +72,14 @@ async function submit() {
     })
     const body: unknown = await res.json().catch(() => null)
     if (!res.ok) {
-      error.value = errorMessage(body, res.status, '動画のつなぎ合わせ')
+      error.value = t(errorMessage(body, res.status, { en: 'Merging the videos', ja: '動画のつなぎ合わせ' }))
       return
     }
     items.value = []
     title.value = ''
     addJob(body as ConcatJob)
   } catch {
-    error.value = 'バックエンドに接続できません。'
+    error.value = t(CANNOT_CONNECT)
   } finally {
     loading.value = false
   }

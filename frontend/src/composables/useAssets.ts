@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
 import type { Asset } from '../types/api.ts'
+import { useLocale } from './useLocale.ts'
 
 // 参考にする素材の一覧。並び順が「参考1」「参考2」…の番号になる。
 // 台本のフォームと動画のフォームが同じ一覧を送るので、関数の外に1つだけ持つ
@@ -9,6 +10,7 @@ import type { Asset } from '../types/api.ts'
 const assets = ref<Asset[]>([])
 const uploading = ref(false)
 const error = ref('')
+const { t } = useLocale()
 
 // 選ばれたファイルを1つずつアップロードして、一覧の後ろに足す
 async function addFiles(files: File[]) {
@@ -17,7 +19,7 @@ async function addFiles(files: File[]) {
   try {
     for (const file of files) {
       if (assets.value.length >= MAX_ASSETS) {
-        error.value = `素材は${MAX_ASSETS}点までです。`
+        error.value = t({ en: `You can add up to ${MAX_ASSETS} assets.`, ja: `素材は${MAX_ASSETS}点までです。` })
         return
       }
       const form = new FormData()
@@ -25,13 +27,13 @@ async function addFiles(files: File[]) {
       const res = await fetch('/api/assets', { method: 'POST', body: form })
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        error.value = `${file.name}: ${errorMessage(body, res.status, '素材')}`
+        error.value = `${file.name}: ${t(errorMessage(body, res.status, { en: 'Uploading the asset', ja: '素材' }))}`
         return
       }
       assets.value = [...assets.value, body as Asset]
     }
   } catch {
-    error.value = 'バックエンドに接続できません。'
+    error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
   } finally {
     uploading.value = false
   }

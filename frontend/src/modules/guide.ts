@@ -1,111 +1,114 @@
 // 設定のページの「使い方」のタブに出す手順。上から順に番号を振って出す。
 // 画像は frontend/public/guide/ に置き、image にファイル名を書く（画面の写真。押すところは赤い枠で囲む）
+// 文言は英語と日本語を並べて書き、画像は両方の言語で同じものを使う
+
+import type { Localized } from './i18n.ts'
 
 export type GuideStep = {
   // 見出し（何をするか）
-  title: string
+  title: Localized
   // 簡潔な一文
-  text: string
+  text: Localized
   // frontend/public/guide/ の中のファイル名
   image: string
 }
 
 export type GuideSection = {
   id: string
-  title: string
+  title: Localized
   // この流れの前置き（一文）
-  lead: string
+  lead: Localized
   steps: GuideStep[]
 }
 
 export const GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'youtube',
-    title: 'YouTubeの動画から縦型動画を作る',
-    lead: 'AIを使わないので、料金はかかりません。',
+    title: { en: 'Make a vertical video from a YouTube video', ja: 'YouTubeの動画から縦型動画を作る' },
+    lead: { en: 'No AI is used, so it is free.', ja: 'AIを使わないので、料金はかかりません。' },
     steps: [
       {
-        title: '「Import」を開く',
-        text: '上の「Clips」から「Import」を選ぶと、URLを入れる欄が出ます。',
+        title: { en: 'Open Import', ja: '「Import」を開く' },
+        text: { en: 'Choose Import under Clips at the top to show the URL field.', ja: '上の「Clips」から「Import」を選ぶと、URLを入れる欄が出ます。' },
         image: 'youtube-1.png',
       },
       {
-        title: 'URLを読み込む',
-        text: 'YouTubeのURLを貼り付けて「読み込む」を押します。',
+        title: { en: 'Load the URL', ja: 'URLを読み込む' },
+        text: { en: 'Paste a YouTube URL and click Load.', ja: 'YouTubeのURLを貼り付けて「読み込む」を押します。' },
         image: 'youtube-2.png',
       },
       {
-        title: '使う範囲を決める',
-        text: '「今の位置を開始に」「今の位置を終了に」や、時刻の入力・±0.1秒のボタンで範囲を決めます（90秒まで）。',
+        title: { en: 'Choose the range', ja: '使う範囲を決める' },
+        text: { en: 'Set the range with "Set start here" / "Set end here", the time fields, or the ±0.1 s buttons (up to 90 seconds).', ja: '「今の位置を開始に」「今の位置を終了に」や、時刻の入力・±0.1秒のボタンで範囲を決めます（90秒まで）。' },
         image: 'youtube-3.png',
       },
       {
-        title: '取り込む',
-        text: '「この範囲を取り込む」を押すと、「Jobs」の画面に移ります。',
+        title: { en: 'Import', ja: '取り込む' },
+        text: { en: 'Click "Import this range" to go to the Jobs screen.', ja: '「この範囲を取り込む」を押すと、「Jobs」の画面に移ります。' },
         image: 'youtube-4.png',
       },
       {
-        title: '文字を入れる',
-        text: '「縦型動画を作る」を押し、タイトルと字幕を入れながら、右のプレビューで仕上がりを確かめます。',
+        title: { en: 'Add text', ja: '文字を入れる' },
+        text: { en: 'Click "Make vertical video", then enter the title and subtitles while checking the result in the preview on the right.', ja: '「縦型動画を作る」を押し、タイトルと字幕を入れながら、右のプレビューで仕上がりを確かめます。' },
         image: 'youtube-5.png',
       },
       {
-        title: '縦型動画を作る',
-        text: '画面の下の「縦型動画を作成」を押し、できた動画を「ダウンロード」します。',
+        title: { en: 'Make the vertical video', ja: '縦型動画を作る' },
+        text: { en: 'Click "Create vertical video" at the bottom, then download the finished video.', ja: '画面の下の「縦型動画を作成」を押し、できた動画を「ダウンロード」します。' },
         image: 'youtube-6.png',
       },
     ],
   },
   {
     id: 'ai',
-    title: 'AIで動画を作る',
-    lead: 'AIを使うので、料金がかかります。',
+    title: { en: 'Make a video with AI', ja: 'AIで動画を作る' },
+    lead: { en: 'This uses AI, so it costs money.', ja: 'AIを使うので、料金がかかります。' },
     steps: [
       {
-        title: '「AIで動画を作る」を開く',
-        text: '上の「Shorts」から「AI Video」を選びます。',
+        title: { en: 'Open AI Video', ja: '「AIで動画を作る」を開く' },
+        text: { en: 'Choose AI Video under Shorts at the top.', ja: '上の「Shorts」から「AI Video」を選びます。' },
         image: 'ai-1.png',
       },
       {
-        title: '台本を作る',
-        text: 'テーマと長さを入れて「台本を作成」を押します。',
+        title: { en: 'Write the script', ja: '台本を作る' },
+        text: { en: 'Enter a theme and length, then click "Create script".', ja: 'テーマと長さを入れて「台本を作成」を押します。' },
         image: 'ai-2.png',
       },
       {
-        title: '台本を直す',
-        text: 'できた台本を読み、直したいところを書き換えます。',
+        title: { en: 'Edit the script', ja: '台本を直す' },
+        text: { en: 'Read the script and rewrite any parts you want to change.', ja: 'できた台本を読み、直したいところを書き換えます。' },
         image: 'ai-3.png',
       },
       {
-        title: '動画を作る',
-        text: '向きと声を選んで「動画を作成」を押します。',
+        title: { en: 'Make the video', ja: '動画を作る' },
+        text: { en: 'Choose the orientation and voice, then click "Create video".', ja: '向きと声を選んで「動画を作成」を押します。' },
         image: 'ai-4.png',
       },
       {
-        title: 'できた動画を受け取る',
-        text: '上の「Jobs」で完成した動画を開き、「ダウンロード」を押します。',
+        title: { en: 'Get the finished video', ja: 'できた動画を受け取る' },
+        text: { en: 'Open the finished video from Jobs at the top and click Download.', ja: '上の「Jobs」で完成した動画を開き、「ダウンロード」を押します。' },
         image: 'ai-5.png',
       },
     ],
   },
   {
     id: 'concat',
-    title: '動画をつなげて1本にする',
-    lead: 'AIを使わないので、料金はかかりません。',
+    title: { en: 'Join videos into one', ja: '動画をつなげて1本にする' },
+    lead: { en: 'No AI is used, so it is free.', ja: 'AIを使わないので、料金はかかりません。' },
     steps: [
       {
-        title: '「Merge」を開く',
-        text: '上の「Clips」から「Merge」を選びます。',
+        title: { en: 'Open Merge', ja: '「Merge」を開く' },
+        text: { en: 'Choose Merge under Clips at the top.', ja: '上の「Clips」から「Merge」を選びます。' },
         image: 'concat-1.png',
       },
       {
-        title: '動画を並べる',
-        text: '「追加」で動画を選び、↑↓で順番を決めます。',
+        title: { en: 'Arrange the videos', ja: '動画を並べる' },
+        text: { en: 'Pick videos with Add and set the order with ↑↓.', ja: '「追加」で動画を選び、↑↓で順番を決めます。' },
         image: 'concat-2.png',
       },
       {
-        title: 'つなげる',
-        text: 'つなぎ目の効果を選んで「つなげる」を押すと、1本の動画ができます。',
+        title: { en: 'Join', ja: 'つなげる' },
+        text: { en: 'Choose a transition and click Join to make a single video.', ja: 'つなぎ目の効果を選んで「つなげる」を押すと、1本の動画ができます。' },
         image: 'concat-3.png',
       },
     ],

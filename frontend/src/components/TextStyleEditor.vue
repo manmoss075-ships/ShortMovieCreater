@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLocale } from '../composables/useLocale.ts'
+import type { Localized } from '../modules/i18n.ts'
 import {
   DEFAULT_HIGHLIGHT,
   FONT_OPTIONS,
@@ -11,7 +13,8 @@ import {
 import type { TextStyle } from '../types/api.ts'
 
 // 1つの文字（タイトル・アーティスト名・下部の文字）の見た目を変える欄
-const props = defineProps<{ label: string }>()
+const props = defineProps<{ label: Localized }>()
+const { t } = useLocale()
 const style = defineModel<TextStyle>({ required: true })
 
 function update(changes: Partial<TextStyle>) {
@@ -26,10 +29,10 @@ function onBand(event: Event) {
 
 <template>
   <fieldset class="style-editor">
-    <legend>{{ props.label }}</legend>
+    <legend>{{ t(props.label) }}</legend>
 
     <label>
-      文字の大きさ
+      {{ t({ en: 'Text size', ja: '文字の大きさ' }) }}
       <input
         class="seconds"
         type="number"
@@ -41,7 +44,7 @@ function onBand(event: Event) {
     </label>
 
     <label>
-      文字の色
+      {{ t({ en: 'Text color', ja: '文字の色' }) }}
       <input
         type="color"
         :value="toColorInput(style.color)"
@@ -52,21 +55,21 @@ function onBand(event: Event) {
     <div class="band">
       <label class="check">
         <input type="checkbox" :checked="style.highlight !== ''" @change="onBand" />
-        <span>文字の背景（帯）</span>
+        <span>{{ t({ en: 'Text background (band)', ja: '文字の背景（帯）' }) }}</span>
       </label>
       <input
         v-if="style.highlight !== ''"
         type="color"
         :value="toColorInput(style.highlight)"
-        :aria-label="`${props.label}の帯の色`"
+        :aria-label="t({ en: `${props.label.en} band color`, ja: `${props.label.ja}の帯の色` })"
         @input="update({ highlight: ($event.target as HTMLInputElement).value })"
       />
     </div>
 
     <label>
-      フォント
+      {{ t({ en: 'Font', ja: 'フォント' }) }}
       <select :value="fontIdOf(style)" @change="style = withFont(style, ($event.target as HTMLSelectElement).value)">
-        <option v-for="font in FONT_OPTIONS" :key="font.id" :value="font.id">{{ font.label }}</option>
+        <option v-for="font in FONT_OPTIONS" :key="font.id" :value="font.id">{{ t(font.label) }}</option>
       </select>
     </label>
   </fieldset>

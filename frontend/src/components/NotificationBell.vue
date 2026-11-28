@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useLocale } from '../composables/useLocale.ts'
 import { useNotifications } from '../composables/useNotifications.ts'
 import { formatNotifiedAt } from '../modules/notification.ts'
 import type { AppNotification } from '../types/api.ts'
 
 const { notifications, unreadCount, refresh, markAllRead, clearAll, canOpen, open } = useNotifications()
+const { t } = useLocale()
 
 const opened = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -51,8 +53,12 @@ onUnmounted(() => {
       :class="['icon-button', { selected: opened }]"
       :aria-expanded="opened"
       aria-controls="notification-panel"
-      :aria-label="unreadCount > 0 ? `通知（未読 ${unreadCount}件）` : '通知'"
-      title="通知"
+      :aria-label="
+        unreadCount > 0
+          ? t({ en: `Notifications (${unreadCount} unread)`, ja: `通知（未読 ${unreadCount}件）` })
+          : t({ en: 'Notifications', ja: '通知' })
+      "
+      :title="t({ en: 'Notifications', ja: '通知' })"
       @click="toggle"
     >
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -70,19 +76,32 @@ onUnmounted(() => {
       }}</span>
     </button>
 
-    <section v-if="opened" id="notification-panel" class="notification-panel" aria-label="通知">
+    <section v-if="opened" id="notification-panel" class="notification-panel" :aria-label="t({ en: 'Notifications', ja: '通知' })">
       <header>
-        <h2>通知</h2>
-        <button v-if="notifications.length > 0" type="button" class="link" @click="clearAll">すべて消す</button>
+        <h2>{{ t({ en: 'Notifications', ja: '通知' }) }}</h2>
+        <button v-if="notifications.length > 0" type="button" class="link" @click="clearAll">
+          {{ t({ en: 'Clear all', ja: 'すべて消す' }) }}
+        </button>
       </header>
-      <p v-if="notifications.length === 0" class="placeholder">通知はありません。タスクが終わるとここに届きます。</p>
+      <p v-if="notifications.length === 0" class="placeholder">
+        {{
+          t({
+            en: 'No notifications. They arrive here when a task finishes.',
+            ja: '通知はありません。タスクが終わるとここに届きます。',
+          })
+        }}
+      </p>
       <ul v-else>
         <li v-for="notification in notifications" :key="notification.id">
           <button
             type="button"
             :class="['notification', notification.status, { unread: fresh.has(notification.id) }]"
             :disabled="!canOpen(notification)"
-            :title="canOpen(notification) ? 'タスクを開く' : 'タスクは一覧から消えています'"
+            :title="
+              canOpen(notification)
+                ? t({ en: 'Open the task', ja: 'タスクを開く' })
+                : t({ en: 'The task is no longer in the list', ja: 'タスクは一覧から消えています' })
+            "
             @click="select(notification)"
           >
             <span class="notification-title">{{ notification.title }}</span>

@@ -1,9 +1,11 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { YoutubeApi, YoutubePlayer } from '../types/youtube.ts'
+import { useLocale } from './useLocale.ts'
 
 const API_URL = 'https://www.youtube.com/iframe_api'
 // 範囲を再生している間、終わりに来たかを確かめる間隔（ミリ秒）
 const RANGE_CHECK_MS = 100
+const LOAD_FAILED = { en: 'Could not load the YouTube player.', ja: 'YouTube のプレーヤーを読み込めませんでした' }
 
 // API のスクリプトは1回だけ読み込み、どのプレーヤーでも使い回す
 let apiPromise: Promise<YoutubeApi> | null = null
@@ -21,7 +23,7 @@ function loadApi(): Promise<YoutubeApi> {
     script.async = true
     script.onerror = () => {
       apiPromise = null
-      reject(new Error('YouTube のプレーヤーを読み込めませんでした'))
+      reject(new Error(LOAD_FAILED.en))
     }
     document.head.append(script)
   })
@@ -30,6 +32,7 @@ function loadApi(): Promise<YoutubeApi> {
 
 // container の中に、videoId の動画の埋め込みプレーヤーを置く。videoId が変われば置き直し、null なら片付ける
 export function useYoutubePlayer(container: Ref<HTMLElement | null>, videoId: Ref<string | null>) {
+  const { t } = useLocale()
   const ready = ref(false)
   const error = ref('')
   let player: YoutubePlayer | null = null
@@ -63,8 +66,9 @@ export function useYoutubePlayer(container: Ref<HTMLElement | null>, videoId: Re
           playerVars: { rel: 0, playsinline: 1 },
           events: { onReady: () => (ready.value = true) },
         })
-      } catch (e) {
-        error.value = (e as Error).message
+      } catch {
+        // 失敗するのはスクリプトを読み込めなかったときだけなので、決まった文面を出す
+        error.value = t(LOAD_FAILED)
       }
     },
     { immediate: true },

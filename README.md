@@ -80,7 +80,7 @@ YouTube の動画の一部を、AI を通さずに Instagram 向けの縦型動�
 ### 設定
 
 画面右上の「設定」では、バックエンドとの接続状況を確かめられます（つながらないときは「設定」ボタンに赤い印が出ます）。
-また、台本を作るAI（OpenAI か Gemini）を選んで保存できます。保存した値は `backend/data/settings.json` に残り、次に台本を作るときから使われます。
+また、「台本の作成」で、台本を作るAI（OpenAI か Gemini）と台本の言語（English か 日本語。既定は English）を選んで保存できます。保存した値は `backend/data/settings.json` に残り、次に台本を作るときから使われます。
 保存していなければ、`backend/.env` の `LLM_PROVIDER`（既定は openai）を使います。動画を作るAIは常に Gemini です。
 
 ### 素材

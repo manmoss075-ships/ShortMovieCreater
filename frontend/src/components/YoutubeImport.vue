@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useLocale } from '../composables/useLocale.ts'
 import { useYoutubeImport } from '../composables/useYoutubeImport.ts'
 import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
 import { formatLength, formatPreciseTime, formatTime, MAX_IMPORT_SECONDS, parseTime } from '../modules/youtube.ts'
 
 const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport()
+const { t, locale } = useLocale()
 
 // URL を読み込んで範囲を決めている間は true。使う側は、その間ほかの入口（取り込み済みの一覧など）を隠す
 const emit = defineEmits<{ editing: [editing: boolean] }>()
@@ -51,7 +53,13 @@ function onTyped(handle: 'start' | 'end', event: Event) {
 }
 
 function nudgeLabel(delta: number): string {
-  return `${delta > 0 ? '+' : '−'}${Math.abs(delta)}秒`
+  const amount = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`
+  return t({ en: `${amount}s`, ja: `${amount}秒` })
+}
+
+// 開始・終了の名前
+function handleLabel(handle: 'start' | 'end'): string {
+  return handle === 'start' ? t({ en: 'Start', ja: '開始' }) : t({ en: 'End', ja: '終了' })
 }
 
 // プレーヤーで見つけた位置を、開始または終了にする
@@ -70,16 +78,18 @@ function useCurrent(handle: 'start' | 'end') {
         type="url"
         inputmode="url"
         placeholder="https://www.youtube.com/watch?v=…"
-        aria-label="YouTubeの動画のURL"
+        :aria-label="t({ en: 'YouTube video URL', ja: 'YouTubeの動画のURL' })"
         @keydown.enter.prevent="load"
       />
-      <button type="button" :disabled="loading" @click="load">{{ loading ? '読み込み中…' : '読み込む' }}</button>
+      <button type="button" :disabled="loading" @click="load">{{
+        loading ? t({ en: 'Loading…', ja: '読み込み中…' }) : t({ en: 'Load', ja: '読み込む' })
+      }}</button>
     </div>
 
     <div v-else class="youtube-editor">
       <p class="youtube-title">
         <strong>{{ info.title }}</strong>
-        <span v-if="info.channel">{{ info.channel }}・</span>{{ formatTime(info.duration_seconds) }}
+        <span v-if="info.channel">{{ info.channel }}{{ t({ en: ' · ', ja: '・' }) }}</span>{{ formatTime(info.duration_seconds) }}
       </p>
 
       <div ref="playerBox" class="youtube-player" />
@@ -99,7 +109,7 @@ function useCurrent(handle: 'start' | 'end') {
           :max="duration"
           step="0.1"
           :value="range.start"
-          aria-label="切り出しの開始"
+          :aria-label="t({ en: 'Clip start', ja: '切り出しの開始' })"
           :aria-valuetext="formatPreciseTime(range.start)"
           @input="onSlide('start', $event)"
         />
@@ -110,7 +120,7 @@ function useCurrent(handle: 'start' | 'end') {
           :max="duration"
           step="0.1"
           :value="range.end"
-          aria-label="切り出しの終了"
+          :aria-label="t({ en: 'Clip end', ja: '切り出しの終了' })"
           :aria-valuetext="formatPreciseTime(range.end)"
           @input="onSlide('end', $event)"
         />
@@ -119,12 +129,17 @@ function useCurrent(handle: 'start' | 'end') {
       <div class="range-values">
         <div v-for="handle in ['start', 'end'] as const" :key="handle" class="range-time">
           <label>
-            {{ handle === 'start' ? '開始' : '終了' }}
+            {{ handleLabel(handle) }}
             <input
               type="text"
               inputmode="decimal"
               :value="formatPreciseTime(range[handle])"
-              :aria-label="`切り出しの${handle === 'start' ? '開始' : '終了'}（分:秒.小数）`"
+              :aria-label="
+                t({
+                  en: `Clip ${handle} (min:sec.decimal)`,
+                  ja: `切り出しの${handleLabel(handle)}（分:秒.小数）`,
+                })
+              "
               @change="onTyped(handle, $event)"
               @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
             />
@@ -135,7 +150,12 @@ function useCurrent(handle: 'start' | 'end') {
               :key="delta"
               type="button"
               class="plain"
-              :aria-label="`${handle === 'start' ? '開始' : '終了'}を${nudgeLabel(delta)}ずらす`"
+              :aria-label="
+                t({
+                  en: `Move the ${handle} by ${nudgeLabel(delta)}`,
+                  ja: `${handleLabel(handle)}を${nudgeLabel(delta)}ずらす`,
+                })
+              "
               @click="nudge(handle, delta)"
             >
               {{ nudgeLabel(delta) }}
@@ -144,12 +164,18 @@ function useCurrent(handle: 'start' | 'end') {
         </div>
       </div>
       <p class="range-length">
-        長さ <strong>{{ formatLength(range) }}</strong>（{{ MAX_IMPORT_SECONDS }}秒まで）。時刻は「1:05.3」や「65.3」の形で入力できます。
+        <template v-if="locale === 'en'">
+          Length <strong>{{ t(formatLength(range)) }}</strong> (up to {{ MAX_IMPORT_SECONDS }} seconds). Enter times
+          like "1:05.3" or "65.3".
+        </template>
+        <template v-else>
+          長さ <strong>{{ t(formatLength(range)) }}</strong>（{{ MAX_IMPORT_SECONDS }}秒まで）。時刻は「1:05.3」や「65.3」の形で入力できます。
+        </template>
       </p>
 
       <div class="range-actions">
         <button type="button" class="plain" :disabled="!player.ready.value" @click="useCurrent('start')">
-          今の位置を開始に
+          {{ t({ en: 'Set current position as start', ja: '今の位置を開始に' }) }}
         </button>
         <button
           type="button"
@@ -157,26 +183,33 @@ function useCurrent(handle: 'start' | 'end') {
           :disabled="!player.ready.value"
           @click="player.playRange(range.start, range.end)"
         >
-          範囲を再生
+          {{ t({ en: 'Play range', ja: '範囲を再生' }) }}
         </button>
         <button type="button" class="plain" :disabled="!player.ready.value" @click="useCurrent('end')">
-          今の位置を終了に
+          {{ t({ en: 'Set current position as end', ja: '今の位置を終了に' }) }}
         </button>
       </div>
 
       <!-- 動画を間違えたときは、取り込まずに URL を入れる前に戻れる -->
       <div class="import-actions">
         <button type="button" :disabled="starting" @click="submit">
-          {{ starting ? '依頼中…' : 'この範囲を取り込む' }}
+          {{ starting ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Import this range', ja: 'この範囲を取り込む' }) }}
         </button>
-        <button type="button" class="plain" :disabled="starting" @click="cancel">キャンセル</button>
+        <button type="button" class="plain" :disabled="starting" @click="cancel">{{ t({ en: 'Cancel', ja: 'キャンセル' }) }}</button>
       </div>
     </div>
 
     <!-- 取り込みの説明は、範囲を決めるときだけ出す（URL を入れる前の画面は、説明を1行にする） -->
     <small v-if="info">
-      動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして素材として保存します。
-      取り込みを始めると「Jobs」に移ります。取り込みが終わったら、そのタスクの画面で縦型動画にできます。
+      <template v-if="locale === 'en'">
+        Downloads part of the video (up to {{ MAX_IMPORT_SECONDS }} seconds) in the best quality and saves it as an mp4
+        asset. Once the import starts you'll be taken to "Jobs". When it finishes, you can make a vertical video from
+        that task's page.
+      </template>
+      <template v-else>
+        動画の一部（{{ MAX_IMPORT_SECONDS }}秒まで）を最高画質でダウンロードし、mp4にして素材として保存します。
+        取り込みを始めると「Jobs」に移ります。取り込みが終わったら、そのタスクの画面で縦型動画にできます。
+      </template>
     </small>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useJobs } from '../composables/useJobs.ts'
+import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { HEADER_LINKS, hrefOfItem, isCurrentItem, MENUS, type Menu, type MenuItem } from '../modules/navigation.ts'
 
 const { tab, createTab, goItem } = useNavigation()
 // Jobs のリンクの横に、実行中のタスクの数を出す
 const { runningCount } = useJobs()
+const { t } = useLocale()
 
 // 開いているメニュー（大きな項目の名前）。一度に1つだけ開く
 const opened = ref<string | null>(null)
@@ -63,7 +65,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <nav ref="root" class="tabs" aria-label="ページ">
+  <nav ref="root" class="tabs" :aria-label="t({ en: 'Pages', ja: 'ページ' })">
     <div
       v-for="menu in MENUS"
       :key="menu.label"
@@ -105,7 +107,7 @@ onUnmounted(() => {
       @click.prevent="select(item)"
     >
       {{ item.label }}
-      <span v-if="item.tab === 'jobs' && runningCount > 0" class="badge" :title="`実行中 ${runningCount}件`">{{
+      <span v-if="item.tab === 'jobs' && runningCount > 0" class="badge" :title="t({ en: `${runningCount} running`, ja: `実行中 ${runningCount}件` })">{{
         runningCount
       }}</span>
     </a>

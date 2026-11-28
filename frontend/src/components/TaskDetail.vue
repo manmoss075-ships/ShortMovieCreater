@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
 import { useConcatForm } from '../composables/useConcatForm.ts'
 import { useJobs } from '../composables/useJobs.ts'
+import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
@@ -16,17 +17,27 @@ const props = defineProps<{ job: Job }>()
 
 const { assets, addAsset } = useAssets()
 const { removeError, removeJob } = useJobs()
+const { t, locale } = useLocale()
 
 function confirmRemove() {
   // AIを使うのは動画の作成・修正（kind が video）だけ。YouTube の取り込みと縦型の組み立てに料金はかからない
   const running =
     props.job.kind === 'video'
-      ? 'このタスクを取り消して削除しますか？\n動画を作るAIへの依頼は途中で止められないため、料金はかかります（できた動画はファイルとして残ります）。'
-      : 'このタスクを取り消して削除しますか？\n途中の処理（ダウンロード・変換・組み立て）を止めます。AIは使っていないので、料金はかかりません。'
+      ? t({
+          en: 'Cancel and delete this task?\nThe request to the video AI cannot be stopped midway, so you will still be charged (the finished video is kept as a file).',
+          ja: 'このタスクを取り消して削除しますか？\n動画を作るAIへの依頼は途中で止められないため、料金はかかります（できた動画はファイルとして残ります）。',
+        })
+      : t({
+          en: 'Cancel and delete this task?\nThis stops the processing (download, conversion, assembly). No AI is used, so there is no charge.',
+          ja: 'このタスクを取り消して削除しますか？\n途中の処理（ダウンロード・変換・組み立て）を止めます。AIは使っていないので、料金はかかりません。',
+        })
   const message =
     props.job.status === 'running'
       ? running
-      : 'このタスクを削除しますか？\n一覧から見えなくなります。できた動画や素材のファイルは残ります。'
+      : t({
+          en: 'Delete this task?\nIt will be removed from the list. Finished videos and asset files are kept.',
+          ja: 'このタスクを削除しますか？\n一覧から見えなくなります。できた動画や素材のファイルは残ります。',
+        })
   if (window.confirm(message)) void removeJob(props.job.id)
 }
 
@@ -38,14 +49,14 @@ function addToReferences() {
   if (importedAsset.value) addAsset(importedAsset.value)
 }
 
-// 取り込んだ動画を縦型にする。「動画を作成」の編集画面（左で入力、右に縦型のプレビュー）に移る
+// 取り込んだ動画を縦型にする。「Vertical」の編集画面（左で入力、右に縦型のプレビュー）に移る
 const { useVideo } = useYoutubeWorkspace()
-const { goCreate } = useNavigation()
+const { go } = useNavigation()
 
 function openLayout() {
   if (!importedAsset.value) return
   useVideo(importedAsset.value)
-  goCreate('youtube')
+  go('vertical')
 }
 
 // できあがった動画なら、「動画をつなげる」の並びに足せる
@@ -58,23 +69,47 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
     <h2>{{ job.title }}</h2>
     <p class="task-state">
       <span :class="['dot', job.status]" aria-hidden="true" />
-      <strong>{{ kindLabel(job) }}・{{ STATUS_LABELS[job.status] }}</strong>
-      <span v-if="job.status === 'running'">{{ formatElapsed(job.elapsed_seconds) }}経過</span>
-      <span v-else>かかった時間 {{ formatElapsed(job.elapsed_seconds) }}</span>
+      <strong>{{ t(kindLabel(job)) }}{{ t({ en: ' · ', ja: '・' }) }}{{ t(STATUS_LABELS[job.status]) }}</strong>
+      <span v-if="job.status === 'running'">
+        {{
+          t({
+            en: `${formatElapsed(job.elapsed_seconds).en} elapsed`,
+            ja: `${formatElapsed(job.elapsed_seconds).ja}経過`,
+          })
+        }}
+      </span>
+      <span v-else>
+        {{
+          t({
+            en: `Took ${formatElapsed(job.elapsed_seconds).en}`,
+            ja: `かかった時間 ${formatElapsed(job.elapsed_seconds).ja}`,
+          })
+        }}
+      </span>
     </p>
 
     <!-- YouTube からの取り込み -->
     <template v-if="job.kind === 'youtube_import'">
       <p class="import-source">
-        <a :href="job.url" target="_blank" rel="noopener noreferrer">{{ job.url }}</a>
-        の {{ formatTime(job.start_seconds) }}〜{{ formatTime(job.end_seconds) }}
+        <template v-if="locale === 'ja'">
+          <a :href="job.url" target="_blank" rel="noopener noreferrer">{{ job.url }}</a>
+          の {{ formatTime(job.start_seconds) }}〜{{ formatTime(job.end_seconds) }}
+        </template>
+        <template v-else>
+          {{ formatTime(job.start_seconds) }}–{{ formatTime(job.end_seconds) }} of
+          <a :href="job.url" target="_blank" rel="noopener noreferrer">{{ job.url }}</a>
+        </template>
       </p>
 
       <template v-if="job.status === 'running'">
-        <div class="progress" role="progressbar" aria-label="YouTubeから取り込み中" />
+        <div class="progress" role="progressbar" :aria-label="t({ en: 'Importing from YouTube', ja: 'YouTubeから取り込み中' })" />
         <p class="note">
-          YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。
-          終わると、縦型動画にしたり、「AI動画を作る」の参考に選んだりできます。
+          {{
+            t({
+              en: 'Downloading from YouTube and converting to mp4. High-quality videos can take a few minutes. When done, you can make it vertical or choose it as a reference for an AI video.',
+              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「AI動画を作る」の参考に選んだりできます。',
+            })
+          }}
         </p>
       </template>
 
@@ -82,8 +117,13 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
 
       <article v-else-if="job.asset" class="video">
         <video class="horizontal" :src="job.asset.url" controls playsinline />
-        <p class="total">素材として保存しました（backend/data/assets/）。<a :href="job.asset.url" download>ダウンロード</a></p>
-        <p v-if="selected" class="note">「AI動画を作る」で、参考に選んであります。</p>
+        <p class="total">
+          {{ t({ en: 'Saved as an asset (backend/data/assets/). ', ja: '素材として保存しました（backend/data/assets/）。' })
+          }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
+        </p>
+        <p v-if="selected" class="note">
+          {{ t({ en: 'Selected as a reference for the AI video.', ja: '「AI動画を作る」で、参考に選んであります。' }) }}
+        </p>
         <template v-else>
           <!-- 外したあとや、上限で追加できなかったときに、もう一度選べるようにする -->
           <button
@@ -92,14 +132,19 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
             :disabled="assets.length >= MAX_ASSETS"
             @click="addToReferences"
           >
-            「AI動画を作る」の参考に追加する
+            {{ t({ en: 'Add as a reference for the AI video', ja: '「AI動画を作る」の参考に追加する' }) }}
           </button>
           <p v-if="assets.length >= MAX_ASSETS" class="note">
-            参考の素材が{{ MAX_ASSETS }}点あります。どれかを外すと追加できます。
+            {{
+              t({
+                en: `There are already ${MAX_ASSETS} reference assets. Remove one to add this.`,
+                ja: `参考の素材が${MAX_ASSETS}点あります。どれかを外すと追加できます。`,
+              })
+            }}
           </p>
         </template>
         <div class="script-form">
-          <button type="button" @click="openLayout">縦型動画を作る</button>
+          <button type="button" @click="openLayout">{{ t({ en: 'Make a vertical video', ja: '縦型動画を作る' }) }}</button>
         </div>
       </article>
     </template>
@@ -107,9 +152,14 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
     <!-- 縦型レイアウトの組み立て -->
     <template v-else-if="job.kind === 'layout'">
       <template v-if="job.status === 'running'">
-        <div class="progress" role="progressbar" aria-label="縦型の動画を組み立て中" />
+        <div class="progress" role="progressbar" :aria-label="t({ en: 'Assembling the vertical video', ja: '縦型の動画を組み立て中' })" />
         <p class="note">
-          タイトルと文字を重ねて、縦型の動画に組み立てています。動画の長さによって数十秒〜数分かかります。
+          {{
+            t({
+              en: 'Adding the title and text and assembling the vertical video. This takes from tens of seconds to a few minutes, depending on the length.',
+              ja: 'タイトルと文字を重ねて、縦型の動画に組み立てています。動画の長さによって数十秒〜数分かかります。',
+            })
+          }}
         </p>
       </template>
 
@@ -118,8 +168,13 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       <article v-else-if="job.video" class="video">
         <video class="vertical" :src="job.video.url" controls playsinline />
         <p class="total">
-          {{ job.video.aspect_ratio }}・{{ job.video.width }}×{{ job.video.height }}・{{ job.video.duration_seconds }}秒
-          <a :href="job.video.url" download>ダウンロード</a>
+          {{
+            t({
+              en: `${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
+              ja: `${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+            })
+          }}
+          <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
       </article>
     </template>
@@ -127,9 +182,14 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
     <!-- 動画のつなぎ合わせ -->
     <template v-else-if="job.kind === 'concat'">
       <template v-if="job.status === 'running'">
-        <div class="progress" role="progressbar" aria-label="動画をつなげ中" />
+        <div class="progress" role="progressbar" :aria-label="t({ en: 'Joining the videos', ja: '動画をつなげ中' })" />
         <p class="note">
-          {{ job.source_video_ids.length }}本の動画を1本につなげています。動画の長さによって数十秒〜数分かかります。
+          {{
+            t({
+              en: `Joining ${job.source_video_ids.length} videos into one. This takes from tens of seconds to a few minutes, depending on the length.`,
+              ja: `${job.source_video_ids.length}本の動画を1本につなげています。動画の長さによって数十秒〜数分かかります。`,
+            })
+          }}
         </p>
       </template>
 
@@ -138,10 +198,13 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       <article v-else-if="job.video" class="video">
         <video :class="job.video.orientation" :src="job.video.url" controls playsinline />
         <p class="total">
-          {{ job.source_video_ids.length }}本をつなげました（{{ transitionLabel(job.transition) }}）・{{ job.video.aspect_ratio }}・{{ job.video.width }}×{{
-            job.video.height
-          }}・{{ job.video.duration_seconds }}秒
-          <a :href="job.video.url" download>ダウンロード</a>
+          {{
+            t({
+              en: `Joined ${job.source_video_ids.length} videos (${transitionLabel(job.transition).en}) · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
+              ja: `${job.source_video_ids.length}本をつなげました（${transitionLabel(job.transition).ja}）・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+            })
+          }}
+          <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
       </article>
     </template>
@@ -149,10 +212,14 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
     <!-- 動画の作成・修正 -->
     <template v-else>
       <template v-if="job.status === 'running'">
-        <div class="progress" role="progressbar" aria-label="動画を作成中" />
+        <div class="progress" role="progressbar" :aria-label="t({ en: 'Making the video', ja: '動画を作成中' })" />
         <p class="note">
-          AIが動画を{{ job.source_video_id === null ? '作って' : '修正して' }}います。数十秒〜数分かかります。
-          この画面を離れても作成は続き、タスクのページからいつでも戻れます。
+          {{
+            t({
+              en: `The AI is ${job.source_video_id === null ? 'making' : 'editing'} the video. This takes from tens of seconds to a few minutes. It keeps going if you leave this screen, and you can come back from Jobs at any time.`,
+              ja: `AIが動画を${job.source_video_id === null ? '作って' : '修正して'}います。数十秒〜数分かかります。この画面を離れても作成は続き、タスクのページからいつでも戻れます。`,
+            })
+          }}
         </p>
       </template>
 
@@ -161,8 +228,13 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       <article v-else-if="job.video" class="video">
         <video :class="job.video.orientation" :src="job.video.url" controls playsinline />
         <p class="total">
-          {{ job.video.aspect_ratio }}・{{ job.video.width }}×{{ job.video.height }}・{{ job.video.duration_seconds }}秒
-          <a :href="job.video.url" download>ダウンロード</a>
+          {{
+            t({
+              en: `${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
+              ja: `${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+            })
+          }}
+          <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
         <!-- 別のタスクを開いたら、書きかけの指示を持ち越さない -->
         <VideoEditForm :key="job.video.id" :video-id="job.video.id" />
@@ -171,14 +243,14 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
 
     <p v-if="concatCandidate" class="concat-add">
       <button type="button" class="link" :disabled="concatFull" @click="addAndOpen(concatCandidate)">
-        この動画を「動画をつなげる」に追加する
+        {{ t({ en: 'Add this video to Merge', ja: 'この動画を「動画をつなげる」に追加する' }) }}
       </button>
     </p>
 
     <div class="task-foot">
-      <p class="task-id">ジョブID: {{ job.id }}</p>
+      <p class="task-id">{{ t({ en: 'Job ID', ja: 'ジョブID' }) }}: {{ job.id }}</p>
       <button type="button" class="link danger" @click="confirmRemove">
-        {{ job.status === 'running' ? '取り消して削除' : 'このタスクを削除' }}
+        {{ job.status === 'running' ? t({ en: 'Cancel and delete', ja: '取り消して削除' }) : t({ en: 'Delete this task', ja: 'このタスクを削除' }) }}
       </button>
     </div>
     <p v-if="removeError" class="error" role="alert">{{ removeError }}</p>

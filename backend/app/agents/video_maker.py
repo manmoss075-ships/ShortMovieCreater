@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 # 動画作りの土台になる指示。どの依頼にも共通で渡す。
 # 動画の「形」（縦横比・解像度・長さ）はAPIのパラメーターで指定しているので、ここには書かない。
 # ここに書くのは、映像と音の「中身」をどう作るかの方針。
-# 依頼ごとに変わる設定（ナレーターの声、字幕の有無）は、USER_PROMPT の側に書く。
-# 動画生成モデルは英語の指示が最も安定するため、英語で書いている（ナレーションは日本語のまま渡す）。
+# 依頼ごとに変わる設定（言語、ナレーターの声、字幕の有無）は、USER_PROMPT の側に書く。
+# 動画生成モデルは英語の指示が最も安定するため、英語で書いている（ナレーションは台本の言葉のまま渡す）。
 SYSTEM_PROMPT = """\
 You are creating a short-form social media video from a shot-by-shot script.
 The script was written for you by a script-writing agent. Together with the settings under "This video",
@@ -39,7 +39,8 @@ it is your complete brief: build the whole video from it.
 - Keep the main subject in the center of the frame, away from the top and bottom edges.
 
 # Audio
-- Each shot's voice-over is spoken in natural Japanese, exactly as written, by the narrator given in the settings.
+- Each shot's voice-over is spoken in the language given in the settings, naturally and exactly as written,
+  by the narrator given in the settings.
   Use that one voice for every shot.
 - Do not add any other dialogue. Soft background music is fine; keep it under the voice.
 
@@ -57,18 +58,21 @@ FRAMING = {
 
 # ナレーターの声ごとの指示
 NARRATOR = {
-    NarratorVoice.FEMALE: "Female voice. One adult Japanese woman narrates every shot.",
-    NarratorVoice.MALE: "Male voice. One adult Japanese man narrates every shot.",
+    NarratorVoice.FEMALE: "Female voice. One adult woman narrates every shot.",
+    NarratorVoice.MALE: "Male voice. One adult man narrates every shot.",
 }
 
 # 字幕あり・なしの指示。字幕は、ナレーションの文章をそのまま画面に出す
 SUBTITLES = {
-    True: "On. Burn in Japanese subtitles: while each shot's voice-over is spoken, show that same text on screen, "
-    "character for character as written in the timeline (do not translate, paraphrase, shorten or add words). "
+    True: "On. Burn in subtitles in the narration language: while each shot's voice-over is spoken, "
+    "show that same text on screen, character for character as written in the timeline (do not translate, paraphrase, shorten or add words). "
     "Large bold white sans-serif text with a dark outline, centered in the lower third and clear of the bottom "
     "edge, at most two lines at a time. Change the subtitle when the shot changes.",
     False: "Off. Do not render any subtitles or captions.",
 }
+
+# ナレーションの言語の名前
+LANGUAGE_NAMES = {"en": "English", "ja": "Japanese"}
 
 # ユーザーの入力から組み立てる依頼文。{...} に入力値が入る
 USER_PROMPT = """\
@@ -76,6 +80,7 @@ USER_PROMPT = """\
 Title: {title}
 Format: {framing}
 Total length: {duration_seconds} seconds
+Language: {language}
 Narrator: {narrator}
 Subtitles: {subtitles}
 
@@ -98,13 +103,15 @@ Do not copy any text, logos or watermarks from them, and do not use them as foot
 def build_user_prompt(request: VideoRequest, references: list[VideoReference] | None = None) -> str:
     """ユーザーの入力（台本、向き・声・字幕の設定、追加の指示、参考素材）を、動画生成モデルへの依頼文にする。"""
     # 場面を「[開始-終了s] 映像 / ナレーション」の形に並べる（モデルが解釈できる時刻の書き方）
+    # 言語の指定が無い依頼（サービスを通さない呼び出し）は、設定の既定と同じ英語にする
+    language = LANGUAGE_NAMES[request.language or "en"]
     blocks = []
     start = 0.0
     for scene in request.script.scenes:
         end = start + scene.seconds
         blocks.append(
             f"[{start:g}-{end:g}s] Visual: {scene.visual.strip()}\n"
-            f'Voice-over (Japanese): "{scene.narration.strip()}"'
+            f'Voice-over ({language}): "{scene.narration.strip()}"'
         )
         start = end
 
@@ -112,6 +119,7 @@ def build_user_prompt(request: VideoRequest, references: list[VideoReference] | 
         title=request.script.title.strip(),
         framing=FRAMING[request.orientation],
         duration_seconds=request.duration_seconds,
+        language=language,
         narrator=NARRATOR[request.narrator_voice],
         subtitles=SUBTITLES[request.subtitles],
         timeline="\n\n".join(blocks),

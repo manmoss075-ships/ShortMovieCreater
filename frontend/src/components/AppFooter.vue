@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useLocale } from '../composables/useLocale.ts'
+
+const { t } = useLocale()
+
 function toTop() {
   window.scrollTo({ top: 0 })
 }
@@ -13,7 +17,7 @@ function toTop() {
       </p>
 
       <button type="button" class="footer-top" @click="toTop">
-        ページの先頭へ
+        {{ t({ en: 'Back to top', ja: 'ページの先頭へ' }) }}
       </button>
     </div>
   </footer>

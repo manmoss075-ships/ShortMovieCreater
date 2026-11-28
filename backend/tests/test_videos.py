@@ -133,11 +133,12 @@ def test_選んだ向きが縦横比と依頼文の両方に渡る(fake_generate
 
 
 def test_依頼文は共通の方針の後ろに台本の時刻表が続く(fake_generate):
-    create_and_wait({"script": SCRIPT, "instructions": "暖色の朝の光で"})
+    create_and_wait({"script": SCRIPT, "language": "ja", "instructions": "暖色の朝の光で"})
 
     prompt = fake_generate[0]["prompt"]
     assert prompt.startswith(video_maker.SYSTEM_PROMPT)
     assert "Title: 朝5分のストレッチ" in prompt
+    assert "Language: Japanese" in prompt
     assert '[0-3s] Visual: ベッドで伸びをする人\nVoice-over (Japanese): "朝、体が重くないですか？"' in prompt
     assert "[3-8s] Visual: 椅子に座って首を倒す人" in prompt
     assert prompt.endswith("# Additional instructions (these take priority)\n暖色の朝の光で\n")

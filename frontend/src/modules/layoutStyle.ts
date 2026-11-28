@@ -1,26 +1,27 @@
 import type { FontFamily, SubtitlePosition, TextStyle } from '../types/api.ts'
+import type { Localized } from './i18n.ts'
 
 // 「字幕を細かく設定」で見た目を変えられる文字。並び順どおりに出す
-export const STYLE_TARGETS: { id: 'title' | 'artist' | 'bottom' | 'subtitle'; label: string }[] = [
-  { id: 'title', label: 'タイトル' },
-  { id: 'artist', label: 'アーティスト名' },
-  { id: 'bottom', label: '下部の文字' },
-  { id: 'subtitle', label: '時間指定の字幕' },
+export const STYLE_TARGETS: { id: 'title' | 'artist' | 'bottom' | 'subtitle'; label: Localized }[] = [
+  { id: 'title', label: { en: 'Title', ja: 'タイトル' } },
+  { id: 'artist', label: { en: 'Artist name', ja: 'アーティスト名' } },
+  { id: 'bottom', label: { en: 'Bottom text', ja: '下部の文字' } },
+  { id: 'subtitle', label: { en: 'Timed subtitles', ja: '時間指定の字幕' } },
 ]
 
 // 時間指定の字幕を出す場所の選択肢
-export const SUBTITLE_POSITIONS: { id: SubtitlePosition; label: string }[] = [
-  { id: 'center_lower', label: '中央の動画の下寄り' },
-  { id: 'center_middle', label: '中央の動画の真ん中' },
-  { id: 'bottom', label: '下部' },
+export const SUBTITLE_POSITIONS: { id: SubtitlePosition; label: Localized }[] = [
+  { id: 'center_lower', label: { en: 'Lower part of the center video', ja: '中央の動画の下寄り' } },
+  { id: 'center_middle', label: { en: 'Middle of the center video', ja: '中央の動画の真ん中' } },
+  { id: 'bottom', label: { en: 'Bottom', ja: '下部' } },
 ]
 
 // フォントの選択肢。バックエンドでは書体（family）と太字（bold）の組み合わせで持つ
-export const FONT_OPTIONS: { id: string; label: string; family: FontFamily; bold: boolean }[] = [
-  { id: 'gothic', label: 'ゴシック体', family: 'gothic', bold: false },
-  { id: 'gothic-bold', label: 'ゴシック体（太字）', family: 'gothic', bold: true },
-  { id: 'mincho', label: '明朝体', family: 'mincho', bold: false },
-  { id: 'mincho-bold', label: '明朝体（太字）', family: 'mincho', bold: true },
+export const FONT_OPTIONS: { id: string; label: Localized; family: FontFamily; bold: boolean }[] = [
+  { id: 'gothic', label: { en: 'Sans-serif', ja: 'ゴシック体' }, family: 'gothic', bold: false },
+  { id: 'gothic-bold', label: { en: 'Sans-serif (bold)', ja: 'ゴシック体（太字）' }, family: 'gothic', bold: true },
+  { id: 'mincho', label: { en: 'Serif', ja: '明朝体' }, family: 'mincho', bold: false },
+  { id: 'mincho-bold', label: { en: 'Serif (bold)', ja: '明朝体（太字）' }, family: 'mincho', bold: true },
 ]
 
 // 文字の大きさの範囲（ピクセル）。バックエンドの TextStyleOverride と同じ値
@@ -54,21 +55,27 @@ export function toColorInput(color: string): string {
   return '#000000'
 }
 
-// 大きさが範囲の外なら、送る前に理由を返す。問題なければ空文字
-export function stylesProblem(styles: Record<(typeof STYLE_TARGETS)[number]['id'], TextStyle>): string {
+// 大きさが範囲の外なら、送る前に理由を返す。問題なければ null
+export function stylesProblem(styles: Record<(typeof STYLE_TARGETS)[number]['id'], TextStyle>): Localized | null {
   for (const target of STYLE_TARGETS) {
     const size = styles[target.id].size
     if (!Number.isInteger(size) || size < MIN_TEXT_SIZE || size > MAX_TEXT_SIZE) {
-      return `${target.label}の文字の大きさは${MIN_TEXT_SIZE}〜${MAX_TEXT_SIZE}の整数にしてください。`
+      return {
+        en: `The text size of ${target.label.en} must be a whole number from ${MIN_TEXT_SIZE} to ${MAX_TEXT_SIZE}.`,
+        ja: `${target.label.ja}の文字の大きさは${MIN_TEXT_SIZE}〜${MAX_TEXT_SIZE}の整数にしてください。`,
+      }
     }
   }
-  return ''
+  return null
 }
 
-// 下部の文字の上下の位置が範囲の外なら、理由を返す。問題なければ空文字
-export function shiftProblem(shiftY: number): string {
+// 下部の文字の上下の位置が範囲の外なら、理由を返す。問題なければ null
+export function shiftProblem(shiftY: number): Localized | null {
   if (!Number.isInteger(shiftY) || shiftY < MIN_SHIFT_Y || shiftY > MAX_SHIFT_Y) {
-    return `下部の文字の上下の位置は${MIN_SHIFT_Y}〜${MAX_SHIFT_Y}の整数にしてください。`
+    return {
+      en: `The vertical position of the bottom text must be a whole number from ${MIN_SHIFT_Y} to ${MAX_SHIFT_Y}.`,
+      ja: `下部の文字の上下の位置は${MIN_SHIFT_Y}〜${MAX_SHIFT_Y}の整数にしてください。`,
+    }
   }
-  return ''
+  return null
 }

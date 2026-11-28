@@ -14,9 +14,18 @@ export type Script = {
 // 台本を作るAI
 export type Provider = 'openai' | 'gemini'
 
+// 台本を書く言語。バックエンドの ScriptLanguage と同じ値
+export type ScriptLanguage = 'en' | 'ja'
+
+// 画面の表示言語。バックエンドの UiLocale と同じ値
+export type UiLocale = 'en' | 'ja'
+
 // 画面の「設定」で変えられる値。バックエンドの AppSettings と同じ形
 export type AppSettings = {
   script_provider: Provider
+  script_language: ScriptLanguage
+  // null ならブラウザーの言語に合わせる
+  ui_locale: UiLocale | null
 }
 
 // 参考にする素材（アップロードした画像・動画）

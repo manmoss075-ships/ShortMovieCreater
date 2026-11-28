@@ -13,16 +13,20 @@ logger = logging.getLogger(__name__)
 def create_script(request: ScriptRequest) -> Script:
     """テーマから台本を作る。今の台本が付いていれば、それを書き直す。
 
-    プロバイダーの指定が無ければ、画面の「設定」で選んだもの（無ければ環境変数の既定）を使う。
+    プロバイダーと言語の指定が無ければ、画面の「設定」で選んだもの（プロバイダーは無ければ環境変数の既定）を使う。
     """
+    app_settings = get_app_settings()
     if request.provider is None:
-        request = request.model_copy(update={"provider": get_app_settings().script_provider})
+        request = request.model_copy(update={"provider": app_settings.script_provider})
+    if request.language is None:
+        request = request.model_copy(update={"language": app_settings.script_language})
     logger.info(
-        "台本の作成を開始: 種類=%s テーマ=%r 長さ=%d秒 プロバイダー=%s 追加の指示=%s 参考素材=%d点",
+        "台本の作成を開始: 種類=%s テーマ=%r 長さ=%d秒 プロバイダー=%s 言語=%s 追加の指示=%s 参考素材=%d点",
         _kind(request),
         request.theme,
         request.duration_seconds,
         request.provider,
+        request.language,
         "あり" if request.instructions.strip() else "なし",
         len(request.asset_ids),
     )

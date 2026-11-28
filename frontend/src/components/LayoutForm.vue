@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useLayoutForm } from '../composables/useLayoutForm.ts'
 import { useLayoutPlayer } from '../composables/useLayoutPlayer.ts'
+import { useLocale } from '../composables/useLocale.ts'
 import { STYLE_TARGETS, SUBTITLE_POSITIONS } from '../modules/layoutStyle.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Asset } from '../types/api.ts'
@@ -15,6 +16,7 @@ import VideoThumbnail from './VideoThumbnail.vue'
 const props = defineProps<{ asset: Asset; initialTitle: string; initialArtist: string }>()
 const emit = defineEmits<{ back: [] }>()
 
+const { t } = useLocale()
 const player = useLayoutPlayer()
 const {
   title,
@@ -44,7 +46,7 @@ const {
 } = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player)
 
 // 選んでいる動画の名前。取り込んだときのタイトルが分からなければ、入力中のタイトル
-const videoName = computed(() => props.initialTitle || props.asset.title || title.value || '取り込んだ動画')
+const videoName = computed(() => props.initialTitle || props.asset.title || title.value || t({ en: 'Imported video', ja: '取り込んだ動画' }))
 </script>
 
 <template>
@@ -55,30 +57,40 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
         <strong>{{ videoName }}</strong>
         <small v-if="duration !== null">{{ formatTime(duration) }}</small>
       </p>
-      <button type="button" class="link" @click="emit('back')">選び直す</button>
+      <button type="button" class="link" @click="emit('back')">{{ t({ en: 'Choose another', ja: '選び直す' }) }}</button>
     </header>
 
     <form class="layout-columns script-form" @submit.prevent="submit">
       <div class="layout-fields">
         <label>
-          <span>タイトル <em class="required">必須</em></span>
-          <input v-model="title" type="text" maxlength="200" placeholder="上部に出すタイトル" />
+          <span>{{ t({ en: 'Title', ja: 'タイトル' }) }} <em class="required">{{ t({ en: 'Required', ja: '必須' }) }}</em></span>
+          <input
+            v-model="title"
+            type="text"
+            maxlength="200"
+            :placeholder="t({ en: 'Title shown at the top', ja: '上部に出すタイトル' })"
+          />
         </label>
         <label>
-          アーティスト名
+          {{ t({ en: 'Artist name', ja: 'アーティスト名' }) }}
           <input v-model="artist" type="text" maxlength="200" />
         </label>
         <label>
-          下部の文字
+          {{ t({ en: 'Bottom text', ja: '下部の文字' }) }}
           <textarea
             v-model="bottomText"
             rows="4"
             maxlength="2000"
             :disabled="bottomTextDisabled"
-            placeholder="歌詞・楽曲情報など。改行はそのまま反映されます"
+            :placeholder="t({ en: 'Lyrics, song info, etc. Line breaks are kept as is.', ja: '歌詞・楽曲情報など。改行はそのまま反映されます' })"
           />
           <small v-if="bottomTextDisabled">
-            時間指定の字幕を下部に出す設定なので、下部の文字は使えません（「見た目の詳細設定」で変えられます）。
+            {{
+              t({
+                en: 'Bottom text is unavailable because timed subtitles are set to appear at the bottom (you can change this in "Style details").',
+                ja: '時間指定の字幕を下部に出す設定なので、下部の文字は使えません（「見た目の詳細設定」で変えられます）。',
+              })
+            }}
           </small>
         </label>
 
@@ -91,26 +103,31 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
         />
 
         <details class="style-details">
-          <summary>見た目の詳細設定</summary>
+          <summary>{{ t({ en: 'Style details', ja: '見た目の詳細設定' }) }}</summary>
           <div class="style-editors">
-            <p v-if="loadingStyles" class="placeholder">今の設定を読み込み中…</p>
+            <p v-if="loadingStyles" class="placeholder">{{ t({ en: 'Loading the current settings…', ja: '今の設定を読み込み中…' }) }}</p>
             <p v-else-if="!styles" class="placeholder">
-              今の設定を読み込めませんでした。
-              <button type="button" class="link" @click="resetStyles">読み込み直す</button>
+              {{ t({ en: 'Could not load the current settings.', ja: '今の設定を読み込めませんでした。' }) }}
+              <button type="button" class="link" @click="resetStyles">{{ t({ en: 'Reload', ja: '読み込み直す' }) }}</button>
             </p>
             <template v-else>
               <label class="subtitle-position">
-                時間指定の字幕を出す場所
+                {{ t({ en: 'Where to show timed subtitles', ja: '時間指定の字幕を出す場所' }) }}
                 <select v-model="styles.subtitle_position">
                   <option v-for="position in SUBTITLE_POSITIONS" :key="position.id" :value="position.id">
-                    {{ position.label }}
+                    {{ t(position.label) }}
                   </option>
                 </select>
               </label>
               <label class="shift-y">
-                下部の文字の上下の位置（px）
+                {{ t({ en: 'Vertical position of the bottom text (px)', ja: '下部の文字の上下の位置（px）' }) }}
                 <input v-model.number="styles.bottom_shift_y" class="seconds" type="number" step="10" />
-                <small>0 で下部の真ん中。マイナスで上（中央の動画の側）、プラスで下に寄ります</small>
+                <small>{{
+                  t({
+                    en: '0 is the middle of the bottom area. Negative moves it up (toward the video), positive moves it down.',
+                    ja: '0 で下部の真ん中。マイナスで上（中央の動画の側）、プラスで下に寄ります',
+                  })
+                }}</small>
               </label>
               <TextStyleEditor
                 v-for="target in STYLE_TARGETS"
@@ -120,9 +137,13 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
               />
               <div class="style-actions">
                 <button type="button" class="plain" :disabled="savingStyles" @click="saveStyles">
-                  {{ savingStyles ? '保存中…' : 'この設定を保存（次から最初に入る）' }}
+                  {{
+                    savingStyles
+                      ? t({ en: 'Saving…', ja: '保存中…' })
+                      : t({ en: 'Save these settings (used by default next time)', ja: 'この設定を保存（次から最初に入る）' })
+                  }}
                 </button>
-                <button type="button" class="link" @click="useFileStyles">layout.toml の設定に戻す</button>
+                <button type="button" class="link" @click="useFileStyles">{{ t({ en: 'Reset to layout.toml', ja: 'layout.toml の設定に戻す' }) }}</button>
                 <button
                   v-if="saved"
                   type="button"
@@ -130,7 +151,7 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
                   :disabled="savingStyles"
                   @click="clearSavedStyles"
                 >
-                  保存した設定を消す
+                  {{ t({ en: 'Clear saved settings', ja: '保存した設定を消す' }) }}
                 </button>
               </div>
               <p v-if="stylesMessage" class="saved-message" role="status">{{ stylesMessage }}</p>
@@ -154,10 +175,10 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
           :bottom-text="bottomTextDisabled ? '' : bottomText"
           :subtitles="subtitles"
         />
-        <p v-else-if="loadingStyles" class="placeholder">プレビューを準備中…</p>
+        <p v-else-if="loadingStyles" class="placeholder">{{ t({ en: 'Preparing the preview…', ja: 'プレビューを準備中…' }) }}</p>
         <p v-else class="placeholder">
-          プレビューを出せませんでした。
-          <button type="button" class="link" @click="resetStyles">読み込み直す</button>
+          {{ t({ en: 'Could not show the preview.', ja: 'プレビューを出せませんでした。' }) }}
+          <button type="button" class="link" @click="resetStyles">{{ t({ en: 'Reload', ja: '読み込み直す' }) }}</button>
         </p>
       </div>
 
@@ -165,7 +186,7 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
       <div class="layout-submit-bar">
         <p v-if="problem" class="layout-submit-hint" role="status">{{ problem }}</p>
         <button type="submit" :disabled="loading || problem !== ''">
-          {{ loading ? '依頼中…' : '縦型動画を作成' }}
+          {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Create vertical video', ja: '縦型動画を作成' }) }}
         </button>
       </div>
     </form>

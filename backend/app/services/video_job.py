@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from app.api_keys import ApiKeyUnavailableError
 from app.llm import VideoGenerationError
 from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoOrientation, VideoRequest
+from app.services.app_settings import get_app_settings
 from app.services.asset import AssetError, check_for_video
 from app.services.job_runner import Job, JobRunner
 from app.services.video import create_video, edit_video
@@ -32,6 +33,9 @@ def start_video_job(request: VideoRequest) -> VideoJob:
     """動画の作成を裏で始め、ジョブをすぐに返す。参考素材を渡せない組み合わせなら AssetError。"""
     # 始める前に分かる問題は、ジョブにせずその場で返す
     check_for_video(request.asset_ids, request.duration_seconds)
+    if request.language is None:
+        # 台本は設定の言語で書かれているので、読み上げも同じ言語にする
+        request = request.model_copy(update={"language": get_app_settings().script_language})
     job = _VideoJob(title=request.script.title, orientation=request.orientation, work=lambda: create_video(request))
     return runner.start(job, _to_schema, 種類="作成", タイトル=job.title)
 
