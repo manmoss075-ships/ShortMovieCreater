@@ -209,7 +209,7 @@ function formatDate(value: string): string {
 
 <template>
   <section class="beat-maker">
-    <h2>ビートを作る</h2>
+    <h2>Make Beats</h2>
 
     <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる -->
     <div class="beat-machine">
