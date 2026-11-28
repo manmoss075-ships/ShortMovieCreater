@@ -2630,7 +2630,6 @@ button.beat-track-name:hover,
 
 }
 
-.beat-add,
 .beat-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2640,23 +2639,52 @@ button.beat-track-name:hover,
 }
 
 /* パネルの中では、間隔はパネルの gap に任せる */
-.beat-machine .beat-add {
-  margin-top: 0;
+/* 最後の行の下の「+」と、押すと開く音の一覧。横に送っても左に残す */
+.beat-add {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 48rem;
 }
 
-.beat-add select {
-  padding: 0.4rem;
-  border: 1px solid #7d9bb399;
-  border-radius: 6px;
-  background: var(--surface);
-  color: inherit;
+.beat-add-button {
+  flex: none;
+  box-sizing: border-box;
+  width: 12.5rem;
+  padding: 0.2rem;
+  border: 1px dashed #2d5275;
+  border-radius: 4px;
+  background: transparent;
+  color: #7d9bb3;
   font: inherit;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  cursor: pointer;
 }
 
-.beat-add select:focus {
+.beat-add-button:hover:not(:disabled),
+.beat-add-button[aria-expanded='true'] {
   border-color: #38e1f0;
-  outline: none;
-  box-shadow: var(--glow);
+  color: #38e1f0;
+}
+
+.beat-add-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.beat-add-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex-basis: 100%;
+}
+
+.beat-add-choices .beat-track-name {
+  flex: none;
 }
 
 .beat-maker button.plain {

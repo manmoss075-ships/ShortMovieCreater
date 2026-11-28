@@ -62,7 +62,13 @@ const {
 } = useBeatMaker()
 const { tab } = useNavigation()
 
-const instrumentToAdd = ref<BeatInstrument>('kick')
+// 最後の行の下の「+」を押して、足す音を選んでいる間は true
+const addOpen = ref(false)
+
+function addInstrument(instrument: BeatInstrument) {
+  addTrack(instrument)
+  addOpen.value = false
+}
 const exportDialog = ref<HTMLDialogElement | null>(null)
 const exportOpen = ref(false)
 const BAR_CHOICES = Array.from({ length: MAX_BARS }, (_, i) => i + 1)
@@ -355,21 +361,32 @@ function formatDate(value: string): string {
             消す
           </button>
         </div>
-      </div>
-
-      <div class="beat-add">
-        <select v-model="instrumentToAdd" aria-label="追加する音">
-          <option v-for="id in INSTRUMENT_IDS" :key="id" :value="id">{{ INSTRUMENTS[id].label }}</option>
-        </select>
-        <button
-          type="button"
-          class="plain"
-          :disabled="pattern.tracks.length >= MAX_TRACKS"
-          @click="addTrack(instrumentToAdd)"
-        >
-          音を追加
-        </button>
-        <span v-if="pattern.tracks.length >= MAX_TRACKS" class="note">行は{{ MAX_TRACKS }}行までです。</span>
+        <!-- 最後の行の下の「+」。押すと音の一覧が開き、選んだ音の行を足す -->
+        <div class="beat-add">
+          <button
+            type="button"
+            class="beat-add-button"
+            :aria-expanded="addOpen"
+            :disabled="pattern.tracks.length >= MAX_TRACKS"
+            :title="pattern.tracks.length >= MAX_TRACKS ? `行は${MAX_TRACKS}行までです` : '音を追加'"
+            aria-label="音を追加"
+            @click="addOpen = !addOpen"
+          >
+            +
+          </button>
+          <span v-if="pattern.tracks.length >= MAX_TRACKS" class="note">行は{{ MAX_TRACKS }}行までです。</span>
+          <div v-else-if="addOpen" class="beat-add-choices" role="group" aria-label="追加する音">
+            <button
+              v-for="id in INSTRUMENT_IDS"
+              :key="id"
+              type="button"
+              class="beat-track-name"
+              @click="addInstrument(id)"
+            >
+              {{ INSTRUMENTS[id].label }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
