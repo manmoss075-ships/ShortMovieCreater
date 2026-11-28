@@ -1314,6 +1314,11 @@ button.link {
 
 .script-form button:disabled {
   opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 処理中で押せないボタン（aria-busy を付けたもの）だけ、処理中の形にする */
+.script-form button:disabled[aria-busy='true'] {
   cursor: wait;
 }
 
