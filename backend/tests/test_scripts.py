@@ -59,12 +59,12 @@ def test_台本を作って返す(fake_model):
 
 
 def test_システムプロンプトとユーザープロンプトの2つを渡す(fake_model):
-    client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 10})
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "duration_seconds": 10, "language": "en"})
 
     (system_role, system_prompt), (user_role, user_prompt) = fake_model.calls[0]
     assert (system_role, system_prompt) == ("system", script_writer.SYSTEM_PROMPT)
     assert user_role == "human"
-    assert user_prompt == "次の条件でショート動画の台本を書いてください。\n\nテーマ: 朝のストレッチ\n長さ: 10秒\n"
+    assert user_prompt == "次の条件でショート動画の台本を書いてください。\n\nテーマ: 朝のストレッチ\n長さ: 10秒\n言語: 英語（English）\n"
 
 
 def test_テーマに波かっこが入っていてもそのまま渡す(fake_model):
