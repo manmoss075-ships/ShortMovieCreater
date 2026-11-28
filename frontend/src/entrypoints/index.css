@@ -768,64 +768,70 @@ main.page-assets {
   }
 }
 
-/* 2つから1つを選ぶ切り替え（新しく用意するか、保存済みから選ぶか） */
-.segmented {
-  display: flex;
-  width: fit-content;
-  overflow: hidden;
-  border: 1px solid #7d9bb380;
-  border-radius: 6px;
-}
-
-.segmented label,
-.script-form .segmented label {
-  position: relative;
-  display: block;
-  padding: 0.35rem 0.9rem;
-  font-size: 0.85rem;
-  font-weight: 400;
-  cursor: pointer;
+/* 参考素材の追加のしかた（アップロードか、ライブラリから選ぶか）。2つのカードから1つを選ぶ */
+.asset-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
 @media (max-width: 30rem) {
-  .segmented {
-    width: 100%;
-  }
-
-  .segmented label,
-  .script-form .segmented label {
-    flex: 1;
-    padding-inline: 0.5rem;
-    text-align: center;
+  .asset-sources {
+    grid-template-columns: 1fr;
   }
 }
 
-.segmented label + label {
-  border-left: 1px solid #7d9bb380;
+.asset-sources label,
+.script-form .asset-sources label {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #7d9bb380;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
-.segmented label {
-  transition: background 0.15s;
+.asset-sources label:hover {
+  border-color: #38e1f0;
 }
 
-.segmented label.selected {
-  background: #38e1f0;
-  color: #020b1a;
+.asset-sources label.selected {
+  border-color: #38e1f0;
+  background: #38e1f01f;
+  box-shadow: var(--glow);
+}
+
+.asset-source-title {
+  font-size: 0.9rem;
   font-weight: 600;
 }
 
-/* ラジオボタンそのものは隠し、ラベル全体を押せるようにする（キーボードでは引き続き選べる） */
-.segmented input,
-.script-form .segmented input {
+.asset-sources label.selected .asset-source-title {
+  color: #38e1f0;
+}
+
+.asset-source-note {
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+/* ラジオボタンそのものは隠し、カード全体を押せるようにする（キーボードでは引き続き選べる） */
+.asset-sources input,
+.script-form .asset-sources input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
 
-.segmented label:has(input:focus-visible) {
+.asset-sources label:has(input:focus-visible) {
   outline: 2px solid #38e1f0;
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 /* フォームのボタンの見た目（青い大きなボタン）を、リンク風のボタンには当てない */
@@ -1435,6 +1441,12 @@ button.link {
 
 .assets small {
   font-weight: 400;
+  opacity: 0.75;
+}
+
+.assets-description {
+  margin: 0;
+  font-size: 0.85rem;
   opacity: 0.75;
 }
 
