@@ -206,7 +206,7 @@ export type BeatInstrument = 'kick' | 'snare' | 'clap' | 'hihat_closed' | 'hihat
 
 // 鳴らすマス。音程のある音は note に高さ（C2 など）を持つ。ドラムは null
 // ビートのジャンル。バックエンドの Genre と同じ値
-export type BeatGenre = 'trap' | 'boom_bap' | 'one_drop'
+export type BeatGenre = 'boom_bap' | 'trap' | 'drill' | 'reggae' | 'dancehall'
 
 export type BeatStep = { note: string | null }
 

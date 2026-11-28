@@ -15,7 +15,7 @@ MAX_TRACKS = 16
 Instrument = Literal["kick", "snare", "clap", "hihat_closed", "hihat_open", "bass_808", "air_horn"]
 
 # ジャンル。画面（frontend/src/modules/beat.ts の GENRES）と同じ値
-Genre = Literal["trap", "boom_bap", "one_drop"]
+Genre = Literal["boom_bap", "trap", "drill", "reggae", "dancehall"]
 
 
 class BeatStep(BaseModel):

@@ -108,22 +108,8 @@ type GenreInfo = {
   hits: { instrument: BeatInstrument; steps: number[]; note?: string }[]
 }
 
-// ジャンルごとの見本。選ぶと、そのテンポと打ち込みの1小節に入れ替わる
+// ジャンルごとの見本。並び順どおりに選ぶ欄に出す。選ぶと、そのテンポと打ち込みの1小節に入れ替わる
 export const GENRES: Record<BeatGenre, GenreInfo> = {
-  // 速いテンポに、細かく刻むハイハットと808ベース
-  trap: {
-    label: 'トラップ',
-    bpm: 140,
-    instruments: INSTRUMENT_IDS,
-    hits: [
-      { instrument: 'kick', steps: [0, 14, 20] },
-      { instrument: 'clap', steps: [16] },
-      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31] },
-      { instrument: 'bass_808', steps: [0, 14], note: 'C2' },
-      { instrument: 'bass_808', steps: [20], note: 'A#1' },
-      { instrument: 'air_horn', steps: [0], note: 'C5' },
-    ],
-  },
   // ゆったりしたテンポで、2拍目と4拍目に強いスネア。裏の16分を少し遅らせて跳ねさせる
   boom_bap: {
     label: 'Boom Bap',
@@ -136,9 +122,38 @@ export const GENRES: Record<BeatGenre, GenreInfo> = {
       { instrument: 'hihat_open', steps: [28] },
     ],
   },
-  // レゲエ。1拍目を空け、3拍目だけにキックとスネアを一緒に置く。ハイハットは跳ねた8分
-  one_drop: {
-    label: 'One Drop',
+  // 速いテンポに、細かく刻むハイハットと808ベース
+  trap: {
+    label: 'Trap',
+    bpm: 140,
+    instruments: INSTRUMENT_IDS,
+    hits: [
+      { instrument: 'kick', steps: [0, 14, 20] },
+      { instrument: 'clap', steps: [16] },
+      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 26, 27, 28, 29, 30, 31] },
+      { instrument: 'bass_808', steps: [0, 14], note: 'C2' },
+      { instrument: 'bass_808', steps: [20], note: 'A#1' },
+      { instrument: 'air_horn', steps: [0], note: 'C5' },
+    ],
+  },
+  // Trap と同じくらいの速さで、スネアは3拍目と、4拍目の手前へずらした位置に置く。
+  // キックと808ベースは拍の頭を外して置き、ベースは音の高さを動かす
+  drill: {
+    label: 'Drill',
+    bpm: 142,
+    instruments: ['kick', 'snare', 'hihat_closed', 'bass_808'],
+    hits: [
+      { instrument: 'kick', steps: [0, 10, 22] },
+      { instrument: 'snare', steps: [16, 28] },
+      { instrument: 'hihat_closed', steps: [0, 4, 6, 12, 16, 20, 22, 26, 30] },
+      { instrument: 'bass_808', steps: [0], note: 'C2' },
+      { instrument: 'bass_808', steps: [10], note: 'D#2' },
+      { instrument: 'bass_808', steps: [22], note: 'G1' },
+    ],
+  },
+  // レゲエのワンドロップ。1拍目を空け、3拍目だけにキックとスネアを一緒に置く。ハイハットは跳ねた8分
+  reggae: {
+    label: 'Reggae',
     bpm: 76,
     instruments: ['kick', 'snare', 'hihat_closed', 'hihat_open'],
     hits: [
@@ -146,6 +161,18 @@ export const GENRES: Record<BeatGenre, GenreInfo> = {
       { instrument: 'snare', steps: [16] },
       { instrument: 'hihat_closed', steps: [0, 5, 8, 13, 16, 21, 24] },
       { instrument: 'hihat_open', steps: [29] },
+    ],
+  },
+  // 4つ打ちのキックに、3+3+2 の位置で鳴らすスネア（デンボウ）
+  dancehall: {
+    label: 'Dancehall',
+    bpm: 100,
+    instruments: ['kick', 'snare', 'clap', 'hihat_closed'],
+    hits: [
+      { instrument: 'kick', steps: [0, 8, 16, 24] },
+      { instrument: 'snare', steps: [6, 12, 22, 28] },
+      { instrument: 'clap', steps: [12, 28] },
+      { instrument: 'hihat_closed', steps: [0, 4, 8, 12, 16, 20, 24, 28] },
     ],
   },
 }
