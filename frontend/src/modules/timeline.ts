@@ -7,10 +7,14 @@ import { STEPS_PER_BAR, STEPS_PER_BEAT } from './beat.ts'
 // 1小節の拍の数（4/4拍子）
 export const BEATS_PER_BAR = STEPS_PER_BAR / STEPS_PER_BEAT
 
-// 拡大・縮小の範囲。1拍を何 px で描くか
-export const MIN_PX_PER_BEAT = 8
-export const MAX_PX_PER_BEAT = 160
-export const DEFAULT_PX_PER_BEAT = 32
+// 拡大・縮小の範囲。1拍を何 px で描くか。1拍は8マス（32分音符）なので、既定で1マス12px
+export const MIN_PX_PER_BEAT = 40
+export const MAX_PX_PER_BEAT = 256
+export const DEFAULT_PX_PER_BEAT = 96
+// 1マスの幅がこれより細いと、マスを押して打ち込めないようにする（見るだけ）
+export const MIN_EDITABLE_STEP_PX = 10
+// 1マスの幅がこれ以上あれば、点いているマスに音の高さを書く
+export const STEP_NOTE_MIN_PX = 26
 // ボタン1回・ホイール1段の拡大・縮小の倍率
 export const ZOOM_FACTOR = 1.25
 
@@ -75,6 +79,16 @@ export function pxToSeconds(px: number, bpm: number, pxPerBeat: number): number 
   return beatsToSeconds(pxToBeats(px, pxPerBeat), bpm)
 }
 
+// 1マスの幅（px）
+export function stepPx(pxPerBeat: number): number {
+  return pxPerBeat / STEPS_PER_BEAT
+}
+
+// その拡大の度合いで、マスを押して打ち込めるか
+export function stepsEditable(pxPerBeat: number): boolean {
+  return stepPx(pxPerBeat) >= MIN_EDITABLE_STEP_PX
+}
+
 // 拍の位置を、いちばん近い grid 拍の倍数にそろえる（Clip を置く・動かすときの吸着に使う）
 export function snapBeats(beats: number, grid: number): number {
   return grid > 0 ? Math.round(beats / grid) * grid : beats
@@ -87,6 +101,22 @@ export function formatPosition(beats: number): string {
   const beat = Math.floor(whole % BEATS_PER_BAR) + 1
   const step = Math.round((whole % 1) * STEPS_PER_BEAT)
   return step === 0 || step === STEPS_PER_BEAT ? `${bar}.${beat}` : `${bar}.${beat}.${step + 1}`
+}
+
+// ---- パターンの繰り返し
+
+// patternBars 小節のパターンを totalBars 小節まで繰り返したときの、2回目以降に点くマスの位置
+// （Timeline の左端からのマスの番号）。steps は1回分のマス（null は鳴らさない）
+export function repeatedSteps(steps: readonly unknown[], patternBars: number, totalBars: number): number[] {
+  const length = patternBars * STEPS_PER_BAR
+  const total = totalBars * STEPS_PER_BAR
+  if (length <= 0) return []
+  const on = steps.flatMap((step, index) => (step === null || step === undefined ? [] : [index]))
+  const positions: number[] = []
+  for (let start = length; start < total; start += length) {
+    for (const index of on) if (start + index < total) positions.push(start + index)
+  }
+  return positions
 }
 
 // ---- 目盛り（ルーラー）

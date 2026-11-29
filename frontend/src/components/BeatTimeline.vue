@@ -5,6 +5,7 @@ import { useTimelineView } from '../composables/useTimelineView.ts'
 import { formatTime } from '../modules/youtube.ts'
 import {
   barsToBeats,
+  barsToPx,
   beatsToSeconds,
   MAX_PX_PER_BEAT,
   MIN_PX_PER_BEAT,
@@ -14,20 +15,25 @@ import {
 // Beat Editor の中央の Timeline。上に小節・拍の目盛り（ルーラー）を置き、その下に行（レーン）を並べる。
 // 横にスクロールし、拡大・縮小できる。どの行も、左の見出しの列はスクロールしても左に残す。
 // 行は「lanes」のスロットで足す（Track のレーンを入れるところ）。スロットには、1拍の幅（pxPerBeat）と
-// 時間の部分の幅（contentWidth）を渡す。行が無いあいだは、目盛りの線だけの空の行を1つ出す
-const props = defineProps<{ totalBars: number; bpm: number }>()
+// 時間の部分の幅（contentWidth）を渡す。行が無いあいだは、目盛りの線だけの空の行を1つ出す。
+// headWidth は左の見出しの列の幅（px）。patternBars を渡すと、目盛りにパターンの範囲（その先は繰り返し）を示す。
+// 行の下（スクロールの外）に置くものは「after」のスロットで足す
+const props = withDefaults(defineProps<{ totalBars: number; bpm: number; headWidth?: number; patternBars?: number }>(), {
+  headWidth: 128,
+  patternBars: undefined,
+})
 
 const { t } = useLocale()
-
-// 左の見出しの列の幅（px）。CSS の --timeline-head-width と同じ値にする
-const HEAD_WIDTH = 128
 
 const scroller = ref<HTMLElement | null>(null)
 const { pxPerBeat, contentWidth, ticks, zoomIn, zoomOut, resetZoom, onWheel } = useTimelineView(
   toRef(props, 'totalBars'),
   scroller,
-  ref(HEAD_WIDTH),
+  toRef(props, 'headWidth'),
 )
+
+// 目盛りの上の、パターンの範囲の帯の幅（px）。パターンの範囲を示さないなら null
+const patternWidth = computed(() => (props.patternBars === undefined ? null : barsToPx(props.patternBars, pxPerBeat.value)))
 
 // 目盛りの文字にマウスを重ねたときに出す、その位置の時刻
 function tickTitle(bar: number, beat: number): string {
@@ -43,7 +49,7 @@ const gridStyle = computed(() => ({
 </script>
 
 <template>
-  <section class="beat-timeline" :aria-label="t({ en: 'Timeline', ja: 'タイムライン' })" :style="{ '--timeline-head-width': `${HEAD_WIDTH}px` }">
+  <section class="beat-timeline" :aria-label="t({ en: 'Timeline', ja: 'タイムライン' })" :style="{ '--timeline-head-width': `${headWidth}px` }">
     <div class="timeline-toolbar">
       <h3>{{ t({ en: 'Timeline', ja: 'タイムライン' }) }}</h3>
       <div class="timeline-zoom" role="group" :aria-label="t({ en: 'Zoom', ja: '拡大・縮小' })">
@@ -82,6 +88,14 @@ const gridStyle = computed(() => ({
       <div class="timeline-row timeline-ruler-row">
         <span class="timeline-head timeline-corner">{{ t({ en: 'Bar', ja: '小節' }) }}</span>
         <div class="timeline-ruler" :style="{ width: `${contentWidth}px` }" aria-hidden="true">
+          <span v-if="patternWidth !== null" class="timeline-pattern-range" :style="{ width: `${patternWidth}px` }" />
+          <span
+            v-if="patternWidth !== null && patternWidth < contentWidth"
+            class="timeline-repeat-range"
+            :style="{ left: `${patternWidth}px` }"
+          >
+            {{ t({ en: 'Repeats', ja: 'くり返し' }) }}
+          </span>
           <span
             v-for="tick in ticks"
             :key="`${tick.bar}.${tick.beat}`"
@@ -101,5 +115,7 @@ const gridStyle = computed(() => ({
         </div>
       </slot>
     </div>
+
+    <slot name="after" v-bind="{ pxPerBeat }" />
   </section>
 </template>
