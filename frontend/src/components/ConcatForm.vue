@@ -2,16 +2,16 @@
 import { ref } from 'vue'
 import { useConcatForm } from '../composables/useConcatForm.ts'
 import { useLocale } from '../composables/useLocale.ts'
-import { ACCEPT, ACCEPT_AUDIO, assetName } from '../modules/asset.ts'
+import { ACCEPT } from '../modules/asset.ts'
 import {
   CONCAT_TRANSITION_GROUPS,
-  MAX_AUDIO_VOLUME_PERCENT,
   MAX_CONCAT_VIDEOS,
   MAX_IMAGE_SECONDS,
   MIN_IMAGE_SECONDS,
 } from '../modules/concat.ts'
 import { formatDuration } from '../modules/video.ts'
 import AssetGrid from './AssetGrid.vue'
+import OverlayAudioEditor from './OverlayAudioEditor.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 const {
@@ -23,10 +23,7 @@ const {
   candidates,
   problem,
   full,
-  audio,
-  audioVolume,
-  keepOriginalAudio,
-  loopAudio,
+  overlayAudio,
   uploading,
   uploadCount,
   add,
@@ -35,9 +32,6 @@ const {
   move,
   setImageSeconds,
   uploadClips,
-  uploadAudio,
-  chooseAudio,
-  clearAudio,
   submit,
 } = useConcatForm()
 
@@ -56,19 +50,11 @@ const source = ref<'videos' | 'assets'>('videos')
 
 // ファイルを選ぶ欄。ブラウザーの標準のボタンはブラウザーの言語で出るので隠し、表示言語に合わせたボタンから開く
 const clipInput = ref<HTMLInputElement | null>(null)
-const audioInput = ref<HTMLInputElement | null>(null)
 
 function onClipFiles(event: Event) {
   const input = event.target as HTMLInputElement
   void uploadClips([...(input.files ?? [])])
   // 同じファイルをもう一度選べるように、選択を空に戻す
-  input.value = ''
-}
-
-function onAudioFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (file) void uploadAudio(file)
   input.value = ''
 }
 
@@ -157,60 +143,7 @@ function onImageSeconds(index: number, event: Event) {
     </ol>
 
     <form class="script-form" @submit.prevent="submit">
-      <fieldset class="concat-audio">
-        <legend>{{ t({ en: 'Audio (optional)', ja: '重ねる音声（任意）' }) }}</legend>
-        <p class="note">
-          {{
-            t({
-              en: 'Add music or narration over the whole video. It is cut to the length of the video and fades out at the end.',
-              ja: '曲やナレーションなどを、動画全体に重ねます。動画の長さに合わせて切り、終わりは消えていくようにします。',
-            })
-          }}
-        </p>
-        <template v-if="audio">
-          <div class="concat-audio-chosen">
-            <span class="concat-title">{{ t(assetName(audio)) }}</span>
-            <audio :src="audio.url" controls preload="metadata" />
-            <button type="button" class="link danger" @click="clearAudio">{{ t({ en: 'Remove', ja: '外す' }) }}</button>
-          </div>
-          <label>
-            {{ t({ en: `Volume (${audioVolume}%)`, ja: `音量（${audioVolume}%）` }) }}
-            <input v-model.number="audioVolume" type="range" min="0" :max="MAX_AUDIO_VOLUME_PERCENT" step="5" />
-          </label>
-          <label class="checkbox">
-            <input v-model="keepOriginalAudio" type="checkbox" />
-            {{ t({ en: 'Keep the original sound of the videos', ja: 'もとの動画の音も残す' }) }}
-          </label>
-          <label class="checkbox">
-            <input v-model="loopAudio" type="checkbox" />
-            {{ t({ en: 'Repeat the audio if it is shorter than the video', ja: '動画より短ければ、音声を繰り返す' }) }}
-          </label>
-        </template>
-        <template v-else>
-          <input
-            ref="audioInput"
-            class="visually-hidden"
-            type="file"
-            tabindex="-1"
-            aria-hidden="true"
-            :accept="ACCEPT_AUDIO"
-            :disabled="uploading"
-            @change="onAudioFile"
-          />
-          <button type="button" class="plain file-button" :disabled="uploading" @click="audioInput?.click()">
-            {{
-              uploading
-                ? t({ en: 'Uploading…', ja: 'アップロード中…' })
-                : t({ en: 'Upload audio (MP3, WAV, M4A, AAC, OGG)', ja: '音声をアップロード（MP3・WAV・M4A・AAC・OGG）' })
-            }}
-          </button>
-          <AssetGrid :key="`audio-${uploadCount}`" class="concat-assets" action="pick" kind="audio" @pick="chooseAudio">
-            <template #head>
-              <h4>{{ t({ en: 'Or choose saved audio', ja: 'または、保存してある音声から選ぶ' }) }}</h4>
-            </template>
-          </AssetGrid>
-        </template>
-      </fieldset>
+      <OverlayAudioEditor :audio="overlayAudio" />
 
       <label>
         {{ t({ en: 'Transition', ja: 'つなぎ目の効果' }) }}
@@ -240,7 +173,7 @@ function onImageSeconds(index: number, event: Event) {
         />
       </label>
       <p v-if="items.length > 0 && problem" class="note">{{ problem }}</p>
-      <button type="submit" :disabled="loading || uploading || problem !== ''">{{
+      <button type="submit" :disabled="loading || uploading || overlayAudio.busy.value || problem !== ''">{{
         loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' })
       }}</button>
     </form>

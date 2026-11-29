@@ -20,7 +20,7 @@ from app.progress import log_progress
 from app.schemas.asset import AssetKind
 from app.schemas.layout import LayoutJob, LayoutPreviewRequest, LayoutRequest
 from app.schemas.video import Video, VideoOrientation
-from app.services.asset import AssetError, find_asset_file, get_asset
+from app.services.asset import AssetError, find_asset_file, get_asset, overlay_audio
 from app.services.job_runner import Job, JobRunner
 from app.services.layout_styles import saved_styles
 from app.services.video import save_video_file
@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 @dataclass(kw_only=True)
 class _LayoutJob(Job[Video]):
     source_asset_id: str
+    audio_asset_id: str | None
 
 
 runner: JobRunner[_LayoutJob] = JobRunner(
@@ -57,12 +58,13 @@ class _Prepared:
     top: Image.Image
     bottom: Image.Image
     subtitles: list[_SubtitleImage]
+    audio: media.BackgroundAudio | None
 
 
 def _prepare(request: LayoutRequest) -> _Prepared:
     """素材と設定を確かめ、文字のレイヤーを描く。本番の組み立てとプレビューで同じものを使う。
 
-    問題（素材が無い、設定の誤り、文字が収まらない、字幕の時間が動画を超える）は、
+    問題（素材が無い、設定の誤り、文字が収まらない、字幕の時間が動画を超える、重ねる音声が使えない）は、
     AssetError か LayoutError で返す。
     """
     asset = get_asset(request.asset_id)
@@ -83,6 +85,7 @@ def _prepare(request: LayoutRequest) -> _Prepared:
         top=layout.render_top(settings.top, request.title.strip(), request.artist.strip()),
         bottom=layout.render_bottom(settings, request.bottom_text),
         subtitles=_render_subtitles(request, settings, source),
+        audio=overlay_audio(request.audio) if request.audio else None,
     )
 
 
@@ -95,6 +98,7 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
     job = _LayoutJob(
         title=request.title.strip(),
         source_asset_id=request.asset_id,
+        audio_asset_id=request.audio.asset_id if request.audio else None,
         work=lambda: _compose(job, prepared),
     )
     return runner.start(
@@ -104,6 +108,7 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         タイトル=job.title,
         文字の見た目="細かく設定" if request.styles else ("保存した設定" if saved_styles() else "layout.toml"),
         字幕=f"{len(prepared.subtitles)}件（{prepared.settings.subtitle.position}）" if prepared.subtitles else "なし",
+        音声="あり" if prepared.audio else "なし",
     )
 
 
@@ -196,6 +201,7 @@ def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
                     video_background=settings.center.background,
                     cancel=job.cancelled,
                     overlays=overlays,
+                    audio=prepared.audio,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:
@@ -214,6 +220,7 @@ def _to_schema(job: _LayoutJob) -> LayoutJob:
         status=job.status,
         title=job.title,
         source_asset_id=job.source_asset_id,
+        audio_asset_id=job.audio_asset_id,
         created_at=job.created_at,
         elapsed_seconds=job.elapsed_seconds,
         video=job.result,

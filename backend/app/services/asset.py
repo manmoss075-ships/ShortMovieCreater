@@ -11,6 +11,7 @@ from pathlib import Path
 from app import media
 from app.config import get_settings
 from app.schemas.asset import ASSET_ID_PATTERN, Asset, AssetKind, ScriptReference, VideoReference
+from app.schemas.audio import OverlayAudio
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +176,30 @@ def delete_asset(asset_id: str) -> bool:
 def get_asset(asset_id: str) -> Asset | None:
     path = find_asset_file(asset_id)
     return _to_schema(path) if path else None
+
+
+def overlay_audio(audio: OverlayAudio) -> media.BackgroundAudio:
+    """重ねる音声の素材を探して確かめ、ffmpeg で重ねる形にする。見つからない・読めないなら AssetError。"""
+    path = find_asset_file(audio.asset_id)
+    if path is None:
+        raise AssetError("重ねる音声が見つかりません（backend/data/assets/ から消えています）")
+    if asset_kind(path) is not AssetKind.AUDIO:
+        raise AssetError("重ねる音声には、音声の素材を選んでください")
+    try:
+        seconds = media.audio_seconds(path)
+    except media.MediaError as exc:
+        raise AssetError("重ねる音声を読み込めませんでした。音声の入ったファイルを選んでください") from exc
+    if audio.start_seconds >= seconds:
+        raise AssetError(
+            f"音声を使い始める位置（{audio.start_seconds:g}秒）が、音声の長さ（{seconds:.1f}秒）を超えています"
+        )
+    return media.BackgroundAudio(
+        path,
+        volume=audio.volume,
+        keep_original=audio.keep_original,
+        loop=audio.loop,
+        start=audio.start_seconds,
+    )
 
 
 def check_for_video(asset_ids: list[str], duration_seconds: int) -> None:

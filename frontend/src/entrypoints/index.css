@@ -1934,8 +1934,8 @@ button.link {
   padding: 0.1rem 0.3rem;
 }
 
-/* 重ねる音声 */
-.concat-audio {
+/* 重ねる音声（動画をつなげる画面と、縦型にする画面） */
+.overlay-audio {
   display: grid;
   gap: 0.5rem;
   margin: 0;
@@ -1944,32 +1944,87 @@ button.link {
   border-radius: 6px;
 }
 
-.concat-audio .note {
+.overlay-audio .note,
+.overlay-audio .placeholder {
   margin: 0;
 }
 
-.concat-audio .file-button,
+.overlay-audio .file-button,
 .concat-form > .file-button {
   justify-self: start;
 }
 
-.concat-audio-chosen {
+.overlay-audio-chosen {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
 }
 
-.concat-audio-chosen audio {
+.overlay-audio-chosen audio {
   max-width: 100%;
   height: 2rem;
 }
 
-.concat-form label.checkbox {
+.overlay-audio-name {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overlay-audio label.checkbox {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   font-weight: 400;
+}
+
+.overlay-audio-start input {
+  width: 6rem;
+}
+
+.overlay-audio-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.overlay-audio-sources button.plain {
+  border-radius: 999px;
+}
+
+.overlay-audio-sources button.plain.selected {
+  border-color: #38e1f0;
+  color: #38e1f0;
+  background: #38e1f01f;
+}
+
+.overlay-audio-beats {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overlay-audio-beats li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #7d9bb380;
+  border-radius: 6px;
+}
+
+.overlay-audio-beats .overlay-audio-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.overlay-audio-beats small {
+  opacity: 0.7;
 }
 
 .concat-assets h4 {

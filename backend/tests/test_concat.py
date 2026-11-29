@@ -17,7 +17,7 @@ from app.main import app
 from app.services import asset as asset_service
 from app.services import concat_video
 from app.services import video as video_service
-from tests.test_layout import frame, near
+from tests.test_layout import frame, loudness, near
 
 client = TestClient(app)
 
@@ -63,18 +63,6 @@ def image_asset(settings: Settings, size: str, color: str) -> str:
 
 def audio_asset(settings: Settings, seconds: float, frequency: int = 440) -> str:
     return saved_asset(settings, "x.mp3", "-i", f"sine=frequency={frequency}", "-t", f"{seconds:g}")
-
-
-def loudness(path: Path, start: float, seconds: float) -> float:
-    """動画の音の、start 秒目から seconds 秒間の大きさ（dB）。無音なら -91 くらい。"""
-    output = subprocess.run(
-        ["ffmpeg", "-v", "info", "-ss", f"{start}", "-t", f"{seconds}", "-i", str(path), "-vn"]
-        + ["-af", "volumedetect", "-f", "null", "-"],
-        capture_output=True,
-        check=True,
-    ).stderr.decode()
-    line = next(line for line in output.splitlines() if "mean_volume" in line)
-    return float(line.split("mean_volume:")[1].split()[0])
 
 
 def concat_and_wait(body: dict) -> dict:
@@ -391,7 +379,11 @@ def test_つなぎ目の効果と音声を一緒に使える(storage):
         ({"clips": [{"asset_id": "0" * 32}]}, "1本目の素材が見つかりません"),
         ({"clips": [{"asset_id": "AUDIO"}]}, "1本目は音声なので"),
         ({"clips": [{"asset_id": "IMAGE"}], "audio": {"asset_id": "0" * 32}}, "重ねる音声が見つかりません"),
-        ({"clips": [{"asset_id": "IMAGE"}], "audio": {"asset_id": "IMAGE"}}, "重ねる音声を読み込めませんでした"),
+        ({"clips": [{"asset_id": "IMAGE"}], "audio": {"asset_id": "IMAGE"}}, "重ねる音声には、音声の素材を選んでください"),
+        (
+            {"clips": [{"asset_id": "IMAGE"}], "audio": {"asset_id": "AUDIO", "start_seconds": 5}},
+            "音声を使い始める位置（5秒）が、音声の長さ",
+        ),
     ],
 )
 def test_使えない素材なら_ジョブにせず理由を返す(storage, body, message):

@@ -15,6 +15,7 @@ import type { Asset, ConcatJob, ConcatTransition } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { useNavigation } from './useNavigation.ts'
+import { useOverlayAudio } from './useOverlayAudio.ts'
 
 const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
@@ -24,11 +25,9 @@ const title = ref('')
 const transition = ref<ConcatTransition>('none')
 const loading = ref(false)
 const error = ref('')
-// 重ねる音声（素材の音声）と、その重ね方。音量は %（100 でそのまま）
-const audio = ref<Asset | null>(null)
-const audioVolume = ref(100)
-const keepOriginalAudio = ref(true)
-const loopAudio = ref(false)
+// 重ねる音声（ビート・曲など）と、その重ね方。つなげた動画の長さは送る前には分からないので、
+// ビートは何回か繰り返した長さで書き出し、繰り返して重ねる
+const overlayAudio = useOverlayAudio(ref(null))
 // 素材のアップロード中か。アップロードした素材を一覧に出すため、終わるたびに増やす
 const uploading = ref(false)
 const uploadCount = ref(0)
@@ -104,7 +103,7 @@ async function uploadClips(files: File[]) {
       if (!asset) return
       if (asset.kind === 'audio') {
         // 音声は並びには入れられないので、重ねる音声にする
-        audio.value = asset
+        overlayAudio.choose(asset)
       } else {
         addAsset(asset)
       }
@@ -115,34 +114,6 @@ async function uploadClips(files: File[]) {
     uploading.value = false
     uploadCount.value++
   }
-}
-
-// 音声をアップロードして、重ねる音声にする（素材としても残る）
-async function uploadAudio(file: File) {
-  error.value = ''
-  uploading.value = true
-  try {
-    const asset = await upload(file)
-    if (!asset) return
-    if (asset.kind !== 'audio') {
-      error.value = t({ en: `${file.name}: Choose an audio file.`, ja: `${file.name}: 音声のファイルを選んでください。` })
-      return
-    }
-    audio.value = asset
-  } catch {
-    error.value = t(CANNOT_CONNECT)
-  } finally {
-    uploading.value = false
-    uploadCount.value++
-  }
-}
-
-function chooseAudio(asset: Asset) {
-  if (asset.kind === 'audio') audio.value = asset
-}
-
-function clearAudio() {
-  audio.value = null
 }
 
 // つなげるのを依頼する。依頼できたら並びを空にし、新しいタスクを開く
@@ -158,14 +129,7 @@ async function submit() {
         clips: concatClips(items.value),
         title: title.value,
         transition: transition.value,
-        audio: audio.value
-          ? {
-              asset_id: audio.value.id,
-              volume: audioVolume.value / 100,
-              keep_original: keepOriginalAudio.value,
-              loop: loopAudio.value,
-            }
-          : null,
+        audio: overlayAudio.body(),
       }),
     })
     const body: unknown = await res.json().catch(() => null)
@@ -175,7 +139,7 @@ async function submit() {
     }
     items.value = []
     title.value = ''
-    audio.value = null
+    overlayAudio.clear()
     addJob(body as ConcatJob)
   } catch {
     error.value = t(CANNOT_CONNECT)
@@ -195,10 +159,7 @@ export function useConcatForm() {
     candidates,
     problem,
     full,
-    audio,
-    audioVolume,
-    keepOriginalAudio,
-    loopAudio,
+    overlayAudio,
     uploading,
     uploadCount,
     add,
@@ -208,9 +169,6 @@ export function useConcatForm() {
     move,
     setImageSeconds,
     uploadClips,
-    uploadAudio,
-    chooseAudio,
-    clearAudio,
     submit,
   }
 }

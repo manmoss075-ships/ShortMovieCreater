@@ -12,9 +12,6 @@ export const MIN_IMAGE_SECONDS = 0.5
 export const MAX_IMAGE_SECONDS = 60
 export const DEFAULT_IMAGE_SECONDS = 3
 
-// 重ねる音声の音量（%）の上限。バックエンドの ConcatAudio.volume の上限（2倍）に合わせる
-export const MAX_AUDIO_VOLUME_PERCENT = 200
-
 // つなぎ目の効果の選択肢。系統ごとにまとめて並べる
 export const CONCAT_TRANSITION_GROUPS: { label: Localized; options: { value: ConcatTransition; label: Localized }[] }[] = [
   { label: { en: 'None', ja: 'なし' }, options: [{ value: 'none', label: { en: 'Cut (no effect)', ja: 'カット（効果なし）' } }] },

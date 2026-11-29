@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import layout
+from app import layout, media
 from app.config import Settings
 from app.layout import LayoutError, LayoutSettings, TextStyle
 from app.main import app
@@ -57,6 +57,18 @@ def make_video(folder: Path, size: str, seconds: float = 2) -> bytes:
         check=True,
     )
     return path.read_bytes()
+
+
+def loudness(path: Path, start: float, seconds: float) -> float:
+    """動画の音の、start 秒目から seconds 秒間の大きさ（dB）。無音なら -91 くらい。"""
+    output = subprocess.run(
+        ["ffmpeg", "-v", "info", "-ss", f"{start}", "-t", f"{seconds}", "-i", str(path), "-vn"]
+        + ["-af", "volumedetect", "-f", "null", "-"],
+        capture_output=True,
+        check=True,
+    ).stderr.decode()
+    line = next(line for line in output.splitlines() if "mean_volume" in line)
+    return float(line.split("mean_volume:")[1].split()[0])
 
 
 def upload(content: bytes, name: str = "clip.mp4") -> str:
@@ -894,3 +906,93 @@ def test_保存したファイルが壊れていても_layout_tomlの見た目�
 
     assert info["saved"] is False
     assert info["styles"] == info["file_styles"]
+
+
+# ---- 重ねる音声
+
+
+def make_audio(folder: Path, seconds: float, name: str = "beat.mp3") -> bytes:
+    """ffmpeg で、seconds 秒の音声を作る。"""
+    path = folder / name
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=880", "-t", f"{seconds:g}", str(path)],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+def make_silent_video(folder: Path, seconds: float) -> bytes:
+    path = folder / "silent.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=white:size=640x360:rate=10"]
+        + ["-t", f"{seconds:g}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+def output_of(job: dict, storage: Settings) -> Path:
+    return storage.video_dir / f"{job['video']['id']}.mp4"
+
+
+def test_音声を重ねて縦型にでき_長さは動画に合わせる(tmp_path, storage):
+    asset_id = upload(make_silent_video(tmp_path, 2))
+    audio_id = upload(make_audio(tmp_path, 5), "beat.mp3")
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "t", "audio": {"asset_id": audio_id}})
+
+    assert job["status"] == "done", job
+    assert job["audio_asset_id"] == audio_id
+    path = output_of(job, storage)
+    # もとの動画は無音でも、重ねた音声が入る。長さは動画に合わせて切る
+    assert media.audio_seconds(path) == pytest.approx(2, abs=0.2)
+    assert loudness(path, 0.2, 1) > -40
+
+
+def test_音声を重ねなければ今までどおりもとの動画の音だけ(tmp_path, storage):
+    asset_id = upload(make_silent_video(tmp_path, 2))
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "t"})
+
+    assert job["audio_asset_id"] is None
+    assert "audio" not in media.stream_starts(output_of(job, storage))
+
+
+def test_もとの音を消して_音声の途中から使える(tmp_path, storage):
+    asset_id = upload(make_video(tmp_path, "640x360", 2))
+    # 前半1秒は無音、後半は音のある音声
+    audio = tmp_path / "late.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=880:duration=3"]
+        + ["-af", "adelay=1000:all=1", str(audio)],
+        check=True,
+    )
+    audio_id = upload(audio.read_bytes(), "late.mp3")
+
+    muted = compose_and_wait(
+        {"asset_id": asset_id, "title": "t", "audio": {"asset_id": audio_id, "keep_original": False}}
+    )
+    skipped = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "t",
+            "audio": {"asset_id": audio_id, "keep_original": False, "start_seconds": 1},
+        }
+    )
+
+    # もとの動画の音（440Hz）は消え、音声の無音の前半だけが聞こえる
+    assert loudness(output_of(muted, storage), 0.1, 0.7) < -80
+    # 1秒目から使えば、最初から音がある
+    assert loudness(output_of(skipped, storage), 0.1, 0.7) > -40
+
+
+def test_使えない音声なら_ジョブにせず理由を返す(tmp_path, storage):
+    asset_id = upload(make_video(tmp_path, "640x360"))
+
+    response = client.post(
+        "/api/videos/layouts", json={"asset_id": asset_id, "title": "t", "audio": {"asset_id": asset_id}}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "重ねる音声には、音声の素材を選んでください"
+    assert client.get("/api/jobs").json() == []

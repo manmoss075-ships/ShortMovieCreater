@@ -134,13 +134,15 @@ def compose_layers(
     video_box: tuple[int, int, int],
     video_background: str,
     overlays: list[Overlay],
+    audio: "BackgroundAudio | None" = None,
     cancel: threading.Event | None = None,
 ) -> None:
     """動画を、縦横比を保って枠（video_box）に収め、画像のレイヤーを重ねた mp4 にして destination に書く。
 
     canvas は全体の (幅, 高さ)。video_box は動画を置く枠の (幅, 高さ, 上端の y)。
     overlays は重ねる画像の並びで、この順に上へ重ねる。時間を指定した画像は、その間だけ表示する。
-    音声はもとの動画のものを使う。
+    音声はもとの動画のものを使う。audio を指定すると、その音声を動画の長さに合わせて重ねる
+    （長ければ切り、終わりは消えていくようにする。もとの動画に音声が無ければ、その分は無音として扱う）。
     cancel が立ったら途中で止める。
     """
     width, height = canvas
@@ -163,9 +165,17 @@ def compose_layers(
     inputs = ["-i", str(video)]
     for overlay in overlays:
         inputs += ["-i", str(overlay.image)]
+    audio_map = ["-map", "0:a:0?"]
+    if audio is not None:
+        total = video_seconds(video)
+        original = "[0:a]" if "audio" in stream_starts(video) else "anullsrc=r=48000:cl=stereo,"
+        filters.append(f"{original}{_CONCAT_AUDIO},atrim=duration={total:.3f},asetpts=PTS-STARTPTS[srca]")
+        inputs += _audio_input(audio)
+        filters += _overlay_audio_filters("[srca]", len(overlays) + 1, audio, total)
+        audio_map = ["-map", "[outa]"]
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
-        + ["-map", "[out]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
+        + ["-map", "[out]", *audio_map, "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
         + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
@@ -216,12 +226,14 @@ class BackgroundAudio:
 
     volume は音量の倍率（1 でそのまま）。keep_original が False なら、もとの動画の音は消して、この音声だけにする。
     loop が True なら、動画より短い音声を繰り返す（False なら、終わったあとは無音）。
+    start は、音声の何秒目から使うか（曲の前奏を飛ばすときなど）。
     """
 
     path: Path
     volume: float = 1.0
     keep_original: bool = True
     loop: bool = False
+    start: float = 0
 
 
 # 重ねた音声を、動画の終わりで消していく長さ（秒）
@@ -278,19 +290,8 @@ def concat_videos(
     if audio is None:
         filters.append("[joineda]anull[outa]")
     else:
-        index = len(clips)
-        # 繰り返すときは、入力そのものを繰り返して読む（長さは下の atrim で切る）
-        inputs += (["-stream_loop", "-1"] if audio.loop else []) + ["-i", str(audio.path)]
-        fade_start = max(total - _AUDIO_FADE_OUT_SECONDS, 0)
-        filters.append(
-            f"[{index}:a]{_CONCAT_AUDIO},volume={audio.volume:.3f},apad,atrim=duration={total:.3f},"
-            f"asetpts=PTS-STARTPTS,afade=t=out:st={fade_start:.3f}:d={_AUDIO_FADE_OUT_SECONDS}[bga]"
-        )
-        if audio.keep_original:
-            # normalize=0 で、重ねても互いの音量を下げない
-            filters.append("[joineda][bga]amix=inputs=2:duration=first:normalize=0[outa]")
-        else:
-            filters.append("[joineda]anullsink;[bga]anull[outa]")
+        inputs += _audio_input(audio)
+        filters += _overlay_audio_filters("[joineda]", len(clips), audio, total)
 
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
@@ -299,6 +300,32 @@ def concat_videos(
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
     )
+
+
+def _audio_input(audio: BackgroundAudio) -> list[str]:
+    """重ねる音声を読む ffmpeg の入力の指定。"""
+    # 繰り返すときは、入力そのものを繰り返して読む（長さはフィルターの atrim で切る）
+    loop = ["-stream_loop", "-1"] if audio.loop else []
+    seek = ["-ss", f"{audio.start:.3f}"] if audio.start > 0 else []
+    return [*loop, *seek, "-i", str(audio.path)]
+
+
+def _overlay_audio_filters(original: str, index: int, audio: BackgroundAudio, total: float) -> list[str]:
+    """index 番目の入力の音声（audio）を、ちょうど total 秒にして original の音声に重ね、[outa] にするフィルター。
+
+    original は、もとの音声のフィルターの出口の名前（[joineda] など）。
+    """
+    fade_start = max(total - _AUDIO_FADE_OUT_SECONDS, 0)
+    filters = [
+        f"[{index}:a]{_CONCAT_AUDIO},volume={audio.volume:.3f},apad,atrim=duration={total:.3f},"
+        f"asetpts=PTS-STARTPTS,afade=t=out:st={fade_start:.3f}:d={_AUDIO_FADE_OUT_SECONDS}[bga]"
+    ]
+    if audio.keep_original:
+        # normalize=0 で、重ねても互いの音量を下げない
+        filters.append(f"{original}[bga]amix=inputs=2:duration=first:normalize=0[outa]")
+    else:
+        filters.append(f"{original}anullsink;[bga]anull[outa]")
+    return filters
 
 
 def _transition_filters(durations: list[float], transition: Transition) -> tuple[list[str], float]:

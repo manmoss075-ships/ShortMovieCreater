@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.layout import LayoutSettings, TextStyles
 from app.schemas.asset import ASSET_ID_PATTERN
+from app.schemas.audio import OverlayAudio
 from app.schemas.job import JobStatus
 from app.schemas.video import Video
 
@@ -38,6 +39,9 @@ class LayoutRequest(BaseModel):
     styles: TextStyles | None = Field(
         default=None,
         description="文字の見た目（大きさ・色・帯の色・書体）の上書き。null なら backend/layout.toml の設定のまま",
+    )
+    audio: OverlayAudio | None = Field(
+        default=None, description="重ねる音声（曲・ビートなど）。null なら中央の動画の音だけ"
     )
 
     @model_validator(mode="after")
@@ -91,6 +95,7 @@ class LayoutJob(BaseModel):
     status: JobStatus = Field(description="状態")
     title: str = Field(description="上部に出すタイトル")
     source_asset_id: str = Field(description="中央に置いた動画の素材ID")
+    audio_asset_id: str | None = Field(default=None, description="重ねた音声の素材のID。無ければ null")
     created_at: datetime = Field(description="依頼を受けた日時")
     elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
     video: Video | None = Field(default=None, description="できた動画。できるまでは null")
