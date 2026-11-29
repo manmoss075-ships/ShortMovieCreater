@@ -1,5 +1,7 @@
 """画面の「Script」で作った台本の保存を確かめる。"""
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,12 +20,24 @@ def storage(monkeypatch, tmp_path):
     return settings
 
 
+SCENE = {
+    "seconds": 5,
+    "scene_purpose": "hook",
+    "narration": "おはようございます",
+    "subtitle": "おはようございます",
+    "visual_description": "朝の部屋",
+    "subject": "女性",
+    "action": "カーテンを開ける",
+    "environment": "朝日の差す寝室",
+    "camera": "ミディアムショット、固定",
+    "visual_style": "明るい自然光",
+    "video_prompt": "A woman opens the curtains in a sunny bedroom.",
+}
+
+
 def saved(title="朝のストレッチ", **changes):
     return {
-        "script": {
-            "title": title,
-            "scenes": [{"narration": "おはようございます", "visual": "朝の部屋", "seconds": 5}],
-        },
+        "script": {"title": title, "theme": "朝のストレッチ", "visual_style": "明るい自然光", "characters": [], "scenes": [SCENE]},
         "theme": "朝5分でできるストレッチ",
         "duration_seconds": 10,
         "instructions": "",
@@ -84,7 +98,9 @@ def test_削除するとごみ箱へ移す(storage):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"script": {"title": "場面なし", "scenes": []}},
+        {"script": {"title": "場面なし", "theme": "", "visual_style": "", "characters": [], "scenes": []}},
+        # 前の形の台本は、新しく保存するときには受け付けない（読むときだけ今の形にする）
+        {"script": {"title": "前の形", "scenes": [{"narration": "a", "visual": "b", "seconds": 5}]}},
         {"duration_seconds": 30},
         {"asset_ids": ["not-an-id"]},
     ],
@@ -99,3 +115,40 @@ def test_壊れたファイルは一覧に出さない(storage, caplog):
 
     assert len(client.get("/api/saved-scripts").json()) == 1
     assert "読めないので" in caplog.text
+
+
+def test_前の形で保存した台本は今の形にして返す(storage):
+    old_id = "c" * 32
+    storage.script_dir.mkdir(parents=True)
+    (storage.script_dir / f"{old_id}.json").write_text(
+        json.dumps(
+            {
+                "id": old_id,
+                "updated_at": "2026-11-01T00:00:00Z",
+                "theme": "朝のストレッチ",
+                "duration_seconds": 10,
+                "instructions": "",
+                "asset_ids": [],
+                "script": {
+                    "title": "前の台本",
+                    "scenes": [
+                        {"narration": "1つ目", "visual": "ベッドで伸びをする人", "seconds": 3},
+                        {"narration": "2つ目", "visual": "首を倒す人", "seconds": 4},
+                        {"narration": "3つ目", "visual": "窓の外を見る人", "seconds": 3},
+                    ],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    script = client.get(f"/api/saved-scripts/{old_id}").json()["script"]
+
+    assert (script["title"], script["theme"], script["visual_style"], script["characters"]) == ("前の台本", "朝のストレッチ", "", [])
+    first = script["scenes"][0]
+    assert first["visual_description"] == first["video_prompt"] == "ベッドで伸びをする人"
+    assert first["subtitle"] == first["narration"] == "1つ目"
+    assert (first["subject"], first["camera"]) == ("", "")
+    assert [scene["scene_purpose"] for scene in script["scenes"]] == ["hook", "development", "ending"]
+    assert "visual" not in first
+    assert len(client.get("/api/saved-scripts").json()) == 1

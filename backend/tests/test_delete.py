@@ -13,11 +13,12 @@ from app.main import app
 from app.services import asset as asset_service
 from app.services import layout_styles, layout_video, video_job, youtube_import
 from app.services import video as video_service
+from tests.script_samples import sample_script
 from tests.test_layout import make_video, upload
 
 client = TestClient(app)
 
-SCRIPT = {"title": "朝", "scenes": [{"narration": "a", "visual": "b", "seconds": 5}]}
+SCRIPT = sample_script(5, title="朝")
 
 
 @pytest.fixture(autouse=True)

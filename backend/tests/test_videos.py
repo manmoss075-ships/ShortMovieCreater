@@ -20,13 +20,39 @@ client = TestClient(app)
 FAKE_MP4 = b"fake mp4 bytes"
 EDITED_MP4 = b"edited mp4 bytes"
 
-SCRIPT = {
-    "title": "朝5分のストレッチ",
-    "scenes": [
-        {"narration": "朝、体が重くないですか？", "visual": "ベッドで伸びをする人", "seconds": 3},
-        {"narration": "首をゆっくり倒します。", "visual": "椅子に座って首を倒す人", "seconds": 5},
+def scene(seconds, narration, video_prompt, subtitle=None):
+    return {
+        "seconds": seconds,
+        "scene_purpose": "development",
+        "narration": narration,
+        "subtitle": narration if subtitle is None else subtitle,
+        "visual_description": "映像の描写",
+        "subject": "被写体",
+        "action": "動作",
+        "environment": "環境",
+        "camera": "カメラ",
+        "visual_style": "スタイル",
+        "video_prompt": video_prompt,
+    }
+
+
+def script(scenes, characters=None):
+    return {
+        "title": "朝5分のストレッチ",
+        "theme": "朝のストレッチで体が軽くなる",
+        "visual_style": "Bright natural light, realistic",
+        "characters": characters or [],
+        "scenes": scenes,
+    }
+
+
+SCRIPT = script(
+    [
+        scene(3, "朝、体が重くないですか？", "A person stretching on a bed", subtitle="朝、体が重い？"),
+        scene(5, "首をゆっくり倒します。", "A person tilting their head on a chair"),
     ],
-}
+    characters=[{"name": "女性", "appearance": "灰色のスウェットを着た30代の女性"}],
+)
 
 
 def create_and_wait(body: dict) -> dict:
@@ -138,10 +164,28 @@ def test_依頼文は共通の方針の後ろに台本の時刻表が続く(fake
     prompt = fake_generate[0]["prompt"]
     assert prompt.startswith(video_maker.SYSTEM_PROMPT)
     assert "Title: 朝5分のストレッチ" in prompt
+    assert "Theme: 朝のストレッチで体が軽くなる" in prompt
+    assert "Visual style: Bright natural light, realistic" in prompt
     assert "Language: Japanese" in prompt
-    assert '[0-3s] Visual: ベッドで伸びをする人\nVoice-over (Japanese): "朝、体が重くないですか？"' in prompt
-    assert "[3-8s] Visual: 椅子に座って首を倒す人" in prompt
+    assert "# Characters\n- 女性: 灰色のスウェットを着た30代の女性\n\n# Timeline" in prompt
+    assert (
+        '[0-3s] Shot: A person stretching on a bed\nVoice-over (Japanese): "朝、体が重くないですか？"\nSubtitle: "朝、体が重い？"'
+        in prompt
+    )
+    assert "[3-8s] Shot: A person tilting their head on a chair" in prompt
     assert prompt.endswith("# Additional instructions (these take priority)\n暖色の朝の光で\n")
+
+
+def test_字幕なしなら字幕の文を時刻表に入れない(fake_generate):
+    create_and_wait({"script": SCRIPT, "subtitles": False})
+
+    assert "Subtitle:" not in fake_generate[0]["prompt"]
+
+
+def test_人物の設定が無ければ項目を出さない(fake_generate):
+    create_and_wait({"script": {**SCRIPT, "characters": []}})
+
+    assert "# Characters" not in fake_generate[0]["prompt"]
 
 
 def test_追加の指示が無ければ依頼文に項目を出さない(fake_generate):
@@ -189,9 +233,7 @@ def test_未対応の向きは422(fake_generate):
 
 @pytest.mark.parametrize("seconds", [1, 20])
 def test_作れない長さの台本は422(fake_generate, seconds):
-    script = {"title": "t", "scenes": [{"narration": "a", "visual": "b", "seconds": seconds}]}
-
-    response = client.post("/api/videos", json={"script": script})
+    response = client.post("/api/videos", json={"script": script([scene(seconds, "a", "b")])})
 
     assert response.status_code == 422
     assert "3〜15秒" in response.json()["detail"][0]["msg"]
