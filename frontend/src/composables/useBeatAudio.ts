@@ -5,15 +5,18 @@ import {
   exportLoops,
   exportSeconds,
   fadeOut,
+  auditionGain,
   INSTRUMENT_IDS,
   INSTRUMENTS,
+  rowGain,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
   stepSeconds,
   type BeatPattern,
   type ExportLength,
+  type RowState,
 } from '../modules/beat.ts'
-import type { BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
+import type { BeatInstrument, BeatStep } from '../types/api.ts'
 
 // 書き出す WAV の形
 const EXPORT_SAMPLE_RATE = 44100
@@ -99,7 +102,7 @@ function setVolume(voice: Voice, volume: number) {
 }
 
 // ビートを鳴らす・WAV に書き出す。getPattern は鳴らしている間も毎マス読み直すので、
-// 再生中にマスや音量を変えると、次に鳴るマスから反映される
+// 再生中にマスや音量、Track のミュート・ソロ・音量を変えると、次に鳴るマスから反映される
 export function useBeatAudio(getPattern: () => BeatPattern) {
   const playing = ref(false)
   // 鳴っているマスの番号。止まっているときは -1
@@ -110,16 +113,16 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
   let output: Tone.Volume | null = null
   let repeatId: number | null = null
 
-  // 行ごとの部品。行の音を変えたら作り直す
-  function voiceFor(track: BeatTrack & { key: string }, buffers: Tone.ToneAudioBuffers): Voice {
+  // 行ごとの部品。行の音を変えたら作り直す。gain は鳴らす大きさ（行と Track の音量をかけたもの）
+  function voiceFor(row: RowState, buffers: Tone.ToneAudioBuffers, gain: number): Voice {
     output ??= createOutput()
-    let voice = voices.get(track.key)
-    if (!voice || voice.instrument !== track.instrument) {
+    let voice = voices.get(row.key)
+    if (!voice || voice.instrument !== row.instrument) {
       voice?.dispose()
-      voice = createVoice(track.instrument, buffers, output)
-      voices.set(track.key, voice)
+      voice = createVoice(row.instrument, buffers, output)
+      voices.set(row.key, voice)
     }
-    setVolume(voice, track.volume)
+    setVolume(voice, gain)
     return voice
   }
 
@@ -145,9 +148,11 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
         const pattern = getPattern()
         const total = pattern.bars * STEPS_PER_BAR
         const step = Math.round(transport.getTicksAtTime(time) / (transport.PPQ / STEPS_PER_BEAT)) % total
-        for (const track of pattern.tracks) {
-          const note = track.steps[step]
-          if (note) voiceFor(track, buffers).play(note, time)
+        for (const row of pattern.rows) {
+          const note = row.steps[step]
+          const gain = rowGain(pattern, row)
+          // ミュートの Track・ソロでない Track の行は鳴らさない
+          if (note && gain > 0) voiceFor(row, buffers, gain).play(note, time)
         }
         // 鳴った瞬間に画面の印を動かす
         Tone.getDraw().schedule(() => {
@@ -170,18 +175,19 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
     currentStep.value = -1
   }
 
-  // 1つの音を試しに鳴らす（マスを点けたときや、高さを変えたとき）
-  async function audition(track: BeatTrack & { key: string }, step: BeatStep) {
+  // 1つの音を試しに鳴らす（マスを点けたときや、高さを変えたとき）。ミュート・ソロにかかわらず鳴らす
+  async function audition(row: RowState, step: BeatStep) {
     const buffers = await prepare()
-    voiceFor(track, buffers).play(step, Tone.now())
+    voiceFor(row, buffers, auditionGain(getPattern(), row)).play(step, Tone.now())
   }
 
   // パッドを叩いた音を、待たせずにすぐ鳴らす（Tone.now() は先読みのぶん遅れるので使わない）。
   // 再生中なら、叩いた瞬間にいちばん近いマスの番号を返す。止まっていれば -1
-  async function hit(track: BeatTrack & { key: string }, step: BeatStep): Promise<number> {
+  // ミュート・ソロにかかわらず鳴らす（叩いたのに鳴らないと分かりにくいため）
+  async function hit(row: RowState, step: BeatStep): Promise<number> {
     const buffers = await prepare()
     const time = Tone.immediate()
-    voiceFor(track, buffers).play(step, time)
+    voiceFor(row, buffers, auditionGain(getPattern(), row)).play(step, time)
     if (!playing.value) return -1
     const transport = Tone.getTransport()
     const pattern = getPattern()
@@ -218,12 +224,15 @@ export function useBeatAudio(getPattern: () => BeatPattern) {
     const rendered = await Tone.Offline(
       () => {
         const output = createOutput()
-        for (const track of pattern.tracks) {
-          const voice = createVoice(track.instrument, buffers, output)
-          setVolume(voice, track.volume)
+        for (const row of pattern.rows) {
+          const gain = rowGain(pattern, row)
+          // ミュートの Track・ソロでない Track の行は書き出さない
+          if (gain <= 0) continue
+          const voice = createVoice(row.instrument, buffers, output)
+          setVolume(voice, gain)
           for (let loop = 0; loop < loops; loop += 1) {
             for (let i = 0; i < total; i += 1) {
-              const note = track.steps[i]
+              const note = row.steps[i]
               const time = (loop * total + i) * step
               if (note && time < seconds) voice.play(note, time)
             }
