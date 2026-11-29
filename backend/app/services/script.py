@@ -44,6 +44,8 @@ def create_script(request: ScriptRequest) -> Script:
         raise
 
     script = result["script"]
+    if request.scene_index is not None:
+        script = _replace_scene(request.current_script, script, request.scene_index)
     logger.info(
         "台本の作成が完了（%.1f秒）: タイトル=%r 場面数=%d 合計=%g秒",
         time.perf_counter() - started,
@@ -54,7 +56,24 @@ def create_script(request: ScriptRequest) -> Script:
     return script
 
 
+def _replace_scene(current: Script, written: Script, index: int) -> Script:
+    """場面だけの作り直しで、AIが書いた台本から、その場面だけを今の台本に入れる。
+
+    AIがほかの場面や全体の設定まで書き換えても、利用者が手で直した内容を残すため、ここで確実にそろえる。
+    場面の長さも今のまま（合計の長さを変えない）。AIが場面の数を変えて返したときは、同じ位置の場面を使い、
+    無ければ今の場面のままにする。
+    """
+    if index >= len(written.scenes):
+        logger.warning("場面%dの作り直し: AIが場面%dを返さなかったので、今の場面のままにします", index + 1, index + 1)
+        return current
+    scenes = list(current.scenes)
+    scenes[index] = written.scenes[index].model_copy(update={"seconds": current.scenes[index].seconds})
+    return current.model_copy(update={"scenes": scenes})
+
+
 def _kind(request: ScriptRequest) -> str:
     if request.current_script is None:
         return "新規"
+    if request.scene_index is not None:
+        return f"場面{request.scene_index + 1}の作り直し"
     return "指示で修正" if request.revision_instructions.strip() else "別の案"

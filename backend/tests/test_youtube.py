@@ -19,6 +19,7 @@ from app.main import app
 from app.services import asset as asset_service
 from app.services import video_job, youtube_import
 from app.youtube import VideoInfo, YoutubeError
+from tests.script_samples import sample_script
 
 client = TestClient(app)
 
@@ -364,7 +365,7 @@ def test_タスクの一覧に動画と取り込みのジョブが新しい順�
 
     monkeypatch.setattr(video_maker, "generate_video", lambda prompt, **kwargs: b"mp4")
     monkeypatch.setattr(video_service, "get_settings", lambda: Settings(_env_file=None, video_dir=Path("/tmp/videos")))
-    script = {"title": "台本", "scenes": [{"narration": "a", "visual": "b", "seconds": 5}]}
+    script = sample_script(5, title="台本")
 
     first = import_and_wait({"url": URL, "start_seconds": 0, "end_seconds": 2})
     second = client.post("/api/videos", json={"script": script}).json()

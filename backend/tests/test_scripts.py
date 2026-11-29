@@ -7,14 +7,40 @@ from langchain_core.runnables import RunnableLambda
 from app.agents import script_writer
 from app.api_keys import ApiKeyUnavailableError
 from app.main import app
-from app.schemas.script import Scene, Script
+from app.schemas.script import Script
 
 client = TestClient(app)
 
-FAKE_SCRIPT = Script(
-    title="朝5分のストレッチ",
-    scenes=[Scene(narration="朝、体が重くないですか？", visual="ベッドで伸びをする人", seconds=5)],
-)
+
+def scene(seconds=5, **changes):
+    fields = {
+        "seconds": seconds,
+        "scene_purpose": "hook",
+        "narration": "朝、体が重くないですか？",
+        "subtitle": "朝、体が重くないですか？",
+        "visual_description": "朝日の差す寝室で、ベッドの上の女性が伸びをしている",
+        "subject": "灰色のスウェットを着た30代の女性",
+        "action": "両腕を上げて伸びをする",
+        "environment": "朝日の差す寝室。白いシーツのベッド",
+        "camera": "ミディアムショット、固定",
+        "visual_style": "やわらかい自然光、明るい色調",
+        "video_prompt": "A woman in her 30s in a grey sweatshirt stretches her arms up on a bed. Medium static shot.",
+    }
+    return {**fields, **changes}
+
+
+def script(scenes=None, **changes):
+    return {
+        "title": "朝5分のストレッチ",
+        "theme": "朝のストレッチで体が軽くなる",
+        "visual_style": "明るい自然光、リアル",
+        "characters": [{"name": "女性", "appearance": "灰色のスウェットを着た30代の女性"}],
+        "scenes": [scene()] if scenes is None else scenes,
+        **changes,
+    }
+
+
+FAKE_SCRIPT = Script.model_validate(script())
 
 
 class FakeChatModel:
@@ -22,6 +48,8 @@ class FakeChatModel:
 
     def __init__(self):
         self.calls = []
+        # 返す台本。テストで差し替えられる
+        self.response = FAKE_SCRIPT
 
     def with_structured_output(self, schema, **kwargs):
         assert schema is Script
@@ -29,7 +57,7 @@ class FakeChatModel:
 
         def respond(messages):
             self.calls.append(messages)
-            return FAKE_SCRIPT
+            return self.response
 
         return RunnableLambda(respond)
 
@@ -91,10 +119,10 @@ def test_追加の指示が無ければ依頼文に項目を出さない(fake_mo
     assert "追加の指示" not in fake_model.calls[0][1][1]
 
 
-CURRENT_SCRIPT = {
-    "title": "手で直した{タイトル}",
-    "scenes": [{"narration": "手で直したナレーション", "visual": "手で直した映像", "seconds": 4}],
-}
+CURRENT_SCRIPT = script(
+    title="手で直した{タイトル}",
+    scenes=[scene(4, narration="手で直したナレーション", video_prompt="手で直した映像")],
+)
 
 
 def test_今の台本と修正の指示がAIへの依頼文に入る(fake_model):
@@ -115,7 +143,7 @@ def test_今の台本だけなら別の案を頼む(fake_model):
     client.post("/api/scripts", json={"theme": "朝のストレッチ", "current_script": CURRENT_SCRIPT})
 
     human_message = fake_model.calls[0][1][1]
-    assert '"visual": "手で直した映像"' in human_message
+    assert '"video_prompt": "手で直した映像"' in human_message
     assert "今の台本への修正の指示" not in human_message
     assert human_message.endswith("今の台本とは別の案を、同じ条件で書いてください。\n")
 
@@ -128,7 +156,7 @@ def test_新しく作るときは今の台本の項目を出さない(fake_model
 
 def test_今の台本が形式に合わなければ422(fake_model):
     response = client.post(
-        "/api/scripts", json={"theme": "朝のストレッチ", "current_script": {"title": "t", "scenes": []}}
+        "/api/scripts", json={"theme": "朝のストレッチ", "current_script": script(scenes=[])}
     )
 
     assert response.status_code == 422
@@ -177,3 +205,65 @@ def test_APIキーを取得できなければ503(monkeypatch):
 
     assert response.status_code == 503
     assert "APIキー" in response.json()["detail"]
+
+
+THREE_SCENES = script(
+    scenes=[
+        scene(3, narration="1つ目", scene_purpose="hook"),
+        scene(5, narration="2つ目", scene_purpose="development"),
+        scene(7, narration="3つ目", scene_purpose="ending"),
+    ]
+)
+
+
+def test_場面だけを作り直すと_その場面だけを入れ替え_秒数とほかは今のまま(fake_model):
+    # AIは、ほかの場面や全体の設定、秒数まで変えて返してきたとする
+    rewritten = Script.model_validate(
+        script(
+            title="AIが変えたタイトル",
+            scenes=[
+                scene(4, narration="AIが変えた1つ目"),
+                scene(2, narration="新しい2つ目", camera="ドリーイン", scene_purpose="climax"),
+                scene(9, narration="AIが変えた3つ目"),
+            ],
+        )
+    )
+    fake_model.response = rewritten
+
+    response = client.post(
+        "/api/scripts",
+        json={"theme": "朝のストレッチ", "current_script": THREE_SCENES, "scene_index": 1, "revision_instructions": "もっと動きを"},
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["title"] == "朝5分のストレッチ"
+    assert [s["narration"] for s in result["scenes"]] == ["1つ目", "新しい2つ目", "3つ目"]
+    assert [s["seconds"] for s in result["scenes"]] == [3, 5, 7]
+    assert (result["scenes"][1]["camera"], result["scenes"][1]["scene_purpose"]) == ("ドリーイン", "climax")
+    human_message = fake_model.calls[0][1][1]
+    assert "# 作り直す場面\n場面2だけを作り直してください。" in human_message
+    assert human_message.endswith("# 今の台本への修正の指示\nもっと動きを\n")
+
+
+def test_場面だけを作り直す指示が無ければ_場面の番号だけを頼む(fake_model):
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "current_script": THREE_SCENES, "scene_index": 0})
+
+    human_message = fake_model.calls[0][1][1]
+    assert human_message.endswith("場面1だけを作り直してください。ほかの場面と、場面1の seconds はそのまま残してください。\n")
+    assert "別の案" not in human_message
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"theme": "朝のストレッチ", "scene_index": 0}, "今の台本（current_script）を付けてください"),
+        ({"theme": "朝のストレッチ", "current_script": THREE_SCENES, "scene_index": 3}, "場面4はありません"),
+    ],
+)
+def test_作り直す場面がおかしければ422(fake_model, body, message):
+    response = client.post("/api/scripts", json=body)
+
+    assert response.status_code == 422
+    assert message in response.text
+    assert fake_model.calls == []

@@ -17,15 +17,16 @@ from app.agents import script_writer, video_maker
 from app.config import Settings
 from app.main import app
 from app.schemas.asset import AssetKind, VideoReference
-from app.schemas.script import Scene, Script
+from app.schemas.script import Script
 from app.services import asset as asset_service
 from app.services import video as video_service
 from app.services import video_job
+from tests.script_samples import sample_script
 
 client = TestClient(app)
 
-FAKE_SCRIPT = Script(title="t", scenes=[Scene(narration="a", visual="b", seconds=5)])
-SCRIPT = {"title": "t", "scenes": [{"narration": "a", "visual": "b", "seconds": 8}]}
+FAKE_SCRIPT = Script.model_validate(sample_script(5))
+SCRIPT = sample_script(8)
 JPEG_HEAD = b"\xff\xd8"
 
 
@@ -245,7 +246,7 @@ def test_素材が無ければ動画の依頼は今までどおり(fake_generate
 
 def test_参考にできる数を超えていたらジョブを始めずに400(samples, fake_generate):
     videos = [upload("clip.mp4", samples.video)["id"] for _ in range(2)]
-    long_script = {"title": "t", "scenes": [{"narration": "a", "visual": "b", "seconds": 12}]}
+    long_script = sample_script(12)
 
     response = client.post("/api/videos", json={"script": long_script, "asset_ids": videos})
 

@@ -29,9 +29,53 @@ def _path(script_id: str) -> Path | None:
     return get_settings().script_dir / f"{script_id}.json"
 
 
+def _upgrade(raw: object) -> object:
+    """前の形（場面が narration・visual・seconds だけ）で保存した台本を、今の形にする。
+
+    映像の説明（visual）は、場面の映像の描写と動画生成AIへのプロンプトの両方に入れる（前は、そのまま動画生成AIに渡していた）。
+    字幕はナレーションと同じ文にする（前は、ナレーションがそのまま字幕になっていた）。
+    被写体・動作などの細かい項目は空にしておき、画面で足すか、AIに作り直してもらう。
+    """
+    if not isinstance(raw, dict) or not isinstance(raw.get("script"), dict):
+        return raw
+    script = raw["script"]
+    scenes = script.get("scenes")
+    if "visual_style" in script or not isinstance(scenes, list):
+        return raw
+    script.setdefault("theme", raw.get("theme", ""))
+    script["visual_style"] = ""
+    script["characters"] = []
+    for index, scene in enumerate(scenes):
+        if not isinstance(scene, dict) or "visual" not in scene:
+            continue
+        visual = scene.pop("visual")
+        narration = scene.get("narration", "")
+        scene.update(
+            scene_purpose=_upgraded_purpose(index, len(scenes)),
+            subtitle=narration,
+            visual_description=visual,
+            subject="",
+            action="",
+            environment="",
+            camera="",
+            visual_style="",
+            video_prompt=visual,
+        )
+    return raw
+
+
+def _upgraded_purpose(index: int, count: int) -> str:
+    """前の形の台本の場面に、並び順から役割を付ける（前の台本は起承転結の順に並んでいる）。"""
+    if index == 0:
+        return "hook"
+    if index == count - 1:
+        return "ending"
+    return "development"
+
+
 def _read(path: Path) -> SavedScript | None:
     try:
-        return SavedScript.model_validate(json.loads(path.read_text(encoding="utf-8")))
+        return SavedScript.model_validate(_upgrade(json.loads(path.read_text(encoding="utf-8"))))
     except (OSError, ValueError, ValidationError) as exc:
         # 手で書き換えて壊れたファイルは一覧に出さず、直し方はログで伝える
         logger.warning("%s を読めないので、一覧に出しません: %s", path, exc)

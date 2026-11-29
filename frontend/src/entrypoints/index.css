@@ -1378,6 +1378,114 @@ button.link {
   width: 6rem;
 }
 
+/* 場面のカードの見出し。番号・役割・長さ・削除を1行に並べ、狭いときは折り返す */
+.script .scene-card .scene-head {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.5rem 0.75rem;
+}
+
+.script .scene-card .scene-head > button {
+  margin-left: auto;
+}
+
+.script .scene-card .scene-head select {
+  width: auto;
+}
+
+/* .script-form label（縦に積む）より強くして、数字の欄と「秒」を横に並べる */
+.script-form .scene-seconds {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.script-form .scene-seconds input.seconds {
+  width: 4.5rem;
+}
+
+/* 畳んである、被写体・動作・環境・スタイルの欄 */
+.scene-details {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.scene-details[open] {
+  padding-bottom: 0.25rem;
+}
+
+.scene-details > summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.scene-details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+/* 動画生成AIにそのまま渡す英語のプロンプトは、ほかの欄と見分けやすく等幅にする */
+.scene-prompt {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.scene-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.scene-revision {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px dashed #7d9bb3;
+  border-radius: 6px;
+}
+
+/* 動画全体の設定（テーマ・スタイル・人物） */
+.script-global {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #7d9bb366;
+  border-radius: 6px;
+}
+
+.script-characters {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.script-characters-title {
+  font-weight: 600;
+}
+
+.script-characters > small {
+  opacity: 0.7;
+}
+
+.script-character {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.script-characters > button,
+.scene-actions > button {
+  justify-self: start;
+}
+
+@media (max-width: 40rem) {
+  .script-character {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 欄の下に出す説明、台本の読み方の説明 */
 .script .hint {
   margin: 0;

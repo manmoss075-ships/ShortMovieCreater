@@ -3,7 +3,7 @@ import { useAiVideo } from '../composables/useAiVideo.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
-import { totalSeconds } from '../modules/script.ts'
+import { SCENE_PURPOSES, totalSeconds } from '../modules/script.ts'
 import { MAX_SECONDS, MIN_SECONDS } from '../modules/video.ts'
 import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 import SavedScriptList from './SavedScriptList.vue'
@@ -80,16 +80,53 @@ function editSelected() {
           })
         }}
       </p>
+      <!-- 動画全体で共有する設定 -->
+      <dl v-if="selected.script.theme || selected.script.visual_style || selected.script.characters.length > 0" class="script-view">
+        <template v-if="selected.script.theme">
+          <dt>{{ t({ en: 'Theme', ja: 'テーマ' }) }}</dt>
+          <dd>{{ selected.script.theme }}</dd>
+        </template>
+        <template v-if="selected.script.visual_style">
+          <dt>{{ t({ en: 'Visual style', ja: '映像のスタイル' }) }}</dt>
+          <dd>{{ selected.script.visual_style }}</dd>
+        </template>
+        <template v-for="(character, index) in selected.script.characters" :key="index">
+          <dt>{{ character.name }}</dt>
+          <dd>{{ character.appearance }}</dd>
+        </template>
+      </dl>
       <ol>
-        <li v-for="(scene, index) in selected.script.scenes" :key="index">
+        <li v-for="(scene, index) in selected.script.scenes" :key="index" class="scene-card">
           <strong>{{ t({ en: `Scene ${index + 1}`, ja: `場面${index + 1}` }) }}</strong>
-          {{ t({ en: ` (${scene.seconds} s)`, ja: `（${scene.seconds}秒）` }) }}
+          {{ t({ en: ` · ${t(SCENE_PURPOSES[scene.scene_purpose])} · ${scene.seconds} s`, ja: `・${t(SCENE_PURPOSES[scene.scene_purpose])}・${scene.seconds}秒` }) }}
           <dl class="script-view">
             <dt>{{ t({ en: 'Narration', ja: 'ナレーション' }) }}</dt>
             <dd>{{ scene.narration }}</dd>
-            <dt>{{ t({ en: 'Visuals', ja: '映像' }) }}</dt>
-            <dd>{{ scene.visual }}</dd>
+            <template v-if="scene.subtitle !== scene.narration">
+              <dt>{{ t({ en: 'Subtitle', ja: '字幕' }) }}</dt>
+              <dd>{{ scene.subtitle }}</dd>
+            </template>
+            <dt>Video Prompt</dt>
+            <dd lang="en">{{ scene.video_prompt }}</dd>
           </dl>
+          <!-- 映像の細かい設計は、ふだんは畳んでおく -->
+          <details class="scene-details">
+            <summary>{{ t({ en: 'Scene design', ja: '場面の設計' }) }}</summary>
+            <dl class="script-view">
+              <dt>{{ t({ en: 'Visual description', ja: '映像の描写' }) }}</dt>
+              <dd>{{ scene.visual_description }}</dd>
+              <dt>{{ t({ en: 'Subject', ja: '被写体' }) }}</dt>
+              <dd>{{ scene.subject }}</dd>
+              <dt>{{ t({ en: 'Action', ja: '動作' }) }}</dt>
+              <dd>{{ scene.action }}</dd>
+              <dt>{{ t({ en: 'Setting', ja: '環境' }) }}</dt>
+              <dd>{{ scene.environment }}</dd>
+              <dt>{{ t({ en: 'Camera', ja: 'カメラ' }) }}</dt>
+              <dd>{{ scene.camera }}</dd>
+              <dt>{{ t({ en: 'Style', ja: 'スタイル' }) }}</dt>
+              <dd>{{ scene.visual_style }}</dd>
+            </dl>
+          </details>
         </li>
       </ol>
       <p v-if="problem" class="note">

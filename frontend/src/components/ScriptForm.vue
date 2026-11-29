@@ -6,7 +6,7 @@ import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
-import { FIELD_HELP } from '../modules/script.ts'
+import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
 import { MAX_SECONDS, MIN_SECONDS } from '../modules/video.ts'
 import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 
@@ -20,12 +20,17 @@ const {
   script,
   revision,
   revisionHistory,
+  sceneRevision,
   savedId,
   saved,
   totalSeconds,
   problem,
   submit,
   revise,
+  reviseScene,
+  toggleSceneRevision,
+  addCharacter,
+  removeCharacter,
   addScene,
   removeScene,
   save,
@@ -164,8 +169,8 @@ function openSaved(item: Parameters<typeof open>[0]) {
       <p class="hint">
         {{
           t({
-            en: 'The script is the brief handed to the video AI. Scenes are in playback order and follow a setup, development, twist and conclusion arc. Every field can be edited, and your edits are passed as-is to the video AI and to script revisions.',
-            ja: '台本は、動画を作るAIに渡す指示書です。場面を再生順に並べてあり、全体で「起→承→転→結」の流れになっています。どの欄も直接書き換えられ、書き換えた内容がそのまま、動画を作るAIと台本の作り直しに渡ります。',
+            en: 'The script is the scene-by-scene brief handed to the video AI. Each scene card holds what the narrator says and exactly what to film; the Video Prompt is passed to the video AI as is. Every field can be edited, and your edits are passed to the video AI and to script revisions.',
+            ja: '台本は、動画を作るAIに渡す場面ごとの指示書です。場面のカードに、読み上げる文章と、何をどう映すかを書いてあり、Video Prompt がそのまま動画を作るAIに渡ります。どの欄も直接書き換えられ、書き換えた内容がそのまま、動画を作るAIと台本の作り直しに渡ります。',
           })
         }}
       </p>
@@ -176,6 +181,41 @@ function openSaved(item: Parameters<typeof open>[0]) {
         <small>{{ t(FIELD_HELP.title) }}</small>
       </label>
 
+      <!-- 動画全体で共有する設定。どの場面もこれにそろえる -->
+      <fieldset class="script-global">
+        <legend>{{ t({ en: 'Whole video', ja: '動画全体の設定' }) }}</legend>
+        <label>
+          {{ t({ en: 'Theme', ja: 'テーマ' }) }}
+          <textarea v-model="script.theme" rows="2" />
+          <small>{{ t(FIELD_HELP.theme) }}</small>
+        </label>
+        <label>
+          {{ t({ en: 'Visual style', ja: '映像のスタイル' }) }}
+          <textarea v-model="script.visual_style" rows="2" />
+          <small>{{ t(FIELD_HELP.visualStyle) }}</small>
+        </label>
+        <div class="script-characters">
+          <span class="script-characters-title">{{ t({ en: 'Characters', ja: '登場人物' }) }}</span>
+          <small>{{ t(FIELD_HELP.characters) }}</small>
+          <div v-for="(character, index) in script.characters" :key="index" class="script-character">
+            <input
+              v-model="character.name"
+              type="text"
+              :placeholder="t({ en: 'Name', ja: '名前' })"
+              :aria-label="t({ en: `Name of character ${index + 1}`, ja: `人物${index + 1}の名前` })"
+            />
+            <textarea
+              v-model="character.appearance"
+              rows="2"
+              :placeholder="t({ en: 'Look: age, build, hair, clothes…', ja: '見た目: 年齢感・体格・髪型・服装など' })"
+              :aria-label="t({ en: `Look of character ${index + 1}`, ja: `人物${index + 1}の見た目` })"
+            />
+            <button type="button" class="plain" @click="removeCharacter(index)">{{ t({ en: 'Remove', ja: '外す' }) }}</button>
+          </div>
+          <button type="button" class="plain" @click="addCharacter">{{ t({ en: 'Add a character', ja: '人物を追加' }) }}</button>
+        </div>
+      </fieldset>
+
       <p class="total">
         {{
           t({
@@ -185,9 +225,25 @@ function openSaved(item: Parameters<typeof open>[0]) {
         }}
       </p>
       <ol>
-        <li v-for="(scene, index) in script.scenes" :key="index">
+        <li v-for="(scene, index) in script.scenes" :key="index" class="scene-card">
+          <!-- 場面の番号・役割・長さを1行に -->
           <div class="scene-head">
             <strong>{{ t({ en: `Scene ${index + 1}`, ja: `場面${index + 1}` }) }}</strong>
+            <select v-model="scene.scene_purpose" :aria-label="t({ en: `Role of scene ${index + 1}`, ja: `場面${index + 1}の役割` })" :title="t(FIELD_HELP.scenePurpose)">
+              <option v-for="purpose in SCENE_PURPOSE_IDS" :key="purpose" :value="purpose">{{ t(SCENE_PURPOSES[purpose]) }}</option>
+            </select>
+            <label class="scene-seconds">
+              <input
+                v-model.number="scene.seconds"
+                class="seconds"
+                type="number"
+                min="1"
+                step="0.5"
+                :aria-label="t({ en: `Length of scene ${index + 1} (seconds)`, ja: `場面${index + 1}の長さ（秒）` })"
+                :title="t(FIELD_HELP.seconds)"
+              />
+              {{ t({ en: 's', ja: '秒' }) }}
+            </label>
             <button
               type="button"
               class="plain"
@@ -199,26 +255,92 @@ function openSaved(item: Parameters<typeof open>[0]) {
           </div>
 
           <label>
-            {{ t({ en: 'Length (seconds)', ja: '長さ（秒）' }) }}
-            <input v-model.number="scene.seconds" class="seconds" type="number" min="1" step="0.5" />
-            <small>{{ t(FIELD_HELP.seconds) }}</small>
-          </label>
-
-          <label>
             {{ t({ en: 'Narration', ja: 'ナレーション' }) }}
             <textarea v-model="scene.narration" rows="2" />
             <small>{{ t(FIELD_HELP.narration) }}</small>
           </label>
 
           <label>
-            {{ t({ en: 'Visuals', ja: '映像' }) }}
-            <textarea v-model="scene.visual" rows="3" />
-            <small>{{ t(FIELD_HELP.visual) }}</small>
+            {{ t({ en: 'Subtitle', ja: '字幕' }) }}
+            <textarea v-model="scene.subtitle" rows="2" />
+            <small>{{ t(FIELD_HELP.subtitle) }}</small>
           </label>
 
-          <button type="button" class="plain" @click="addScene(index)">
-            {{ t({ en: 'Add a scene below', ja: 'この下に場面を追加' }) }}
-          </button>
+          <label>
+            {{ t({ en: 'Visual description', ja: '映像の描写' }) }}
+            <textarea v-model="scene.visual_description" rows="3" />
+            <small>{{ t(FIELD_HELP.visualDescription) }}</small>
+          </label>
+
+          <label>
+            {{ t({ en: 'Camera', ja: 'カメラ' }) }}
+            <input v-model="scene.camera" type="text" />
+            <small>{{ t(FIELD_HELP.camera) }}</small>
+          </label>
+
+          <!-- 被写体・動作・環境・スタイルは、ふだんは畳んでおく -->
+          <details class="scene-details">
+            <summary>{{ t({ en: 'Subject, action, setting and style', ja: '被写体・動作・環境・スタイル' }) }}</summary>
+            <label>
+              {{ t({ en: 'Subject', ja: '被写体' }) }}
+              <textarea v-model="scene.subject" rows="2" />
+              <small>{{ t(FIELD_HELP.subject) }}</small>
+            </label>
+            <label>
+              {{ t({ en: 'Action', ja: '動作' }) }}
+              <textarea v-model="scene.action" rows="2" />
+              <small>{{ t(FIELD_HELP.action) }}</small>
+            </label>
+            <label>
+              {{ t({ en: 'Setting', ja: '環境' }) }}
+              <textarea v-model="scene.environment" rows="2" />
+              <small>{{ t(FIELD_HELP.environment) }}</small>
+            </label>
+            <label>
+              {{ t({ en: 'Style', ja: 'スタイル' }) }}
+              <textarea v-model="scene.visual_style" rows="2" />
+              <small>{{ t(FIELD_HELP.sceneStyle) }}</small>
+            </label>
+          </details>
+
+          <label>
+            Video Prompt
+            <textarea v-model="scene.video_prompt" class="scene-prompt" rows="4" lang="en" />
+            <small>{{ t(FIELD_HELP.videoPrompt) }}</small>
+          </label>
+
+          <div class="scene-actions">
+            <button type="button" class="plain" @click="addScene(index)">
+              {{ t({ en: 'Add a scene below', ja: 'この下に場面を追加' }) }}
+            </button>
+            <button type="button" class="plain" :aria-expanded="sceneRevision?.index === index" @click="toggleSceneRevision(index)">
+              {{ t({ en: 'Rewrite this scene with AI', ja: 'この場面をAIで作り直す' }) }}
+            </button>
+          </div>
+          <!-- この場面だけの作り直し。ほかの場面と、この場面の長さはそのまま残る -->
+          <form v-if="sceneRevision?.index === index" class="scene-revision" @submit.prevent="reviseScene(index)">
+            <label>
+              {{ t({ en: 'Instructions for this scene (optional)', ja: 'この場面への指示（任意）' }) }}
+              <textarea
+                v-model="sceneRevision.text"
+                rows="2"
+                maxlength="1000"
+                :placeholder="t({ en: 'e.g. Make the camera move slower', ja: '例: カメラの動きをもっとゆっくりに' })"
+              />
+              <small>
+                {{
+                  t({
+                    en: 'Only this scene is rewritten. Other scenes and this scene’s length stay as they are. Left empty, the AI writes another version of this scene.',
+                    ja: 'この場面だけを書き直します。ほかの場面と、この場面の長さはそのままです。空のまま押すと、この場面の別の案を作ります。',
+                  })
+                }}
+              </small>
+            </label>
+            <button type="submit" :disabled="busy !== null || problem !== null">
+              {{ busy === 'scene' ? t({ en: 'Rewriting…', ja: '作り直し中…' }) : t({ en: 'Rewrite this scene', ja: 'この場面を作り直す' }) }}
+            </button>
+            <p v-if="error && errorIn === 'scene'" class="error" role="alert">{{ error }}</p>
+          </form>
         </li>
       </ol>
 
