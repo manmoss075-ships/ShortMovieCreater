@@ -1,5 +1,7 @@
 """台本から動画を作るエージェント。
 
+台本の場面ごとの video_prompt（英語）を時刻表に並べ、動画全体のスタイルと人物の設定を添えて、1回で動画にする。
+
 今は「動画を生成する」1工程だけ。場面ごとに分けて作る、つなげるなどの工程を
 足すときは、ノードを追加して add_edge でつなぐ。
 """
@@ -34,8 +36,10 @@ it is your complete brief: build the whole video from it.
   twist, conclusion. Build the pacing and energy toward the twist, then let the last shot land as a clear ending.
 
 # Visuals
-- Photorealistic, well lit, natural colors, steady camera unless the shot says otherwise.
-- Keep the same people, objects and location looking consistent across shots.
+- Each shot's "Shot" text is a complete prompt for that shot: follow its subject, action, setting, camera and style.
+- Apply the "Visual style" under "This video" to every shot, so the whole video looks like one piece.
+- Keep every character under "Characters" looking exactly as described (age, build, hair, clothes) in every shot.
+- Keep the same objects and locations looking consistent across shots.
 - Keep the main subject in the center of the frame, away from the top and bottom edges.
 
 # Audio
@@ -65,7 +69,7 @@ NARRATOR = {
 # 字幕あり・なしの指示。字幕は、ナレーションの文章をそのまま画面に出す
 SUBTITLES = {
     True: "On. Burn in subtitles in the narration language: while each shot's voice-over is spoken, "
-    "show that same text on screen, character for character as written in the timeline (do not translate, paraphrase, shorten or add words). "
+    "show that shot's subtitle text on screen, character for character as written in the timeline (do not translate, paraphrase, shorten or add words). "
     "Large bold white sans-serif text with a dark outline, centered in the lower third and clear of the bottom "
     "edge, at most two lines at a time. Change the subtitle when the shot changes.",
     False: "Off. Do not render any subtitles or captions.",
@@ -78,13 +82,15 @@ LANGUAGE_NAMES = {"en": "English", "ja": "Japanese"}
 USER_PROMPT = """\
 # This video
 Title: {title}
+Theme: {theme}
+Visual style: {visual_style}
 Format: {framing}
 Total length: {duration_seconds} seconds
 Language: {language}
 Narrator: {narrator}
 Subtitles: {subtitles}
 
-# Timeline
+{characters}# Timeline
 {timeline}
 """
 
@@ -94,7 +100,7 @@ REFERENCE_PROMPT = """\
 # Reference material
 The attached files are visual references, in this order:
 {references}
-The timeline calls them 参考1, 参考2, ... with the same numbers.
+The timeline calls them Reference 1, Reference 2, ... (or 参考1, 参考2, ...) with the same numbers.
 Use them for how the subjects, products, places and overall style should look.
 Do not copy any text, logos or watermarks from them, and do not use them as footage.
 """
@@ -102,21 +108,29 @@ Do not copy any text, logos or watermarks from them, and do not use them as foot
 
 def build_user_prompt(request: VideoRequest, references: list[VideoReference] | None = None) -> str:
     """ユーザーの入力（台本、向き・声・字幕の設定、追加の指示、参考素材）を、動画生成モデルへの依頼文にする。"""
-    # 場面を「[開始-終了s] 映像 / ナレーション」の形に並べる（モデルが解釈できる時刻の書き方）
+    # 場面を「[開始-終了s] 映像のプロンプト / ナレーション / 字幕」の形に並べる（モデルが解釈できる時刻の書き方）
     # 言語の指定が無い依頼（サービスを通さない呼び出し）は、設定の既定と同じ英語にする
+    script = request.script
     language = LANGUAGE_NAMES[request.language or "en"]
     blocks = []
     start = 0.0
-    for scene in request.script.scenes:
+    for scene in script.scenes:
         end = start + scene.seconds
-        blocks.append(
-            f"[{start:g}-{end:g}s] Visual: {scene.visual.strip()}\n"
-            f'Voice-over ({language}): "{scene.narration.strip()}"'
-        )
+        block = f'[{start:g}-{end:g}s] Shot: {scene.video_prompt.strip()}\nVoice-over ({language}): "{scene.narration.strip()}"'
+        if request.subtitles:
+            block += f'\nSubtitle: "{scene.subtitle.strip()}"'
+        blocks.append(block)
         start = end
+    characters = ""
+    if script.characters:
+        lines = [f"- {character.name.strip()}: {character.appearance.strip()}" for character in script.characters]
+        characters = "# Characters\n" + "\n".join(lines) + "\n\n"
 
     prompt = USER_PROMPT.format(
-        title=request.script.title.strip(),
+        title=script.title.strip(),
+        theme=script.theme.strip(),
+        visual_style=script.visual_style.strip(),
+        characters=characters,
         framing=FRAMING[request.orientation],
         duration_seconds=request.duration_seconds,
         language=language,

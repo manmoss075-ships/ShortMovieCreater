@@ -10,6 +10,7 @@ from app.config import Settings
 from app.main import app
 from app.services import app_settings as app_settings_service
 from app.services import video_job
+from tests.script_samples import sample_script
 from tests.test_scripts import FakeChatModel
 
 client = TestClient(app)
@@ -141,7 +142,7 @@ def test_依頼で言語を指定すればそちらを使う(storage, prompts):
 def test_動画は保存した言語で読み上げる(storage, monkeypatch, saved, language):
     client.put("/api/settings", json={"script_provider": "openai", "script_language": saved})
     request = video_job.VideoRequest.model_validate(
-        {"script": {"title": "朝", "scenes": [{"narration": "Hi", "visual": "人", "seconds": 5}]}}
+        {"script": sample_script(5, title="朝", narration="Hi")}
     )
     captured = []
     monkeypatch.setattr(video_job, "create_video", lambda r: captured.append(r))

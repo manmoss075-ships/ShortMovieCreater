@@ -45,7 +45,7 @@ def keywords_in(node) -> set[str]:
 def test_すべてのオブジェクトが定義外の項目を禁止している():
     objects = list(objects_in(Script.model_json_schema()))
 
-    assert len(objects) == 2  # Script と Scene
+    assert len(objects) == 3  # Script と Character と Scene
     assert all(obj["additionalProperties"] is False for obj in objects)
 
 
@@ -64,14 +64,42 @@ def test_すべての項目に説明がある():
             assert prop.get("description"), f"{obj['title']}.{name}"
 
 
+SCENE = {
+    "seconds": 5,
+    "scene_purpose": "hook",
+    "narration": "a",
+    "subtitle": "a",
+    "visual_description": "b",
+    "subject": "c",
+    "action": "d",
+    "environment": "e",
+    "camera": "f",
+    "visual_style": "g",
+    "video_prompt": "h",
+}
+SCRIPT = {"title": "t", "theme": "u", "visual_style": "v", "characters": [], "scenes": [SCENE]}
+
+
+def test_形式どおりの台本は受け取れる():
+    script = Script.model_validate({**SCRIPT, "characters": [{"name": "主人公", "appearance": "黒いパーカーの男性"}]})
+
+    assert script.characters[0].name == "主人公"
+    assert script.total_seconds == 5
+
+
 @pytest.mark.parametrize(
     "broken",
     [
-        {"title": "t", "scenes": []},
-        {"title": "t", "scenes": [{"narration": "a", "visual": "b", "seconds": 0}]},
-        {"title": "t", "scenes": [{"narration": "a", "visual": "b"}]},
-        {"title": "t", "scenes": [{"narration": "a", "visual": "b", "seconds": 5, "extra": 1}]},
-        {"scenes": [{"narration": "a", "visual": "b", "seconds": 5}]},
+        {**SCRIPT, "scenes": []},
+        {**SCRIPT, "scenes": [{**SCENE, "seconds": 0}]},
+        {**SCRIPT, "scenes": [{key: value for key, value in SCENE.items() if key != "video_prompt"}]},
+        {**SCRIPT, "scenes": [{**SCENE, "extra": 1}]},
+        {**SCRIPT, "scenes": [{**SCENE, "scene_purpose": "outro"}]},
+        {key: value for key, value in SCRIPT.items() if key != "title"},
+        {key: value for key, value in SCRIPT.items() if key != "characters"},
+        {**SCRIPT, "characters": [{"name": "主人公"}]},
+        # 前の形（映像の説明が visual の1つだけ）
+        {"title": "t", "scenes": [{"narration": "a", "visual": "b", "seconds": 5}]},
     ],
 )
 def test_形式に合わない応答は受け取った側でも弾く(broken):
