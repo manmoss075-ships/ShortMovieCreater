@@ -9,19 +9,29 @@ import {
   beatsToSeconds,
   MAX_PX_PER_BEAT,
   MIN_PX_PER_BEAT,
+  pxToStep,
+  stepPx,
   zoomPercent,
 } from '../modules/timeline.ts'
+import { STEPS_PER_BEAT } from '../modules/beat.ts'
 
 // Beat Editor の中央の Timeline。上に小節・拍の目盛り（ルーラー）を置き、その下に行（レーン）を並べる。
 // 横にスクロールし、拡大・縮小できる。どの行も、左の見出しの列はスクロールしても左に残す。
 // 行は「lanes」のスロットで足す（Track のレーンを入れるところ）。スロットには、1拍の幅（pxPerBeat）と
 // 時間の部分の幅（contentWidth）を渡す。行が無いあいだは、目盛りの線だけの空の行を1つ出す。
 // headWidth は左の見出しの列の幅（px）。patternBars を渡すと、目盛りにパターンの範囲（その先は繰り返し）を示す。
-// 行の下（スクロールの外）に置くものは「after」のスロットで足す
-const props = withDefaults(defineProps<{ totalBars: number; bpm: number; headWidth?: number; patternBars?: number }>(), {
-  headWidth: 128,
-  patternBars: undefined,
-})
+// 行の下（スクロールの外）に置くものは「after」のスロットで足す。
+// playheadStep を渡すと、その位置（Timeline の頭からのマス）に再生位置の縦線（Playhead）を引く。
+// 目盛りを押すと、その位置（拍の頭。Shift を押していればマス）を seek で知らせる
+const props = withDefaults(
+  defineProps<{ totalBars: number; bpm: number; headWidth?: number; patternBars?: number; playheadStep?: number | null }>(),
+  {
+    headWidth: 128,
+    patternBars: undefined,
+    playheadStep: null,
+  },
+)
+const emit = defineEmits<{ seek: [step: number] }>()
 
 const { t } = useLocale()
 
@@ -40,6 +50,18 @@ function tickTitle(bar: number, beat: number): string {
   const seconds = beatsToSeconds(barsToBeats(bar - 1) + beat - 1, props.bpm)
   return t({ en: `Bar ${bar}, beat ${beat} (${formatTime(seconds)})`, ja: `${bar}小節目の${beat}拍目（${formatTime(seconds)}）` })
 }
+
+// 目盛りを押した位置から、Playhead を置くマスを決める
+function onRulerDown(event: PointerEvent) {
+  const ruler = event.currentTarget as HTMLElement
+  const step = pxToStep(event.clientX - ruler.getBoundingClientRect().left, pxPerBeat.value)
+  emit('seek', event.shiftKey ? step : Math.floor(step / STEPS_PER_BEAT) * STEPS_PER_BEAT)
+}
+
+// Playhead の左端からの位置（見出しの列も含めた、スクロールの中の px）
+const playheadLeft = computed(() =>
+  props.playheadStep === null ? null : props.headWidth + props.playheadStep * stepPx(pxPerBeat.value),
+)
 
 // 行の背景に引く、小節・拍の線の間隔
 const gridStyle = computed(() => ({
@@ -87,7 +109,13 @@ const gridStyle = computed(() => ({
     <div ref="scroller" class="timeline-scroll" @wheel="onWheel">
       <div class="timeline-row timeline-ruler-row">
         <span class="timeline-head timeline-corner">{{ t({ en: 'Bar', ja: '小節' }) }}</span>
-        <div class="timeline-ruler" :style="{ width: `${contentWidth}px` }" aria-hidden="true">
+        <div
+          class="timeline-ruler"
+          :style="{ width: `${contentWidth}px` }"
+          :title="t({ en: 'Click to move the playhead here', ja: '押すと、ここに再生位置を置きます' })"
+          aria-hidden="true"
+          @pointerdown="onRulerDown"
+        >
           <span v-if="patternWidth !== null" class="timeline-pattern-range" :style="{ width: `${patternWidth}px` }" />
           <span
             v-if="patternWidth !== null && patternWidth < contentWidth"
@@ -107,6 +135,9 @@ const gridStyle = computed(() => ({
           </span>
         </div>
       </div>
+
+      <!-- 再生位置の縦線（Playhead）。目盛りから一番下の行まで引く -->
+      <span v-if="playheadLeft !== null" class="timeline-playhead" :style="{ left: `${playheadLeft}px` }" aria-hidden="true" />
 
       <slot name="lanes" v-bind="{ pxPerBeat, contentWidth, gridStyle }">
         <div class="timeline-row">

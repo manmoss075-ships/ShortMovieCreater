@@ -85,6 +85,17 @@ export function pxToSeconds(px: number, bpm: number, pxPerBeat: number): number 
   return beatsToSeconds(pxToBeats(px, pxPerBeat), bpm)
 }
 
+// px の移動を、マスの数にして吸着させる。grid はそろえるマスの数（1拍なら8、1マスなら1）
+export function pxToSnappedSteps(px: number, pxPerBeat: number, grid: number): number {
+  const steps = beatsToSteps(pxToBeats(px, pxPerBeat))
+  return grid > 1 ? Math.round(steps / grid) * grid : Math.round(steps)
+}
+
+// Timeline の左端からの px の位置を、その位置のマスにする（吸着させず、そのマスの頭にそろえる）
+export function pxToStep(px: number, pxPerBeat: number): number {
+  return Math.max(0, Math.floor(beatsToSteps(pxToBeats(px, pxPerBeat))))
+}
+
 // 1マスの幅（px）
 export function stepPx(pxPerBeat: number): number {
   return pxPerBeat / STEPS_PER_BEAT

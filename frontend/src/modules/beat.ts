@@ -278,15 +278,51 @@ function splitByKind(
 // 再生・書き出しで鳴らす行の大きさ（行の音量 × Track の音量）。ミュートの Track と、
 // どれかの Track がソロのときのソロでない Track の行は 0（鳴らさない）
 export function rowGain(beat: BeatState, track: TrackState | undefined, row: BeatRow): number {
-  if (!track) return row.volume
+  return row.volume * (track ? trackGain(beat, track) : 1)
+}
+
+// Track の大きさ。ミュートの Track と、どれかの Track がソロのときのソロでない Track は 0
+export function trackGain(beat: BeatState, track: TrackState): number {
   const soloing = beat.tracks.some((item) => item.solo)
-  if (track.muted || (soloing && !track.solo)) return 0
-  return row.volume * track.volume
+  return track.muted || (soloing && !track.solo) ? 0 : track.volume
 }
 
 // 試しに鳴らす・パッドを叩くときの大きさ。ミュート・ソロにかかわらず鳴らし、Track の音量だけかける
 export function auditionGain(track: TrackState | undefined, row: BeatRow): number {
   return row.volume * (track?.volume ?? 1)
+}
+
+// Clip を ID で探す。置いてある Track も返す
+export function findClip(beat: BeatState, clipId: string | null): { track: TrackState; clip: BeatClip } | undefined {
+  for (const track of beat.tracks) {
+    const clip = track.clips.find((item) => item.id === clipId)
+    if (clip) return { track, clip }
+  }
+  return undefined
+}
+
+// clipId の Clip を start・length に変えたときの、アレンジ全体の長さ（マスの数）
+export function arrangementStepsWith(beat: BeatState, clipId: string, start: number, length: number): number {
+  let end = start + length
+  for (const track of beat.tracks) {
+    for (const clip of track.clips) if (clip.id !== clipId) end = Math.max(end, clipEnd(clip))
+  }
+  return end
+}
+
+// アレンジの長さ（マスの数）が上限（MAX_EXPORT_SECONDS 秒。保存できる長さ）を超えるか
+export function exceedsLength(beat: BeatState, steps: number): boolean {
+  return steps * stepSeconds(beat.bpm) > MAX_EXPORT_SECONDS + 1e-9
+}
+
+// Clip の複製。もとの Clip のすぐ後ろに、同じ長さで置く
+export function copyClip(clip: BeatClip): BeatClip {
+  return { ...clip, id: newId('clip'), start_step: clipEnd(clip) }
+}
+
+// 音声の Clip を置く。音声の長さ（秒）が入るマスの数で、Track の後ろに置く
+export function newAudioClip(assetId: string, startStep: number, lengthSteps: number): BeatClip {
+  return { id: newId('clip'), start_step: startStep, length_steps: lengthSteps, pattern_id: null, asset_id: assetId, offset_seconds: 0 }
 }
 
 // Clip の帯に描く、中のマスを縮めた絵の点。Clip の頭からのマスの位置（パターンを繰り返した分も含む）と、行の番号
@@ -339,6 +375,40 @@ export function hitsAt(beat: BeatState, scope: PlayScope, step: number): Hit[] {
     }
   }
   return hits
+}
+
+// 鳴らし始める音声の Clip。offset は音声の何秒目から、seconds は何秒鳴らすか
+export type AudioStart = { clip: BeatClip; assetId: string; gain: number; offset: number; seconds: number }
+
+// アレンジ全体を鳴らすときに、step マス目で鳴らし始める音声の Clip。ふだんは、そのマスで始まる Clip だけ。
+// resume なら（そのマスから鳴らし始めたとき）、そのマスにかかっている Clip を、途中から鳴らす。
+// パターンだけを鳴らすときと、ミュート・ソロで鳴らさない Track の Clip は入れない
+export function audioStartsAt(beat: BeatState, scope: PlayScope, step: number, resume: boolean): AudioStart[] {
+  if (scope.kind !== 'arrangement') return []
+  const seconds = stepSeconds(beat.bpm)
+  const starts: AudioStart[] = []
+  for (const track of beat.tracks) {
+    const gain = trackGain(beat, track)
+    if (gain <= 0) continue
+    for (const clip of track.clips) {
+      if (clip.asset_id === null) continue
+      const inside = step >= clip.start_step && step < clipEnd(clip)
+      if (!(step === clip.start_step || (resume && inside))) continue
+      starts.push({
+        clip,
+        assetId: clip.asset_id,
+        gain,
+        offset: clip.offset_seconds + (step - clip.start_step) * seconds,
+        seconds: (clipEnd(clip) - step) * seconds,
+      })
+    }
+  }
+  return starts
+}
+
+// 音声の長さ（秒）を、それを入れるのに要るマスの数にする（切り上げ）
+export function secondsToSteps(seconds: number, bpm: number): number {
+  return Math.max(1, Math.ceil(seconds / stepSeconds(bpm) - 1e-9))
 }
 
 type GenreInfo = {

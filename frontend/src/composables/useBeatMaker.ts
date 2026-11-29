@@ -2,6 +2,13 @@ import { computed, ref, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import {
   appendClip,
+  arrangementStepsWith,
+  copyClip,
+  exceedsLength,
+  findClip,
+  newAudioClip,
+  secondsToSteps,
+  trackEnd,
   arrangementSteps,
   copyPattern,
   defaultBeat,
@@ -13,6 +20,7 @@ import {
   INSTRUMENTS,
   isPitched,
   MAX_BPM,
+  MAX_CLIPS_PER_TRACK,
   MAX_EXPORT_SECONDS,
   MAX_PATTERNS,
   MAX_ROWS,
@@ -37,8 +45,8 @@ import {
   type ExportLength,
   type PlayScope,
 } from '../modules/beat.ts'
-import type { Beat, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
-import { useBeatAudio } from './useBeatAudio.ts'
+import type { Asset, Beat, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import { loadAudioBuffer, useBeatAudio } from './useBeatAudio.ts'
 import { useLocale } from './useLocale.ts'
 
 export type ExportFormat = 'wav' | 'mp3'
@@ -69,6 +77,25 @@ export function useBeatMaker() {
   )
   const lengthSteps = computed(() => arrangementSteps(beat.value))
 
+  // Playhead。止まっているときに置いた位置（鳴らし始める位置）
+  const cursorStep = ref(0)
+  // 選んでいる Clip（アレンジ表示）
+  const selectedClipId = ref<string | null>(null)
+  // 保存してある音声の素材（Audio Clip の名前に使う）と、読み終えたか。素材の長さ（秒）は、読んだものから覚える
+  const audioAssets = ref<Asset[]>([])
+  const assetsLoaded = ref(false)
+  const audioSeconds = ref<Record<string, number>>({})
+  // 素材が消えた（一覧に無い）音声の Clip
+  const missingClipIds = computed(() =>
+    assetsLoaded.value
+      ? beat.value.tracks.flatMap((track) =>
+          track.clips.flatMap((clip) =>
+            clip.asset_id !== null && !audioAssets.value.some((asset) => asset.id === clip.asset_id) ? [clip.id] : [],
+          ),
+        )
+      : [],
+  )
+
   const beats = ref<BeatSummary[]>([])
   const saving = ref(false)
   const exporting = ref(false)
@@ -86,6 +113,11 @@ export function useBeatMaker() {
     () => beat.value,
     () => scope.value,
   )
+  // Playhead の位置（マス）。鳴っていれば鳴っているマス、止まっていれば次に鳴らし始めるマス
+  const playheadStep = computed(() => {
+    if (audio.playing.value && audio.currentStep.value >= 0) return audio.currentStep.value
+    return cursorStep.value % scopeSteps(beat.value, scope.value)
+  })
 
   // 既定の名前（「新しいビート」、Drums・ドラム など）の言語を、今の言語にそろえる。
   // まだ保存していない新しいビートを、何も変えていないあいだだけ（画面を開いた直後は、保存してある表示言語を読み終える前の言語で名前を付けているため）
@@ -328,20 +360,173 @@ export function useBeatMaker() {
     }
   }
 
-  async function togglePlay() {
-    if (audio.playing.value) {
-      audio.stop()
-      return
-    }
+  async function startPlaying(from: number) {
     try {
-      await audio.play()
+      await audio.play(from)
     } catch {
       error.value = t({ en: 'Could not load the sounds. Reload the page.', ja: '音を読み込めませんでした。画面を読み込み直してください。' })
     }
   }
 
+  // Playhead の位置から鳴らす。鳴っていれば止める（Playhead は鳴らし始めた位置に残す）
+  async function togglePlay() {
+    if (audio.playing.value) {
+      audio.stop()
+      return
+    }
+    await startPlaying(cursorStep.value)
+  }
+
+  // Playhead をそのマスに置く。鳴っていれば、そこから鳴らし直す
+  async function seek(step: number) {
+    cursorStep.value = Math.max(0, Math.round(step))
+    if (audio.playing.value) await startPlaying(cursorStep.value)
+  }
+
+  // ---- Clip（アレンジ表示で、選ぶ・動かす・長さを変える・複製・消す）
+
+  // 変えたあとのアレンジの長さが上限を超えるなら、理由を出して false
+  function fitsAfter(steps: number): boolean {
+    if (!exceedsLength(beat.value, steps)) return true
+    error.value = t({
+      en: `The arrangement can be up to ${MAX_EXPORT_SECONDS} seconds long. Shorten or move the clip.`,
+      ja: `アレンジの長さは${MAX_EXPORT_SECONDS}秒までです。Clip を短くするか、前に動かしてください。`,
+    })
+    return false
+  }
+
+  function selectClip(clipId: string | null) {
+    selectedClipId.value = clipId
+  }
+
+  // Clip を start のマスへ、trackId の Track に動かす。パターンの Clip は別の Track へは動かさない（1パターン＝1 Track）。
+  // copy なら、もとの Clip は残して複製を置く。動かした（置いた）Clip を選ぶ
+  function moveClip(clipId: string, trackId: string, start: number, copy = false) {
+    clearMessages()
+    const found = findClip(beat.value, clipId)
+    if (!found) return
+    const target = found.clip.pattern_id === null ? (findTrack(beat.value, trackId) ?? found.track) : found.track
+    const startStep = Math.max(0, Math.round(start))
+    if (!fitsAfter(arrangementStepsWith(beat.value, copy ? '' : clipId, startStep, found.clip.length_steps))) return
+    if (copy || target !== found.track) {
+      if (target.clips.length >= MAX_CLIPS_PER_TRACK) return
+      const clip: BeatClip = copy ? { ...copyClip(found.clip), start_step: startStep } : { ...found.clip, start_step: startStep }
+      if (!copy) found.track.clips = found.track.clips.filter((item) => item.id !== clipId)
+      target.clips.push(clip)
+      selectedClipId.value = clip.id
+      return
+    }
+    found.clip.start_step = startStep
+    selectedClipId.value = clipId
+  }
+
+  // Clip の長さ（マスの数）を変える。音声の Clip は、音声の終わりまで
+  function resizeClip(clipId: string, length: number) {
+    clearMessages()
+    const found = findClip(beat.value, clipId)
+    if (!found) return
+    let steps = Math.max(1, Math.round(length))
+    if (found.clip.asset_id !== null) {
+      const seconds = audioSeconds.value[found.clip.asset_id]
+      if (seconds !== undefined) steps = Math.min(steps, secondsToSteps(seconds - found.clip.offset_seconds, beat.value.bpm))
+    }
+    if (!fitsAfter(arrangementStepsWith(beat.value, clipId, found.clip.start_step, steps))) return
+    found.clip.length_steps = steps
+  }
+
+  // Clip を複製して、すぐ後ろに置く。置いた Clip を選ぶ
+  function duplicateClip(clipId: string) {
+    const found = findClip(beat.value, clipId)
+    if (found) moveClip(clipId, found.track.id, found.clip.start_step + found.clip.length_steps, true)
+  }
+
+  function removeClip(clipId: string) {
+    const found = findClip(beat.value, clipId)
+    if (!found) return
+    found.track.clips = found.track.clips.filter((clip) => clip.id !== clipId)
+    if (selectedClipId.value === clipId) selectedClipId.value = null
+  }
+
+  // ---- 音声の Clip
+
+  // 保存してある音声の素材の一覧を読む（Audio Clip の名前と、素材が消えていないかを見るのに使う）
+  async function loadAudioAssets() {
+    try {
+      const res = await fetch('/api/assets')
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) return
+      audioAssets.value = (body as Asset[]).filter((asset) => asset.kind === 'audio')
+      assetsLoaded.value = true
+    } catch {
+      // 読めなければ、素材が消えたかどうかは見ない（再生のときに読めなければ鳴らさない）
+    }
+  }
+
+  // 音声の長さ（秒）を読んで覚えておく。読めなければ null
+  async function measureAudio(assetId: string): Promise<number | null> {
+    const buffer = await loadAudioBuffer(assetId)
+    if (!buffer) return null
+    audioSeconds.value = { ...audioSeconds.value, [assetId]: buffer.duration }
+    return buffer.duration
+  }
+
+  // 音声の素材を、trackId の Track の後ろに、音声の長さで置く
+  async function placeAudio(trackId: string, asset: Asset) {
+    clearMessages()
+    const track = findTrack(beat.value, trackId)
+    if (!track || asset.kind !== 'audio') return
+    if (!audioAssets.value.some((item) => item.id === asset.id)) audioAssets.value = [...audioAssets.value, asset]
+    if (track.clips.length >= MAX_CLIPS_PER_TRACK) return
+    const seconds = await measureAudio(asset.id)
+    if (seconds === null) {
+      error.value = t({ en: 'Could not load the audio.', ja: '音声を読み込めませんでした。' })
+      return
+    }
+    const clip = newAudioClip(asset.id, trackEnd(track), secondsToSteps(seconds, beat.value.bpm))
+    if (!fitsAfter(Math.max(lengthSteps.value, clip.start_step + clip.length_steps))) return
+    track.clips.push(clip)
+    selectedClipId.value = clip.id
+  }
+
+  // 音声のファイルを素材としてアップロードし、trackId の Track の後ろに置く
+  async function uploadAudio(trackId: string, file: File) {
+    clearMessages()
+    const form = new FormData()
+    form.append('file', file)
+    try {
+      const res = await fetch('/api/assets', { method: 'POST', body: form })
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        error.value = `${file.name}: ${t(errorMessage(body, res.status, { en: 'Uploading the audio', ja: '音声' }))}`
+        return
+      }
+      const asset = body as Asset
+      if (asset.kind !== 'audio') {
+        error.value = t({ en: `${file.name}: Choose an audio file.`, ja: `${file.name}: 音声のファイルを選んでください。` })
+        return
+      }
+      await placeAudio(trackId, asset)
+    } catch {
+      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+    }
+  }
+
+  // 素材が消えた（一覧に無い）音声の Clip を、まとめて消す
+  function removeMissingClips() {
+    const missing = new Set(missingClipIds.value)
+    for (const track of beat.value.tracks) track.clips = track.clips.filter((clip) => !missing.has(clip.id))
+    if (selectedClipId.value && missing.has(selectedClipId.value)) selectedClipId.value = null
+    clearMessages()
+  }
+
   function replace(next: BeatState, id: string | null) {
     audio.stop()
+    cursorStep.value = 0
+    selectedClipId.value = null
+    // 音声の Clip の長さの上限に使うので、置いてある音声の長さを読んでおく
+    for (const assetId of new Set(next.tracks.flatMap((track) => track.clips.flatMap((clip) => (clip.asset_id ? [clip.asset_id] : []))))) {
+      void measureAudio(assetId)
+    }
     beat.value = next
     beatId.value = id
     editingId.value = next.patterns[0]?.id ?? null
@@ -359,6 +544,7 @@ export function useBeatMaker() {
   function setGenre(genre: BeatGenre) {
     beat.value = defaultBeat(beat.value.name, genre, t)
     editingId.value = beat.value.patterns[0]?.id ?? null
+    selectedClipId.value = null
   }
 
   async function refresh() {
@@ -394,8 +580,17 @@ export function useBeatMaker() {
 
   // 開いているビートを保存する。asNew なら、別のビートとして保存する
   async function save(asNew = false) {
-    saving.value = true
     clearMessages()
+    // 素材の無い音声の Clip があると、バックエンドが受け付けないので、先に知らせる
+    if (missingClipIds.value.length > 0) {
+      const count = missingClipIds.value.length
+      error.value = t({
+        en: `${count} audio ${count === 1 ? 'clip has' : 'clips have'} no asset (it was deleted). Remove ${count === 1 ? 'it' : 'them'} before saving.`,
+        ja: `素材の無い Audio Clip が${count}個あります（素材が消されています）。消してから保存してください。`,
+      })
+      return
+    }
+    saving.value = true
     const input = content(beat.value)
     const id = asNew ? null : beatId.value
     try {
@@ -478,6 +673,22 @@ export function useBeatMaker() {
   return {
     beat,
     view,
+    playheadStep,
+    selectedClipId,
+    audioAssets,
+    audioSeconds,
+    missingClipIds,
+    seek,
+    selectClip,
+    moveClip,
+    resizeClip,
+    duplicateClip,
+    removeClip,
+    loadAudioAssets,
+    measureAudio,
+    placeAudio,
+    uploadAudio,
+    removeMissingClips,
     editingId,
     editing,
     editingTrack,
