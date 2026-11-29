@@ -356,6 +356,7 @@ def test_素材の一覧を新しい順に返す(tmp_path, storage):
         "created_at": assets[0]["created_at"],
         "title": "",
         "artist": "",
+        "filename": "clip.mp4",
     }
     # 保存した日時は、並べ替えに使った更新日時と同じ
     assert assets[1]["created_at"] < assets[0]["created_at"]

@@ -255,6 +255,7 @@ def test_範囲を切り出してmp4にし素材として保存する(fake_youtu
         "created_at": asset["created_at"],
         "title": "Big Buck Bunny",
         "artist": "Blender",
+        "filename": "",
     }
     assert fake_youtube == [("info", VIDEO_ID), ("download", VIDEO_ID, 10, 13.5)]
 
