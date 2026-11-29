@@ -545,44 +545,103 @@ main.page-assets {
 
 .tasks-page {
   display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
   gap: 1.5rem;
-  align-items: start;
 }
 
-.task-list {
-  position: sticky;
-  top: calc(var(--header-height) + 0.75rem);
-  max-height: calc(100vh - var(--header-height) - 1.5rem);
-  overflow-y: auto;
-}
-
-.task-list .empty,
 .placeholder {
   font-size: 0.9rem;
   opacity: 0.7;
 }
 
-.task-list button {
-  border: none;
+/* タスクの一覧の表。タスクが多いときは表の中でスクロールし、見出しの行は上に残す */
+.task-table-wrap {
+  max-height: 22rem;
+  overflow: auto;
+  border: 1px solid #7d9bb366;
   border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  background: var(--surface);
 }
 
-.task-list button {
+.task-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.task-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #7d9bb366;
+  background: #0b2540;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.task-table td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid #7d9bb326;
+  white-space: nowrap;
+}
+
+.task-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.task-table tbody tr:not(:has(.task-table-empty)) {
+  cursor: pointer;
   transition: background 0.15s;
 }
 
-.task-list button:hover {
+.task-table tbody tr:not(:has(.task-table-empty)):hover {
   background: #7d9bb326;
 }
 
-.task-list button.selected {
+.task-table tbody tr.selected {
   background: #38e1f01f;
   box-shadow: inset 3px 0 0 #38e1f0;
+}
+
+/* 種類・状態・経過の列は中身の幅にし、タスク名の列が残りの幅を使う（タスクが無くても列の位置は同じ） */
+.task-table th:not(:first-child) {
+  width: 1%;
+}
+
+/* タスク名は、収まらなければ省略する */
+.task-table-title {
+  max-width: 0;
+}
+
+.task-table-title button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-table-title button > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-table td.task-table-empty {
+  padding: 2rem 0.75rem;
+  font-size: 0.9rem;
+  text-align: center;
+  white-space: normal;
+  opacity: 0.7;
 }
 
 .badge {
@@ -602,17 +661,6 @@ main.page-assets {
 @keyframes pulse-glow {
   50% {
     box-shadow: 0 0 2px #38e1f066;
-  }
-}
-
-@media (max-width: 48rem) {
-  .tasks-page {
-    grid-template-columns: 1fr;
-  }
-
-  .task-list {
-    position: static;
-    max-height: none;
   }
 }
 
@@ -1074,41 +1122,6 @@ main.page-assets {
 .library-actions .icon-button.danger:hover {
   border-color: #ff5c5c;
   background: #ff5c5c14;
-}
-
-.tasks {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.task {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0.5rem 0.6rem;
-  text-align: left;
-}
-
-.task-text {
-  display: grid;
-  min-width: 0;
-}
-
-.task-title {
-  overflow: hidden;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.task-meta {
-  font-size: 0.8rem;
-  opacity: 0.7;
 }
 
 /* 状態を色で示す丸。実行中は点滅する */

@@ -4,11 +4,12 @@ import { useLocale } from '../composables/useLocale.ts'
 import TaskDetail from './TaskDetail.vue'
 import TaskList from './TaskList.vue'
 
-const { selectedJobId, selectedJob } = useJobs()
+const { jobs, selectedJobId, selectedJob } = useJobs()
 const { t } = useLocale()
 </script>
 
 <template>
+  <!-- 上にタスクの一覧の表、その下に選んだタスクの詳細 -->
   <div class="tasks-page">
     <TaskList />
 
@@ -21,11 +22,11 @@ const { t } = useLocale()
         })
       }}
     </p>
-    <p v-else class="placeholder">
+    <p v-else-if="jobs.length > 0" class="placeholder">
       {{
         t({
-          en: 'Choose a task from the list on the left to see its progress and the finished video here.',
-          ja: '左の一覧からタスクを選ぶと、ここに進み具合とできた動画が出ます。',
+          en: 'Choose a task from the table above to see its progress and the finished video here.',
+          ja: '上の表からタスクを選ぶと、ここに進み具合とできた動画が出ます。',
         })
       }}
     </p>
