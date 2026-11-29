@@ -11,6 +11,23 @@ export type Script = {
   scenes: Scene[]
 }
 
+// 保存する台本。台本のほかに、作ったときの条件と参考素材のIDも残す。バックエンドの SavedScriptInput と同じ形
+export type SavedScriptInput = {
+  script: Script
+  theme: string
+  duration_seconds: number
+  instructions: string
+  // 並び順が「参考1」「参考2」…の番号
+  asset_ids: string[]
+}
+
+// 保存してある台本。バックエンドの SavedScript と同じ形
+export type SavedScript = SavedScriptInput & {
+  id: string
+  // 最後に保存した日時。ISO 8601
+  updated_at: string
+}
+
 // 台本を作るAI
 export type Provider = 'openai' | 'gemini'
 

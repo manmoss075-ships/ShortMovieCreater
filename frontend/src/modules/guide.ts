@@ -65,8 +65,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: { en: 'This uses AI, so it costs money.', ja: 'AIを使うので、料金がかかります。' },
     steps: [
       {
-        title: { en: 'Open AI Video', ja: '「AIで動画を作る」を開く' },
-        text: { en: 'Choose AI Video under Shorts at the top.', ja: '上の「Shorts」から「AI Video」を選びます。' },
+        title: { en: 'Open Script', ja: '「Script」を開く' },
+        text: { en: 'Choose Script under Shorts at the top.', ja: '上の「Shorts」から「Script」を選びます。' },
         image: 'ai-1.png',
       },
       {
@@ -75,13 +75,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         image: 'ai-2.png',
       },
       {
-        title: { en: 'Edit the script', ja: '台本を直す' },
-        text: { en: 'Read the script and rewrite any parts you want to change.', ja: 'できた台本を読み、直したいところを書き換えます。' },
+        title: { en: 'Edit and save the script', ja: '台本を直して保存する' },
+        text: { en: 'Rewrite any parts you want to change, then click "Save".', ja: '直したいところを書き換えて「保存」を押します。' },
         image: 'ai-3.png',
       },
       {
         title: { en: 'Make the video', ja: '動画を作る' },
-        text: { en: 'Choose the orientation and voice, then click "Create video".', ja: '向きと声を選んで「動画を作成」を押します。' },
+        text: {
+          en: 'In AI Video under Shorts, choose the saved script and the orientation and voice, then click "Make video".',
+          ja: '「Shorts」の「AI Video」で保存した台本と向き・声を選び、「動画を作成」を押します。',
+        },
         image: 'ai-4.png',
       },
       {

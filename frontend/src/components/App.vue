@@ -13,6 +13,7 @@ import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
 import NotificationBell from './NotificationBell.vue'
+import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 import VerticalPage from './VerticalPage.vue'
@@ -99,6 +100,8 @@ onMounted(() => {
   <main :class="`page-${tab}`">
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
+    <!-- 書きかけの台本は、ほかの画面を見ている間も残しておく -->
+    <ScriptForm v-show="tab === 'script'" />
     <!-- 縦型の編集中の入力は、タスクを見ている間も残しておく -->
     <VerticalPage v-show="tab === 'vertical'" />
     <ConcatForm v-if="tab === 'concat'" />

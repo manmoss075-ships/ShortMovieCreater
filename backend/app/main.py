@@ -5,7 +5,7 @@ from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
 from app.layout import LayoutError
 from app.logging_setup import hide_in_logs, setup_logging
-from app.routers import app_settings, assets, beats, concat, health, jobs, layouts, notifications, scripts, videos, youtube
+from app.routers import app_settings, assets, beats, concat, health, jobs, layouts, notifications, saved_scripts, scripts, videos, youtube
 from app.services.asset import AssetError
 from app.services.beat import BeatError
 from app.services.concat_video import ConcatError
@@ -24,6 +24,7 @@ app.include_router(app_settings.router)
 app.include_router(assets.router)
 app.include_router(youtube.router)
 app.include_router(scripts.router)
+app.include_router(saved_scripts.router)
 app.include_router(layouts.router)
 app.include_router(concat.router)
 app.include_router(videos.router)

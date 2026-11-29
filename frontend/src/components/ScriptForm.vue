@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useAiVideo } from '../composables/useAiVideo.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
-import VideoForm from './VideoForm.vue'
+import SavedScriptList from './SavedScriptList.vue'
 
 import { FIELD_HELP } from '../modules/script.ts'
 import { MAX_SECONDS, MIN_SECONDS } from '../modules/video.ts'
@@ -19,23 +20,51 @@ const {
   script,
   revision,
   revisionHistory,
+  savedId,
+  saved,
   totalSeconds,
   problem,
   submit,
   revise,
   addScene,
   removeScene,
+  save,
+  open,
+  forget,
 } = useScriptForm()
 const { goCreate } = useNavigation()
+const { select } = useAiVideo()
 const { t, locale } = useLocale()
+
+// 保存した台本を選んだ状態で、AI Video の画面を開く
+function makeVideo() {
+  if (!savedId.value) return
+  select(savedId.value)
+  goCreate('script')
+}
+
+// 開いている台本を書き換えていたら、開き直す前に確かめる
+function openSaved(item: Parameters<typeof open>[0]) {
+  if (
+    script.value &&
+    !saved.value &&
+    !window.confirm(
+      t({
+        en: 'The script you are editing has unsaved changes. Open another script anyway?',
+        ja: '今の台本に保存していない変更があります。別の台本を開きますか？',
+      }),
+    )
+  ) {
+    return
+  }
+  void open(item)
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
   <section>
-    <p class="create-back">
-      <a href="#/create/youtube" @click.prevent="goCreate('youtube')">← {{ t({ en: 'Back to editing a YouTube video', ja: 'YouTubeの動画を加工に戻る' }) }}</a>
-    </p>
-    <h2>{{ t({ en: 'Make an AI video', ja: 'AI動画を作る' }) }}</h2>
+    <h2>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</h2>
 
     <div class="guide">
       <p v-if="locale === 'ja'" class="guide-limit">
@@ -66,20 +95,20 @@ const { t, locale } = useLocale()
           }}
         </li>
         <li>
-          <strong>{{ t({ en: 'Make the video', ja: '動画を作る' }) }}</strong>:
+          <strong>{{ t({ en: 'Save the script', ja: '台本を保存する' }) }}</strong>:
           {{
             t({
-              en: 'Under "Make the video" below the script, choose the orientation, voice and subtitles, then press "Make video".',
-              ja: '台本の下に出る「動画を作る」で、向き・声・字幕を選んで「動画を作成」を押します。',
+              en: 'Press "Save" under the script. Saved scripts are listed at the bottom of this page, and you can open them again to edit.',
+              ja: '台本の下の「保存」を押します。保存した台本はこの画面の下に並び、開き直して直せます。',
             })
           }}
         </li>
         <li>
-          <strong>{{ t({ en: 'Check the result', ja: 'できあがりを確かめる' }) }}</strong>:
+          <strong>{{ t({ en: 'Make the video', ja: '動画を作る' }) }}</strong>:
           {{
             t({
-              en: 'The video is made in the background (from tens of seconds to a few minutes) and appears in Jobs. You can play, download, or ask for changes to the finished video.',
-              ja: '動画は裏で作られ（数十秒〜数分）、「Jobs」に並びます。完成した動画は再生・ダウンロードでき、指示して直すこともできます。',
+              en: 'In AI Video under Shorts, choose a saved script, then the orientation, voice and subtitles, and press "Make video". It is made in the background and appears in Jobs.',
+              ja: '「Shorts」の「AI Video」で保存した台本を選び、向き・声・字幕を選んで「動画を作成」を押します。動画は裏で作られ、「Jobs」に並びます。',
             })
           }}
         </li>
@@ -199,6 +228,27 @@ const { t, locale } = useLocale()
         }}
       </p>
 
+      <div class="script-save">
+        <button type="button" :disabled="busy !== null" @click="save()">
+          {{
+            busy === 'save'
+              ? t({ en: 'Saving…', ja: '保存中…' })
+              : savedId
+                ? t({ en: 'Save (overwrite)', ja: '上書き保存' })
+                : t({ en: 'Save', ja: '保存' })
+          }}
+        </button>
+        <button v-if="savedId" type="button" class="plain" :disabled="busy !== null" @click="save(true)">
+          {{ t({ en: 'Save as a new script', ja: '別の台本として保存' }) }}
+        </button>
+        <p v-if="savedId && saved" class="saved-message" role="status">
+          {{ t({ en: 'Saved.', ja: '保存しました。' }) }}
+          <a href="#/create/script" @click.prevent="makeVideo">{{ t({ en: 'Make a video with AI Video →', ja: 'AI Video で動画にする →' }) }}</a>
+        </p>
+        <p v-else-if="savedId" class="hint">{{ t({ en: 'There are unsaved changes.', ja: '保存していない変更があります。' }) }}</p>
+      </div>
+      <p v-if="error && errorIn === 'save'" class="error" role="alert">{{ error }}</p>
+
       <form class="script-form revision" @submit.prevent="revise">
         <h3>{{ t({ en: 'Ask the AI to revise the script', ja: 'AIに台本を直してもらう' }) }}</h3>
         <ul v-if="revisionHistory.length > 0" class="revision-history" :aria-label="t({ en: 'Previous instructions', ja: 'これまでの指示' })"
@@ -242,7 +292,7 @@ const { t, locale } = useLocale()
       </form>
     </article>
 
-    <!-- 動画用の設定は、台本を手で直しても選んだまま残す -->
-    <VideoForm v-if="script" :script="script" :script-problem="problem" />
+    <h3>{{ t({ en: 'Saved scripts', ja: '保存した台本' }) }}</h3>
+    <SavedScriptList :selected-id="savedId" :action-label="t({ en: 'Open', ja: '開く' })" deletable @choose="openSaved" @removed="forget" />
   </section>
 </template>

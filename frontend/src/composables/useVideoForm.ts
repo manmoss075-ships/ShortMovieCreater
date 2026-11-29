@@ -3,16 +3,15 @@ import { errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
 import { videoReferenceProblem } from '../modules/asset.ts'
 import { canGenerate } from '../modules/video.ts'
-import type { NarratorVoice, Script, VideoJob, VideoOrientation } from '../types/api.ts'
-import { useAssets } from './useAssets.ts'
+import type { Asset, NarratorVoice, Script, VideoJob, VideoOrientation } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 
 // 動画作成フォームの入力値と、台本から動画を作るタスクを依頼する処理。
 // 向き・ナレーターの声・字幕は、台本ができたあとにここで選び、台本と一緒に送る。
 // 作成は裏で進むので、依頼できたらタスクの画面へ移る。
-// getScript は、動画のもとにする台本を返す関数
-export function useVideoForm(getScript: () => Script) {
+// getScript は、動画のもとにする台本を返す関数。getAssets は、その台本を作ったときの参考素材（番号順）を返す関数
+export function useVideoForm(getScript: () => Script, getAssets: () => Asset[]) {
   const { t } = useLocale()
   const orientation = ref<VideoOrientation>('vertical')
   const narratorVoice = ref<NarratorVoice>('female')
@@ -22,7 +21,7 @@ export function useVideoForm(getScript: () => Script) {
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useJobs()
-  const { assets, assetIds } = useAssets()
+  const assets = computed(getAssets)
 
   const totalSeconds = computed(() => Math.round(sumSeconds(getScript())))
   const lengthOk = computed(() => canGenerate(totalSeconds.value))
@@ -43,7 +42,7 @@ export function useVideoForm(getScript: () => Script) {
           subtitles: subtitles.value,
           instructions: instructions.value,
           // 台本を作ったときと同じ素材を、同じ並びで渡す
-          asset_ids: assetIds(),
+          asset_ids: assets.value.map((asset) => asset.id),
         }),
       })
       // JSONでない応答（想定外のエラー）は null にして、決まった文章にまとめる

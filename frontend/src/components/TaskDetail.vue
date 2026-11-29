@@ -106,8 +106,8 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
         <p class="note">
           {{
             t({
-              en: 'Downloading from YouTube and converting to mp4. High-quality videos can take a few minutes. When done, you can make it vertical or choose it as a reference for an AI video.',
-              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「AI動画を作る」の参考に選んだりできます。',
+              en: 'Downloading from YouTube and converting to mp4. High-quality videos can take a few minutes. When done, you can make it vertical or choose it as a reference for a script.',
+              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「Script」で台本の参考に選んだりできます。',
             })
           }}
         </p>
@@ -122,7 +122,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
           }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
         <p v-if="selected" class="note">
-          {{ t({ en: 'Selected as a reference for the AI video.', ja: '「AI動画を作る」で、参考に選んであります。' }) }}
+          {{ t({ en: 'Selected as a reference for the script.', ja: '「Script」で、台本の参考に選んであります。' }) }}
         </p>
         <template v-else>
           <!-- 外したあとや、上限で追加できなかったときに、もう一度選べるようにする -->
@@ -132,7 +132,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
             :disabled="assets.length >= MAX_ASSETS"
             @click="addToReferences"
           >
-            {{ t({ en: 'Add as a reference for the AI video', ja: '「AI動画を作る」の参考に追加する' }) }}
+            {{ t({ en: 'Add as a reference for the script', ja: '「Script」の台本の参考に追加する' }) }}
           </button>
           <p v-if="assets.length >= MAX_ASSETS" class="note">
             {{
