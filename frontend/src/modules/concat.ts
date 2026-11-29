@@ -12,9 +12,6 @@ export const MIN_IMAGE_SECONDS = 0.5
 export const MAX_IMAGE_SECONDS = 60
 export const DEFAULT_IMAGE_SECONDS = 3
 
-// 重ねる音声の音量（%）の上限。バックエンドの ConcatAudio.volume の上限（2倍）に合わせる
-export const MAX_AUDIO_VOLUME_PERCENT = 200
-
 // つなぎ目の効果の選択肢。系統ごとにまとめて並べる
 export const CONCAT_TRANSITION_GROUPS: { label: Localized; options: { value: ConcatTransition; label: Localized }[] }[] = [
   { label: { en: 'None', ja: 'なし' }, options: [{ value: 'none', label: { en: 'Cut (no effect)', ja: 'カット（効果なし）' } }] },
@@ -65,6 +62,26 @@ export type ConcatItem =
 // 素材を並びの1本にする。title は並びに出す名前（呼ぶ側で、assetName() を今の言語にしたもの）
 export function assetItem(key: number, asset: Asset, title: string): ConcatItem {
   return { key, type: 'asset', title, asset, imageSeconds: DEFAULT_IMAGE_SECONDS }
+}
+
+// 並びの中の何番目に入っているか（1から）を、選んでいる印の文字にする（「1」、2回入れていれば「1・3」）。
+// どれも入っていなければ空
+function orderLabel(items: ConcatItem[], matches: (item: ConcatItem) => boolean): string {
+  return items.flatMap((item, index) => (matches(item) ? [String(index + 1)] : [])).join('・')
+}
+
+// 作ってある動画が並びの何番目に入っているかの印
+export function videoOrderLabel(items: ConcatItem[], videoId: string): string {
+  return orderLabel(items, (item) => item.type === 'video' && item.video.id === videoId)
+}
+
+// 素材ごとの、並びの何番目に入っているかの印。並びに入っている素材だけを持つ
+export function assetOrderLabels(items: ConcatItem[]): Record<string, string> {
+  const labels: Record<string, string> = {}
+  for (const item of items) {
+    if (item.type === 'asset') labels[item.asset.id] ??= orderLabel(items, (i) => i.type === 'asset' && i.asset.id === item.asset.id)
+  }
+  return labels
 }
 
 // 依頼（POST /api/videos/concat）の clips に送る形にする

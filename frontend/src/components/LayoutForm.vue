@@ -3,10 +3,12 @@ import { computed } from 'vue'
 import { useLayoutForm } from '../composables/useLayoutForm.ts'
 import { useLayoutPlayer } from '../composables/useLayoutPlayer.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import { useOverlayAudioPreview } from '../composables/useOverlayAudioPreview.ts'
 import { STYLE_TARGETS, SUBTITLE_POSITIONS } from '../modules/layoutStyle.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Asset } from '../types/api.ts'
 import LayoutPreview from './LayoutPreview.vue'
+import OverlayAudioEditor from './OverlayAudioEditor.vue'
 import SubtitleEditor from './SubtitleEditor.vue'
 import TextStyleEditor from './TextStyleEditor.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
@@ -32,6 +34,7 @@ const {
   stylesMessage,
   subtitles,
   duration,
+  overlayAudio,
   bottomTextDisabled,
   problem,
   resetStyles,
@@ -44,6 +47,8 @@ const {
   playSubtitle,
   submit,
 } = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player)
+// プレビューを再生すると、重ねる音声も一緒に鳴らす
+useOverlayAudioPreview(player, overlayAudio)
 
 // 選んでいる動画の名前。取り込んだときのタイトルが分からなければ、入力中のタイトル
 const videoName = computed(() => props.initialTitle || props.asset.title || title.value || t({ en: 'Imported video', ja: '取り込んだ動画' }))
@@ -101,6 +106,8 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
           @use-current="useCurrentTime"
           @play="playSubtitle"
         />
+
+        <OverlayAudioEditor :audio="overlayAudio" />
 
         <details class="style-details">
           <summary>{{ t({ en: 'Style details', ja: '見た目の詳細設定' }) }}</summary>
@@ -185,7 +192,7 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
       <!-- 画面の下に貼り付け、スクロールの位置にかかわらず押せるようにする -->
       <div class="layout-submit-bar">
         <p v-if="problem" class="layout-submit-hint" role="status">{{ problem }}</p>
-        <button type="submit" :disabled="loading || problem !== ''">
+        <button type="submit" :disabled="loading || overlayAudio.busy.value || problem !== ''">
           {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Create vertical video', ja: '縦型動画を作成' }) }}
         </button>
       </div>

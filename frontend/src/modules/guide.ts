@@ -49,7 +49,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: { en: 'Add text', ja: '文字を入れる' },
-        text: { en: 'Click "Make vertical video", then enter the title and subtitles while checking the result in the preview on the right.', ja: '「縦型動画を作る」を押し、タイトルと字幕を入れながら、右のプレビューで仕上がりを確かめます。' },
+        text: {
+          en: 'Click "Make vertical video", then enter the title, subtitles and any beat or audio while checking the result in the preview on the right.',
+          ja: '「縦型動画を作る」を押し、タイトル・字幕・重ねるビートや音声を入れながら、右のプレビューで仕上がりを確かめます。',
+        },
         image: 'youtube-5.png',
       },
       {

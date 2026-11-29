@@ -14,9 +14,9 @@ from pathlib import Path
 from app import media
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
-from app.schemas.concat import ConcatAudio, ConcatClip, ConcatJob, ConcatRequest, ConcatTransition
+from app.schemas.concat import ConcatClip, ConcatJob, ConcatRequest, ConcatTransition
 from app.schemas.video import Video, VideoOrientation
-from app.services.asset import asset_kind, find_asset_file
+from app.services.asset import AssetError, asset_kind, find_asset_file, overlay_audio
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
 
@@ -84,7 +84,10 @@ def start_concat_job(request: ConcatRequest) -> ConcatJob:
         raise ConcatError("1本目の動画・画像を読み込めませんでした") from exc
     # 大きさは1本目の向きに合わせる（縦なら 1080×1920、横なら 1920×1080）。ほかの動画は縦横比を保って収め、余りは黒
     orientation = VideoOrientation.VERTICAL if height > width else VideoOrientation.HORIZONTAL
-    audio = _find_audio(request.audio) if request.audio else None
+    try:
+        audio = overlay_audio(request.audio) if request.audio else None
+    except AssetError as exc:
+        raise ConcatError(str(exc)) from exc
 
     title = request.title.strip() or f"つなげた動画（{len(clips)}本）"
     job = _ConcatJob(
@@ -123,18 +126,6 @@ def _find_clip(number: int, clip: ConcatClip) -> media.Clip:
             return media.Clip(path)
         case AssetKind.AUDIO:
             raise ConcatError(f"{number}本目は音声なので、並びには入れられません。重ねる音声として選んでください")
-
-
-def _find_audio(audio: ConcatAudio) -> media.BackgroundAudio:
-    """重ねる音声のファイルを探して確かめる。見つからない・読めないなら ConcatError。"""
-    path = find_asset_file(audio.asset_id)
-    if path is None:
-        raise ConcatError("重ねる音声が見つかりません（backend/data/assets/ から消えています）")
-    try:
-        media.audio_seconds(path)
-    except media.MediaError as exc:
-        raise ConcatError("重ねる音声を読み込めませんでした。音声の入ったファイルを選んでください") from exc
-    return media.BackgroundAudio(path, volume=audio.volume, keep_original=audio.keep_original, loop=audio.loop)
 
 
 def get_concat_job(job_id: str) -> ConcatJob | None:

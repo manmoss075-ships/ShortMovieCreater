@@ -170,8 +170,8 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
         <p class="total">
           {{
             t({
-              en: `${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
-              ja: `${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+              en: `${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s${job.audio_asset_id ? ' · with audio' : ''}`,
+              ja: `${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒${job.audio_asset_id ? '・音声あり' : ''}`,
             })
           }}
           <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>

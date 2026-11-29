@@ -6,6 +6,7 @@ import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles 
 import { useJobs } from './useJobs.ts'
 import type { LayoutPlayer } from './useLayoutPlayer.ts'
 import { useLocale } from './useLocale.ts'
+import { useOverlayAudio } from './useOverlayAudio.ts'
 
 const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
@@ -37,6 +38,8 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   // 時間指定の字幕。動画の長さは、プレビューのプレーヤーが読み込んだもの（読み込めるまでは null）
   const subtitles = ref<Subtitle[]>([])
   const duration = player.duration
+  // 重ねる音声（ビート・曲など）。ビートは動画の長さで書き出す
+  const overlayAudio = useOverlayAudio(duration)
 
   // 字幕を出す場所
   const subtitlePosition = computed(() => styles.value?.subtitle_position ?? 'center_lower')
@@ -173,6 +176,7 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
       subtitles: subtitles.value,
       // 既定の見た目を読めなかったときは送らず、バックエンドの既定（保存した見た目、無ければ layout.toml）に任せる
       styles: styles.value,
+      audio: overlayAudio.body(),
     }
   }
 
@@ -214,6 +218,7 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
     stylesMessage,
     subtitles,
     duration,
+    overlayAudio,
     subtitlePosition,
     bottomTextDisabled,
     problem,

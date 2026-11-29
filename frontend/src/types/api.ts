@@ -185,6 +185,8 @@ export type LayoutJob = {
   status: JobStatus
   title: string
   source_asset_id: string
+  // 重ねた音声の素材のID。無ければ null
+  audio_asset_id: string | null
   created_at: string
   elapsed_seconds: number
   video: Video | null

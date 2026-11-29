@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.asset import ASSET_ID_PATTERN
+from app.schemas.audio import OverlayAudio
 from app.schemas.job import JobStatus
 from app.schemas.video import VIDEO_ID_PATTERN, Video
 
@@ -55,17 +56,6 @@ class ConcatClip(BaseModel):
         return self
 
 
-class ConcatAudio(BaseModel):
-    """つなげた動画に重ねる音声（素材の音声）。"""
-
-    asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="音声の素材のID")
-    volume: float = Field(default=1.0, ge=0, le=2, description="音量の倍率。1 でそのまま")
-    keep_original: bool = Field(
-        default=True, description="もとの動画の音も残して重ねるか。false なら、この音声だけにする"
-    )
-    loop: bool = Field(default=False, description="動画より短い音声を、終わりまで繰り返すか")
-
-
 class ConcatRequest(BaseModel):
     """作ってある動画や素材の画像・動画を、並びの順に1本につなげる依頼。音声を重ねることもできる。AIは使わない。"""
 
@@ -83,7 +73,7 @@ class ConcatRequest(BaseModel):
     transition: ConcatTransition = Field(
         default=ConcatTransition.NONE, description="つなぎ目の効果。すべてのつなぎ目に同じ効果を使う"
     )
-    audio: ConcatAudio | None = Field(default=None, description="重ねる音声。無ければ動画の音だけ")
+    audio: OverlayAudio | None = Field(default=None, description="重ねる音声。無ければ動画の音だけ")
 
     @model_validator(mode="after")
     def _clips_or_video_ids(self) -> "ConcatRequest":

@@ -12,11 +12,13 @@ import VideoThumbnail from './VideoThumbnail.vue'
 // 見分けやすいよう、カードの下にもとの動画のタイトルと保存した日時を出す。
 // limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
-// 音声は AI の参考にできないので、'reference' では押せないカードにして、ファイル名と再生の欄を出す
+// 音声は AI の参考にできないので、'reference' では押せないカードにして、ファイル名と再生の欄を出す。
+// marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（動画をつなげる並びの番号など）
 const props = defineProps<{
   action: 'reference' | 'pick'
   kind?: AssetKind | AssetKind[]
   limit?: number
+  marks?: Record<string, string>
 }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
@@ -45,13 +47,15 @@ function selectable(asset: Asset): boolean {
   return props.action === 'pick' || asset.kind !== 'audio'
 }
 
-// 参考に選んでいるか（'pick' では選んだままにしない）
+// 選んでいるか。'reference' は参考に選んでいるか、'pick' は marks に印があるか
 function isSelected(asset: Asset): boolean {
-  return props.action === 'reference' && referenceNumber(asset) > 0
+  if (props.action === 'pick') return Boolean(props.marks?.[asset.id])
+  return referenceNumber(asset) > 0
 }
 
 // カードの左上のタグ。参考に選んだものは、その番号（台本の「参考1」などと同じ）を出す
 function chipLabel(asset: Asset): string {
+  if (props.action === 'pick') return `✓ ${props.marks?.[asset.id] ?? ''}`
   return isSelected(asset)
     ? t({ en: `✓ Reference ${referenceNumber(asset)}`, ja: `✓ 参考${referenceNumber(asset)}` })
     : t({ en: 'Select', ja: '選択' })
@@ -123,7 +127,7 @@ function confirmRemove(asset: Asset) {
           v-else
           type="button"
           class="asset-select"
-          :aria-pressed="action === 'reference' ? isSelected(asset) : undefined"
+          :aria-pressed="action === 'reference' || marks ? isSelected(asset) : undefined"
           :aria-label="cardLabel(asset)"
           @click="toggle(asset)"
         >
@@ -132,7 +136,7 @@ function confirmRemove(asset: Asset) {
             <span class="audio-icon" aria-hidden="true">♪</span>
           </span>
           <VideoThumbnail v-else :src="asset.url" />
-          <span v-if="action === 'reference'" :class="['chip', { selected: isSelected(asset) }]">{{
+          <span v-if="action === 'reference' || isSelected(asset)" :class="['chip', { selected: isSelected(asset) }]">{{
             chipLabel(asset)
           }}</span>
         </button>
