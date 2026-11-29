@@ -18,8 +18,14 @@ export const STEP_NOTE_MIN_PX = 26
 // ボタン1回・ホイール1段の拡大・縮小の倍率
 export const ZOOM_FACTOR = 1.25
 
-// Timeline に出す小節の数（アレンジができるまでは決まった長さ）
-export const DEFAULT_TIMELINE_BARS = 32
+// Timeline に出す小節の数の最小と、アレンジの後ろに足す余白の小節の数
+export const MIN_TIMELINE_BARS = 8
+export const TIMELINE_MARGIN_BARS = 4
+
+// アレンジの長さ（マスの数）から、Timeline に出す小節の数を決める。いちばん後ろの Clip の先に少し余白を足す
+export function timelineBars(lengthSteps: number): number {
+  return Math.max(MIN_TIMELINE_BARS, Math.ceil(lengthSteps / STEPS_PER_BAR) + TIMELINE_MARGIN_BARS)
+}
 
 // 1拍の幅がこれより狭いと、拍の目盛りは線だけにして番号を省く。さらに狭いと線も省く
 const BEAT_LABEL_MIN_PX = 28

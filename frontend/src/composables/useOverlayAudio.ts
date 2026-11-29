@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
-import { exportFileName, fromInput } from '../modules/beat.ts'
+import { exportFileName, fromInput, type PlayScope, scopeSteps, stepSeconds } from '../modules/beat.ts'
 import { beatRenderLength, defaultOverlayAudioSettings, type OverlayAudioSettings, overlayAudioBody } from '../modules/overlayAudio.ts'
 import type { Asset, Beat, BeatSummary } from '../types/api.ts'
 import { useBeatAudio } from './useBeatAudio.ts'
@@ -93,10 +93,16 @@ export function useOverlayAudio(targetSeconds: Ref<number | null>) {
         error.value = t(errorMessage(body, res.status, { en: 'Loading the beat', ja: 'ビート' }))
         return
       }
-      const pattern = fromInput(body as Beat)
-      const { length, loop } = beatRenderLength(targetSeconds.value, pattern.bpm, pattern.bars)
-      const wav = await useBeatAudio(() => pattern).render(pattern, length)
-      const file = new File([wav], exportFileName(pattern.name, 'wav'), { type: 'audio/wav' })
+      // アレンジ全体（Clip の並び）を書き出す
+      const beat = fromInput(body as Beat)
+      const scope: PlayScope = { kind: 'arrangement' }
+      const loopSeconds = scopeSteps(beat, scope) * stepSeconds(beat.bpm)
+      const { length, loop } = beatRenderLength(targetSeconds.value, loopSeconds)
+      const wav = await useBeatAudio(
+        () => beat,
+        () => scope,
+      ).render(beat, scope, length)
+      const file = new File([wav], exportFileName(beat.name, 'wav'), { type: 'audio/wav' })
       const saved = await saveFile(file)
       if (!saved) return
       asset.value = saved

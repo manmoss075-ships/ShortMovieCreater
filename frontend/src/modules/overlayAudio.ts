@@ -1,5 +1,5 @@
 import type { Asset } from '../types/api.ts'
-import { type ExportLength, MAX_EXPORT_SECONDS, patternSeconds } from './beat.ts'
+import { type ExportLength, MAX_EXPORT_SECONDS } from './beat.ts'
 
 // 重ねる音声の音量（%）の上限。バックエンドの OverlayAudio.volume の上限（2倍）に合わせる
 export const MAX_AUDIO_VOLUME_PERCENT = 200
@@ -33,15 +33,12 @@ export function overlayAudioBody(asset: Asset | null, settings: OverlayAudioSett
 // ビートを、重ねる音声として書き出す長さ。
 // 重ねる動画の長さ（targetSeconds）が分かり、書き出せる長さなら、その長さ（少し余裕を持たせる）にする。
 // 分からない・長すぎるなら、パターンを何回か繰り返した長さにして、繰り返して重ねる（loop）
-export function beatRenderLength(
-  targetSeconds: number | null,
-  bpm: number,
-  bars: number,
-): { length: ExportLength; loop: boolean } {
+// loopSeconds は、ビートの1回分（アレンジ全体）の長さ（秒）
+export function beatRenderLength(targetSeconds: number | null, loopSeconds: number): { length: ExportLength; loop: boolean } {
   if (targetSeconds !== null && targetSeconds > 0 && targetSeconds + 1 <= MAX_EXPORT_SECONDS) {
     return { length: { mode: 'seconds', seconds: Math.ceil(targetSeconds) + 1 }, loop: false }
   }
-  const times = Math.max(1, Math.floor(BEAT_LOOP_TARGET_SECONDS / patternSeconds(bpm, bars)))
+  const times = Math.max(1, Math.floor(BEAT_LOOP_TARGET_SECONDS / loopSeconds))
   return { length: { mode: 'repeat', times }, loop: true }
 }
 

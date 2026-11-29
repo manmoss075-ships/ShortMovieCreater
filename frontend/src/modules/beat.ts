@@ -1,4 +1,4 @@
-import type { BeatGenre, BeatInput, BeatInstrument, BeatStep, BeatTrack } from '../types/api.ts'
+import type { BeatClip, BeatGenre, BeatInput, BeatInstrument, BeatRow, BeatStep } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
 
 // 1拍（4分音符）のマスの数。32分音符の刻み
@@ -8,8 +8,11 @@ export const STEPS_PER_BAR = STEPS_PER_BEAT * 4
 // バックエンドの BeatInput の範囲と同じ値。MAX_ROWS は打ち込みの行（音）の数の上限
 export const MAX_BARS = 4
 export const MAX_ROWS = 16
-// Timeline の Track（Drums・Bass など）の数の上限
+// Timeline の Track（Drums・Bass など）とパターンの数の上限
 export const MAX_TRACKS = 16
+export const MAX_PATTERNS = 32
+// 1つの Track に置ける Clip の数の上限
+export const MAX_CLIPS_PER_TRACK = 256
 export const MIN_BPM = 40
 export const MAX_BPM = 240
 // 書き出せる長さの上限（秒）。バックエンドが受け付ける WAV の大きさ（ステレオで3分ほど）に収める
@@ -131,12 +134,21 @@ export function isPitched(instrument: BeatInstrument): boolean {
   return INSTRUMENTS[instrument].root !== null
 }
 
-// 画面で扱う1行（音）。key は v-for と音を鳴らす部品を見分けるためのもので、保存しない。
-// trackId は、行が属する Timeline の Track
-export type RowState = BeatTrack & { key: string; trackId: string }
+// 画面で扱う1行（音）。key は v-for と音を鳴らす部品を見分けるためのもので、保存しない
+export type RowState = BeatRow & { key: string }
 
-// Timeline の Track（Drums・Bass など）。行をまとめ、ミュート・ソロ・音量をまとめてかける。
-// 項目はバックエンドの保存形式（feat/beat-store の BeatTrack）に合わせてある。collapsed は画面だけで使う（開閉）
+// 打ち込みのパターン。1つのパターンは1つの Track に属し（trackId。画面だけで使う）、
+// その Track の上に Clip として置く。Clip は、パターンの行を全部、その Track の音量・ミュート・ソロで鳴らす
+export type PatternState = {
+  id: string
+  name: string
+  bars: number
+  rows: RowState[]
+  trackId: string
+}
+
+// Timeline の Track（Drums・Bass など）。Clip を横に並べ、ミュート・ソロ・音量をまとめてかける。
+// collapsed は画面だけで使う（パターン編集表示での行の開閉）
 export type TrackState = {
   id: string
   name: string
@@ -144,15 +156,15 @@ export type TrackState = {
   muted: boolean
   solo: boolean
   collapsed: boolean
+  clips: BeatClip[]
 }
 
-export type BeatPattern = {
+// 画面で扱うビート全体。パターンを作り、Track の上に Clip として並べる
+export type BeatState = {
   name: string
   bpm: number
-  bars: number
   genre: BeatGenre | null
-  // 打ち込みの行。どの行も、tracks の並び順どおりに Track ごとにまとめて並べておく（パッドのキーは、この並び順で振る）
-  rows: RowState[]
+  patterns: PatternState[]
   tracks: TrackState[]
 }
 
@@ -179,72 +191,154 @@ export function trackKindOf(instrument: BeatInstrument): TrackKind {
   return 'drums'
 }
 
-let nextKey = 0
-function newKey(prefix: string): string {
-  nextKey += 1
-  return `${prefix}-${nextKey}`
+// パターン・Track・Clip のID（保存にも使う。バックエンドの PART_ID_PATTERN に合う英数字）と、行の key
+function newId(prefix: string): string {
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 export function newTrackState(name: string): TrackState {
-  return { id: newKey('track'), name, volume: 1, muted: false, solo: false, collapsed: false }
+  return { id: newId('track'), name, volume: 1, muted: false, solo: false, collapsed: false, clips: [] }
 }
 
-export function newRow(instrument: BeatInstrument, bars: number, trackId: string): RowState {
+export function newRow(instrument: BeatInstrument, bars: number): RowState {
   return {
-    key: newKey('row'),
-    trackId,
+    key: newId('row'),
     instrument,
     volume: INSTRUMENTS[instrument].defaultVolume,
     steps: Array.from({ length: bars * STEPS_PER_BAR }, () => null),
   }
 }
 
-// Track の決まっていない行を、既定の分け方で Track に振り分ける。Track は使う分だけ、TRACK_KINDS の順に作る。
-// 行は Track ごとにまとめて並べ直す（同じ Track の中では、もとの並び順のまま）
-export function assignTracks(
-  rows: Omit<RowState, 'trackId'>[],
+export function newPattern(name: string, bars: number, trackId: string, rows: RowState[] = []): PatternState {
+  return { id: newId('pattern'), name, bars, rows, trackId }
+}
+
+export function newClip(patternId: string, startStep: number, lengthSteps: number): BeatClip {
+  return { id: newId('clip'), start_step: startStep, length_steps: lengthSteps, pattern_id: patternId, asset_id: null, offset_seconds: 0 }
+}
+
+export function findPattern(beat: BeatState, patternId: string | null): PatternState | undefined {
+  return beat.patterns.find((pattern) => pattern.id === patternId)
+}
+
+export function findTrack(beat: BeatState, trackId: string | null): TrackState | undefined {
+  return beat.tracks.find((track) => track.id === trackId)
+}
+
+// その Track に属するパターン（並び順のまま）
+export function patternsOf(beat: BeatState, trackId: string): PatternState[] {
+  return beat.patterns.filter((pattern) => pattern.trackId === trackId)
+}
+
+// Clip の終わり（Timeline の頭からのマスの数）
+export function clipEnd(clip: BeatClip): number {
+  return clip.start_step + clip.length_steps
+}
+
+// Track の最後の Clip の終わり。Clip が無ければ 0
+export function trackEnd(track: TrackState): number {
+  return Math.max(0, ...track.clips.map(clipEnd))
+}
+
+// アレンジ全体の長さ（マスの数）。いちばん後ろの Clip の終わり。バックエンドの BeatInput.length_steps と同じ
+export function arrangementSteps(beat: BeatState): number {
+  return Math.max(0, ...beat.tracks.map(trackEnd))
+}
+
+// パターンを Track の後ろに置く（Clip の長さはパターン1回分）。置けなければ false
+export function appendClip(track: TrackState, pattern: PatternState): boolean {
+  if (track.clips.length >= MAX_CLIPS_PER_TRACK) return false
+  track.clips.push(newClip(pattern.id, trackEnd(track), pattern.bars * STEPS_PER_BAR))
+  return true
+}
+
+// 行を、音の種類ごとに既定の Track のパターンへ分ける。Track とパターンは使う分だけ、TRACK_KINDS の順に作り、
+// どのパターンも、その Track の頭に lengthSteps の長さの Clip で置く。patternName は「Drums」のような名前を付ける関数
+function splitByKind(
+  rows: RowState[],
+  bars: number,
+  lengthSteps: number,
   translate: Translate,
-): { rows: RowState[]; tracks: TrackState[] } {
+): { patterns: PatternState[]; tracks: TrackState[] } {
+  const patterns: PatternState[] = []
   const tracks: TrackState[] = []
-  const ordered: RowState[] = []
   for (const kind of TRACK_KIND_IDS) {
     const members = rows.filter((row) => trackKindOf(row.instrument) === kind)
     if (members.length === 0) continue
-    const track = newTrackState(translate(TRACK_KINDS[kind].label))
+    const name = translate(TRACK_KINDS[kind].label)
+    const track = newTrackState(name)
+    const pattern = newPattern(name, bars, track.id, members)
+    track.clips.push(newClip(pattern.id, 0, lengthSteps))
     tracks.push(track)
-    ordered.push(...members.map((row) => ({ ...row, trackId: track.id })))
+    patterns.push(pattern)
   }
-  return { rows: ordered, tracks }
-}
-
-// 行を、その Track の最後の行の後ろに入れる。Track にまだ行が無ければ、後ろの Track の行より前に入れる
-export function insertRow(pattern: BeatPattern, row: RowState): void {
-  const order = pattern.tracks.map((track) => track.id)
-  const rank = order.indexOf(row.trackId)
-  const index = pattern.rows.findIndex((other) => order.indexOf(other.trackId) > rank)
-  if (index < 0) pattern.rows.push(row)
-  else pattern.rows.splice(index, 0, row)
-}
-
-// その Track に属する行
-export function rowsOf(pattern: BeatPattern, trackId: string): RowState[] {
-  return pattern.rows.filter((row) => row.trackId === trackId)
+  return { patterns, tracks }
 }
 
 // 再生・書き出しで鳴らす行の大きさ（行の音量 × Track の音量）。ミュートの Track と、
 // どれかの Track がソロのときのソロでない Track の行は 0（鳴らさない）
-export function rowGain(pattern: BeatPattern, row: RowState): number {
-  const track = pattern.tracks.find((item) => item.id === row.trackId)
+export function rowGain(beat: BeatState, track: TrackState | undefined, row: BeatRow): number {
   if (!track) return row.volume
-  const soloing = pattern.tracks.some((item) => item.solo)
+  const soloing = beat.tracks.some((item) => item.solo)
   if (track.muted || (soloing && !track.solo)) return 0
   return row.volume * track.volume
 }
 
 // 試しに鳴らす・パッドを叩くときの大きさ。ミュート・ソロにかかわらず鳴らし、Track の音量だけかける
-export function auditionGain(pattern: BeatPattern, row: RowState): number {
-  const track = pattern.tracks.find((item) => item.id === row.trackId)
+export function auditionGain(track: TrackState | undefined, row: BeatRow): number {
   return row.volume * (track?.volume ?? 1)
+}
+
+// Clip の帯に描く、中のマスを縮めた絵の点。Clip の頭からのマスの位置（パターンを繰り返した分も含む）と、行の番号
+export function clipDots(pattern: PatternState, lengthSteps: number): { step: number; row: number }[] {
+  const length = pattern.bars * STEPS_PER_BAR
+  const dots: { step: number; row: number }[] = []
+  pattern.rows.forEach((row, rowIndex) => {
+    row.steps.forEach((step, index) => {
+      if (!step) return
+      for (let start = 0; start + index < lengthSteps; start += length) dots.push({ step: start + index, row: rowIndex })
+    })
+  })
+  return dots
+}
+
+// ---- 再生・書き出しの範囲
+
+// 何を鳴らすか。アレンジ全体（Clip の並び）か、1つのパターンだけを繰り返すか
+export type PlayScope = { kind: 'arrangement' } | { kind: 'pattern'; patternId: string }
+
+// 1回分の長さ（マスの数）。アレンジに Clip が無ければ、1小節の無音
+export function scopeSteps(beat: BeatState, scope: PlayScope): number {
+  if (scope.kind === 'pattern') return (findPattern(beat, scope.patternId)?.bars ?? 1) * STEPS_PER_BAR
+  return arrangementSteps(beat) || STEPS_PER_BAR
+}
+
+export type Hit = { row: RowState; note: BeatStep; gain: number }
+
+// 1回分の中の step マス目で鳴らす音。ミュート・ソロで鳴らさない行は入れない
+export function hitsAt(beat: BeatState, scope: PlayScope, step: number): Hit[] {
+  const hits: Hit[] = []
+  const add = (pattern: PatternState, index: number, track: TrackState | undefined) => {
+    for (const row of pattern.rows) {
+      const note = row.steps[index]
+      const gain = rowGain(beat, track, row)
+      if (note && gain > 0) hits.push({ row, note, gain })
+    }
+  }
+  if (scope.kind === 'pattern') {
+    const pattern = findPattern(beat, scope.patternId)
+    if (pattern) add(pattern, step % (pattern.bars * STEPS_PER_BAR), findTrack(beat, pattern.trackId))
+    return hits
+  }
+  for (const track of beat.tracks) {
+    for (const clip of track.clips) {
+      if (step < clip.start_step || step >= clipEnd(clip)) continue
+      const pattern = findPattern(beat, clip.pattern_id)
+      // パターンより長い Clip は、パターンを繰り返す
+      if (pattern) add(pattern, (step - clip.start_step) % (pattern.bars * STEPS_PER_BAR), track)
+    }
+  }
+  return hits
 }
 
 type GenreInfo = {
@@ -334,34 +428,87 @@ export const UNTITLED_BEAT_NAME: Localized = { en: 'Untitled beat', ja: '名前�
 // Track の名前を英語のままにするとき（言語を選べないところ）に使う
 const ENGLISH: Translate = (text) => text.en
 
+// ジャンルの見本や新しいビートで、パターンを置く Clip の長さ（小節）。パターンを繰り返して鳴らす
+export const DEFAULT_CLIP_BARS = 4
+
 // 開いたときのビート。すぐに鳴らして試せるよう、選んだジャンルの1小節を打ち込んでおく。name はビートの名前。
-// 行は既定の分け方で Track に振り分ける。translate は Track の名前を今の言語にする関数
-export function defaultPattern(name: string, genre: BeatGenre = 'trap', translate: Translate = ENGLISH): BeatPattern {
+// 行は音の種類ごとに Drums・Bass などのパターンに分け、それぞれの Track の頭に4小節の Clip で置く。
+// translate は Track とパターンの名前を今の言語にする関数
+export function defaultBeat(name: string, genre: BeatGenre = 'trap', translate: Translate = ENGLISH): BeatState {
   const info = GENRES[genre]
-  // Track はこのあと振り分けるので、まだ決めない
-  const rows = info.instruments.map((instrument) => newRow(instrument, 1, ''))
+  const rows = info.instruments.map((instrument) => newRow(instrument, 1))
   for (const hit of info.hits) {
     const row = rows.find((r) => r.instrument === hit.instrument)!
     for (const step of hit.steps) row.steps[step] = { note: hit.note ?? null }
   }
-  return { name, bpm: info.bpm, bars: 1, genre, ...assignTracks(rows, translate) }
+  return { name, bpm: info.bpm, genre, ...splitByKind(rows, 1, DEFAULT_CLIP_BARS * STEPS_PER_BAR, translate) }
 }
 
-// 保存してあるビートを、画面で扱う形にする。Track はまだ保存しないので、既定の分け方で振り分ける
-export function fromInput(input: BeatInput, translate: Translate = ENGLISH): BeatPattern {
-  const rows = input.tracks.map((row) => ({ ...row, key: newKey('row'), steps: row.steps.map((s) => (s ? { ...s } : null)) }))
-  return { name: input.name, bpm: input.bpm, bars: input.bars, genre: input.genre, ...assignTracks(rows, translate) }
-}
-
-// 保存する形にする（画面だけで使う key・trackId と、まだ保存しない Track を外す）。名前が空なら untitledName にする
-export function toInput(pattern: BeatPattern, untitledName: string): BeatInput {
-  return {
-    name: pattern.name.trim() || untitledName,
-    bpm: pattern.bpm,
+// 保存してあるビートを、画面で扱う形にする。パターンの Track は、そのパターンの Clip を置いた Track
+// （どこにも置いていなければ、最初の Track）
+export function fromInput(input: BeatInput): BeatState {
+  const tracks: TrackState[] = input.tracks.map((track) => ({
+    id: track.id,
+    name: track.name,
+    volume: track.volume,
+    muted: track.muted,
+    solo: track.solo,
+    collapsed: false,
+    clips: track.clips.map((clip) => ({ ...clip })),
+  }))
+  const homeOf = (patternId: string) =>
+    tracks.find((track) => track.clips.some((clip) => clip.pattern_id === patternId))?.id ?? tracks[0]?.id ?? ''
+  const patterns: PatternState[] = input.patterns.map((pattern) => ({
+    id: pattern.id,
+    name: pattern.name,
     bars: pattern.bars,
-    genre: pattern.genre,
-    tracks: pattern.rows.map(({ instrument, volume, steps }) => ({ instrument, volume, steps })),
+    trackId: homeOf(pattern.id),
+    rows: pattern.rows.map((row) => ({
+      ...row,
+      key: newId('row'),
+      steps: row.steps.map((step) => (step ? { ...step } : null)),
+    })),
+  }))
+  return { name: input.name, bpm: input.bpm, genre: input.genre, patterns, tracks }
+}
+
+// 保存する形にする（画面だけで使う key・trackId・collapsed を外す）。名前が空なら untitledName にする
+export function toInput(beat: BeatState, untitledName: string): BeatInput {
+  return {
+    name: beat.name.trim() || untitledName,
+    bpm: beat.bpm,
+    genre: beat.genre,
+    patterns: beat.patterns.map(({ id, name, bars, rows }) => ({
+      id,
+      name,
+      bars,
+      rows: rows.map(({ instrument, volume, steps }) => ({ instrument, volume, steps })),
+    })),
+    tracks: beat.tracks.map(({ id, name, volume, muted, solo, clips }) => ({
+      id,
+      name,
+      volume,
+      muted,
+      solo,
+      clips: clips.map((clip) => ({ ...clip })),
+    })),
   }
+}
+
+// パターンの名前の候補。「Drums 2」のように、同じ名前が無い番号を付ける
+export function nextPatternName(beat: BeatState, base: string): string {
+  const names = new Set(beat.patterns.map((pattern) => pattern.name))
+  if (!names.has(base)) return base
+  for (let number = 2; ; number += 1) {
+    const name = `${base} ${number}`
+    if (!names.has(name)) return name
+  }
+}
+
+// パターンを複製する（行も複製する）。名前は「〜 2」のようにする
+export function copyPattern(beat: BeatState, source: PatternState): PatternState {
+  const rows = source.rows.map((row) => ({ ...row, key: newId('row'), steps: row.steps.map((step) => (step ? { ...step } : null)) }))
+  return newPattern(nextPatternName(beat, source.name), source.bars, source.trackId, rows)
 }
 
 // 小節の数を変える。増やしたときは、今のパターンをくり返して埋める。減らしたときは後ろを切る
@@ -375,7 +522,7 @@ export function resizeSteps(steps: (BeatStep | null)[], bars: number): (BeatStep
 }
 
 // マスを点ける・消す。音程のある音は、その行で直前に点いているマスと同じ高さで点ける
-export function toggleStep(track: BeatTrack, index: number): (BeatStep | null)[] {
+export function toggleStep(track: BeatRow, index: number): (BeatStep | null)[] {
   const steps = [...track.steps]
   if (steps[index]) {
     steps[index] = null
@@ -385,7 +532,7 @@ export function toggleStep(track: BeatTrack, index: number): (BeatStep | null)[]
   return steps
 }
 
-function noteBefore(track: BeatTrack, index: number): string {
+function noteBefore(track: BeatRow, index: number): string {
   for (let i = index - 1; i >= 0; i -= 1) {
     const note = track.steps[i]?.note
     if (note) return note
@@ -427,14 +574,9 @@ export function patternSeconds(bpm: number, bars: number): number {
 
 export type ExportLength = { mode: 'repeat'; times: number } | { mode: 'seconds'; seconds: number }
 
-// 書き出す長さ（秒）
-export function exportSeconds(length: ExportLength, bpm: number, bars: number): number {
-  return length.mode === 'repeat' ? patternSeconds(bpm, bars) * length.times : length.seconds
-}
-
-// 書き出す長さのうちに、パターンを何回鳴らすか（最後の1回は途中で切れることがある）
-export function exportLoops(length: ExportLength, bpm: number, bars: number): number {
-  return Math.ceil(exportSeconds(length, bpm, bars) / patternSeconds(bpm, bars) - 1e-9)
+// 書き出す長さ（秒）。loopSeconds は1回分（パターン1回か、アレンジ全体）の長さ
+export function exportSeconds(length: ExportLength, loopSeconds: number): number {
+  return length.mode === 'repeat' ? loopSeconds * length.times : length.seconds
 }
 
 // 最後の seconds 秒を絞って、切れ目でプツッと鳴らないようにする（channels を書き換える）
