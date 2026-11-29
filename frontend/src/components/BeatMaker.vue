@@ -20,7 +20,9 @@ import {
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
 } from '../modules/beat.ts'
+import { DEFAULT_TIMELINE_BARS } from '../modules/timeline.ts'
 import type { BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import BeatTimeline from './BeatTimeline.vue'
 
 const {
   pattern,
@@ -237,7 +239,11 @@ function formatDate(value: string): string {
   <section class="beat-maker">
     <h2>Beat Editor</h2>
 
-    <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる -->
+    <!-- 中央の Timeline。小節・拍の目盛りを持ち、横にスクロール・拡大縮小できる -->
+    <BeatTimeline :total-bars="DEFAULT_TIMELINE_BARS" :bpm="pattern.bpm" />
+
+    <!-- パターンの編集欄。打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる -->
+    <h3 class="beat-pattern-heading">{{ t({ en: 'Pattern', ja: 'パターン' }) }}</h3>
     <div class="beat-machine">
       <!-- 液晶の表示窓。名前・テンポ・小節 -->
       <form class="beat-settings beat-display" @submit.prevent>
