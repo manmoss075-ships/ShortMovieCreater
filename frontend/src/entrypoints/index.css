@@ -1393,7 +1393,8 @@ button.link {
   width: auto;
 }
 
-.scene-seconds {
+/* .script-form label（縦に積む）より強くして、数字の欄と「秒」を横に並べる */
+.script-form .scene-seconds {
   display: flex;
   flex-direction: row;
   align-items: center;
