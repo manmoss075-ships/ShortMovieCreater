@@ -53,6 +53,11 @@ function removeAsset(id: string) {
   assets.value = assets.value.filter((asset) => asset.id !== id)
 }
 
+// 選んである素材を、まるごと入れ替える（保存した台本を開き直したとき）
+function setAssets(list: Asset[]) {
+  assets.value = [...list]
+}
+
 // 依頼に付ける素材のID（番号順）
 function assetIds(): string[] {
   return assets.value.map((asset) => asset.id)
@@ -60,5 +65,5 @@ function assetIds(): string[] {
 
 // 成果物（台本・動画）を作るときに参考にする素材
 export function useAssets() {
-  return { assets, uploading, error, addFiles, addAsset, removeAsset, assetIds }
+  return { assets, uploading, error, addFiles, addAsset, removeAsset, setAssets, assetIds }
 }

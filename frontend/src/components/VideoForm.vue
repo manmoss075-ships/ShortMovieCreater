@@ -3,10 +3,11 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useVideoForm } from '../composables/useVideoForm.ts'
 import type { Localized } from '../modules/i18n.ts'
 import { MAX_SECONDS, MIN_SECONDS, NARRATOR_VOICES, ORIENTATIONS } from '../modules/video.ts'
-import type { Script } from '../types/api.ts'
+import type { Asset, Script } from '../types/api.ts'
 
-// scriptProblem は、手で直した台本をAIに渡せない理由。渡せるなら null
-const props = defineProps<{ script: Script; scriptProblem: Localized | null }>()
+// scriptProblem は、手で直した台本をAIに渡せない理由。渡せるなら null。
+// assets は、台本を作ったときの参考素材（番号順）。動画を作るAIにも同じ番号で渡す
+const props = defineProps<{ script: Script; scriptProblem: Localized | null; assets: Asset[] }>()
 const { t } = useLocale()
 
 const {
@@ -21,7 +22,10 @@ const {
   assets,
   referenceProblem,
   submit,
-} = useVideoForm(() => props.script)
+} = useVideoForm(
+  () => props.script,
+  () => props.assets,
+)
 </script>
 
 <template>
@@ -71,8 +75,8 @@ const {
       <p v-if="!lengthOk" class="note">
         {{
           t({
-            en: `A video can be ${MIN_SECONDS}–${MAX_SECONDS} seconds long at a time (this script totals ${totalSeconds} seconds). Shorten scenes or remove some in the script above.`,
-            ja: `1回で作れる動画は${MIN_SECONDS}〜${MAX_SECONDS}秒です（この台本は合計${totalSeconds}秒）。上の台本で、場面の長さを直すか場面を減らしてください。`,
+            en: `A video can be ${MIN_SECONDS}–${MAX_SECONDS} seconds long at a time (this script totals ${totalSeconds} seconds). Edit the script to shorten scenes or remove some.`,
+            ja: `1回で作れる動画は${MIN_SECONDS}〜${MAX_SECONDS}秒です（この台本は合計${totalSeconds}秒）。台本を直して、場面の長さを縮めるか場面を減らしてください。`,
           })
         }}
       </p>
@@ -80,13 +84,15 @@ const {
       <p v-if="assets.length > 0" class="note">
         {{
           t({
-            en: `The reference assets chosen above (${assets.length}) are also passed to the video AI, numbered the same as for the script.`,
-            ja: `上で選んだ参考素材（${assets.length}点）を、台本と同じ番号で動画を作るAIにも渡します。`,
+            en: `The reference assets used for the script (${assets.length}) are also passed to the video AI, numbered the same.`,
+            ja: `台本を作ったときの参考素材（${assets.length}点）を、同じ番号で動画を作るAIにも渡します。`,
           })
         }}
       </p>
       <p v-if="referenceProblem" class="note">
-        {{ t(referenceProblem) }}{{ t({ en: ' Remove some from the list above.', ja: '上の一覧から外してください。' }) }}
+        {{ t(referenceProblem) }}{{
+          t({ en: ' Edit the script and remove some references.', ja: '台本を直して、参考素材を外してください。' })
+        }}
       </p>
 
       <button type="submit" :disabled="loading || !lengthOk || referenceProblem !== null || scriptProblem !== null">

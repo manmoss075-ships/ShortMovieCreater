@@ -12,7 +12,7 @@ import YoutubeImport from './YoutubeImport.vue'
 const RECENT_COUNT = 4
 
 const { useVideo } = useYoutubeWorkspace()
-const { tab, createTab, go, goCreate } = useNavigation()
+const { tab, createTab, go } = useNavigation()
 const { t } = useLocale()
 
 // URL を読み込んで範囲を決めている間は、取り込み済みの一覧を隠す（2つの動画が並んで迷わないように）
@@ -75,7 +75,7 @@ function makeVertical(asset: Asset) {
 
       <p class="create-switch">
         {{ t({ en: 'No URL?', ja: 'URLがない場合は' }) }}
-        <a href="#/create/script" @click.prevent="goCreate('script')">{{ t({ en: 'Create a video with AI →', ja: 'AIで動画を作る →' }) }}</a>
+        <a href="#/script" @click.prevent="go('script')">{{ t({ en: 'Create a video with AI →', ja: 'AIで動画を作る →' }) }}</a>
       </p>
     </div>
   </section>

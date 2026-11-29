@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     layout_styles_file: Path = Path("data/layout_styles.json")
     # 画面の「ビートを作る」で保存したビート（マスの並び）の保存先
     beat_dir: Path = Path("data/beats")
+    # 画面の「Script」で保存した台本の保存先
+    script_dir: Path = Path("data/scripts")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。

@@ -2807,7 +2807,38 @@ button.beat-track-name:hover,
   color: #4ade80;
 }
 
-.beat-list {
+/* AI Video の画面で、選んだ台本を読むだけで出す */
+.script-view {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.script-view dt {
+  opacity: 0.7;
+}
+
+.script-view dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.script-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.script-save p {
+  margin: 0;
+}
+
+/* 保存したビート・台本の一覧 */
+.beat-list,
+.saved-script-list {
   display: grid;
   gap: 0.25rem;
   max-width: 40rem;
@@ -2816,7 +2847,8 @@ button.beat-track-name:hover,
   list-style: none;
 }
 
-.beat-list li {
+.beat-list li,
+.saved-script-list li {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -2826,23 +2858,27 @@ button.beat-track-name:hover,
   background: var(--surface);
 }
 
-.beat-list li.selected {
+.beat-list li.selected,
+.saved-script-list li.selected {
   border-color: #38e1f0;
   box-shadow: var(--glow);
 }
 
-.beat-list-text {
+.beat-list-text,
+.saved-script-text {
   display: grid;
   flex: 1;
   min-width: 0;
 }
 
-.beat-list-name {
+.beat-list-name,
+.saved-script-name {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.beat-list-meta {
+.beat-list-meta,
+.saved-script-meta {
   font-size: 0.8rem;
   opacity: 0.7;
 }
