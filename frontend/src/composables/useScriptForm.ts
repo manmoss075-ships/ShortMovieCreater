@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRaw, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
@@ -200,7 +200,8 @@ export function useScriptForm() {
     revisionHistory.value = []
     sceneRevision.value = null
     // 画面で書き換えても保存したものが変わらないよう、写しを開く
-    script.value = structuredClone(item.script)
+    // 一覧の台本は Vue の reactive な Proxy で、そのままでは structuredClone できないので、もとの値から写す
+    script.value = structuredClone(toRaw(item.script))
     savedId.value = item.id
     // 外した素材があれば、保存し直すまで保存していない状態にしておく
     saved.value = notice === ''
