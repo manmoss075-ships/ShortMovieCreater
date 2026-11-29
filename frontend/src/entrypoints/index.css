@@ -606,9 +606,13 @@ main.page-assets {
   box-shadow: inset 3px 0 0 #38e1f0;
 }
 
-/* タスク名は残りの幅を使い、収まらなければ省略する */
+/* 種類・状態・経過の列は中身の幅にし、タスク名の列が残りの幅を使う（タスクが無くても列の位置は同じ） */
+.task-table th:not(:first-child) {
+  width: 1%;
+}
+
+/* タスク名は、収まらなければ省略する */
 .task-table-title {
-  width: 100%;
   max-width: 0;
 }
 
