@@ -3,6 +3,7 @@ import { errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
 import {
   assetItem,
+  assetOrderLabels,
   type ConcatCandidate,
   type ConcatItem,
   concatCandidates,
@@ -10,6 +11,7 @@ import {
   concatProblem,
   MAX_CONCAT_VIDEOS,
   moveItem,
+  videoOrderLabel,
 } from '../modules/concat.ts'
 import type { Asset, ConcatJob, ConcatTransition } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
@@ -44,6 +46,13 @@ const problem = computed(() => {
   return found ? t(found) : ''
 })
 const full = computed(() => items.value.length >= MAX_CONCAT_VIDEOS)
+// 追加するものの一覧で、並びに入っているものに出す番号の印（素材のIDごと）
+const assetMarks = computed(() => assetOrderLabels(items.value))
+
+// 作ってある動画が並びの何番目に入っているかの印。入っていなければ空
+function videoMark(videoId: string): string {
+  return videoOrderLabel(items.value, videoId)
+}
 
 // つなげる並びの最後に足す
 function add(candidate: ConcatCandidate) {
@@ -159,6 +168,8 @@ export function useConcatForm() {
     candidates,
     problem,
     full,
+    assetMarks,
+    videoMark,
     overlayAudio,
     uploading,
     uploadCount,

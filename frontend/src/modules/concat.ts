@@ -64,6 +64,26 @@ export function assetItem(key: number, asset: Asset, title: string): ConcatItem 
   return { key, type: 'asset', title, asset, imageSeconds: DEFAULT_IMAGE_SECONDS }
 }
 
+// 並びの中の何番目に入っているか（1から）を、選んでいる印の文字にする（「1」、2回入れていれば「1・3」）。
+// どれも入っていなければ空
+function orderLabel(items: ConcatItem[], matches: (item: ConcatItem) => boolean): string {
+  return items.flatMap((item, index) => (matches(item) ? [String(index + 1)] : [])).join('・')
+}
+
+// 作ってある動画が並びの何番目に入っているかの印
+export function videoOrderLabel(items: ConcatItem[], videoId: string): string {
+  return orderLabel(items, (item) => item.type === 'video' && item.video.id === videoId)
+}
+
+// 素材ごとの、並びの何番目に入っているかの印。並びに入っている素材だけを持つ
+export function assetOrderLabels(items: ConcatItem[]): Record<string, string> {
+  const labels: Record<string, string> = {}
+  for (const item of items) {
+    if (item.type === 'asset') labels[item.asset.id] ??= orderLabel(items, (i) => i.type === 'asset' && i.asset.id === item.asset.id)
+  }
+  return labels
+}
+
 // 依頼（POST /api/videos/concat）の clips に送る形にする
 export function concatClips(items: ConcatItem[]) {
   return items.map((item) =>

@@ -1837,6 +1837,29 @@ button.link {
   border-radius: 6px;
 }
 
+/* 追加するものの一覧で、並びに入っている動画。枠を光らせ、絵の左上に何番目かを出す */
+.concat-candidates li.selected {
+  border-color: #38e1f0;
+  box-shadow: var(--glow);
+}
+
+.concat-thumb-box {
+  position: relative;
+  flex: none;
+}
+
+.concat-thumb-box .chip {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: #38e1f0;
+  color: #020b1a;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .concat-number {
   flex: none;
   width: 1.5rem;

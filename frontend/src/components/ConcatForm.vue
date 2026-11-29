@@ -23,6 +23,8 @@ const {
   candidates,
   problem,
   full,
+  assetMarks,
+  videoMark,
   overlayAudio,
   uploading,
   uploadCount,
@@ -217,8 +219,15 @@ function onImageSeconds(index: number, event: Event) {
         }}
       </p>
       <ul v-else class="concat-candidates">
-        <li v-for="candidate in candidates" :key="candidate.jobId">
-          <VideoThumbnail :class="['concat-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+        <li
+          v-for="candidate in candidates"
+          :key="candidate.jobId"
+          :class="{ selected: videoMark(candidate.video.id) }"
+        >
+          <span class="concat-thumb-box">
+            <VideoThumbnail :class="['concat-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+            <span v-if="videoMark(candidate.video.id)" class="chip selected">✓ {{ videoMark(candidate.video.id) }}</span>
+          </span>
           <span class="concat-text">
             <span class="concat-title">{{ candidate.title }}</span>
             <span class="concat-meta"
@@ -264,6 +273,7 @@ function onImageSeconds(index: number, event: Event) {
         class="concat-assets"
         action="pick"
         :kind="['image', 'video']"
+        :marks="assetMarks"
         @pick="addAsset"
       />
     </template>
