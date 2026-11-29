@@ -538,9 +538,13 @@ main {
 
 /* タスクのページは、左に一覧、右に選んだタスク */
 main.page-jobs,
-main.page-beats,
 main.page-assets {
   max-width: 64rem;
+}
+
+/* Beat Editor は Timeline を主役にするので、画面の幅を広く使う */
+main.page-beats {
+  max-width: 120rem;
 }
 
 .tasks-page {
@@ -2369,6 +2373,119 @@ main h2::before {
   opacity: 0.7;
 }
 
+/* Beat Editor の中央の Timeline。上に目盛り、その下に行（レーン）。左の見出しの列はスクロールしても残す */
+.beat-timeline {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.timeline-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.timeline-toolbar h3 {
+  margin: 0;
+}
+
+.timeline-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.beat-maker .timeline-zoom button.plain {
+  min-width: 2.25rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.beat-maker .timeline-zoom .timeline-zoom-value {
+  min-width: 4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+  border: 1px solid #2d5275;
+  border-radius: 8px;
+  background: #041526;
+}
+
+.timeline-row {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  border-bottom: 1px solid #2d527580;
+}
+
+.timeline-row:last-child {
+  border-bottom: none;
+}
+
+.timeline-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  width: var(--timeline-head-width);
+  padding: 0.35rem 0.6rem;
+  border-right: 1px solid #2d5275;
+  background: #061a2e;
+  box-sizing: border-box;
+}
+
+.timeline-corner {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.timeline-ruler {
+  position: relative;
+  flex: none;
+  height: 2rem;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #7d9bb380;
+}
+
+.timeline-tick.bar {
+  border-left-color: #38e1f0b3;
+}
+
+.timeline-tick.beat {
+  top: 55%;
+}
+
+.timeline-tick-label {
+  position: absolute;
+  top: 0.1rem;
+  left: 0.25rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.timeline-tick.beat .timeline-tick-label {
+  top: -0.95rem;
+  opacity: 0.6;
+}
+
+/* 行の背景に、小節の線（明るい）と拍の線（暗い）を引く */
+.timeline-lane {
+  flex: none;
+  height: 4.5rem;
+  background:
+    repeating-linear-gradient(90deg, #38e1f04d 0 1px, transparent 1px calc(var(--timeline-beat) * 4)),
+    repeating-linear-gradient(90deg, #7d9bb326 0 1px, transparent 1px var(--timeline-beat));
+}
+
 /* 打ち込みの部分は、ドラムマシンの本体のような金属のパネルにする。四隅にネジを打つ */
 .beat-machine {
   --machine-font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -2401,20 +2518,6 @@ main h2::before {
     radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #9fb6c6 0 2px, #3c5a76 2.5px 4.5px, transparent 5px);
   pointer-events: none;
   content: '';
-}
-
-/* ランプ。消えているときは暗いガラス、点くと光る */
-.beat-led {
-  display: inline-block;
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #2b4258, #0a1626);
-  box-shadow: inset 0 0 0 1px #00000080;
-  transition:
-    background 0.05s,
-    box-shadow 0.05s;
 }
 
 /* 液晶の表示窓。名前・テンポ・小節の入力も、液晶の文字のように見せる */
@@ -2529,35 +2632,6 @@ main h2::before {
   opacity: 0.7;
 }
 
-/* 打ち込みのマス。小節が増えたら横に流す */
-.beat-grid {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.75rem;
-  border-radius: 8px;
-  background: #08172699;
-  box-shadow: inset 0 2px 6px #00000080;
-  overflow-x: auto;
-}
-
-.beat-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: max-content;
-}
-
-/* 行の頭（名前と、種類を替える ‹ ›）。横に送っても左に残す */
-.beat-track-head {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  flex: none;
-  gap: 2px;
-  width: 12.5rem;
-}
-
 /* 行の名前は、刻印したプレートにする。押すとその音を鳴らしてみる */
 .beat-track-name {
   flex: 1;
@@ -2601,19 +2675,6 @@ button.beat-track-name:hover,
   cursor: pointer;
 }
 
-.beat-steps {
-  display: flex;
-  gap: 2px;
-}
-
-.beat-step,
-.beat-ruler-cell {
-  flex: none;
-  box-sizing: border-box;
-  /* 1小節32マス（32分音符）なので、細く並べる */
-  width: 1rem;
-}
-
 /* 記録のボタン。点いている間は赤く光る */
 .beat-transport .beat-record {
   padding: 0.6rem 1rem;
@@ -2632,78 +2693,6 @@ button.beat-track-name:hover,
   box-shadow:
     inset 0 1px 0 #ffffff33,
     0 0 10px #ff5c5c99;
-}
-
-/* 叩くパッド。行ごとに1つ。押した瞬間に光る */
-.beat-pads {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.6rem;
-}
-
-.beat-pad {
-  display: grid;
-  align-content: space-between;
-  justify-items: start;
-  gap: 0.4rem;
-  min-height: 4.5rem;
-  padding: 0.6rem;
-  border: 1px solid #050d17;
-  border-radius: 8px;
-  background: linear-gradient(180deg, #2a4a68, #173149);
-  box-shadow:
-    inset 0 1px 0 #ffffff26,
-    0 3px 0 #07121f;
-  color: #c9d8e3;
-  text-align: left;
-  touch-action: manipulation;
-  user-select: none;
-  transition:
-    background 0.06s,
-    box-shadow 0.06s,
-    transform 0.06s;
-}
-
-.beat-pad.lit {
-  background: linear-gradient(180deg, #38e1f0, #1b8fa0);
-  box-shadow:
-    inset 0 1px 0 #ffffff66,
-    0 0 14px #38e1f0aa;
-  color: #04202a;
-  transform: translateY(2px);
-}
-
-.beat-pad-name {
-  font-size: 0.85rem;
-  line-height: 1.2;
-}
-
-.beat-pad-key {
-  padding: 0.05rem 0.4rem;
-  border: 1px solid #ffffff33;
-  border-radius: 4px;
-  font-family: var(--machine-font);
-  font-size: 0.75rem;
-  opacity: 0.8;
-}
-
-/* 目盛り。マスごとのランプが、鳴っている位置で赤く点く */
-.beat-ruler-cell {
-  display: grid;
-  justify-items: center;
-  gap: 0.2rem;
-  font-family: var(--machine-font);
-  font-size: 0.65rem;
-}
-
-.beat-ruler-label {
-  min-height: 1em;
-  opacity: 0.6;
-}
-
-.beat-ruler-cell .beat-led.on {
-  background: radial-gradient(circle at 35% 35%, #ffd6d6, #ff5c5c 60%);
-  box-shadow: 0 0 8px #ff5c5c, 0 0 2px #ff5c5c;
 }
 
 /* マスは、ゴムのパッドのように少し盛り上げる。8マス（1拍）ごとに色の濃さを変えて、拍を見分けやすくする */
@@ -2732,16 +2721,6 @@ button.beat-track-name:hover,
 
 .beat-step.beat-group-even {
   background: linear-gradient(180deg, #34597a, #23405c);
-}
-
-.beat-step.beat-head,
-.beat-ruler-cell.beat-head {
-  margin-left: 0.3rem;
-}
-
-.beat-step.bar-head,
-.beat-ruler-cell.bar-head {
-  margin-left: 0.9rem;
 }
 
 .beat-step:hover {
@@ -2824,8 +2803,192 @@ button.beat-track-name:hover,
   background: linear-gradient(180deg, #c9d8e3, #7d9bb3 45%, #e2f1f8 50%, #7d9bb3 55%, #5b7890);
 }
 
+/* Timeline の行（レーン）。左の見出しに、パッド・名前・種類・音量・消すを1行に並べる */
+.beat-timeline-main {
+  margin-top: 0;
+}
+
+.beat-timeline-main .timeline-scroll {
+  background: #08172699;
+  box-shadow: inset 0 2px 6px #00000080;
+}
+
+.beat-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-lane-head .beat-track-name {
+  padding: 0.25rem 0.45rem;
+}
+
+.beat-lane-head .beat-variant {
+  align-self: stretch;
+}
+
+.beat-lane-head .beat-volume input {
+  width: 4.5rem;
+}
+
+/* 行のパッド。叩くとその音が鳴り、押した瞬間に光る */
+.beat-lane-pad {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid #050d17;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2a4a68, #173149);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 2px 0 #07121f;
+  color: #c9d8e3;
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background 0.06s,
+    box-shadow 0.06s,
+    transform 0.06s;
+}
+
+.beat-lane-pad kbd {
+  font-family: var(--machine-font);
+  font-size: 0.75rem;
+}
+
+.beat-lane-pad.lit {
+  background: linear-gradient(180deg, #38e1f0, #1b8fa0);
+  box-shadow:
+    inset 0 1px 0 #ffffff66,
+    0 0 14px #38e1f0aa;
+  color: #04202a;
+  transform: translateY(2px);
+}
+
 .beat-remove {
-  font-size: 0.85rem;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #ff8a8a;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.beat-remove:hover {
+  border-color: #ff8a8a;
+}
+
+.beat-lane {
+  position: relative;
+  height: 2.75rem;
+}
+
+/* パターンの範囲のマス。目盛りにそろえて、隙間なく並べる */
+.beat-lane-steps {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  display: grid;
+}
+
+.beat-lane-steps .beat-step {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  border-width: 0 0 0 1px;
+  border-color: #050d17;
+  box-shadow: inset 0 1px 0 #ffffff1f;
+}
+
+.beat-lane-steps .beat-step.beat-head {
+  border-left-color: #7d9bb380;
+}
+
+.beat-lane-steps .beat-step.bar-head {
+  border-left: 2px solid #38e1f0b3;
+}
+
+.beat-lane-steps .beat-step:active {
+  transform: none;
+}
+
+/* 細すぎて押せないときは、見るだけにする */
+.beat-lane-steps.locked .beat-step {
+  cursor: default;
+}
+
+.beat-lane-steps.locked .beat-step:hover {
+  border-color: #050d17;
+}
+
+/* パターンの先。暗くして、くり返したときに点くマスを薄く見せる */
+.beat-lane-rest {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #00000040;
+  pointer-events: none;
+}
+
+.beat-ghost {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  border-radius: 2px;
+  background: #38e1f04d;
+}
+
+.beat-ghost.pitched {
+  background: #c084fc4d;
+}
+
+/* 目盛りの上の、パターンの範囲の帯と、その先の「くり返し」 */
+.timeline-pattern-range {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 4px;
+  background: #38e1f0;
+  box-shadow: var(--glow);
+}
+
+.timeline-repeat-range {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.1rem 0.4rem 0;
+  background: repeating-linear-gradient(135deg, #ffffff08 0 6px, transparent 6px 12px);
+  color: #7d9bb3;
+  font-size: 0.65rem;
+  text-align: right;
+  pointer-events: none;
+}
+
+.beat-add-row .beat-lane {
+  height: 2.25rem;
+}
+
+.beat-add-label {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.beat-zoom-note {
+  margin: 0;
 }
 
 /* 狭い画面では、表示窓を2列にする */
@@ -2852,22 +3015,10 @@ button.beat-track-name:hover,
   margin-top: 1rem;
 }
 
-/* パネルの中では、間隔はパネルの gap に任せる */
-/* 最後の行の下の「+」と、押すと開く音の一覧。横に送っても左に残す */
-.beat-add {
-  position: sticky;
-  left: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.5rem;
-  max-width: 48rem;
-}
-
 .beat-add-button {
   flex: none;
   box-sizing: border-box;
-  width: 12.5rem;
+  width: 1.9rem;
   padding: 0.2rem;
   border: 1px dashed #2d5275;
   border-radius: 4px;
