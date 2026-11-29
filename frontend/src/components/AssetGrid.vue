@@ -2,7 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import { useLocale } from '../composables/useLocale.ts'
-import { formatSavedAt } from '../modules/asset.ts'
+import { ASSET_KIND_LABELS, assetName, formatSavedAt } from '../modules/asset.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
 
@@ -10,10 +10,12 @@ import VideoThumbnail from './VideoThumbnail.vue'
 // action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
 // 'pick' なら、カードを押すと pick を出す。カード全体が押せることは見た目で分かるので「選択」のタグは出さず、
 // 見分けやすいよう、カードの下にもとの動画のタイトルと保存した日時を出す。
-// limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）
+// limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）。
+// kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
+// 音声は AI の参考にできないので、'reference' では押せないカードにして、ファイル名と再生の欄を出す
 const props = defineProps<{
   action: 'reference' | 'pick'
-  kind?: AssetKind
+  kind?: AssetKind | AssetKind[]
   limit?: number
 }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
@@ -22,7 +24,12 @@ const { library, loading, error, reload, referenceNumber, select, unselect, remo
 const { t } = useLocale()
 
 // 一覧は新しい順なので、先頭から limit 件が直近のもの
-const matched = computed(() => (props.kind ? library.value.filter((asset) => asset.kind === props.kind) : library.value))
+const kinds = computed(() => (props.kind === undefined ? null : [props.kind].flat()))
+const matched = computed(() =>
+  kinds.value ? library.value.filter((asset) => kinds.value?.includes(asset.kind)) : library.value,
+)
+// 音声だけを並べているか（空のときの文面に使う）
+const audioOnly = computed(() => kinds.value?.length === 1 && kinds.value[0] === 'audio')
 const shown = computed(() => (props.limit === undefined ? matched.value : matched.value.slice(0, props.limit)))
 const compact = computed(() => props.limit !== undefined)
 
@@ -30,7 +37,12 @@ const compact = computed(() => props.limit !== undefined)
 onMounted(reload)
 
 function kindLabel(asset: Asset): string {
-  return asset.kind === 'image' ? t({ en: 'Image', ja: '画像' }) : t({ en: 'Video', ja: '動画' })
+  return t(ASSET_KIND_LABELS[asset.kind])
+}
+
+// カードを押せるか。音声は参考に選べない
+function selectable(asset: Asset): boolean {
+  return props.action === 'pick' || asset.kind !== 'audio'
 }
 
 // 参考に選んでいるか（'pick' では選んだままにしない）
@@ -48,7 +60,7 @@ function chipLabel(asset: Asset): string {
 function cardLabel(asset: Asset): string {
   const kind = kindLabel(asset)
   if (props.action === 'pick') {
-    const name = asset.title || kind
+    const name = t(assetName(asset))
     return t({ en: `Choose ${name}`, ja: `${name}を選ぶ` })
   }
   if (isSelected(asset)) return t({ en: `Deselect ${kind.toLowerCase()}`, ja: `${kind}を選択から外す` })
@@ -94,14 +106,21 @@ function confirmRemove(asset: Asset) {
       {{
         kind === 'video'
           ? t({ en: 'No video assets yet.', ja: 'まだ動画の素材がありません。' })
-          : t({ en: 'No assets yet.', ja: 'まだ素材がありません。' })
+          : audioOnly
+            ? t({ en: 'No audio yet.', ja: 'まだ音声がありません。' })
+            : t({ en: 'No assets yet.', ja: 'まだ素材がありません。' })
       }}
     </p>
 
     <ul class="library">
       <li v-for="asset in shown" :key="asset.id">
+        <!-- 参考にできない音声は、押せないカードにする -->
+        <span v-if="!selectable(asset)" class="asset-select audio-card">
+          <span class="audio-icon" aria-hidden="true">♪</span>
+        </span>
         <!-- カードそのものを押して選ぶ・外す。押して再生が始まらないよう、再生ボタンの無い止まった絵にする -->
         <button
+          v-else
           type="button"
           class="asset-select"
           :aria-pressed="action === 'reference' ? isSelected(asset) : undefined"
@@ -109,17 +128,21 @@ function confirmRemove(asset: Asset) {
           @click="toggle(asset)"
         >
           <img v-if="asset.kind === 'image'" :src="asset.url" alt="" loading="lazy" />
+          <span v-else-if="asset.kind === 'audio'" class="audio-card">
+            <span class="audio-icon" aria-hidden="true">♪</span>
+          </span>
           <VideoThumbnail v-else :src="asset.url" />
           <span v-if="action === 'reference'" :class="['chip', { selected: isSelected(asset) }]">{{
             chipLabel(asset)
           }}</span>
         </button>
-        <span v-if="action === 'pick'" class="library-caption">
-          <span class="library-title" :title="asset.title">{{
-            asset.title || t({ en: 'Untitled', ja: 'タイトルなし' })
+        <span v-if="action === 'pick' || asset.kind === 'audio'" class="library-caption">
+          <span class="library-title" :title="asset.title || asset.filename">{{
+            asset.title || asset.filename || t({ en: 'Untitled', ja: 'タイトルなし' })
           }}</span>
           <small>{{ formatSavedAt(asset.created_at) }}</small>
         </span>
+        <audio v-if="!compact && asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
         <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
         <span v-if="!compact" class="library-actions">
           <a

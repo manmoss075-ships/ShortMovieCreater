@@ -1895,6 +1895,129 @@ button.link {
   margin: 1rem 0 0;
 }
 
+/* 並びの素材（画像・アップロードした動画）。向きが分からないので、正方形の枠に収める */
+.concat-thumb.image,
+.concat-thumb.asset {
+  width: 4rem;
+  height: 4rem;
+}
+
+.concat-thumb.image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 画像を出す長さ */
+.concat-seconds {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.concat-seconds input {
+  width: 4.5rem;
+  padding: 0.1rem 0.3rem;
+}
+
+/* 重ねる音声 */
+.concat-audio {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #7d9bb380;
+  border-radius: 6px;
+}
+
+.concat-audio .note {
+  margin: 0;
+}
+
+.concat-audio .file-button,
+.concat-form > .file-button {
+  justify-self: start;
+}
+
+.concat-audio-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.concat-audio-chosen audio {
+  max-width: 100%;
+  height: 2rem;
+}
+
+.concat-form label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.concat-assets h4 {
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+}
+
+/* 追加するもの（できあがった動画・画像と動画）の切り替え */
+.concat-sources {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* フォームの外にある、主でない操作のボタン（.script-form button.plain と同じ見た目） */
+.concat-form > button.plain,
+.concat-sources button.plain {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #7d9bb3;
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.concat-form > button.plain:hover:not(:disabled),
+.concat-sources button.plain:hover {
+  border-color: #38e1f0;
+  color: #38e1f0;
+  box-shadow: none;
+}
+
+.concat-sources button.plain {
+  border-radius: 999px;
+}
+
+.concat-sources button.selected {
+  border-color: #38e1f0;
+  color: #38e1f0;
+  background: #38e1f01f;
+}
+
+/* 音声の素材のカード。絵が無いので、音符を大きく出す */
+.library .audio-card {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #10202d;
+}
+
+.library .audio-icon {
+  font-size: 2.5rem;
+  color: #38e1f0;
+}
+
+.library-audio {
+  width: 100%;
+  height: 2rem;
+}
+
 /* 使い方のページ。番号付きの手順を、上から順に読めるように並べる */
 
 .guide-toc {

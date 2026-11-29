@@ -11,8 +11,8 @@ const { t } = useLocale()
     <p class="note">
       {{
         t({
-          en: 'Images and videos you uploaded, and videos imported from YouTube (backend/data/assets/). Click a card to use it as a reference for the script on the Script page (click again to remove it). The same references are passed when making the video in AI Video.',
-          ja: 'アップロードした画像・動画と、YouTubeから取り込んだ動画です（backend/data/assets/）。カードを押して選ぶと、「Script」で台本の参考に使います（もう一度押すと外れます）。「AI Video」で動画を作るときも、同じ素材を渡します。',
+          en: 'Images, videos and audio you uploaded, and videos imported from YouTube (backend/data/assets/). Click an image or video card to use it as a reference for the script on the Script page (click again to remove it). The same references are passed when making the video in AI Video. Audio is used in Merge.',
+          ja: 'アップロードした画像・動画・音声と、YouTubeから取り込んだ動画です（backend/data/assets/）。画像・動画のカードを押して選ぶと、「Script」で台本の参考に使います（もう一度押すと外れます）。「AI Video」で動画を作るときも、同じ素材を渡します。音声は「Merge」で動画に重ねるのに使います。',
         })
       }}
     </p>

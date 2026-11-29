@@ -42,6 +42,21 @@ def video_seconds(path: Path) -> float:
         raise MediaError(f"動画の長さを読み取れませんでした: {path.name}") from exc
 
 
+def audio_seconds(path: Path) -> float:
+    """音声の長さ（秒）。音声が入っていなければ MediaError。"""
+    output = _run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type:format=duration"]
+        + ["-of", "default=noprint_wrappers=1:nokey=1", str(path)]
+    )
+    lines = output.decode().split()
+    if "audio" not in lines:
+        raise MediaError(f"音声が入っていません: {path.name}")
+    try:
+        return float(lines[-1])
+    except ValueError as exc:
+        raise MediaError(f"音声の長さを読み取れませんでした: {path.name}") from exc
+
+
 def to_jpeg(path: Path, *, max_side: int, at_seconds: float | None = None) -> bytes:
     """画像（または動画の at_seconds 秒目のコマ）を、長辺 max_side 以下の JPEG にして返す。"""
     seek = ["-ss", f"{at_seconds:.3f}"] if at_seconds is not None else []
@@ -187,24 +202,58 @@ class Transition:
     effects: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class Clip:
+    """つなげる1本。動画か画像。画像は still_seconds 秒だけ止まった絵として出す。"""
+
+    path: Path
+    still_seconds: float | None = None
+
+
+@dataclass(frozen=True)
+class BackgroundAudio:
+    """つなげた動画に重ねる音声（曲など）。
+
+    volume は音量の倍率（1 でそのまま）。keep_original が False なら、もとの動画の音は消して、この音声だけにする。
+    loop が True なら、動画より短い音声を繰り返す（False なら、終わったあとは無音）。
+    """
+
+    path: Path
+    volume: float = 1.0
+    keep_original: bool = True
+    loop: bool = False
+
+
+# 重ねた音声を、動画の終わりで消していく長さ（秒）
+_AUDIO_FADE_OUT_SECONDS = 1.0
+
+
 def concat_videos(
-    sources: list[Path],
+    clips: list[Clip],
     destination: Path,
     *,
     canvas: tuple[int, int],
     transition: Transition | None = None,
+    audio: BackgroundAudio | None = None,
     cancel: threading.Event | None = None,
 ) -> None:
-    """動画を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
+    """動画・画像を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
 
-    どの動画も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
-    音声の無い動画は、その長さだけ無音にする。cancel が立ったら途中で止める。
+    どの動画・画像も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
+    音声の無い動画と画像は、その長さだけ無音にする。cancel が立ったら途中で止める。
     transition を指定すると、つなぎ目ごとにその効果で切り替える（重ねた分だけ全体は短くなる）。
+    audio を指定すると、その音声を全体の長さに合わせて重ねる（長ければ切り、終わりは消えていくようにする）。
     """
     width, height = canvas
-    durations = [video_seconds(source) for source in sources]
+    durations = [clip.still_seconds or video_seconds(clip.path) for clip in clips]
     filters = []
-    for index, (source, seconds) in enumerate(zip(sources, durations, strict=True)):
+    inputs: list[str] = []
+    for index, (clip, seconds) in enumerate(zip(clips, durations, strict=True)):
+        if clip.still_seconds is None:
+            inputs += ["-i", str(clip.path)]
+        else:
+            # 画像は1枚を繰り返して、指定の長さの映像にする
+            inputs += ["-loop", "1", "-framerate", str(_CONCAT_FPS), "-t", f"{seconds:.3f}", "-i", str(clip.path)]
         # 映像も音声も、ちょうど seconds 秒にそろえる（映像が先に終わる動画は最後のコマで埋める）。
         # つなぎ目の位置を長さから計算するので、ずれないように
         filters.append(
@@ -214,16 +263,35 @@ def concat_videos(
             # xfade はフレームレートが決まっていないと動かないので、fps は trim のあとに置く
             f"fps={_CONCAT_FPS}[v{index}]"
         )
-        audio = f"[{index}:a]{_CONCAT_AUDIO}" if "audio" in stream_starts(source) else "anullsrc=r=48000:cl=stereo"
-        filters.append(f"{audio},apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
+        has_audio = clip.still_seconds is None and "audio" in stream_starts(clip.path)
+        source = f"[{index}:a]{_CONCAT_AUDIO}" if has_audio else "anullsrc=r=48000:cl=stereo"
+        filters.append(f"{source},apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
 
-    if transition is None:
-        segments = "".join(f"[v{index}][a{index}]" for index in range(len(sources)))
-        filters.append(f"{segments}concat=n={len(sources)}:v=1:a=1[outv][outa]")
+    if transition is None or len(clips) == 1:
+        segments = "".join(f"[v{index}][a{index}]" for index in range(len(clips)))
+        filters.append(f"{segments}concat=n={len(clips)}:v=1:a=1[outv][joineda]")
+        total = sum(durations)
     else:
-        filters += _transition_filters(durations, transition)
+        transition_filters, total = _transition_filters(durations, transition)
+        filters += transition_filters
 
-    inputs = [arg for source in sources for arg in ("-i", str(source))]
+    if audio is None:
+        filters.append("[joineda]anull[outa]")
+    else:
+        index = len(clips)
+        # 繰り返すときは、入力そのものを繰り返して読む（長さは下の atrim で切る）
+        inputs += (["-stream_loop", "-1"] if audio.loop else []) + ["-i", str(audio.path)]
+        fade_start = max(total - _AUDIO_FADE_OUT_SECONDS, 0)
+        filters.append(
+            f"[{index}:a]{_CONCAT_AUDIO},volume={audio.volume:.3f},apad,atrim=duration={total:.3f},"
+            f"asetpts=PTS-STARTPTS,afade=t=out:st={fade_start:.3f}:d={_AUDIO_FADE_OUT_SECONDS}[bga]"
+        )
+        if audio.keep_original:
+            # normalize=0 で、重ねても互いの音量を下げない
+            filters.append("[joineda][bga]amix=inputs=2:duration=first:normalize=0[outa]")
+        else:
+            filters.append("[joineda]anullsink;[bga]anull[outa]")
+
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
         + ["-map", "[outv]", "-map", "[outa]", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
@@ -233,8 +301,8 @@ def concat_videos(
     )
 
 
-def _transition_filters(durations: list[float], transition: Transition) -> list[str]:
-    """[v0][a0]… を、つなぎ目ごとに transition で切り替えながら [outv][outa] にまとめるフィルター。"""
+def _transition_filters(durations: list[float], transition: Transition) -> tuple[list[str], float]:
+    """[v0][a0]… を、つなぎ目ごとに transition で切り替えながら [outv][joineda] にまとめるフィルターと、全体の長さ（秒）。"""
     # 短い動画では、前後のつなぎ目が重ならないよう、切り替えの長さを動画の1/3までに縮める
     overlap = min(transition.seconds, min(durations) / 3)
     filters, windows = [], []
@@ -256,8 +324,8 @@ def _transition_filters(durations: list[float], transition: Transition) -> list[
         filters.append(f"{video}{chain},format=yuv420p[outv]")
     else:
         filters.append(f"{video}format=yuv420p[outv]")
-    filters.append(f"{audio}anull[outa]")
-    return filters
+    filters.append(f"{audio}anull[joineda]")
+    return filters, end
 
 
 def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS, cancel: threading.Event | None = None) -> bytes:

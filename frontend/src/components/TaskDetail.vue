@@ -186,8 +186,8 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
         <p class="note">
           {{
             t({
-              en: `Joining ${job.source_video_ids.length} videos into one. This takes from tens of seconds to a few minutes, depending on the length.`,
-              ja: `${job.source_video_ids.length}本の動画を1本につなげています。動画の長さによって数十秒〜数分かかります。`,
+              en: `Joining ${job.clip_count} ${job.clip_count === 1 ? 'item' : 'items'} into one video${job.audio_asset_id ? ' with audio' : ''}. This takes from tens of seconds to a few minutes, depending on the length.`,
+              ja: `${job.clip_count}本を1本の動画に${job.audio_asset_id ? '（音声を重ねて）' : ''}しています。動画の長さによって数十秒〜数分かかります。`,
             })
           }}
         </p>
@@ -200,8 +200,8 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
         <p class="total">
           {{
             t({
-              en: `Joined ${job.source_video_ids.length} videos (${transitionLabel(job.transition).en}) · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
-              ja: `${job.source_video_ids.length}本をつなげました（${transitionLabel(job.transition).ja}）・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+              en: `Joined ${job.clip_count} (${transitionLabel(job.transition).en}${job.audio_asset_id ? ', with audio' : ''}) · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
+              ja: `${job.clip_count}本をつなげました（${transitionLabel(job.transition).ja}${job.audio_asset_id ? '・音声あり' : ''}）・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
             })
           }}
           <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>

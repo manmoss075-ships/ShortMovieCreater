@@ -45,8 +45,8 @@ export type AppSettings = {
   ui_locale: UiLocale | null
 }
 
-// 参考にする素材（アップロードした画像・動画）
-export type AssetKind = 'image' | 'video'
+// 素材（アップロードした画像・動画・音声、YouTube から取り込んだ動画）。音声は AI の参考には使えない
+export type AssetKind = 'image' | 'video' | 'audio'
 
 export type Asset = {
   id: string
@@ -58,6 +58,8 @@ export type Asset = {
   // もとの動画のタイトルとチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空
   title: string
   artist: string
+  // アップロードしたときのファイル名。無ければ空
+  filename: string
 }
 
 // 動画の向き。バックエンドの VideoOrientation と同じ値
@@ -202,16 +204,20 @@ export type ConcatTransition =
   | 'whip_pan'
   | 'glitch'
 
-// 作ってある動画を、並びの順に1本につなげるジョブ。AIは使わない
+// 作ってある動画や素材の画像・動画を、並びの順に1本につなげるジョブ。音声を重ねることもある。AIは使わない
 export type ConcatJob = {
   id: string
   kind: 'concat'
   status: JobStatus
   title: string
-  // つなげた動画のID（つなげた順）
+  // つなげた動画のうち、作ってある動画のID（つなげた順）
   source_video_ids: string[]
+  // つなげた動画・画像の数
+  clip_count: number
   // つなぎ目の効果
   transition: ConcatTransition
+  // 重ねた音声の素材のID。無ければ null
+  audio_asset_id: string | null
   created_at: string
   elapsed_seconds: number
   video: Video | null
