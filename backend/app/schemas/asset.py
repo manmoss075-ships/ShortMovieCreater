@@ -17,18 +17,20 @@ class AssetKind(StrEnum):
 
     IMAGE = "image"
     VIDEO = "video"
+    AUDIO = "audio"  # 曲など。AIの参考には使えず、動画をつなげるときに重ねる
 
 
 class Asset(BaseModel):
-    """成果物（台本・動画）を作るときに参考にする素材。本体は url から取得する。"""
+    """成果物（台本・動画）を作るときに参考にする素材や、動画をつなげるときに使う画像・動画・音声。本体は url から取得する。"""
 
     id: str = Field(description="素材のID")
-    kind: AssetKind = Field(description="種類。画像か動画")
+    kind: AssetKind = Field(description="種類。画像・動画・音声")
     mime_type: str = Field(description="ファイルの種類。image/jpeg など")
     url: str = Field(description="素材ファイルのURL")
     created_at: datetime = Field(description="保存した日時（YouTube の動画なら取り込んだ日時）")
     title: str = Field(default="", description="もとの動画のタイトル（YouTube から取り込んだ動画だけ）。無ければ空")
     artist: str = Field(default="", description="もとの動画のチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空")
+    filename: str = Field(default="", description="アップロードしたときのファイル名。無ければ空")
 
 
 # ここから下は、エージェントに渡す形。番号（number）は依頼に付けた順の 1, 2, …。

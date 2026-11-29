@@ -93,7 +93,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   },
   {
     id: 'concat',
-    title: { en: 'Join videos into one', ja: '動画をつなげて1本にする' },
+    title: { en: 'Make a video from videos, images and audio', ja: '動画・画像・音声から1本の動画を作る' },
     lead: { en: 'No AI is used, so it is free.', ja: 'AIを使わないので、料金はかかりません。' },
     steps: [
       {
@@ -102,13 +102,19 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         image: 'concat-1.png',
       },
       {
-        title: { en: 'Arrange the videos', ja: '動画を並べる' },
-        text: { en: 'Pick videos with Add and set the order with ↑↓.', ja: '「追加」で動画を選び、↑↓で順番を決めます。' },
+        title: { en: 'Arrange the videos and images', ja: '動画・画像を並べる' },
+        text: {
+          en: 'Add finished videos or uploaded images and videos, and set the order with ↑↓.',
+          ja: 'できあがった動画や、アップロードした画像・動画を追加し、↑↓で順番を決めます。',
+        },
         image: 'concat-2.png',
       },
       {
-        title: { en: 'Join', ja: 'つなげる' },
-        text: { en: 'Choose a transition and click Join to make a single video.', ja: 'つなぎ目の効果を選んで「つなげる」を押すと、1本の動画ができます。' },
+        title: { en: 'Make the video', ja: '動画を作る' },
+        text: {
+          en: 'Add audio and choose a transition if you like, then click Make video.',
+          ja: '必要なら音声と、つなぎ目の効果を選んで「動画を作る」を押します。',
+        },
         image: 'concat-3.png',
       },
     ],

@@ -1,4 +1,4 @@
-"""参考にする素材（画像・動画）の保存と、AIに渡す形への加工。"""
+"""素材（画像・動画・音声）の保存と、AIに渡す形への加工。音声はAIには渡さず、動画をつなげるときに重ねる。"""
 
 import json
 import logging
@@ -22,12 +22,34 @@ _TYPES = {
     ".mp4": (AssetKind.VIDEO, "video/mp4"),
     ".mov": (AssetKind.VIDEO, "video/quicktime"),
     ".webm": (AssetKind.VIDEO, "video/webm"),
+    ".mp3": (AssetKind.AUDIO, "audio/mpeg"),
+    ".wav": (AssetKind.AUDIO, "audio/wav"),
+    ".m4a": (AssetKind.AUDIO, "audio/mp4"),
+    ".aac": (AssetKind.AUDIO, "audio/aac"),
+    ".ogg": (AssetKind.AUDIO, "audio/ogg"),
 }
 # ブラウザーが送ってくる種類（Content-Type）から拡張子を決める。ファイル名に拡張子が無いときに使う
-_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm"}
+_EXTENSIONS = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "video/mp4": ".mp4",
+    "video/quicktime": ".mov",
+    "video/webm": ".webm",
+    "audio/mpeg": ".mp3",
+    "audio/mp3": ".mp3",
+    "audio/wav": ".wav",
+    "audio/x-wav": ".wav",
+    "audio/wave": ".wav",
+    "audio/mp4": ".m4a",
+    "audio/x-m4a": ".m4a",
+    "audio/aac": ".aac",
+    "audio/ogg": ".ogg",
+}
+# 種類の呼び名（利用者に見せる文面に使う）
+_KIND_NAMES = {AssetKind.IMAGE: "画像", AssetKind.VIDEO: "動画", AssetKind.AUDIO: "音声"}
 
 # 受け付けるファイルの大きさの上限（バイト）
-MAX_BYTES = {AssetKind.IMAGE: 20 * 1024 * 1024, AssetKind.VIDEO: 200 * 1024 * 1024}
+MAX_BYTES = {AssetKind.IMAGE: 20 * 1024 * 1024, AssetKind.VIDEO: 200 * 1024 * 1024, AssetKind.AUDIO: 100 * 1024 * 1024}
 
 # 台本を作るAIに見せる画像の長辺（ピクセル）。大きいほど細部まで読めるが、料金と時間が増える
 _SCRIPT_IMAGE_SIDE = 1568
@@ -57,29 +79,34 @@ def save_asset(filename: str | None, content_type: str | None, content: bytes) -
     if extension not in _TYPES:
         extension = _EXTENSIONS.get((content_type or "").split(";")[0].strip().lower(), "")
     if extension not in _TYPES:
-        raise AssetError("使えるのは、画像（JPEG・PNG）と動画（MP4・MOV・WebM）です")
+        raise AssetError("使えるのは、画像（JPEG・PNG）・動画（MP4・MOV・WebM）・音声（MP3・WAV・M4A・AAC・OGG）です")
     kind, mime_type = _TYPES[extension]
     if not content:
         raise AssetError("ファイルが空です")
     if len(content) > MAX_BYTES[kind]:
-        raise AssetError(
-            f"{'画像' if kind is AssetKind.IMAGE else '動画'}は{MAX_BYTES[kind] // (1024 * 1024)}MBまでです"
-        )
+        raise AssetError(f"{_KIND_NAMES[kind]}は{MAX_BYTES[kind] // (1024 * 1024)}MBまでです")
 
     asset_id = uuid.uuid4().hex
     path = get_settings().asset_dir / f"{asset_id}{extension}"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
     try:
-        # 拡張子だけ合っていて中身が壊れているファイルを、AIに渡す前に断る
-        if kind is AssetKind.VIDEO:
-            media.video_seconds(path)
-        media.to_jpeg(path, max_side=64, at_seconds=0 if kind is AssetKind.VIDEO else None)
+        # 拡張子だけ合っていて中身が壊れているファイルを、使う前に断る
+        if kind is AssetKind.AUDIO:
+            media.audio_seconds(path)
+        else:
+            if kind is AssetKind.VIDEO:
+                media.video_seconds(path)
+            media.to_jpeg(path, max_side=64, at_seconds=0 if kind is AssetKind.VIDEO else None)
     except media.MediaError as exc:
         path.unlink(missing_ok=True)
         logger.warning("素材を読めませんでした: %s", exc)
         raise AssetError("ファイルを読み込めませんでした。壊れているか、対応していない形式です") from exc
 
+    # もとのファイル名は、一覧で見分けられるよう残す
+    name = Path(filename or "").name
+    if name:
+        _write_info(path, {"filename": name})
     logger.info("素材を保存: 素材ID=%s 種類=%s 大きさ=%.1fMB", asset_id, kind.value, len(content) / 1e6)
     return _to_schema(path)
 
@@ -101,9 +128,7 @@ def save_video_file(source: Path, *, title: str = "", artist: str = "") -> Asset
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(source, path)
     if title or artist:
-        _info_file(path).write_text(
-            json.dumps({"title": title, "artist": artist}, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        _write_info(path, {"title": title, "artist": artist})
     logger.info("素材を保存: 素材ID=%s 種類=video 大きさ=%.1fMB", asset_id, path.stat().st_size / 1e6)
     return _to_schema(path)
 
@@ -154,7 +179,7 @@ def get_asset(asset_id: str) -> Asset | None:
 
 def check_for_video(asset_ids: list[str], duration_seconds: int) -> None:
     """その素材の組み合わせを、動画を作るAIに渡せるか確かめる。渡せなければ AssetError。"""
-    kinds = [_kind(path) for path in _find_all(asset_ids)]
+    kinds = [asset_kind(path) for path in _find_all(asset_ids)]
     images, videos = kinds.count(AssetKind.IMAGE), kinds.count(AssetKind.VIDEO)
     if images > MAX_VIDEO_REFERENCE_IMAGES:
         raise AssetError(f"動画の参考にできる画像は{MAX_VIDEO_REFERENCE_IMAGES}枚までです（いま{images}枚）")
@@ -169,7 +194,7 @@ def references_for_script(asset_ids: list[str]) -> list[ScriptReference]:
     """素材を、台本を作るAIに見せる形にする。画像は縮め、動画は数コマの画像にする。"""
     references = []
     for number, path in enumerate(_find_all(asset_ids), start=1):
-        kind = _kind(path)
+        kind = asset_kind(path)
         try:
             if kind is AssetKind.IMAGE:
                 images = [media.to_jpeg(path, max_side=_SCRIPT_IMAGE_SIDE)]
@@ -193,7 +218,7 @@ def references_for_video(asset_ids: list[str], work_dir: Path) -> list[VideoRefe
     """
     references = []
     for number, path in enumerate(_find_all(asset_ids), start=1):
-        kind = _kind(path)
+        kind = asset_kind(path)
         try:
             if kind is AssetKind.IMAGE:
                 prepared = work_dir / f"reference{number}.jpg"
@@ -212,26 +237,35 @@ def references_for_video(asset_ids: list[str], work_dir: Path) -> list[VideoRefe
 
 
 def _find_all(asset_ids: list[str]) -> list[Path]:
+    """AIの参考にする素材を探す。見つからない、または参考にできない（音声）なら AssetError。"""
     paths = []
     for number, asset_id in enumerate(asset_ids, start=1):
         path = find_asset_file(asset_id)
         if path is None:
             raise AssetError(f"参考{number}の素材が見つかりません。もう一度アップロードしてください")
+        if asset_kind(path) is AssetKind.AUDIO:
+            raise AssetError(f"参考{number}は音声なので、参考にできません。画像か動画を選んでください")
         paths.append(path)
     return paths
 
 
-def _kind(path: Path) -> AssetKind:
+def asset_kind(path: Path) -> AssetKind:
+    """保存してある素材ファイルの種類。"""
     return _TYPES[path.suffix][0]
 
 
+
 def _info_file(path: Path) -> Path:
-    """素材の横に置く、もとの動画の情報（タイトル・チャンネル名）のファイル。"""
+    """素材の横に置く、もとの情報（動画のタイトル・チャンネル名、アップロードしたファイル名）のファイル。"""
     return path.with_suffix(".json")
 
 
+def _write_info(path: Path, info: dict[str, str]) -> None:
+    _info_file(path).write_text(json.dumps(info, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def _read_info(path: Path) -> dict[str, str]:
-    """もとの動画の情報を読む。無い・壊れているなら空。"""
+    """もとの情報を読む。無い・壊れているなら空。"""
     info = _info_file(path)
     if not info.is_file():
         return {}
@@ -242,7 +276,7 @@ def _read_info(path: Path) -> dict[str, str]:
         return {}
     if not isinstance(data, dict):
         return {}
-    return {key: value for key in ("title", "artist") if isinstance(value := data.get(key), str)}
+    return {key: value for key in ("title", "artist", "filename") if isinstance(value := data.get(key), str)}
 
 
 def _to_schema(path: Path) -> Asset:

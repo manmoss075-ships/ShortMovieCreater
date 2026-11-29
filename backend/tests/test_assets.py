@@ -1,4 +1,4 @@
-"""参考素材（画像・動画）の受け取りと、台本・動画のエージェントへの受け渡しを、AIを呼ばずに確かめる。
+"""素材（画像・動画・音声）の受け取りと、台本・動画のエージェントへの受け渡しを、AIを呼ばずに確かめる。
 
 素材の加工には、コンテナに入っている本物の ffmpeg を使う。
 """
@@ -31,13 +31,14 @@ JPEG_HEAD = b"\xff\xd8"
 
 @pytest.fixture(scope="module")
 def samples(tmp_path_factory):
-    """ffmpeg で作った、小さな画像（PNG）と5秒の動画（MP4）の中身。"""
+    """ffmpeg で作った、小さな画像（PNG）と5秒の動画（MP4）と2秒の音声（MP3）の中身。"""
     folder = tmp_path_factory.mktemp("samples")
-    image, video = folder / "image.png", folder / "video.mp4"
+    image, video, audio = folder / "image.png", folder / "video.mp4", folder / "audio.mp3"
     quiet = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi"]
     subprocess.run([*quiet, "-i", "testsrc=size=320x240", "-frames:v", "1", str(image)], check=True)
     subprocess.run([*quiet, "-i", "testsrc=size=320x240:rate=10", "-t", "5", str(video)], check=True)
-    return SimpleNamespace(image=image.read_bytes(), video=video.read_bytes())
+    subprocess.run([*quiet, "-i", "sine=frequency=440", "-t", "2", str(audio)], check=True)
+    return SimpleNamespace(image=image.read_bytes(), video=video.read_bytes(), audio=audio.read_bytes())
 
 
 @pytest.fixture(autouse=True)
@@ -69,6 +70,8 @@ def test_画像を受け取って保存し取得できる(samples):
         # YouTube から取り込んだ動画でなければ、もとの動画のタイトル・チャンネル名は空
         "title": "",
         "artist": "",
+        # アップロードしたときのファイル名は残す
+        "filename": "photo.png",
     }
     file_response = client.get(asset["url"])
     assert file_response.headers["content-type"] == "image/png"
@@ -82,6 +85,13 @@ def test_動画を受け取る(samples):
     assert (asset["kind"], asset["mime_type"]) == ("video", "video/mp4")
 
 
+def test_音声を受け取る(samples):
+    asset = upload("beat.mp3", samples.audio)
+
+    assert (asset["kind"], asset["mime_type"], asset["filename"]) == ("audio", "audio/mpeg", "beat.mp3")
+    assert [a["id"] for a in client.get("/api/assets").json()] == [asset["id"]]
+
+
 def test_拡張子が無くても送られてきた種類で受け取る(samples):
     assert upload("blob", samples.image, "image/png")["kind"] == "image"
 
@@ -93,6 +103,7 @@ def test_拡張子が無くても送られてきた種類で受け取る(samples
         ("empty.png", b"", "空です"),
         ("broken.png", b"not an image", "読み込めませんでした"),
         ("broken.mp4", b"not a video", "読み込めませんでした"),
+        ("broken.mp3", b"not a sound", "読み込めませんでした"),
     ],
 )
 def test_使えないファイルは400で理由を返し保存しない(storage, name, content, message):
@@ -246,6 +257,17 @@ def test_参考にできる数を超えていたらジョブを始めずに400(s
     response = client.post("/api/videos", json={"script": SCRIPT, "asset_ids": images})
     assert response.status_code == 400
     assert "画像は6枚まで" in response.json()["detail"]
+
+
+def test_音声は台本にも動画にも参考にできない(samples, fake_model, fake_generate):
+    audio = upload("beat.mp3", samples.audio)["id"]
+
+    for path, body in [("/api/scripts", {"theme": "t"}), ("/api/videos", {"script": SCRIPT})]:
+        response = client.post(path, json={**body, "asset_ids": [audio]})
+        assert response.status_code == 400
+        assert "参考1は音声なので" in response.json()["detail"]
+    assert fake_model == []
+    assert fake_generate == []
 
 
 def test_動画に付けた素材が見つからなければ400(fake_generate):

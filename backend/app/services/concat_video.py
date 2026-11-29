@@ -1,4 +1,6 @@
-"""作ってある動画（AIで作った動画、修正した動画、縦型にした動画、つなげた動画）を、1本につなげる。AIは使わない。
+"""作ってある動画（AIで作った動画、修正した動画、縦型にした動画、つなげた動画）や、素材の画像・動画を、1本につなげる。AIは使わない。
+
+画像は指定した秒数だけ止まった絵として出す。素材の音声（曲など）を全体に重ねることもできる。
 
 つなげるのは動画の長さによって数十秒〜数分かかるので、ジョブにして裏のスレッドで進める。
 もとの動画は消さずに残し、つなげた動画は新しい動画として backend/data/videos/ に置く。
@@ -11,8 +13,10 @@ from pathlib import Path
 
 from app import media
 from app.progress import log_progress
-from app.schemas.concat import ConcatJob, ConcatRequest, ConcatTransition
+from app.schemas.asset import AssetKind
+from app.schemas.concat import ConcatAudio, ConcatClip, ConcatJob, ConcatRequest, ConcatTransition
 from app.schemas.video import Video, VideoOrientation
+from app.services.asset import asset_kind, find_asset_file
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
 
@@ -56,7 +60,9 @@ class ConcatError(Exception):
 @dataclass(kw_only=True)
 class _ConcatJob(Job[Video]):
     source_video_ids: list[str]
+    clip_count: int
     transition: ConcatTransition
+    audio_asset_id: str | None
 
 
 runner: JobRunner[_ConcatJob] = JobRunner(
@@ -69,31 +75,66 @@ runner: JobRunner[_ConcatJob] = JobRunner(
 def start_concat_job(request: ConcatRequest) -> ConcatJob:
     """つなげる処理を裏で始め、ジョブをすぐに返す。
 
-    始める前に分かる問題（動画が見つからない、読めない）は、ジョブにせずその場で ConcatError にする。
+    始める前に分かる問題（動画・画像・音声が見つからない、読めない）は、ジョブにせずその場で ConcatError にする。
     """
-    sources = []
-    for number, video_id in enumerate(request.video_ids, start=1):
-        path = find_video_file(video_id)
-        if path is None:
-            raise ConcatError(f"{number}本目の動画が見つかりません（backend/data/videos/ から消えています）")
-        sources.append(path)
+    clips = [_find_clip(number, clip) for number, clip in enumerate(request.clips, start=1)]
     try:
-        width, height = media.video_size(sources[0])
+        width, height = media.video_size(clips[0].path)
     except media.MediaError as exc:
-        raise ConcatError("1本目の動画を読み込めませんでした") from exc
+        raise ConcatError("1本目の動画・画像を読み込めませんでした") from exc
     # 大きさは1本目の向きに合わせる（縦なら 1080×1920、横なら 1920×1080）。ほかの動画は縦横比を保って収め、余りは黒
     orientation = VideoOrientation.VERTICAL if height > width else VideoOrientation.HORIZONTAL
+    audio = _find_audio(request.audio) if request.audio else None
 
-    title = request.title.strip() or f"つなげた動画（{len(sources)}本）"
+    title = request.title.strip() or f"つなげた動画（{len(clips)}本）"
     job = _ConcatJob(
         title=title,
-        source_video_ids=list(request.video_ids),
+        source_video_ids=[clip.video_id for clip in request.clips if clip.video_id],
+        clip_count=len(clips),
         transition=request.transition,
-        work=lambda: _concat(job, sources, orientation),
+        audio_asset_id=request.audio.asset_id if request.audio else None,
+        work=lambda: _concat(job, clips, orientation, audio),
     )
     return runner.start(
-        job, _to_schema, タイトル=title, 本数=len(sources), 向き=orientation.value, つなぎ目=request.transition.value
+        job,
+        _to_schema,
+        タイトル=title,
+        本数=len(clips),
+        向き=orientation.value,
+        つなぎ目=request.transition.value,
+        音声="あり" if audio else "なし",
     )
+
+
+def _find_clip(number: int, clip: ConcatClip) -> media.Clip:
+    """つなげる1本のファイルを探す。見つからない・つなげられない種類なら ConcatError。"""
+    if clip.video_id is not None:
+        path = find_video_file(clip.video_id)
+        if path is None:
+            raise ConcatError(f"{number}本目の動画が見つかりません（backend/data/videos/ から消えています）")
+        return media.Clip(path)
+    path = find_asset_file(clip.asset_id or "")
+    if path is None:
+        raise ConcatError(f"{number}本目の素材が見つかりません（backend/data/assets/ から消えています）")
+    match asset_kind(path):
+        case AssetKind.IMAGE:
+            return media.Clip(path, still_seconds=clip.image_seconds)
+        case AssetKind.VIDEO:
+            return media.Clip(path)
+        case AssetKind.AUDIO:
+            raise ConcatError(f"{number}本目は音声なので、並びには入れられません。重ねる音声として選んでください")
+
+
+def _find_audio(audio: ConcatAudio) -> media.BackgroundAudio:
+    """重ねる音声のファイルを探して確かめる。見つからない・読めないなら ConcatError。"""
+    path = find_asset_file(audio.asset_id)
+    if path is None:
+        raise ConcatError("重ねる音声が見つかりません（backend/data/assets/ から消えています）")
+    try:
+        media.audio_seconds(path)
+    except media.MediaError as exc:
+        raise ConcatError("重ねる音声を読み込めませんでした。音声の入ったファイルを選んでください") from exc
+    return media.BackgroundAudio(path, volume=audio.volume, keep_original=audio.keep_original, loop=audio.loop)
 
 
 def get_concat_job(job_id: str) -> ConcatJob | None:
@@ -106,23 +147,26 @@ def list_concat_jobs() -> list[ConcatJob]:
     return runner.list_all(_to_schema)
 
 
-def _concat(job: _ConcatJob, sources: list[Path], orientation: VideoOrientation) -> Video:
+def _concat(
+    job: _ConcatJob, clips: list[media.Clip], orientation: VideoOrientation, audio: media.BackgroundAudio | None
+) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "concat.mp4"
         try:
-            with log_progress(logger, f"動画をつなげ中: ジョブID={job.id} 本数={len(sources)}"):
+            with log_progress(logger, f"動画をつなげ中: ジョブID={job.id} 本数={len(clips)}"):
                 media.concat_videos(
-                    sources,
+                    clips,
                     output,
                     canvas=(orientation.width, orientation.height),
                     transition=_media_transition(job.transition, orientation.width),
+                    audio=audio,
                     cancel=job.cancelled,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:
             # 取り消したときも MediaError になるが、その場合は土台が記録を残さずに終える
             logger.warning("つなげるのに失敗: ジョブID=%s 理由=%s", job.id, exc)
-            raise ConcatError("動画をつなげられませんでした。もとの動画が壊れていないか確認してください") from exc
+            raise ConcatError("動画をつなげられませんでした。もとの動画・画像・音声が壊れていないか確認してください") from exc
         # 取り消されていたら、動画として保存しない
         job.raise_if_cancelled()
         video = save_video_file(output, orientation, max(round(seconds), 1))
@@ -136,7 +180,9 @@ def _to_schema(job: _ConcatJob) -> ConcatJob:
         status=job.status,
         title=job.title,
         source_video_ids=job.source_video_ids,
+        clip_count=job.clip_count,
         transition=job.transition,
+        audio_asset_id=job.audio_asset_id,
         created_at=job.created_at,
         elapsed_seconds=job.elapsed_seconds,
         video=job.result,
