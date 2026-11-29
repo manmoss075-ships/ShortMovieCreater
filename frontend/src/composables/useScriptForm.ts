@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
-import { emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
+import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 import type { SavedScript, SavedScriptInput, Script } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
@@ -13,11 +13,13 @@ const theme = ref('')
 const durationSeconds = ref(MAX_SECONDS)
 const instructions = ref('')
 
-// 進行中の依頼。'create' は新しく作る、'revise' は今の台本の書き直し、'save' は保存
-const busy = ref<'create' | 'revise' | 'save' | null>(null)
+// 進行中の依頼。'create' は新しく作る、'revise' は今の台本の書き直し、'scene' は1つの場面の作り直し、'save' は保存
+const busy = ref<'create' | 'revise' | 'scene' | 'save' | null>(null)
 const error = ref('')
 // error が出た依頼の種類。エラーを、押したボタンの近くに出すために持つ
-const errorIn = ref<'create' | 'revise' | 'save'>('create')
+const errorIn = ref<'create' | 'revise' | 'scene' | 'save'>('create')
+// 作り直しの欄を開いている場面の位置（0から）と、その指示。開いていなければ null
+const sceneRevision = ref<{ index: number; text: string } | null>(null)
 // 今の台本。画面の欄で直接書き換える
 const script = ref<Script | null>(null)
 // 今の台本をAIにどう直してもらうかの指示（入力中のもの）
@@ -43,7 +45,13 @@ export function useScriptForm() {
   const problem = computed(() => (script.value ? scriptProblem(script.value) : null))
 
   // 台本を依頼する。current を渡すと、その台本の書き直しになる。台本を受け取れたら true
-  async function request(mode: 'create' | 'revise', current: Script | null, revisionText: string) {
+  // sceneIndex を渡すと、その場面だけの作り直しになる（ほかの場面と秒数はバックエンドが今のまま残す）
+  async function request(
+    mode: 'create' | 'revise' | 'scene',
+    current: Script | null,
+    revisionText: string,
+    sceneIndex: number | null = null,
+  ) {
     busy.value = mode
     error.value = ''
     errorIn.value = mode
@@ -57,6 +65,7 @@ export function useScriptForm() {
           instructions: instructions.value,
           current_script: current,
           revision_instructions: revisionText,
+          scene_index: sceneIndex,
           asset_ids: assetIds(),
         }),
       })
@@ -81,6 +90,7 @@ export function useScriptForm() {
     if (await request('create', null, '')) {
       revision.value = ''
       revisionHistory.value = []
+      sceneRevision.value = null
       savedId.value = null
     }
   }
@@ -96,13 +106,37 @@ export function useScriptForm() {
     }
   }
 
+  // index 番目の場面だけを、AIに作り直してもらう。指示（sceneRevision の text）が空なら、同じ条件で別の案にする
+  async function reviseScene(index: number) {
+    if (!script.value || problem.value) return
+    const text = sceneRevision.value?.index === index ? sceneRevision.value.text.trim() : ''
+    if (await request('scene', script.value, text, index)) sceneRevision.value = null
+  }
+
+  // 場面の作り直しの欄を開く・閉じる
+  function toggleSceneRevision(index: number) {
+    sceneRevision.value = sceneRevision.value?.index === index ? null : { index, text: '' }
+  }
+
+  // 人物の共通設定を足す・消す
+  function addCharacter() {
+    script.value?.characters.push(emptyCharacter())
+  }
+
+  function removeCharacter(index: number) {
+    script.value?.characters.splice(index, 1)
+  }
+
   // index 番目の場面の後ろに、空の場面を足す
   function addScene(index: number) {
     script.value?.scenes.splice(index + 1, 0, emptyScene())
+    // 場面の位置がずれるので、作り直しの欄は閉じる
+    sceneRevision.value = null
   }
 
   function removeScene(index: number) {
     script.value?.scenes.splice(index, 1)
+    sceneRevision.value = null
   }
 
   // 今の台本を保存する。保存してある台本なら上書きし、asNew なら別の台本として保存する
@@ -164,6 +198,7 @@ export function useScriptForm() {
     instructions.value = item.instructions
     revision.value = ''
     revisionHistory.value = []
+    sceneRevision.value = null
     // 画面で書き換えても保存したものが変わらないよう、写しを開く
     script.value = structuredClone(item.script)
     savedId.value = item.id
@@ -191,12 +226,17 @@ export function useScriptForm() {
     script,
     revision,
     revisionHistory,
+    sceneRevision,
     savedId,
     saved,
     totalSeconds,
     problem,
     submit,
     revise,
+    reviseScene,
+    toggleSceneRevision,
+    addCharacter,
+    removeCharacter,
     addScene,
     removeScene,
     save,

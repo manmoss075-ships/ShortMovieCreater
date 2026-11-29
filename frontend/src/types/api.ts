@@ -1,13 +1,36 @@
 // バックエンドと受け渡しする型
 
-export type Scene = {
-  narration: string
-  visual: string
-  seconds: number
+// 場面が動画全体の中で担う役割。バックエンドの ScenePurpose と同じ値
+export type ScenePurpose = 'hook' | 'introduction' | 'development' | 'climax' | 'ending'
+
+// 複数の場面に出る人物などの共通の設定
+export type Character = {
+  name: string
+  appearance: string
 }
 
+// 台本の1場面。動画生成AIが1カットとして作れるよう、映像の中身まで持つ。場面の番号は並び順
+export type Scene = {
+  seconds: number
+  scene_purpose: ScenePurpose
+  narration: string
+  subtitle: string
+  visual_description: string
+  subject: string
+  action: string
+  environment: string
+  camera: string
+  visual_style: string
+  // 動画生成AIにそのまま渡す、英語のプロンプト
+  video_prompt: string
+}
+
+// 台本。動画全体で共有する設定と、場面の一覧。全体の長さは場面の秒数の合計
 export type Script = {
   title: string
+  theme: string
+  visual_style: string
+  characters: Character[]
   scenes: Scene[]
 }
 
