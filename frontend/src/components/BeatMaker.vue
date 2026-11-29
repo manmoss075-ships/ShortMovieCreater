@@ -5,6 +5,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import {
   EXPORT_SECONDS_CHOICES,
+  findPattern,
   GENRE_IDS,
   GENRES,
   INSTRUMENT_IDS,
@@ -12,23 +13,32 @@ import {
   isPitched,
   MAX_BARS,
   MAX_BPM,
+  MAX_PATTERNS,
   MAX_REPEAT,
   MAX_ROWS,
   MAX_TRACKS,
   MIN_BPM,
   PAD_KEYS,
-  rowsOf,
+  patternsOf,
   variantsOf,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
+  type PatternState,
   type TrackState,
 } from '../modules/beat.ts'
-import { barsToPx, DEFAULT_TIMELINE_BARS, repeatedSteps, STEP_NOTE_MIN_PX, stepPx, stepsEditable } from '../modules/timeline.ts'
-import type { BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import { barsToPx, repeatedSteps, STEP_NOTE_MIN_PX, stepPx, stepsEditable, timelineBars } from '../modules/timeline.ts'
+import { formatTime } from '../modules/youtube.ts'
+import type { BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import BeatClipBand from './BeatClipBand.vue'
 import BeatTimeline from './BeatTimeline.vue'
 
 const {
-  pattern,
+  beat,
+  view,
+  editingId,
+  editing,
+  editingTrack,
+  lengthSteps,
   beatId,
   dirty,
   beats,
@@ -48,6 +58,13 @@ const {
   loadingSounds,
   setBpm,
   setBars,
+  showArrangement,
+  editPattern,
+  placePattern,
+  addPattern,
+  duplicatePattern,
+  renamePattern,
+  removePattern,
   addRow,
   switchVariant,
   removeRow,
@@ -75,39 +92,63 @@ const { t, intl } = useLocale()
 // Timeline の左の見出しの列の幅（px）。行はパッド・名前・種類・音量・消すを、Track は開閉・名前・M・S・音量・＋・消すを1行に並べる
 const LANE_HEAD_WIDTH = 288
 
-// Track の見出しの「+」を押して、その Track に足す音を選んでいる間は、その Track のID
-const addTo = ref<string | null>(null)
-const addTrackName = computed(() => pattern.value.tracks.find((track) => track.id === addTo.value)?.name ?? '')
+// Timeline に出す小節の数。アレンジのいちばん後ろの Clip の先に少し余白を足す
+const totalBars = computed(() => timelineBars(lengthSteps.value))
+const editingRows = computed(() => editing.value?.rows ?? [])
+
+// 編集中のパターンの Track の見出しの「+」を押して、足す音を選んでいる間は true
+const adding = ref(false)
+watch(editingId, () => (adding.value = false))
 
 function addInstrument(instrument: BeatInstrument) {
-  if (addTo.value) addRow(addTo.value, instrument)
-  addTo.value = null
+  addRow(instrument)
+  adding.value = false
 }
 
-// Track を消す。行が入っていれば、一緒に消してよいか聞く
+// Track を消す。パターンが入っていれば、一緒に消してよいか聞く
 function confirmRemoveTrack(track: TrackState) {
-  const count = rowsOf(pattern.value, track.id).length
+  const count = patternsOf(beat.value, track.id).length
   if (
     count > 0 &&
     !window.confirm(
       t({
-        en: `Delete the track “${track.name}” and its ${count === 1 ? 'row' : `${count} rows`}?`,
-        ja: `Track「${track.name}」と、中の${count}行を消しますか？`,
+        en: `Delete the track “${track.name}” and its ${count === 1 ? 'pattern' : `${count} patterns`}?`,
+        ja: `Track「${track.name}」と、中のパターン${count}個を消しますか？`,
       }),
     )
   ) {
     return
   }
-  if (addTo.value === track.id) addTo.value = null
   removeTrack(track.id)
 }
 
-// 閉じた Track の見出しのレーンに、中の行で点いているマスをまとめて薄く見せる（パターンの範囲だけ）
-function trackHits(trackId: string): number[] {
+// パターンを消す。置いてある Clip も一緒に消えることを確かめる
+function confirmRemovePattern(pattern: PatternState) {
+  if (window.confirm(t({ en: `Delete the pattern “${pattern.name}” and its clips?`, ja: `パターン「${pattern.name}」と、置いてある Clip を消しますか？` }))) {
+    removePattern(pattern.id)
+  }
+}
+
+// 閉じた Track の見出しのレーンに、編集中のパターンで点いているマスをまとめて薄く見せる（パターンの範囲だけ）
+function patternHits(pattern: PatternState): number[] {
   const positions = new Set<number>()
-  for (const row of rowsOf(pattern.value, trackId)) row.steps.forEach((step, index) => step && positions.add(index))
+  for (const row of pattern.rows) row.steps.forEach((step, index) => step && positions.add(index))
   return [...positions]
 }
+
+// Track に置いた Clip のうち、パターンの Clip と、そのパターン（音声の Clip はタスク4で扱う）
+function placedClips(track: TrackState): { clip: BeatClip; pattern: PatternState }[] {
+  return track.clips.flatMap((clip) => {
+    const pattern = findPattern(beat.value, clip.pattern_id)
+    return pattern ? [{ clip, pattern }] : []
+  })
+}
+
+// パターンを選ぶ欄で選んだ
+function choosePattern(select: HTMLSelectElement) {
+  if (select.value) editPattern(select.value)
+}
+
 const exportDialog = ref<HTMLDialogElement | null>(null)
 const exportOpen = ref(false)
 const BAR_CHOICES = Array.from({ length: MAX_BARS }, (_, i) => i + 1)
@@ -132,7 +173,7 @@ const litPads = ref(new Set<string>())
 const padTimers = new Map<string, number>()
 
 function strike(rowIndex: number) {
-  const row = pattern.value.rows[rowIndex]
+  const row = editingRows.value[rowIndex]
   if (!row) return
   void hitPad(rowIndex)
   litPads.value = new Set(litPads.value).add(row.key)
@@ -147,14 +188,14 @@ function strike(rowIndex: number) {
   )
 }
 
-// キーボードでパッドを叩く。文字を入力している欄では叩かない
+// キーボードでパッドを叩く（パターン編集表示のときだけ）。文字を入力している欄では叩かない
 function onPadKey(event: KeyboardEvent) {
-  if (tab.value !== 'beats' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+  if (tab.value !== 'beats' || view.value !== 'pattern' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target as HTMLElement | null
   if (target?.closest('input, select, textarea, [contenteditable="true"]')) return
   // 閉じている Track の行も、キーでは叩ける
   const rowIndex = PAD_KEYS.indexOf(event.key.toLowerCase())
-  if (rowIndex < 0 || rowIndex >= pattern.value.rows.length) return
+  if (rowIndex < 0 || rowIndex >= editingRows.value.length) return
   event.preventDefault()
   strike(rowIndex)
 }
@@ -168,18 +209,18 @@ function openBeat(id: string) {
   if (canDiscard()) void open(id)
 }
 
-// ジャンルを選ぶと、打ち込みがそのジャンルの見本に入れ替わる。やめたら選ぶ欄を元に戻す
+// ジャンルを選ぶと、パターンとアレンジがそのジャンルの見本に入れ替わる。やめたら選ぶ欄を元に戻す
 function chooseGenre(select: HTMLSelectElement) {
   const ok =
     !dirty.value ||
     window.confirm(
       t({
-        en: 'Choosing a genre replaces the pattern with that genre’s example. Discard unsaved changes and continue?',
-        ja: 'ジャンルを選ぶと、打ち込みがそのジャンルの見本に入れ替わります。保存していない変更を捨てて進めますか？',
+        en: 'Choosing a genre replaces the patterns and arrangement with that genre’s example. Discard unsaved changes and continue?',
+        ja: 'ジャンルを選ぶと、パターンとアレンジがそのジャンルの見本に入れ替わります。保存していない変更を捨てて進めますか？',
       }),
     )
   if (ok) setGenre(select.value as BeatGenre)
-  else select.value = pattern.value.genre ?? ''
+  else select.value = beat.value.genre ?? ''
 }
 
 function startNew() {
@@ -200,30 +241,30 @@ function stepClass(trackInstrument: BeatInstrument, index: number, on: boolean) 
       'beat-head': index % STEPS_PER_BEAT === 0,
       'beat-group-even': Math.floor(index / STEPS_PER_BEAT) % 2 === 1,
       'bar-head': index % STEPS_PER_BAR === 0 && index > 0,
-      current: index === currentStep.value,
+      current: view.value === 'pattern' && index === currentStep.value,
     },
   ]
 }
 
 function stepLabel(rowIndex: number, index: number): string {
-  const track = pattern.value.rows[rowIndex]
+  const row = editingRows.value[rowIndex]
   const bar = Math.floor(index / STEPS_PER_BAR) + 1
   const position = (index % STEPS_PER_BAR) + 1
-  const step = track.steps[index]
+  const step = row.steps[index]
   const state = step
     ? step.note
       ? t({ en: `on, pitch ${step.note}`, ja: `オン、高さ ${step.note}` })
       : t({ en: 'on', ja: 'オン' })
     : t({ en: 'off', ja: 'オフ' })
-  const label = t(INSTRUMENTS[track.instrument].label)
+  const label = t(INSTRUMENTS[row.instrument].label)
   return t({ en: `${label}, bar ${bar}, step ${position} (${state})`, ja: `${label} ${bar}小節目の${position}マス目（${state}）` })
 }
 
 // 点いている音程のマスは、↑↓ キー（Shift で1オクターブ）で高さを変える
 function onStepKey(event: KeyboardEvent, rowIndex: number, index: number) {
   const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
-  if (direction === 0 || !pattern.value.rows[rowIndex].steps[index]) return
-  if (!isPitched(pattern.value.rows[rowIndex].instrument)) return
+  const row = editingRows.value[rowIndex]
+  if (direction === 0 || !row?.steps[index] || !isPitched(row.instrument)) return
   event.preventDefault()
   shiftPitch(rowIndex, index, direction * (event.shiftKey ? 12 : 1))
 }
@@ -231,7 +272,8 @@ function onStepKey(event: KeyboardEvent, rowIndex: number, index: number) {
 // 点いている音程のマスは、ホイールでも高さを変える。Ctrl/⌘ を押しているときは、Timeline の拡大・縮小に任せる
 function onStepWheel(event: WheelEvent, rowIndex: number, index: number) {
   if (event.ctrlKey || event.metaKey) return
-  if (!pattern.value.rows[rowIndex].steps[index] || !isPitched(pattern.value.rows[rowIndex].instrument)) return
+  const row = editingRows.value[rowIndex]
+  if (!row?.steps[index] || !isPitched(row.instrument)) return
   event.preventDefault()
   if (event.deltaY !== 0) shiftPitch(rowIndex, index, event.deltaY < 0 ? 1 : -1)
 }
@@ -259,11 +301,18 @@ async function submitExport() {
   if (!error.value) exportDialog.value?.close()
 }
 
-// 保存したビートの一覧の、ジャンル・テンポ・小節・更新日時の行
-function beatMeta(beat: BeatSummary): string {
-  const bars = t({ en: beat.bars === 1 ? '1 bar' : `${beat.bars} bars`, ja: `${beat.bars}小節` })
-  const parts = [`BPM ${beat.bpm}`, bars, formatDate(beat.updated_at)]
-  if (beat.genre) parts.unshift(GENRES[beat.genre].label)
+// 保存したビートの一覧の、ジャンル・テンポ・長さ・パターンと Track の数・更新日時の行
+function beatMeta(item: BeatSummary): string {
+  const parts = [
+    `BPM ${item.bpm}`,
+    formatTime(item.seconds),
+    t({
+      en: `${item.pattern_count} ${item.pattern_count === 1 ? 'pattern' : 'patterns'} / ${item.track_count} ${item.track_count === 1 ? 'track' : 'tracks'}`,
+      ja: `パターン${item.pattern_count}・Track ${item.track_count}`,
+    }),
+    formatDate(item.updated_at),
+  ]
+  if (item.genre) parts.unshift(GENRES[item.genre].label)
   return parts.join(t({ en: ' · ', ja: '・' }))
 }
 
@@ -277,18 +326,18 @@ function formatDate(value: string): string {
     <h2>Beat Editor</h2>
 
     <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる。
-         上に名前・テンポなどと再生・記録を並べ、中央の Timeline の行（レーン）で打ち込む -->
+         上に名前・テンポなどと再生・記録、表示の切り替えとパターンの操作を並べ、中央の Timeline で打ち込む・並べる -->
     <div class="beat-machine">
-      <!-- 液晶の表示窓。名前・テンポ・小節 -->
+      <!-- 液晶の表示窓。名前・ジャンル・テンポ。パターン編集表示では、編集中のパターンの小節も -->
       <form class="beat-settings beat-display" @submit.prevent>
         <label class="beat-name">
           {{ t({ en: 'Name', ja: '名前' }) }}
-          <input v-model="pattern.name" type="text" maxlength="100" />
+          <input v-model="beat.name" type="text" maxlength="100" />
         </label>
         <label class="beat-genre">
           {{ t({ en: 'Genre', ja: 'ジャンル' }) }}
-          <select :value="pattern.genre ?? ''" @change="chooseGenre($event.target as HTMLSelectElement)">
-            <option v-if="pattern.genre === null" value="" disabled>{{ t({ en: 'Not selected', ja: '選んでいません' }) }}</option>
+          <select :value="beat.genre ?? ''" @change="chooseGenre($event.target as HTMLSelectElement)">
+            <option v-if="beat.genre === null" value="" disabled>{{ t({ en: 'Not selected', ja: '選んでいません' }) }}</option>
             <option v-for="genre in GENRE_IDS" :key="genre" :value="genre">{{ GENRES[genre].label }}</option>
           </select>
         </label>
@@ -298,16 +347,20 @@ function formatDate(value: string): string {
             type="number"
             :min="MIN_BPM"
             :max="MAX_BPM"
-            :value="pattern.bpm"
+            :value="beat.bpm"
             @change="setBpm(Number(($event.target as HTMLInputElement).value))"
           />
         </label>
-        <label class="beat-bars">
-          {{ t({ en: 'Bars', ja: '小節' }) }}
-          <select :value="pattern.bars" @change="setBars(Number(($event.target as HTMLSelectElement).value))">
+        <label v-if="view === 'pattern' && editing" class="beat-bars">
+          {{ t({ en: 'Pattern bars', ja: 'パターンの小節' }) }}
+          <select :value="editing.bars" @change="setBars(Number(($event.target as HTMLSelectElement).value))">
             <option v-for="bars in BAR_CHOICES" :key="bars" :value="bars">{{ t({ en: bars === 1 ? '1 bar' : `${bars} bars`, ja: `${bars}小節` }) }}</option>
           </select>
         </label>
+        <p v-else class="beat-total-length">
+          {{ t({ en: 'Length', ja: '長さ' }) }}
+          <strong>{{ formatTime((lengthSteps * 60) / beat.bpm / STEPS_PER_BEAT) }}</strong>
+        </p>
       </form>
 
       <div class="beat-transport">
@@ -317,10 +370,13 @@ function formatDate(value: string): string {
               ? t({ en: 'Loading…', ja: '読み込み中…' })
               : playing
                 ? t({ en: '■ Stop', ja: '■ 停止' })
-                : t({ en: '▶ Play', ja: '▶ 再生' })
+                : view === 'pattern'
+                  ? t({ en: '▶ Play pattern', ja: '▶ パターンを再生' })
+                  : t({ en: '▶ Play arrangement', ja: '▶ アレンジを再生' })
           }}
         </button>
         <button
+          v-if="view === 'pattern'"
           type="button"
           :class="['beat-record', { on: recording }]"
           :aria-pressed="recording"
@@ -340,25 +396,92 @@ function formatDate(value: string): string {
         </span>
       </div>
 
-      <!-- 中央の Timeline。行ごとに、左の見出し（パッド・名前・種類・音量・消す）と、目盛りにそろえたマスを並べる。
-           マスを押せるのはパターンの範囲だけで、その先は点いているマスを薄く繰り返して見せる -->
+      <!-- 表示の切り替え（アレンジ表示・パターン編集表示）と、パターンの操作 -->
+      <div class="beat-view-bar">
+        <div class="beat-view-switch" role="tablist" :aria-label="t({ en: 'View', ja: '表示' })">
+          <button type="button" role="tab" :aria-selected="view === 'arrangement'" :class="{ selected: view === 'arrangement' }" @click="showArrangement">
+            {{ t({ en: 'Arrangement', ja: 'アレンジ' }) }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="view === 'pattern'"
+            :class="{ selected: view === 'pattern' }"
+            :disabled="!editing"
+            @click="editingId && editPattern(editingId)"
+          >
+            {{ t({ en: 'Pattern editor', ja: 'パターン編集' }) }}
+          </button>
+        </div>
+        <label class="beat-pattern-pick">
+          {{ t({ en: 'Pattern', ja: 'パターン' }) }}
+          <select :value="editingId ?? ''" :disabled="beat.patterns.length === 0" @change="choosePattern($event.target as HTMLSelectElement)">
+            <option v-if="beat.patterns.length === 0" value="" disabled>{{ t({ en: 'No patterns yet', ja: 'パターンがありません' }) }}</option>
+            <optgroup v-for="track in beat.tracks" :key="track.id" :label="track.name">
+              <option v-for="pattern in patternsOf(beat, track.id)" :key="pattern.id" :value="pattern.id">{{ pattern.name }}</option>
+            </optgroup>
+          </select>
+        </label>
+        <template v-if="editing">
+          <label class="beat-pattern-name">
+            <span class="visually-hidden">{{ t({ en: 'Pattern name', ja: 'パターンの名前' }) }}</span>
+            <input
+              type="text"
+              maxlength="100"
+              :value="editing.name"
+              :aria-label="t({ en: 'Pattern name', ja: 'パターンの名前' })"
+              :title="t({ en: 'Rename the pattern', ja: 'パターンの名前を変える' })"
+              @change="
+                renamePattern(editing.id, ($event.target as HTMLInputElement).value);
+                ($event.target as HTMLInputElement).value = editing.name
+              "
+            />
+          </label>
+          <button
+            type="button"
+            class="plain"
+            :disabled="beat.patterns.length >= MAX_PATTERNS"
+            :title="t({ en: 'Copy this pattern and place it at the end of its track', ja: 'このパターンを複製して、Track の後ろに置く' })"
+            @click="duplicatePattern(editing.id)"
+          >
+            {{ t({ en: 'Duplicate', ja: '複製' }) }}
+          </button>
+          <button
+            type="button"
+            class="plain"
+            :title="t({ en: 'Place this pattern at the end of its track', ja: 'このパターンを Track の後ろに置く' })"
+            @click="placePattern(editing.id)"
+          >
+            {{ t({ en: 'Place at end', ja: '後ろに置く' }) }}
+          </button>
+          <button type="button" class="link danger" @click="confirmRemovePattern(editing)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+        </template>
+      </div>
+
+      <!-- 中央の Timeline。アレンジ表示では、Track ごとに置いた Clip（パターン）を帯で並べる。
+           パターン編集表示では、編集中のパターンの行を、そのパターンの Track の下に出して打ち込む -->
       <BeatTimeline
         class="beat-timeline-main"
-        :total-bars="DEFAULT_TIMELINE_BARS"
-        :bpm="pattern.bpm"
+        :total-bars="totalBars"
+        :bpm="beat.bpm"
         :head-width="LANE_HEAD_WIDTH"
-        :pattern-bars="pattern.bars"
+        :pattern-bars="view === 'pattern' && editing ? editing.bars : undefined"
       >
         <template #lanes="{ pxPerBeat, gridStyle }">
-          <template v-for="track in pattern.tracks" :key="track.id">
-            <!-- Track の見出しの行。開閉・名前・ミュート・ソロ・音量・音を足す・Track を消す -->
+          <template v-for="track in beat.tracks" :key="track.id">
+            <!-- Track の見出しの行。開閉・名前・ミュート・ソロ・音量・追加・Track を消す -->
             <div
-              :class="['timeline-row', 'beat-track-row', { muted: track.muted, collapsed: track.collapsed }]"
+              :class="[
+                'timeline-row',
+                'beat-track-row',
+                { muted: track.muted, collapsed: track.collapsed, editing: view === 'pattern' && track.id === editingTrack?.id },
+              ]"
               role="group"
               :aria-label="t({ en: `Track ${track.name}`, ja: `Track ${track.name}` })"
             >
               <span class="timeline-head beat-track-head">
                 <button
+                  v-if="view === 'pattern' && track.id === editingTrack?.id"
                   type="button"
                   class="beat-track-toggle"
                   :aria-expanded="!track.collapsed"
@@ -372,6 +495,7 @@ function formatDate(value: string): string {
                 >
                   {{ track.collapsed ? '▸' : '▾' }}
                 </button>
+                <span v-else class="beat-track-toggle-space" aria-hidden="true" />
                 <input
                   class="beat-track-title"
                   type="text"
@@ -407,18 +531,35 @@ function formatDate(value: string): string {
                   <span class="visually-hidden">{{ t({ en: `${track.name} track volume`, ja: `${track.name}の Track の音量` }) }}</span>
                   <input v-model.number="track.volume" type="range" min="0" max="1" step="0.05" />
                 </label>
+                <!-- 編集中のパターンの Track では音（行）を足し、ほかでは新しいパターンを作って Track の後ろに置く -->
                 <button
+                  v-if="view === 'pattern' && track.id === editingTrack?.id"
                   type="button"
                   class="beat-track-add"
-                  :aria-expanded="addTo === track.id"
-                  :disabled="pattern.rows.length >= MAX_ROWS"
+                  :aria-expanded="adding"
+                  :disabled="editingRows.length >= MAX_ROWS"
                   :title="
-                    pattern.rows.length >= MAX_ROWS
+                    editingRows.length >= MAX_ROWS
                       ? t({ en: `Up to ${MAX_ROWS} rows`, ja: `行は${MAX_ROWS}行までです` })
-                      : t({ en: `Add a sound to ${track.name}`, ja: `${track.name}に音を追加` })
+                      : t({ en: `Add a sound to ${editing?.name}`, ja: `${editing?.name}に音を追加` })
                   "
-                  :aria-label="t({ en: `Add a sound to ${track.name}`, ja: `${track.name}に音を追加` })"
-                  @click="addTo = addTo === track.id ? null : track.id"
+                  :aria-label="t({ en: `Add a sound to ${editing?.name}`, ja: `${editing?.name}に音を追加` })"
+                  @click="adding = !adding"
+                >
+                  +
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="beat-track-add"
+                  :disabled="beat.patterns.length >= MAX_PATTERNS"
+                  :title="
+                    beat.patterns.length >= MAX_PATTERNS
+                      ? t({ en: `Up to ${MAX_PATTERNS} patterns`, ja: `パターンは${MAX_PATTERNS}個までです` })
+                      : t({ en: `New pattern on ${track.name}`, ja: `${track.name}に新しいパターンを作る` })
+                  "
+                  :aria-label="t({ en: `New pattern on ${track.name}`, ja: `${track.name}に新しいパターンを作る` })"
+                  @click="addPattern(track.id)"
                 >
                   +
                 </button>
@@ -433,25 +574,44 @@ function formatDate(value: string): string {
                 </button>
               </span>
               <div class="timeline-lane beat-lane beat-track-lane" :style="gridStyle">
-                <!-- 閉じているときは、中の行で点いているマスをまとめて薄く見せる -->
-                <span v-if="track.collapsed" class="beat-lane-rest" aria-hidden="true">
+                <!-- 編集中のパターンの Track を閉じているときは、中の行で点いているマスをまとめて薄く見せる -->
+                <span v-if="view === 'pattern' && track.id === editingTrack?.id && track.collapsed && editing" class="beat-lane-rest" aria-hidden="true">
                   <span
-                    v-for="position in trackHits(track.id)"
+                    v-for="position in patternHits(editing)"
                     :key="position"
                     class="beat-ghost"
                     :style="{ left: `${position * stepPx(pxPerBeat)}px`, width: `${stepPx(pxPerBeat)}px` }"
                   />
                 </span>
-                <span v-else-if="rowsOf(pattern, track.id).length === 0" class="beat-track-empty">
+                <span
+                  v-else-if="view === 'pattern' && track.id === editingTrack?.id && editingRows.length === 0"
+                  class="beat-track-empty"
+                >
                   {{ t({ en: 'No sounds yet. Add one with +.', ja: 'まだ音がありません。＋で追加します。' }) }}
                 </span>
+                <!-- アレンジ表示と、パターン編集表示のほかの Track では、置いた Clip（パターン）を帯で出す -->
+                <template v-else>
+                  <BeatClipBand
+                    v-for="item in placedClips(track)"
+                    :key="item.clip.id"
+                    :clip="item.clip"
+                    :pattern="item.pattern"
+                    :px-per-beat="pxPerBeat"
+                    :active="item.pattern.id === editingId"
+                    @open="editPattern"
+                  />
+                  <span v-if="track.clips.length === 0" class="beat-track-empty">
+                    {{ t({ en: 'No clips yet. Make a pattern with +.', ja: 'まだ Clip がありません。＋でパターンを作ります。' }) }}
+                  </span>
+                </template>
               </div>
             </div>
 
-            <!-- Track に入っている行（音）。閉じている Track の行は出さない -->
-            <template v-for="(row, rowIndex) in pattern.rows" :key="row.key">
+            <!-- 編集中のパターンの行（音）。パターン編集表示で、そのパターンの Track を開いているときだけ出す -->
+            <template v-if="view === 'pattern' && editing && track.id === editingTrack?.id && !track.collapsed">
               <div
-                v-if="row.trackId === track.id && !track.collapsed"
+                v-for="(row, rowIndex) in editing.rows"
+                :key="row.key"
                 class="timeline-row beat-lane-row"
                 role="group"
                 :aria-label="t(INSTRUMENTS[row.instrument].label)"
@@ -515,7 +675,7 @@ function formatDate(value: string): string {
                   <!-- パターンの範囲のマス。目盛りの小節・拍にそろえて並べる -->
                   <span
                     :class="['beat-lane-steps', { locked: !stepsEditable(pxPerBeat) }]"
-                    :style="{ width: `${barsToPx(pattern.bars, pxPerBeat)}px`, gridTemplateColumns: `repeat(${row.steps.length}, 1fr)` }"
+                    :style="{ width: `${barsToPx(editing.bars, pxPerBeat)}px`, gridTemplateColumns: `repeat(${row.steps.length}, 1fr)` }"
                   >
                     <button
                       v-for="(step, index) in row.steps"
@@ -536,15 +696,15 @@ function formatDate(value: string): string {
                   <!-- パターンの先は、くり返したときに点くマスを薄く見せる（押せない） -->
                   <span
                     class="beat-lane-rest"
-                    :style="{ left: `${barsToPx(pattern.bars, pxPerBeat)}px` }"
+                    :style="{ left: `${barsToPx(editing.bars, pxPerBeat)}px` }"
                     aria-hidden="true"
                   >
                     <span
-                      v-for="position in repeatedSteps(row.steps, pattern.bars, DEFAULT_TIMELINE_BARS)"
+                      v-for="position in repeatedSteps(row.steps, editing.bars, totalBars)"
                       :key="position"
                       :class="['beat-ghost', { pitched: isPitched(row.instrument) }]"
                       :style="{
-                        left: `${(position - pattern.bars * STEPS_PER_BAR) * stepPx(pxPerBeat)}px`,
+                        left: `${(position - editing.bars * STEPS_PER_BAR) * stepPx(pxPerBeat)}px`,
                         width: `${stepPx(pxPerBeat)}px`,
                       }"
                     />
@@ -560,9 +720,9 @@ function formatDate(value: string): string {
               <button
                 type="button"
                 class="beat-add-button"
-                :disabled="pattern.tracks.length >= MAX_TRACKS"
+                :disabled="beat.tracks.length >= MAX_TRACKS"
                 :title="
-                  pattern.tracks.length >= MAX_TRACKS
+                  beat.tracks.length >= MAX_TRACKS
                     ? t({ en: `Up to ${MAX_TRACKS} tracks`, ja: `Track は${MAX_TRACKS}個までです` })
                     : t({ en: 'Add track', ja: 'Track を追加' })
                 "
@@ -572,7 +732,7 @@ function formatDate(value: string): string {
                 +
               </button>
               <span class="beat-add-label">{{
-                pattern.tracks.length >= MAX_TRACKS
+                beat.tracks.length >= MAX_TRACKS
                   ? t({ en: `Up to ${MAX_TRACKS} tracks.`, ja: `Track は${MAX_TRACKS}個までです。` })
                   : t({ en: 'Add track', ja: 'Track を追加' })
               }}</span>
@@ -582,16 +742,24 @@ function formatDate(value: string): string {
         </template>
 
         <template #after="{ pxPerBeat }">
-          <p v-if="!stepsEditable(pxPerBeat)" class="note beat-zoom-note">
+          <p v-if="view === 'pattern' && !stepsEditable(pxPerBeat)" class="note beat-zoom-note">
             {{ t({ en: 'Zoom in to enter steps.', ja: '拡大すると打ち込めます。' }) }}
           </p>
+          <p v-if="view === 'arrangement'" class="note beat-zoom-note">
+            {{
+              t({
+                en: 'Click a clip to edit its pattern. + on a track makes a new pattern there.',
+                ja: 'Clip を押すと、そのパターンを編集できます。Track の＋で、その Track に新しいパターンを作ります。',
+              })
+            }}
+          </p>
           <div
-            v-if="addTo !== null && pattern.rows.length < MAX_ROWS"
+            v-if="view === 'pattern' && adding && editing && editingRows.length < MAX_ROWS"
             class="beat-add-choices"
             role="group"
-            :aria-label="t({ en: `Sound to add to ${addTrackName}`, ja: `${addTrackName}に追加する音` })"
+            :aria-label="t({ en: `Sound to add to ${editing.name}`, ja: `${editing.name}に追加する音` })"
           >
-            <span class="beat-add-choices-title">{{ t({ en: `Add to ${addTrackName}:`, ja: `${addTrackName}に追加：` }) }}</span>
+            <span class="beat-add-choices-title">{{ t({ en: `Add to ${editing.name}:`, ja: `${editing.name}に追加：` }) }}</span>
             <button
               v-for="id in INSTRUMENT_IDS"
               :key="id"
@@ -639,7 +807,7 @@ function formatDate(value: string): string {
           <label class="check">
             <input v-model="exportMode" type="radio" value="repeat" />
             <span>
-              {{ t({ en: 'Repeat the pattern', ja: 'パターンを' }) }}
+              {{ view === 'pattern' ? t({ en: 'Repeat the pattern', ja: 'パターンを' }) : t({ en: 'Repeat the arrangement', ja: 'アレンジを' }) }}
               <input
                 v-model.number="repeatTimes"
                 class="beat-repeat"
@@ -659,7 +827,11 @@ function formatDate(value: string): string {
               <select v-model.number="exportSecondsChoice" :disabled="exportMode !== 'seconds'" :aria-label="t({ en: 'Seconds', ja: '秒数' })">
                 <option v-for="seconds in EXPORT_SECONDS_CHOICES" :key="seconds" :value="seconds">{{ t({ en: `${seconds} s`, ja: `${seconds}秒` }) }}</option>
               </select>
-              <small>{{ t({ en: 'Repeats the pattern and cuts off at the end, even mid-pattern', ja: 'パターンをくり返し、最後は途中でも切ります' }) }}</small>
+              <small>{{
+                view === 'pattern'
+                  ? t({ en: 'Repeats the pattern and cuts off at the end, even mid-pattern', ja: 'パターンをくり返し、最後は途中でも切ります' })
+                  : t({ en: 'Repeats the arrangement and cuts off at the end', ja: 'アレンジをくり返し、最後は途中でも切ります' })
+              }}</small>
             </span>
           </label>
         </fieldset>

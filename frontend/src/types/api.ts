@@ -267,19 +267,50 @@ export type BeatGenre = 'boom_bap' | 'trap' | 'drill' | 'reggae' | 'dancehall'
 export type BeatStep = { note: string | null }
 
 // ビートの1行。steps の null は鳴らさないマス
-export type BeatTrack = {
+export type BeatRow = {
   instrument: BeatInstrument
   volume: number
   steps: (BeatStep | null)[]
+}
+
+// 打ち込みのパターン。Timeline の Clip から pattern_id で指して置く。バックエンドの BeatPattern と同じ形
+export type BeatPatternInput = {
+  id: string
+  name: string
+  // パターンの小節の数（1〜4）
+  bars: number
+  rows: BeatRow[]
+}
+
+// Timeline の Track の上に置いたもの。パターン（pattern_id）か音声の素材（asset_id）のどちらか1つを指す。
+// 位置と長さは、Timeline の頭からのマス（32分音符）の数。パターンより長ければ、パターンを繰り返す
+export type BeatClip = {
+  id: string
+  start_step: number
+  length_steps: number
+  pattern_id: string | null
+  asset_id: string | null
+  // 音声の何秒目から使うか。パターンの Clip は 0
+  offset_seconds: number
+}
+
+// Timeline の Track（Drums・Melody・Bass など）。Clip を横に並べる
+export type BeatTrack = {
+  id: string
+  name: string
+  volume: number
+  muted: boolean
+  solo: boolean
+  clips: BeatClip[]
 }
 
 // 保存するビートの中身。バックエンドの BeatInput と同じ形
 export type BeatInput = {
   name: string
   bpm: number
-  bars: number
   // 選んだジャンル。選んでいない（前に保存した）ビートは null
   genre: BeatGenre | null
+  patterns: BeatPatternInput[]
   tracks: BeatTrack[]
 }
 
@@ -294,8 +325,12 @@ export type BeatSummary = {
   id: string
   name: string
   bpm: number
-  bars: number
   genre: BeatGenre | null
+  // Timeline 全体の長さ（マスの数と秒）
+  length_steps: number
+  seconds: number
+  pattern_count: number
+  track_count: number
   updated_at: string
 }
 

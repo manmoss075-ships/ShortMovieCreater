@@ -3116,6 +3116,149 @@ button.beat-track-name:hover,
   white-space: nowrap;
 }
 
+/* 開閉のボタンが無い Track の見出しでも、名前の位置をそろえる */
+.beat-track-toggle-space {
+  flex: none;
+  width: 1.4rem;
+}
+
+/* パターン編集表示で、編集中のパターンの Track の見出しを光らせる */
+.beat-track-row.editing .timeline-head {
+  box-shadow: inset 3px 0 0 #38e1f0;
+}
+
+/* 表示窓の、アレンジ全体の長さ */
+.beat-display .beat-total-length {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+.beat-display .beat-total-length strong {
+  color: #a7fff1;
+  font-family: var(--machine-font);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+/* 表示の切り替え（アレンジ・パターン編集）と、パターンの操作 */
+.beat-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.beat-view-switch {
+  display: flex;
+  border: 1px solid #2d5275;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.beat-view-switch button {
+  padding: 0.35rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: #c9d8e3;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.beat-view-switch button + button {
+  border-left: 1px solid #2d5275;
+}
+
+.beat-view-switch button.selected {
+  background: #38e1f0;
+  color: #020b1a;
+  font-weight: 600;
+}
+
+.beat-view-switch button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.beat-pattern-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.beat-pattern-pick select,
+.beat-pattern-name input {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #2d5275;
+  border-radius: 4px;
+  background: #061a2e;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.beat-pattern-name input {
+  width: 10rem;
+}
+
+/* アレンジ表示の Clip（パターン）の帯。名前と、中のマスを縮めた絵 */
+.beat-clip {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #38e1f080;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #164466, #0d2c47);
+  color: #e2f1f8;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.beat-clip:hover,
+.beat-clip:focus-visible {
+  border-color: #38e1f0;
+  outline: none;
+  box-shadow: var(--glow);
+}
+
+.beat-clip.active {
+  border-color: #b8f6ff;
+  background: linear-gradient(180deg, #1d5a85, #124066);
+}
+
+.beat-clip-name {
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  z-index: 1;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+
+.beat-clip-dots {
+  position: absolute;
+  inset: 13px 2px 2px;
+}
+
+.beat-clip-dot {
+  position: absolute;
+  background: #38e1f0b3;
+}
+
 /* 閉じている Track は、点いているマスを左から（パターンの範囲だけ）薄く見せる */
 .beat-track-row.collapsed .beat-lane-rest {
   left: 0;
