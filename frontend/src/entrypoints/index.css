@@ -563,6 +563,58 @@ main.page-assets {
   opacity: 0.7;
 }
 
+/* タスクの一覧と詳細の枠。タスクが無くても枠は出しておき、画面の形が変わらないようにする */
+.task-panel {
+  padding: 0.75rem;
+  border: 1px solid #7d9bb366;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.task-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.task-count {
+  font-size: 0.8rem;
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+.task-list .empty {
+  margin: 0;
+  padding: 1rem 0.5rem;
+  border: 1px dashed #7d9bb366;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.task-detail-panel {
+  min-height: 20rem;
+  padding: 1rem 1.25rem;
+}
+
+/* 枠の上に余白が二重にできないよう、詳細の見出しの上の余白を取る */
+.task-detail-panel .task-detail > h2:first-child {
+  margin-top: 0;
+}
+
+/* 詳細に出すものが無いときは、案内を枠の真ん中に出す */
+.task-detail-panel:has(> .task-empty) {
+  display: grid;
+  place-items: center;
+}
+
+.task-empty {
+  max-width: 24rem;
+  margin: 0;
+  text-align: center;
+}
+
 .task-list button {
   border: none;
   border-radius: 6px;

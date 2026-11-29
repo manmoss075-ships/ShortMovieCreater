@@ -15,7 +15,12 @@ function meta(job: Job): string {
 </script>
 
 <template>
-  <nav class="task-list" :aria-label="t({ en: 'Task list', ja: 'タスクの一覧' })">
+  <nav class="task-list task-panel" :aria-label="t({ en: 'Task list', ja: 'タスクの一覧' })">
+    <!-- タスクが無くても、一覧の枠と見出しは出しておく -->
+    <h2 class="task-panel-title">
+      {{ t({ en: 'Tasks', ja: 'タスク' }) }}
+      <span class="task-count">{{ jobs.length }}</span>
+    </h2>
     <p v-if="jobs.length === 0" class="empty">
       {{
         t({
