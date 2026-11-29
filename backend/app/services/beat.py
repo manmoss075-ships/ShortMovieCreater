@@ -1,6 +1,7 @@
-"""画面の「ビートを作る」で作ったビート（マスの並び）の保存と、書き出した音の mp3 への変換。
+"""画面の「ビートを作る」で作ったビート（パターンと Timeline）の保存と、書き出した音の mp3 への変換。
 
-ビートは backend/data/beats/<ID>.json に1つずつ保存する。音を鳴らす・WAV にするのは画面（Tone.js）が受け持ち、
+ビートは backend/data/beats/<ID>.json に1つずつ保存する。パターン（マスの並び）を作り、Timeline の Track の上に
+Clip（パターンか音声の素材）として並べた形で持つ。音を鳴らす・WAV にするのは画面（Tone.js）が受け持ち、
 バックエンドは保存と、ブラウザーではできない mp3 への変換だけを行う。
 """
 
@@ -19,7 +20,9 @@ from pydantic import ValidationError
 from app import media
 from app.config import get_settings
 from app.media import MediaError
-from app.schemas.beat import BEAT_ID_PATTERN, Beat, BeatInput, BeatSummary
+from app.schemas.asset import AssetKind
+from app.schemas.beat import BEAT_ID_PATTERN, STEPS_PER_BAR, Beat, BeatInput, BeatSummary, steps_to_seconds
+from app.services.asset import get_asset
 
 logger = logging.getLogger(__name__)
 
@@ -48,23 +51,45 @@ LEGACY_STEPS_PER_BAR = 16
 RENAMED_GENRES = {"one_drop": "reggae"}
 
 
+# パターン1つの形（Timeline が無かったころ）のビートを読むときに付ける、パターン・Track・Clip のIDと名前
+UPGRADED_PATTERN_ID = "pattern-1"
+UPGRADED_PATTERN_NAME = "Pattern 1"
+UPGRADED_TRACK_ID = "track-1"
+UPGRADED_TRACK_NAME = "Drums"
+UPGRADED_CLIP_ID = "clip-1"
+
+
 def _upgrade(raw: object) -> object:
     """前の形で保存してあるビートを、今の形にする。
 
-    - 1小節16マスのものは、1マスおきに置いて32マスにする（鳴るタイミングは変わらない）。
     - 名前を変えたジャンル（One Drop → Reggae）は、今の名前にする。
+    - パターン1つの形（bars と、行の並びの tracks）のものは、パターン1つ（行はそのまま rows に）＋
+      Track 1つ（Drums）＋ 頭に置いた Clip 1つ（長さはパターンの長さ）にする。
+    - そのうち1小節16マスのものは、1マスおきに置いて32マスにする（鳴るタイミングは変わらない）。
     """
     if not isinstance(raw, dict):
         return raw
     if raw.get("genre") in RENAMED_GENRES:
         raw["genre"] = RENAMED_GENRES[raw["genre"]]
-    if not isinstance(raw.get("bars"), int) or not isinstance(raw.get("tracks"), list):
+    if "patterns" in raw or not isinstance(raw.get("bars"), int) or not isinstance(raw.get("tracks"), list):
         return raw
-    legacy_length = raw["bars"] * LEGACY_STEPS_PER_BAR
-    for track in raw["tracks"]:
-        steps = track.get("steps") if isinstance(track, dict) else None
+    bars = raw.pop("bars")
+    rows = raw["tracks"]
+    legacy_length = bars * LEGACY_STEPS_PER_BAR
+    for row in rows:
+        steps = row.get("steps") if isinstance(row, dict) else None
         if isinstance(steps, list) and len(steps) == legacy_length:
-            track["steps"] = [cell for step in steps for cell in (step, None)]
+            row["steps"] = [cell for step in steps for cell in (step, None)]
+    raw["patterns"] = [{"id": UPGRADED_PATTERN_ID, "name": UPGRADED_PATTERN_NAME, "bars": bars, "rows": rows}]
+    raw["tracks"] = [
+        {
+            "id": UPGRADED_TRACK_ID,
+            "name": UPGRADED_TRACK_NAME,
+            "clips": [
+                {"id": UPGRADED_CLIP_ID, "start_step": 0, "length_steps": bars * STEPS_PER_BAR, "pattern_id": UPGRADED_PATTERN_ID}
+            ],
+        }
+    ]
     return raw
 
 
@@ -94,7 +119,31 @@ def list_beats() -> list[BeatSummary]:
         return []
     beats = [beat for path in folder.glob("*.json") if (beat := _read(path)) is not None]
     beats.sort(key=lambda beat: beat.updated_at, reverse=True)
-    return [BeatSummary(id=beat.id, name=beat.name, bpm=beat.bpm, bars=beat.bars, genre=beat.genre, updated_at=beat.updated_at) for beat in beats]
+    return [_summary(beat) for beat in beats]
+
+
+def _summary(beat: Beat) -> BeatSummary:
+    return BeatSummary(
+        id=beat.id,
+        name=beat.name,
+        bpm=beat.bpm,
+        genre=beat.genre,
+        length_steps=beat.length_steps,
+        seconds=round(steps_to_seconds(beat.length_steps, beat.bpm), 2),
+        pattern_count=len(beat.patterns),
+        track_count=len(beat.tracks),
+        updated_at=beat.updated_at,
+    )
+
+
+def _check_audio_assets(content: BeatInput) -> None:
+    """音声の Clip が指す素材が、あって音声であることを確かめる。"""
+    for asset_id in content.asset_ids():
+        asset = get_asset(asset_id)
+        if asset is None:
+            raise BeatError(f"Clip が指す素材 {asset_id} が見つかりません")
+        if asset.kind != AssetKind.AUDIO:
+            raise BeatError(f"Clip に置けるのは音声の素材だけです（素材 {asset_id} は音声ではありません）")
 
 
 def get_beat(beat_id: str) -> Beat | None:
@@ -105,6 +154,7 @@ def get_beat(beat_id: str) -> Beat | None:
 
 
 def create_beat(content: BeatInput) -> Beat:
+    _check_audio_assets(content)
     beat = Beat(**content.model_dump(), id=uuid.uuid4().hex, updated_at=datetime.now(UTC))
     _write(beat)
     logger.info("ビートを保存: ビートID=%s 名前=%s", beat.id, beat.name)
@@ -115,6 +165,7 @@ def update_beat(beat_id: str, content: BeatInput) -> Beat | None:
     """保存してあるビートを書き換える。無ければ None。"""
     if get_beat(beat_id) is None:
         return None
+    _check_audio_assets(content)
     beat = Beat(**content.model_dump(), id=beat_id, updated_at=datetime.now(UTC))
     _write(beat)
     logger.info("ビートを上書き保存: ビートID=%s 名前=%s", beat.id, beat.name)
