@@ -5,8 +5,10 @@ import type { Localized } from './i18n.ts'
 export const STEPS_PER_BEAT = 8
 // 1小節のマスの数（32分音符で32マス）。バックエンドの STEPS_PER_BAR と同じ値
 export const STEPS_PER_BAR = STEPS_PER_BEAT * 4
-// バックエンドの BeatInput の範囲と同じ値
+// バックエンドの BeatInput の範囲と同じ値。MAX_ROWS は打ち込みの行（音）の数の上限
 export const MAX_BARS = 4
+export const MAX_ROWS = 16
+// Timeline の Track（Drums・Bass など）の数の上限
 export const MAX_TRACKS = 16
 export const MIN_BPM = 40
 export const MAX_BPM = 240
@@ -129,30 +131,120 @@ export function isPitched(instrument: BeatInstrument): boolean {
   return INSTRUMENTS[instrument].root !== null
 }
 
-// 画面で扱う1行。key は v-for と音を鳴らす部品を見分けるためのもので、保存しない
-export type TrackState = BeatTrack & { key: string }
+// 画面で扱う1行（音）。key は v-for と音を鳴らす部品を見分けるためのもので、保存しない。
+// trackId は、行が属する Timeline の Track
+export type RowState = BeatTrack & { key: string; trackId: string }
+
+// Timeline の Track（Drums・Bass など）。行をまとめ、ミュート・ソロ・音量をまとめてかける。
+// 項目はバックエンドの保存形式（feat/beat-store の BeatTrack）に合わせてある。collapsed は画面だけで使う（開閉）
+export type TrackState = {
+  id: string
+  name: string
+  volume: number
+  muted: boolean
+  solo: boolean
+  collapsed: boolean
+}
 
 export type BeatPattern = {
   name: string
   bpm: number
   bars: number
   genre: BeatGenre | null
+  // 打ち込みの行。どの行も、tracks の並び順どおりに Track ごとにまとめて並べておく（パッドのキーは、この並び順で振る）
+  rows: RowState[]
   tracks: TrackState[]
 }
 
-let nextKey = 0
-function newKey(): string {
-  nextKey += 1
-  return `track-${nextKey}`
+// 文言を今の言語にする関数（呼ぶ側の t()）。modules は言語を知らないので、受け取って使う
+export type Translate = (text: Localized) => string
+
+// 既定の Track の分け方。並び順どおりに Track を並べる
+export type TrackKind = 'drums' | 'bass' | 'melody' | 'fx'
+
+export const TRACK_KINDS: Record<TrackKind, { label: Localized }> = {
+  drums: { label: { en: 'Drums', ja: 'ドラム' } },
+  bass: { label: { en: 'Bass', ja: 'ベース' } },
+  melody: { label: { en: 'Melody', ja: 'メロディー' } },
+  fx: { label: { en: 'FX', ja: '効果音' } },
 }
 
-export function newTrack(instrument: BeatInstrument, bars: number): TrackState {
+const TRACK_KIND_IDS = Object.keys(TRACK_KINDS) as TrackKind[]
+
+// 音を、既定ではどの Track に入れるか。808ベースは Bass、ピアノ・シンセは Melody、エアホーンは FX、ほかはドラムの音
+export function trackKindOf(instrument: BeatInstrument): TrackKind {
+  if (instrument === 'bass_808') return 'bass'
+  if (instrument === 'piano' || instrument === 'synth') return 'melody'
+  if (instrument === 'air_horn') return 'fx'
+  return 'drums'
+}
+
+let nextKey = 0
+function newKey(prefix: string): string {
+  nextKey += 1
+  return `${prefix}-${nextKey}`
+}
+
+export function newTrackState(name: string): TrackState {
+  return { id: newKey('track'), name, volume: 1, muted: false, solo: false, collapsed: false }
+}
+
+export function newRow(instrument: BeatInstrument, bars: number, trackId: string): RowState {
   return {
-    key: newKey(),
+    key: newKey('row'),
+    trackId,
     instrument,
     volume: INSTRUMENTS[instrument].defaultVolume,
     steps: Array.from({ length: bars * STEPS_PER_BAR }, () => null),
   }
+}
+
+// Track の決まっていない行を、既定の分け方で Track に振り分ける。Track は使う分だけ、TRACK_KINDS の順に作る。
+// 行は Track ごとにまとめて並べ直す（同じ Track の中では、もとの並び順のまま）
+export function assignTracks(
+  rows: Omit<RowState, 'trackId'>[],
+  translate: Translate,
+): { rows: RowState[]; tracks: TrackState[] } {
+  const tracks: TrackState[] = []
+  const ordered: RowState[] = []
+  for (const kind of TRACK_KIND_IDS) {
+    const members = rows.filter((row) => trackKindOf(row.instrument) === kind)
+    if (members.length === 0) continue
+    const track = newTrackState(translate(TRACK_KINDS[kind].label))
+    tracks.push(track)
+    ordered.push(...members.map((row) => ({ ...row, trackId: track.id })))
+  }
+  return { rows: ordered, tracks }
+}
+
+// 行を、その Track の最後の行の後ろに入れる。Track にまだ行が無ければ、後ろの Track の行より前に入れる
+export function insertRow(pattern: BeatPattern, row: RowState): void {
+  const order = pattern.tracks.map((track) => track.id)
+  const rank = order.indexOf(row.trackId)
+  const index = pattern.rows.findIndex((other) => order.indexOf(other.trackId) > rank)
+  if (index < 0) pattern.rows.push(row)
+  else pattern.rows.splice(index, 0, row)
+}
+
+// その Track に属する行
+export function rowsOf(pattern: BeatPattern, trackId: string): RowState[] {
+  return pattern.rows.filter((row) => row.trackId === trackId)
+}
+
+// 再生・書き出しで鳴らす行の大きさ（行の音量 × Track の音量）。ミュートの Track と、
+// どれかの Track がソロのときのソロでない Track の行は 0（鳴らさない）
+export function rowGain(pattern: BeatPattern, row: RowState): number {
+  const track = pattern.tracks.find((item) => item.id === row.trackId)
+  if (!track) return row.volume
+  const soloing = pattern.tracks.some((item) => item.solo)
+  if (track.muted || (soloing && !track.solo)) return 0
+  return row.volume * track.volume
+}
+
+// 試しに鳴らす・パッドを叩くときの大きさ。ミュート・ソロにかかわらず鳴らし、Track の音量だけかける
+export function auditionGain(pattern: BeatPattern, row: RowState): number {
+  const track = pattern.tracks.find((item) => item.id === row.trackId)
+  return row.volume * (track?.volume ?? 1)
 }
 
 type GenreInfo = {
@@ -239,36 +331,36 @@ export const GENRE_IDS = Object.keys(GENRES) as BeatGenre[]
 export const NEW_BEAT_NAME: Localized = { en: 'New beat', ja: '新しいビート' }
 export const UNTITLED_BEAT_NAME: Localized = { en: 'Untitled beat', ja: '名前のないビート' }
 
-// 開いたときのビート。すぐに鳴らして試せるよう、選んだジャンルの1小節を打ち込んでおく。name はビートの名前
-export function defaultPattern(name: string, genre: BeatGenre = 'trap'): BeatPattern {
+// Track の名前を英語のままにするとき（言語を選べないところ）に使う
+const ENGLISH: Translate = (text) => text.en
+
+// 開いたときのビート。すぐに鳴らして試せるよう、選んだジャンルの1小節を打ち込んでおく。name はビートの名前。
+// 行は既定の分け方で Track に振り分ける。translate は Track の名前を今の言語にする関数
+export function defaultPattern(name: string, genre: BeatGenre = 'trap', translate: Translate = ENGLISH): BeatPattern {
   const info = GENRES[genre]
-  const tracks = info.instruments.map((instrument) => newTrack(instrument, 1))
+  // Track はこのあと振り分けるので、まだ決めない
+  const rows = info.instruments.map((instrument) => newRow(instrument, 1, ''))
   for (const hit of info.hits) {
-    const track = tracks.find((t) => t.instrument === hit.instrument)!
-    for (const step of hit.steps) track.steps[step] = { note: hit.note ?? null }
+    const row = rows.find((r) => r.instrument === hit.instrument)!
+    for (const step of hit.steps) row.steps[step] = { note: hit.note ?? null }
   }
-  return { name, bpm: info.bpm, bars: 1, genre, tracks }
+  return { name, bpm: info.bpm, bars: 1, genre, ...assignTracks(rows, translate) }
 }
 
-// 保存してあるビートを、画面で扱う形にする
-export function fromInput(input: BeatInput): BeatPattern {
-  return {
-    name: input.name,
-    bpm: input.bpm,
-    bars: input.bars,
-    genre: input.genre,
-    tracks: input.tracks.map((track) => ({ ...track, key: newKey(), steps: track.steps.map((s) => (s ? { ...s } : null)) })),
-  }
+// 保存してあるビートを、画面で扱う形にする。Track はまだ保存しないので、既定の分け方で振り分ける
+export function fromInput(input: BeatInput, translate: Translate = ENGLISH): BeatPattern {
+  const rows = input.tracks.map((row) => ({ ...row, key: newKey('row'), steps: row.steps.map((s) => (s ? { ...s } : null)) }))
+  return { name: input.name, bpm: input.bpm, bars: input.bars, genre: input.genre, ...assignTracks(rows, translate) }
 }
 
-// 保存する形にする（画面だけで使う key を外す）。名前が空なら untitledName にする
+// 保存する形にする（画面だけで使う key・trackId と、まだ保存しない Track を外す）。名前が空なら untitledName にする
 export function toInput(pattern: BeatPattern, untitledName: string): BeatInput {
   return {
     name: pattern.name.trim() || untitledName,
     bpm: pattern.bpm,
     bars: pattern.bars,
     genre: pattern.genre,
-    tracks: pattern.tracks.map(({ instrument, volume, steps }) => ({ instrument, volume, steps })),
+    tracks: pattern.rows.map(({ instrument, volume, steps }) => ({ instrument, volume, steps })),
   }
 }
 

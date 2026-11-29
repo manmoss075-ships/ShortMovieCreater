@@ -8,16 +8,20 @@ import {
   INSTRUMENTS,
   isPitched,
   MAX_BPM,
+  insertRow,
   MAX_EXPORT_SECONDS,
+  MAX_ROWS,
   MAX_TRACKS,
   MIN_BPM,
   NEW_BEAT_NAME,
-  newTrack,
+  newRow,
+  newTrackState,
   nextVariant,
   resizeSteps,
   shiftNote,
   toggleStep,
   toInput,
+  TRACK_KINDS,
   UNTITLED_BEAT_NAME,
   type BeatPattern,
   type ExportLength,
@@ -33,7 +37,7 @@ export function useBeatMaker() {
   const { t, locale } = useLocale()
   // 保存する形。名前が空なら、今の言語の「名前のないビート」にする
   const content = (value: BeatPattern) => toInput(value, t(UNTITLED_BEAT_NAME))
-  const pattern = ref<BeatPattern>(defaultPattern(t(NEW_BEAT_NAME)))
+  const pattern = ref<BeatPattern>(defaultPattern(t(NEW_BEAT_NAME), undefined, t))
   // 開いているビートのID。まだ保存していなければ null
   const beatId = ref<string | null>(null)
   // 最後に保存した（開いた）ときの中身。変更があるか（保存が要るか）を見分けるのに使う
@@ -58,6 +62,11 @@ export function useBeatMaker() {
   // 表示言語が変わったら、まだ保存していない新しいビートの名前（「新しいビート」のまま）も今の言語にする。
   // 画面を開いた直後は、保存してある表示言語を読み終える前の言語で名前を付けているため
   watch(locale, () => {
+    // 既定の名前のままの Track（Drums・ドラム など）も、今の言語の名前にする。Track はまだ保存しないので、変更あり扱いにならない
+    for (const track of pattern.value.tracks) {
+      const kind = Object.values(TRACK_KINDS).find(({ label }) => track.name === label.en || track.name === label.ja)
+      if (kind) track.name = t(kind.label)
+    }
     const name = pattern.value.name
     if (beatId.value !== null || (name !== NEW_BEAT_NAME.en && name !== NEW_BEAT_NAME.ja)) return
     const wasDirty = dirty.value
@@ -72,8 +81,8 @@ export function useBeatMaker() {
   )
   // 消した行の音の部品を片付ける
   watch(
-    () => pattern.value.tracks.map((track) => track.key).join(','),
-    () => audio.prune(new Set(pattern.value.tracks.map((track) => track.key))),
+    () => pattern.value.rows.map((row) => row.key).join(','),
+    () => audio.prune(new Set(pattern.value.rows.map((row) => row.key))),
   )
 
   const exportLength = computed<ExportLength>(() =>
@@ -104,66 +113,89 @@ export function useBeatMaker() {
 
   function setBars(bars: number) {
     pattern.value.bars = bars
-    for (const track of pattern.value.tracks) track.steps = resizeSteps(track.steps, bars)
+    for (const row of pattern.value.rows) row.steps = resizeSteps(row.steps, bars)
   }
 
-  function addTrack(instrument: BeatInstrument) {
-    if (pattern.value.tracks.length >= MAX_TRACKS) return
-    pattern.value.tracks.push(newTrack(instrument, pattern.value.bars))
+  // trackId の Track に、音の行を足す（その Track の行の最後に入れる）
+  function addRow(trackId: string, instrument: BeatInstrument) {
+    if (pattern.value.rows.length >= MAX_ROWS) return
+    insertRow(pattern.value, newRow(instrument, pattern.value.bars, trackId))
+    // 閉じている Track に足したら、足した行が見えるように開く
+    const track = pattern.value.tracks.find((item) => item.id === trackId)
+    if (track) track.collapsed = false
   }
 
   // 行の音を、同じ仲間の次（direction が 1）か前（-1）の種類に替える。打ち込みと音量はそのまま。
   // 止まっていれば、替えた音をすぐ鳴らして聴き比べられるようにする
-  function switchVariant(trackIndex: number, direction: 1 | -1) {
-    const track = pattern.value.tracks[trackIndex]
-    const next = nextVariant(track.instrument, direction)
-    if (next === track.instrument) return
-    track.instrument = next
-    if (!audio.playing.value) void audition(trackIndex)
+  function switchVariant(rowIndex: number, direction: 1 | -1) {
+    const row = pattern.value.rows[rowIndex]
+    const next = nextVariant(row.instrument, direction)
+    if (next === row.instrument) return
+    row.instrument = next
+    if (!audio.playing.value) void audition(rowIndex)
   }
 
-  function removeTrack(index: number) {
-    pattern.value.tracks.splice(index, 1)
+  function removeRow(index: number) {
+    pattern.value.rows.splice(index, 1)
   }
 
-  function toggle(trackIndex: number, stepIndex: number) {
-    const track = pattern.value.tracks[trackIndex]
-    track.steps = toggleStep(track, stepIndex)
-    const step = track.steps[stepIndex]
+  // Track を後ろに足す。name が空なら「Track 3」のような名前にする
+  function addTrack(name = '') {
+    if (pattern.value.tracks.length >= MAX_TRACKS) return
+    const fallback = t({ en: `Track ${pattern.value.tracks.length + 1}`, ja: `トラック${pattern.value.tracks.length + 1}` })
+    pattern.value.tracks.push(newTrackState(name.trim() || fallback))
+  }
+
+  // Track を消す。Track に入っている行も一緒に消す
+  function removeTrack(trackId: string) {
+    pattern.value.tracks = pattern.value.tracks.filter((track) => track.id !== trackId)
+    pattern.value.rows = pattern.value.rows.filter((row) => row.trackId !== trackId)
+  }
+
+  // Track の名前を変える。空にしたら、前の名前に戻す
+  function renameTrack(trackId: string, name: string) {
+    const track = pattern.value.tracks.find((item) => item.id === trackId)
+    if (track && name.trim()) track.name = name.trim().slice(0, 100)
+  }
+
+  function toggle(rowIndex: number, stepIndex: number) {
+    const row = pattern.value.rows[rowIndex]
+    row.steps = toggleStep(row, stepIndex)
+    const step = row.steps[stepIndex]
     // 点けたときは、止まっていれば音を試しに鳴らす
-    if (step && !audio.playing.value) void audition(trackIndex, stepIndex)
+    if (step && !audio.playing.value) void audition(rowIndex, stepIndex)
   }
 
   // 点いているマスの高さを半音 semitones だけ動かす
-  function shiftPitch(trackIndex: number, stepIndex: number, semitones: number) {
-    const track = pattern.value.tracks[trackIndex]
-    const step = track.steps[stepIndex]
-    if (!step || !isPitched(track.instrument)) return
-    const note = shiftNote(track.instrument, step.note ?? '', semitones)
+  function shiftPitch(rowIndex: number, stepIndex: number, semitones: number) {
+    const row = pattern.value.rows[rowIndex]
+    const step = row.steps[stepIndex]
+    if (!step || !isPitched(row.instrument)) return
+    const note = shiftNote(row.instrument, step.note ?? '', semitones)
     if (note === step.note) return
-    track.steps[stepIndex] = { note }
-    if (!audio.playing.value) void audition(trackIndex, stepIndex)
+    row.steps[stepIndex] = { note }
+    if (!audio.playing.value) void audition(rowIndex, stepIndex)
   }
 
   // 行の音を試しに鳴らす。stepIndex を省くと、その音の基本の高さで鳴らす
-  async function audition(trackIndex: number, stepIndex?: number) {
-    const track = pattern.value.tracks[trackIndex]
-    const step = (stepIndex === undefined ? null : track.steps[stepIndex]) ?? { note: null }
+  async function audition(rowIndex: number, stepIndex?: number) {
+    const row = pattern.value.rows[rowIndex]
+    const step = (stepIndex === undefined ? null : row.steps[stepIndex]) ?? { note: null }
     try {
-      await audio.audition(track, step)
+      await audio.audition(row, step)
     } catch {
       error.value = t({ en: 'Could not load the sounds. Reload the page.', ja: '音を読み込めませんでした。画面を読み込み直してください。' })
     }
   }
 
   // 行のパッドを叩く。音をすぐ鳴らし、記録中で再生中なら、いちばん近いマスに打ち込む（点いていれば、そのまま）
-  async function hitPad(trackIndex: number) {
-    const track = pattern.value.tracks[trackIndex]
-    if (!track) return
-    const note = isPitched(track.instrument) ? INSTRUMENTS[track.instrument].defaultNote : null
+  async function hitPad(rowIndex: number) {
+    const row = pattern.value.rows[rowIndex]
+    if (!row) return
+    const note = isPitched(row.instrument) ? INSTRUMENTS[row.instrument].defaultNote : null
     try {
-      const step = await audio.hit(track, { note })
-      if (recording.value && step >= 0 && !track.steps[step]) track.steps = toggleStep(track, step)
+      const step = await audio.hit(row, { note })
+      if (recording.value && step >= 0 && !row.steps[step]) row.steps = toggleStep(row, step)
     } catch {
       error.value = t({ en: 'Could not load the sounds. Reload the page.', ja: '音を読み込めませんでした。画面を読み込み直してください。' })
     }
@@ -191,13 +223,13 @@ export function useBeatMaker() {
   // 新しいビートは、今選んでいるジャンルの見本から始める
   function newBeat() {
     clearMessages()
-    replace(defaultPattern(t(NEW_BEAT_NAME), pattern.value.genre ?? undefined), null)
+    replace(defaultPattern(t(NEW_BEAT_NAME), pattern.value.genre ?? undefined, t), null)
   }
 
   // ジャンルを選ぶと、名前は残して、そのジャンルの見本（テンポと打ち込み）に入れ替える。
-  // 再生中なら止めずに、次のマスから新しい見本を鳴らす
+  // 行は既定の分け方で Track に振り分け直す。再生中なら止めずに、次のマスから新しい見本を鳴らす
   function setGenre(genre: BeatGenre) {
-    pattern.value = defaultPattern(pattern.value.name, genre)
+    pattern.value = defaultPattern(pattern.value.name, genre, t)
   }
 
   async function refresh() {
@@ -224,7 +256,7 @@ export function useBeatMaker() {
         return
       }
       const beat = body as Beat
-      replace(fromInput(beat), beat.id)
+      replace(fromInput(beat, t), beat.id)
     } catch {
       error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
     }
@@ -334,9 +366,12 @@ export function useBeatMaker() {
     loadingSounds: audio.loading,
     setBpm,
     setBars,
-    addTrack,
+    addRow,
     switchVariant,
+    removeRow,
+    addTrack,
     removeTrack,
+    renameTrack,
     toggle,
     shiftPitch,
     audition,

@@ -2982,6 +2982,152 @@ button.beat-track-name:hover,
   height: 2.25rem;
 }
 
+/* Timeline の Track（Drums・Bass など）の見出しの行。中の行（音）より少し明るくして、まとまりの頭だと分かるようにする */
+.beat-track-row .timeline-head {
+  background: #0b2540;
+}
+
+/* 目盛りの線は残して、地の色だけ変える */
+.beat-track-row .beat-track-lane {
+  background-color: #0b2540;
+}
+
+.beat-track-row {
+  border-top: 1px solid #2d5275;
+}
+
+.beat-track-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-track-lane {
+  height: 2.25rem;
+}
+
+.beat-track-row.muted .beat-track-title,
+.beat-track-row.muted .beat-track-lane {
+  opacity: 0.5;
+}
+
+.beat-track-toggle {
+  flex: none;
+  width: 1.4rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #7d9bb3;
+  font: inherit;
+  cursor: pointer;
+}
+
+.beat-track-toggle:hover {
+  color: #38e1f0;
+}
+
+.beat-track-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.beat-track-title:hover,
+.beat-track-title:focus {
+  border-color: #2d5275;
+  background: #061a2e;
+}
+
+/* ミュート（M）・ソロ（S）。点いているときは、ミュートは赤、ソロは黄色に光らせる */
+.beat-track-switch {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid #2d5275;
+  border-radius: 4px;
+  background: #061a2e;
+  color: #7d9bb3;
+  font-family: var(--machine-font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.beat-track-switch.mute.on {
+  border-color: #ff5c5c;
+  background: #ff5c5c33;
+  color: #ff5c5c;
+}
+
+.beat-track-switch.solo.on {
+  border-color: #facc15;
+  background: #facc1533;
+  color: #facc15;
+}
+
+.beat-track-head .beat-volume input {
+  width: 3.5rem;
+}
+
+.beat-track-add {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px dashed #2d5275;
+  border-radius: 4px;
+  background: transparent;
+  color: #7d9bb3;
+  font: inherit;
+  cursor: pointer;
+}
+
+.beat-track-add:hover:not(:disabled),
+.beat-track-add[aria-expanded='true'] {
+  border-color: #38e1f0;
+  color: #38e1f0;
+}
+
+.beat-track-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Track の中の行は、見出しより少し右から始めて、どの Track に入っているかを分かりやすくする */
+.beat-lane-row:not(.beat-add-row) .beat-lane-head {
+  padding-left: 1.2rem;
+}
+
+.beat-track-empty {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  font-size: 0.75rem;
+  opacity: 0.6;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+/* 閉じている Track は、点いているマスを左から（パターンの範囲だけ）薄く見せる */
+.beat-track-row.collapsed .beat-lane-rest {
+  left: 0;
+  background: transparent;
+}
+
+.beat-add-choices-title {
+  align-self: center;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
 .beat-add-label {
   font-size: 0.8rem;
   opacity: 0.7;
