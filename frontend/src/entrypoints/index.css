@@ -4090,7 +4090,8 @@ button.beat-track-name:hover,
   justify-content: center;
 }
 
-/* プレビュー。向きに合わせた枠に、縦横比を保って収める */
+/* プレビュー。向きに合わせた枠に、縦横比を保って収める。
+   画面の高さに合わせて大きくし、下の Timeline が見える分（高さの6割ほど）にとどめる */
 .movie-preview {
   position: relative;
   display: grid;
@@ -4102,12 +4103,12 @@ button.beat-track-name:hover,
 }
 
 .movie-preview.horizontal {
-  width: min(40rem, 100%);
+  width: min(100%, clamp(40rem, 60vh * 16 / 9, 80rem));
   aspect-ratio: 16 / 9;
 }
 
 .movie-preview.vertical {
-  height: 24rem;
+  width: min(100%, clamp(13.5rem, 65vh * 9 / 16, 30rem));
   aspect-ratio: 9 / 16;
 }
 
