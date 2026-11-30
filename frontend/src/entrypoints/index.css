@@ -3939,9 +3939,10 @@ button.beat-track-name:hover,
   padding-bottom: var(--movie-panel-height, 0px);
 }
 
-/* Timeline のパネルを開いているあいだは、ページを下にスクロールさせない。
-   プレビューはパネルの上に収まる大きさにしてあり、パネルの中の欄はパネルの中でスクロールする */
-html:has(.movie-page.panel-open) {
+/* Movie の画面で Timeline のパネルを開いているあいだは、ページを下にスクロールさせない。
+   プレビューはパネルの上に収まる大きさにしてあり、パネルの中の欄はパネルの中でスクロールする。
+   Movie の画面はほかの画面に移っても隠して残しているので、Movie の画面を開いているとき（main.page-movie）に限る */
+html:has(main.page-movie .movie-page.panel-open) {
   overflow: hidden;
 }
 
