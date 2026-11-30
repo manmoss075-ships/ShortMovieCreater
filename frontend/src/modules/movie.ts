@@ -1,8 +1,9 @@
 // Movie の画面（タイムラインで動画を組む）の、時間の計算と依頼の形。Vue も fetch も使わない。
 // 時間はすべて秒。映像のトラックはクリップを隙間なく並べ、音声のトラックはクリップを好きな位置に置く
 
-import type { ConcatTransition } from '../types/api.ts'
+import type { Job, MovieTransition, Video } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
+import { kindLabel } from './job.ts'
 
 // バックエンドの schemas/movie.py と同じ上限
 export const MAX_MOVIE_VIDEO_CLIPS = 50
@@ -35,7 +36,7 @@ export type VideoSource =
 
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
 // transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない
-export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number; transition: ConcatTransition }
+export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number; transition: MovieTransition }
 
 // 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
 // 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
@@ -271,7 +272,7 @@ export type MovieRequestBody = {
   title: string
   orientation: MovieOrientation
   original_volume: number
-  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number; transition: ConcatTransition }[]
+  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number; transition: MovieTransition }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
 }
 
@@ -370,4 +371,59 @@ export function canSplitAt(clips: VideoClip[], at: number): boolean {
   const found = videoAt(clips, at)
   const clip = found ? clips[found.index] : undefined
   return clip !== undefined && found !== null && splitVideoClip(clip, found.offset) !== null
+}
+
+// ---- つなぎ目の効果
+
+// つなぎ目の効果の選択肢。系統ごとにまとめて並べる
+export const TRANSITION_GROUPS: { label: Localized; options: { value: MovieTransition; label: Localized }[] }[] = [
+  { label: { en: 'None', ja: 'なし' }, options: [{ value: 'none', label: { en: 'Cut (no effect)', ja: 'カット（効果なし）' } }] },
+  {
+    label: { en: 'Fade', ja: 'フェード' },
+    options: [
+      { value: 'fade', label: { en: 'Crossfade', ja: 'クロスフェード' } },
+      { value: 'fade_black', label: { en: 'Fade through black', ja: '黒を挟んでフェード' } },
+      { value: 'fade_white', label: { en: 'Fade through white', ja: '白を挟んでフェード' } },
+    ],
+  },
+  {
+    label: { en: 'Slide', ja: 'スライド' },
+    options: [
+      { value: 'slide_left', label: { en: 'Slide (right to left)', ja: 'スライド（右から左へ）' } },
+      { value: 'slide_right', label: { en: 'Slide (left to right)', ja: 'スライド（左から右へ）' } },
+      { value: 'slide_up', label: { en: 'Slide (bottom to top)', ja: 'スライド（下から上へ）' } },
+      { value: 'slide_down', label: { en: 'Slide (top to bottom)', ja: 'スライド（上から下へ）' } },
+    ],
+  },
+  {
+    label: { en: 'Dynamic', ja: '動きのある効果' },
+    options: [
+      { value: 'whip_pan', label: { en: 'Whip pan', ja: 'ホイップパン' } },
+      { value: 'glitch', label: { en: 'Glitch', ja: 'グリッチ' } },
+    ],
+  },
+]
+
+// つなぎ目の効果の表示名
+export function transitionLabel(transition: MovieTransition): Localized {
+  for (const group of TRANSITION_GROUPS) {
+    const option = group.options.find((o) => o.value === transition)
+    if (option) return option.label
+  }
+  return { en: transition, ja: transition }
+}
+
+// ---- 足す候補
+
+// 映像のトラックに足せる、できあがった動画。どのタスクでできた動画かを添える
+export type MovieCandidate = { jobId: string; title: string; label: Localized; video: Video }
+
+// タスクの一覧から、足せる動画（終わったタスクでできた動画）を取り出す。
+// YouTube から取り込んだだけの素材は、動画として仕上がっていないので含めない（素材の一覧から足す）
+export function movieCandidates(jobs: Job[]): MovieCandidate[] {
+  return jobs.flatMap((job) =>
+    job.kind !== 'youtube_import' && job.status === 'done' && job.video
+      ? [{ jobId: job.id, title: job.title, label: kindLabel(job), video: job.video }]
+      : [],
+  )
 }

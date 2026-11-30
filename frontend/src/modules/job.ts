@@ -12,7 +12,6 @@ export const STATUS_LABELS: Record<JobStatus, Localized> = {
 export function kindLabel(job: Job): Localized {
   if (job.kind === 'youtube_import') return { en: 'YouTube import', ja: 'YouTube取り込み' }
   if (job.kind === 'layout') return { en: 'Vertical layout', ja: '縦型レイアウト' }
-  if (job.kind === 'concat') return { en: 'Merge', ja: 'つなぎ合わせ' }
   if (job.kind === 'movie') return { en: 'Movie', ja: 'Movie' }
   return job.source_video_id === null ? { en: 'Create', ja: '作成' } : { en: 'Edit', ja: '修正' }
 }

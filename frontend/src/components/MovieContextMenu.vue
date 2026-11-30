@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
-import { CONCAT_TRANSITION_GROUPS } from '../modules/concat.ts'
-import { formatClock } from '../modules/movie.ts'
-import type { ConcatTransition } from '../types/api.ts'
+import { formatClock, TRANSITION_GROUPS } from '../modules/movie.ts'
+import type { MovieTransition } from '../types/api.ts'
 
 // Movie の Timeline を右クリックしたときのメニュー。押した位置（秒）に対してできることを並べる。
 // 選んだら、その操作をイベントで知らせて閉じる（close）。外を押すか Esc でも閉じる
@@ -16,7 +15,7 @@ const props = defineProps<{
   // 押した位置で映像を分けられるか
   canSplit: boolean
   // 押した位置がつなぎ目の上なら、そのつなぎ目の今の効果。つなぎ目の上でなければ null
-  joinTransition: ConcatTransition | null
+  joinTransition: MovieTransition | null
   // クリップの上を押したか（押したなら「このクリップを外す」を出す）
   onClip: boolean
   // 動画を作れるか
@@ -27,7 +26,7 @@ const emit = defineEmits<{
   insertVideo: []
   placeAudio: []
   split: []
-  transition: [transition: ConcatTransition]
+  transition: [transition: MovieTransition]
   remove: []
   make: []
   close: []
@@ -117,7 +116,7 @@ onBeforeUnmount(() => {
       <span class="movie-context-more" aria-hidden="true">{{ transitionsOpen ? '▴' : '▾' }}</span>
     </button>
     <div v-if="transitionsOpen" class="movie-context-sub" role="group">
-      <template v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en">
+      <template v-for="group in TRANSITION_GROUPS" :key="group.label.en">
         <!-- 分けて入れるときは、効果なし（カット）は「ここで分ける」と同じなので出さない -->
         <template v-for="option in group.options" :key="option.value">
           <button

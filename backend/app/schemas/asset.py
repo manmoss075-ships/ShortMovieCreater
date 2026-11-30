@@ -17,11 +17,11 @@ class AssetKind(StrEnum):
 
     IMAGE = "image"
     VIDEO = "video"
-    AUDIO = "audio"  # 曲など。AIの参考には使えず、動画をつなげるときに重ねる
+    AUDIO = "audio"  # 曲など。AIの参考には使えず、Movie や縦型の動画に重ねる
 
 
 class Asset(BaseModel):
-    """成果物（台本・動画）を作るときに参考にする素材や、動画をつなげるときに使う画像・動画・音声。本体は url から取得する。"""
+    """成果物（台本・動画）を作るときに参考にする素材や、Movie や縦型の動画に使う画像・動画・音声。本体は url から取得する。"""
 
     id: str = Field(description="素材のID")
     kind: AssetKind = Field(description="種類。画像・動画・音声")

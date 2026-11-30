@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
-import { type ConcatCandidate, concatCandidates } from '../modules/concat.ts'
 import {
   type AudioClip,
   audioClipOf,
@@ -10,24 +9,26 @@ import {
   clampZoomPercent,
   joinClipKey,
   joinKey,
-  MIN_CLIP_SECONDS,
   MAX_MOVIE_AUDIO_CLIPS,
   MAX_MOVIE_VIDEO_CLIPS,
+  MIN_CLIP_SECONDS,
+  moveToSlot,
+  type MovieCandidate,
+  movieCandidates,
   type MovieOrientation,
   movieProblem,
   movieRequestBody,
-  moveToSlot,
   nearestSlot,
   nextZoomPercent,
   pxPerSecondAt,
   splitVideoClip,
-  type VideoClip,
   videoAt,
+  type VideoClip,
   videoClipOf,
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
-import type { Asset, BeatSummary, ConcatTransition, MovieJob } from '../types/api.ts'
+import type { Asset, BeatSummary, MovieJob, MovieTransition } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
@@ -39,7 +40,7 @@ const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエ
 // 指定が無ければ、映像はトラックの最後、音声は再生位置
 // split が true なら、映像は at の位置でクリップを分けてから、ちょうどそこに入れる（無ければいちばん近い境目に入れる）
 // transition があれば、入れた映像の前後のつなぎ目（入り・出）にその切り替えを入れる
-export type Place = { at: number; split?: boolean; transition?: ConcatTransition }
+export type Place = { at: number; split?: boolean; transition?: MovieTransition }
 
 // Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
 const videoClips = ref<VideoClip[]>([])
@@ -83,7 +84,7 @@ export function useMovieEditor() {
   const { t } = useLocale()
 
   const total = computed(() => videoTotal(videoClips.value))
-  const candidates = computed(() => concatCandidates(jobs.value))
+  const candidates = computed(() => movieCandidates(jobs.value))
   const problem = computed(() => movieProblem(videoClips.value, audioClips.value))
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
@@ -113,7 +114,7 @@ export function useMovieEditor() {
   // ---- 足す
 
   // できあがった動画を、映像のトラックに足す（place が無ければ最後）
-  async function addCandidate(candidate: ConcatCandidate, place?: Place) {
+  async function addCandidate(candidate: MovieCandidate, place?: Place) {
     error.value = ''
     if (videoFull()) return
     const seconds = (await measure(candidate.video.url, 'video')) ?? candidate.video.duration_seconds
@@ -265,7 +266,7 @@ export function useMovieEditor() {
   }
 
   // つなぎ目の効果を変える。key はつなぎ目の後ろのクリップのキー
-  function setTransition(key: string, transition: ConcatTransition) {
+  function setTransition(key: string, transition: MovieTransition) {
     videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transition } : clip))
   }
 
@@ -301,7 +302,7 @@ export function useMovieEditor() {
 
   // 再生位置で映像を分け、できたつなぎ目に切り替えの効果を入れる。
   // 再生位置がちょうどつなぎ目にあれば、分けずにそのつなぎ目に入れる。入れたつなぎ目を選んだ状態にする
-  function splitWithTransition(transition: ConcatTransition) {
+  function splitWithTransition(transition: MovieTransition) {
     const found = videoAt(videoClips.value, playhead.value)
     if (!found) return
     const clip = videoClips.value[found.index]

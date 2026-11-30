@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
-import { transitionLabel } from '../modules/concat.ts'
 import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
   type AudioClip,
@@ -14,6 +13,7 @@ import {
   secondTicks,
   snap,
   timelineSeconds,
+  transitionLabel,
   trimAudioEnd,
   trimAudioStart,
   trimVideoEnd,
