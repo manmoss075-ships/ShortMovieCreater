@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
-import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
+import { formatCreatedAt, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 
 const { jobs, selectedJobId, openJob } = useJobs()
-const { t } = useLocale()
+const { t, intl } = useLocale()
 </script>
 
 <template>
@@ -16,7 +16,7 @@ const { t } = useLocale()
           <th scope="col">{{ t({ en: 'Task', ja: 'タスク' }) }}</th>
           <th scope="col">{{ t({ en: 'Kind', ja: '種類' }) }}</th>
           <th scope="col">{{ t({ en: 'Status', ja: '状態' }) }}</th>
-          <th scope="col">{{ t({ en: 'Elapsed', ja: '経過' }) }}</th>
+          <th scope="col">{{ t({ en: 'Created', ja: '作成日時' }) }}</th>
         </tr>
       </thead>
       <tbody>
@@ -46,7 +46,7 @@ const { t } = useLocale()
           </td>
           <td>{{ t(kindLabel(job)) }}</td>
           <td>{{ t(STATUS_LABELS[job.status]) }}</td>
-          <td>{{ t(formatElapsed(job.elapsed_seconds)) }}</td>
+          <td>{{ formatCreatedAt(job.created_at, intl) }}</td>
         </tr>
       </tbody>
     </table>

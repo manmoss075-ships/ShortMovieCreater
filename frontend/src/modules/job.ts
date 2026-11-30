@@ -23,6 +23,11 @@ export function formatElapsed(seconds: number): Localized {
   return minutes > 0 ? { en: `${minutes}m ${rest}s`, ja: `${minutes}分${rest}秒` } : { en: `${rest}s`, ja: `${rest}秒` }
 }
 
+// タスクを依頼した日時を、表示言語に合わせた短い日付と時刻にする（例: 2026/11/30 19:07）
+export function formatCreatedAt(createdAt: string, intl: string): string {
+  return new Date(createdAt).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' })
+}
+
 // 実行中のタスクの数
 export function countRunning(jobs: Job[]): number {
   return jobs.filter((job) => job.status === 'running').length
