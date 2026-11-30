@@ -267,8 +267,8 @@ const ORIENTATION_LABELS = {
       :selected-key="selectedKey"
       @seek="onSeek"
       @select="select"
-      @update-video="(key, clip) => updateVideo(key, () => clip)"
-      @update-audio="(key, clip) => updateAudio(key, () => clip)"
+      @update-video="updateVideo"
+      @update-audio="updateAudio"
       @move-video="moveVideo"
     />
     <p class="hint">

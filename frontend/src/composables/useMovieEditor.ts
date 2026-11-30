@@ -206,13 +206,13 @@ export function useMovieEditor() {
     selectedKey.value = key
   }
 
-  // key のクリップを、change で直したものに入れ替える
-  function updateVideo(key: string, change: (clip: VideoClip) => VideoClip) {
-    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? change(clip) : clip))
+  // key のクリップを、直した next に入れ替える
+  function updateVideo(key: string, next: VideoClip) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? next : clip))
   }
 
-  function updateAudio(key: string, change: (clip: AudioClip) => AudioClip) {
-    audioClips.value = audioClips.value.map((clip) => (clip.key === key ? change(clip) : clip))
+  function updateAudio(key: string, next: AudioClip) {
+    audioClips.value = audioClips.value.map((clip) => (clip.key === key ? next : clip))
   }
 
   // 映像のトラックの from 番目を、境目 slot へ動かす

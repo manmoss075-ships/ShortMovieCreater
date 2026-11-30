@@ -11,10 +11,10 @@ const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエ
 
 // 保存したビートを読めなかったとき。reason は画面に出す理由
 export class BeatLoadError extends Error {
-  readonly reason: Localized
+  readonly reason: string | Localized
 
-  constructor(reason: Localized) {
-    super(reason.en)
+  constructor(reason: string | Localized) {
+    super(typeof reason === 'string' ? reason : reason.en)
     this.reason = reason
   }
 }
