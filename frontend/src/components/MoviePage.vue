@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useElementHeight } from '../composables/useElementHeight.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
@@ -11,7 +11,9 @@ import { CONCAT_TRANSITION_GROUPS } from '../modules/concat.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
   audioLength,
+  canSplitAt,
   formatClock,
+  joinAt,
   MAX_AUDIO_REPEAT,
   MAX_MOVIE_SECONDS,
   MAX_ZOOM_PERCENT,
@@ -23,6 +25,7 @@ import {
 import { formatDuration } from '../modules/video.ts'
 import type { ConcatTransition } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
+import MovieContextMenu from './MovieContextMenu.vue'
 import MovieTimeline from './MovieTimeline.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
 
@@ -36,6 +39,7 @@ const {
   selectedVideo,
   selectedAudio,
   selectedJoin,
+  insertPlace,
   playhead,
   pxPerSecond,
   zoomPercent,
@@ -117,7 +121,7 @@ const accept = computed(() => (source.value === 'audio' ? ACCEPT_AUDIO : ACCEPT)
 
 function onFiles(event: Event) {
   const input = event.target as HTMLInputElement
-  void uploadFiles([...(input.files ?? [])])
+  void uploadFiles([...(input.files ?? [])], insertPlace.value ?? undefined)
   // 同じファイルをもう一度選べるように、選択を空に戻す
   input.value = ''
 }
@@ -170,8 +174,54 @@ function setAudioVolume(event: Event) {
   if (clip) updateAudio(clip.key, { ...clip, volume: numberOf(event) })
 }
 
+// ---- Timeline の右クリックのメニュー
+
+// 開いているメニュー。押した位置（秒）と画面の位置、押したクリップのキー。閉じていれば null
+const contextMenu = ref<{ seconds: number; x: number; y: number; clipKey: string | null } | null>(null)
+const sourcesElement = ref<HTMLElement | null>(null)
+// メニューを開いた位置がつなぎ目の上なら、その後ろのクリップ
+const contextJoin = computed(() => (contextMenu.value ? joinAt(videoClips.value, contextMenu.value.seconds) : null))
+
+function onContext(seconds: number, clipKey: string | null, x: number, y: number) {
+  seek(seconds)
+  if (clipKey) select(clipKey)
+  contextMenu.value = { seconds: playhead.value, x, y, clipKey }
+}
+
+// 足すものの一覧を開いて見せ、選んだものを at の位置に足すようにする
+function addHere(place: { at: number; split?: boolean }, tab: typeof source.value) {
+  insertPlace.value = place
+  source.value = tab
+  panelOpen.value = true
+  void nextTick(() => sourcesElement.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
+function onContextInsertVideo() {
+  if (!contextMenu.value) return
+  // 音声・ビートの一覧を開いていたら、できあがった動画の一覧に替える
+  addHere({ at: contextMenu.value.seconds, split: true }, source.value === 'audio' || source.value === 'beats' ? 'videos' : source.value)
+}
+
+function onContextPlaceAudio() {
+  if (!contextMenu.value) return
+  addHere({ at: contextMenu.value.seconds }, source.value === 'beats' ? 'beats' : 'audio')
+}
+
+function onContextTransition(transition: ConcatTransition) {
+  if (contextJoin.value) setTransition(contextJoin.value.key, transition)
+  else splitWithTransition(transition)
+}
+
+function onContextRemove() {
+  if (contextMenu.value?.clipKey) remove(contextMenu.value.clipKey)
+}
+
+function onContextPlay() {
+  if (!preview.playing.value) preview.toggle()
+}
+
 function confirmClear() {
-  if (window.confirm(t({ en: 'Remove everything from the timeline?', ja: 'タイムラインを空にしますか？' }))) {
+  if (window.confirm(t({ en: 'Clear the whole timeline?', ja: 'タイムライン全体をクリアしますか？' }))) {
     preview.pause()
     clearAll()
   }
@@ -432,7 +482,7 @@ const ORIENTATION_LABELS = {
           +
         </button>
         <button type="button" class="link danger" :disabled="videoClips.length === 0 && audioClips.length === 0" @click="confirmClear">
-          {{ t({ en: 'Clear', ja: '空にする' }) }}
+          {{ t({ en: 'Clear all', ja: '全体をクリア' }) }}
         </button>
       </div>
 
@@ -449,7 +499,29 @@ const ORIENTATION_LABELS = {
         @update-audio="updateAudio"
         @move-video="moveVideo"
         @drop="onDrop"
+        @context="onContext"
       />
+      <!-- パネルやヘッダーに隠れないよう、ページのいちばん上に出す -->
+      <Teleport to="body">
+        <MovieContextMenu
+          v-if="contextMenu"
+          :x="contextMenu.x"
+          :y="contextMenu.y"
+          :seconds="contextMenu.seconds"
+          :can-split="canSplitAt(videoClips, contextMenu.seconds)"
+          :join-transition="contextJoin?.transition ?? null"
+          :on-clip="contextMenu.clipKey !== null"
+          :can-make="!loading && !busy && problem === null"
+          @play="onContextPlay"
+          @insert-video="onContextInsertVideo"
+          @place-audio="onContextPlaceAudio"
+          @split="splitAtPlayhead"
+          @transition="onContextTransition"
+          @remove="onContextRemove"
+          @make="submit"
+          @close="contextMenu = null"
+        />
+      </Teleport>
 
       <!-- 選んでいるクリップを数値で直す -->
       <div v-if="panelOpen && selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
@@ -529,7 +601,18 @@ const ORIENTATION_LABELS = {
       </div>
 
       <!-- タイムラインに足すもの -->
-      <div v-show="panelOpen" class="movie-sources">
+      <div v-show="panelOpen" ref="sourcesElement" class="movie-sources">
+        <!-- 右クリックのメニューで選んだ位置に足すとき。やめると、映像は最後・音声は再生位置に足す -->
+        <p v-if="insertPlace" class="movie-insert-at" role="status">
+          📍
+          {{
+            t({
+              en: `Adding at ${formatClock(insertPlace.at, true)} on the timeline`,
+              ja: `Timeline の ${formatClock(insertPlace.at, true)} に足します`,
+            })
+          }}
+          <button type="button" class="link" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+        </p>
         <div class="concat-sources" role="tablist">
           <button
             v-for="item in [
@@ -565,7 +648,7 @@ const ORIENTATION_LABELS = {
                 <span class="concat-title">{{ candidate.title }}</span>
                 <span class="concat-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
               </span>
-              <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+              <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
             </li>
           </ul>
         </template>
@@ -587,7 +670,7 @@ const ORIENTATION_LABELS = {
             action="pick"
             draggable
             :kind="source === 'audio' ? 'audio' : ['image', 'video']"
-            @pick="addAsset"
+            @pick="addAsset($event, insertPlace ?? undefined)"
           />
         </template>
 
@@ -604,7 +687,7 @@ const ORIENTATION_LABELS = {
           <ul v-else class="movie-beats">
             <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
               <span>{{ beat.name }}</span>
-              <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+              <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
             </li>
           </ul>
         </template>
