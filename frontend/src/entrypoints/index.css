@@ -4060,22 +4060,38 @@ button.beat-track-name:hover,
   margin: 1rem 0 0;
 }
 
-.movie-settings {
+/* エディターの見出しの行。見出し・設定・作成のボタンを1行に並べる（狭ければ折り返す） */
+.movie-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem 1.5rem;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
 }
 
-.movie-settings label,
+.movie-header h2 {
+  margin: 0 0.5rem 0 0;
+}
+
+.movie-header label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.movie-header input[type='text'] {
+  width: 14rem;
+}
+
+.movie-header-gap {
+  flex: 1;
+}
+
 .movie-inspector label {
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
-}
-
-.movie-settings input[type='text'] {
-  width: 18rem;
 }
 
 .movie-volume span {
@@ -4091,7 +4107,7 @@ button.beat-track-name:hover,
 }
 
 /* プレビュー。向きに合わせた枠に、縦横比を保って収める。
-   画面の高さに合わせて大きくし、下の Timeline が見える分（高さの6割ほど）にとどめる */
+   画面の高さに合わせて大きくし、下の操作と Timeline の頭が見える分（高さの7割ほど）にとどめる */
 .movie-preview {
   position: relative;
   display: grid;
@@ -4103,12 +4119,12 @@ button.beat-track-name:hover,
 }
 
 .movie-preview.horizontal {
-  width: min(100%, clamp(40rem, 60vh * 16 / 9, 80rem));
+  width: min(100%, clamp(40rem, 68vh * 16 / 9, 96rem));
   aspect-ratio: 16 / 9;
 }
 
 .movie-preview.vertical {
-  width: min(100%, clamp(13.5rem, 65vh * 9 / 16, 30rem));
+  width: min(100%, clamp(13.5rem, 72vh * 9 / 16, 34rem));
   aspect-ratio: 9 / 16;
 }
 
@@ -4358,13 +4374,6 @@ button.beat-track-name:hover,
 
 .movie-inspector input[type='number'] {
   width: 6rem;
-}
-
-.movie-submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
 }
 
 .movie-beats {

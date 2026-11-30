@@ -191,27 +191,31 @@ const ORIENTATION_LABELS = {
 
 <template>
   <section class="movie-page">
-    <h2>Movie</h2>
-
-    <div class="movie-settings">
+    <!-- エディターの見出しの行。設定と作成のボタンを1行にまとめ、プレビューに縦の場所を譲る -->
+    <div class="movie-header">
+      <h2>Movie</h2>
       <label>
-        {{ t({ en: 'Name (optional)', ja: '名前（任意）' }) }}
+        <span>{{ t({ en: 'Name', ja: '名前' }) }}</span>
         <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
       </label>
       <label>
-        {{ t({ en: 'Orientation', ja: '向き' }) }}
+        <span>{{ t({ en: 'Orientation', ja: '向き' }) }}</span>
         <select v-model="orientation">
           <option v-for="(label, value) in ORIENTATION_LABELS" :key="value" :value="value">{{ t(label) }}</option>
         </select>
       </label>
       <label class="movie-volume">
-        {{ t({ en: 'Original sound of the videos', ja: '動画のもとの音' }) }}
-        <span>
-          <input v-model.number="originalVolume" type="range" min="0" max="2" step="0.05" />
-          {{ Math.round(originalVolume * 100) }}%
-        </span>
+        <span>{{ t({ en: 'Original sound', ja: 'もとの音' }) }}</span>
+        <input v-model.number="originalVolume" type="range" min="0" max="2" step="0.05" />
+        <span>{{ Math.round(originalVolume * 100) }}%</span>
       </label>
+      <span class="movie-header-gap" />
+      <button type="button" :disabled="loading || busy || problem !== null" @click="submit">
+        {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
+      </button>
     </div>
+    <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <div class="movie-stage">
       <!-- プレビュー。再生位置のコマを出す -->
@@ -372,14 +376,6 @@ const ORIENTATION_LABELS = {
         </span>
       </label>
     </div>
-
-    <div class="movie-submit">
-      <button type="button" :disabled="loading || busy || problem !== null" @click="submit">
-        {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
-      </button>
-      <span v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</span>
-    </div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <!-- タイムラインに足すもの -->
     <div class="concat-sources" role="tablist">
