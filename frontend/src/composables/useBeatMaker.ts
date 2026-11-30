@@ -387,9 +387,11 @@ export function useBeatMaker() {
     }
   }
 
-  // Playhead の位置から鳴らす。鳴っていれば止める（Playhead は鳴らし始めた位置に残す）
+  // Playhead の位置から鳴らす。鳴っていれば止める（Playhead は止めた位置に残す）
   async function togglePlay() {
     if (audio.playing.value) {
+      // 止めた位置に Playhead を残し、次はそこから鳴らす
+      cursorStep.value = playheadStep.value
       audio.stop()
       return
     }
