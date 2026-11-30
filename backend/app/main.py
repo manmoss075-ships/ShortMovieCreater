@@ -5,10 +5,25 @@ from app.api_keys import ApiKeyUnavailableError
 from app.config import get_settings
 from app.layout import LayoutError
 from app.logging_setup import hide_in_logs, setup_logging
-from app.routers import app_settings, assets, beats, concat, health, jobs, layouts, notifications, saved_scripts, scripts, videos, youtube
+from app.routers import (
+    app_settings,
+    assets,
+    beats,
+    concat,
+    health,
+    jobs,
+    layouts,
+    movies,
+    notifications,
+    saved_scripts,
+    scripts,
+    videos,
+    youtube,
+)
 from app.services.asset import AssetError
 from app.services.beat import BeatError
 from app.services.concat_video import ConcatError
+from app.services.movie import MovieError
 from app.youtube import YoutubeError
 
 settings = get_settings()
@@ -27,6 +42,7 @@ app.include_router(scripts.router)
 app.include_router(saved_scripts.router)
 app.include_router(layouts.router)
 app.include_router(concat.router)
+app.include_router(movies.router)
 app.include_router(videos.router)
 app.include_router(beats.router)
 app.include_router(jobs.router)
@@ -55,6 +71,11 @@ def layout_error(_: Request, exc: LayoutError) -> JSONResponse:
 
 @app.exception_handler(ConcatError)
 def concat_error(_: Request, exc: ConcatError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(MovieError)
+def movie_error(_: Request, exc: MovieError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 

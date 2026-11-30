@@ -1,0 +1,180 @@
+"""Movie の画面のタイムラインで組んだ動画を、1本の動画にする。AIは使わない。
+
+映像のトラックの動画・画像を並びの順に隙間なくつなげ（動画は使う範囲だけを切り出す）、
+音声のトラックの音声を、それぞれ決めた位置から重ねる。つなげる仕組みは、動画のつなぎ合わせ（concat_video）と同じ media.concat_videos。
+
+時間がかかるので、ジョブにして裏のスレッドで進める。できた動画は新しい動画として backend/data/videos/ に置く。
+"""
+
+import logging
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from app import media
+from app.progress import log_progress
+from app.schemas.asset import AssetKind
+from app.schemas.movie import MovieAudioClip, MovieJob, MovieRequest, MovieVideoClip
+from app.schemas.video import Video, VideoOrientation
+from app.services.asset import asset_kind, find_asset_file
+from app.services.job_runner import Job, JobRunner
+from app.services.video import find_video_file, save_video_file
+
+logger = logging.getLogger(__name__)
+
+# 使う範囲が、もとの長さを少しはみ出すのは許す（秒）。長さの丸めのずれのため
+_LENGTH_TOLERANCE_SECONDS = 0.1
+
+
+class MovieError(Exception):
+    """動画にできない（素材が見つからない、読めない、使う範囲が長さを超える、作るのに失敗した）。文面は利用者に見せてよい。"""
+
+
+@dataclass(kw_only=True)
+class _MovieJob(Job[Video]):
+    video_clip_count: int
+    audio_clip_count: int
+
+
+runner: JobRunner[_MovieJob] = JobRunner(
+    "タイムラインからの動画の作成",
+    explained_errors=(MovieError,),
+    failure_message="動画を作れませんでした。docker compose logs backend で原因を確認してください。",
+)
+
+
+def start_movie_job(request: MovieRequest) -> MovieJob:
+    """動画にする処理を裏で始め、ジョブをすぐに返す。
+
+    始める前に分かる問題（素材が見つからない、読めない、使う範囲が長さを超える）は、ジョブにせずその場で MovieError にする。
+    """
+    clips = [_video_clip(number, clip) for number, clip in enumerate(request.video_clips, start=1)]
+    placed = [_audio_clip(number, clip) for number, clip in enumerate(request.audio_clips, start=1)]
+    total = request.total_seconds()
+    # 全体より後ろから鳴らし始める音声は、鳴らないので入れない
+    placed = [audio for audio in placed if audio.at < total]
+
+    title = request.title.strip() or f"Movie（{len(clips)}本）"
+    job = _MovieJob(
+        title=title,
+        video_clip_count=len(clips),
+        audio_clip_count=len(request.audio_clips),
+        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume),
+    )
+    return runner.start(
+        job,
+        _to_schema,
+        タイトル=title,
+        映像=len(clips),
+        音声=len(placed),
+        向き=request.orientation.value,
+        長さ=f"{total:.1f}秒",
+    )
+
+
+def _video_clip(number: int, clip: MovieVideoClip) -> media.Clip:
+    """映像のトラックの1本を、つなげる1本にする。見つからない・使えない・範囲が長さを超えるなら MovieError。"""
+    if clip.video_id is not None:
+        path = find_video_file(clip.video_id)
+        if path is None:
+            raise MovieError(f"映像の{number}本目の動画が見つかりません（backend/data/videos/ から消えています）")
+    else:
+        path = find_asset_file(clip.asset_id or "")
+        if path is None:
+            raise MovieError(f"映像の{number}本目の素材が見つかりません（backend/data/assets/ から消えています）")
+        match asset_kind(path):
+            case AssetKind.IMAGE:
+                return media.Clip(path, still_seconds=clip.seconds)
+            case AssetKind.AUDIO:
+                raise MovieError(f"映像の{number}本目は音声なので、映像のトラックには置けません")
+            case AssetKind.VIDEO:
+                pass
+    length = _length(path, media.video_seconds, f"映像の{number}本目の動画")
+    _check_range(clip.start_seconds, clip.seconds, length, f"映像の{number}本目の動画")
+    return media.Clip(path, start=clip.start_seconds, seconds=clip.seconds)
+
+
+def _audio_clip(number: int, clip: MovieAudioClip) -> media.PlacedAudio:
+    """音声のトラックの1つを、置く音声にする。見つからない・音声でない・範囲が長さを超えるなら MovieError。"""
+    path = find_asset_file(clip.asset_id)
+    if path is None:
+        raise MovieError(f"音声の{number}つ目の素材が見つかりません（backend/data/assets/ から消えています）")
+    if asset_kind(path) != AssetKind.AUDIO:
+        raise MovieError(f"音声の{number}つ目は音声ではないので、音声のトラックには置けません")
+    length = _length(path, media.audio_seconds, f"音声の{number}つ目")
+    _check_range(clip.start_seconds, clip.seconds, length, f"音声の{number}つ目")
+    return media.PlacedAudio(
+        path, at=clip.at_seconds, start=clip.start_seconds, seconds=clip.seconds, volume=clip.volume
+    )
+
+
+def _length(path: Path, measure: Callable[[Path], float], name: str) -> float:
+    """ファイルの長さ（秒）。読めなければ MovieError。"""
+    try:
+        return measure(path)
+    except media.MediaError as exc:
+        raise MovieError(f"{name}を読み込めませんでした") from exc
+
+
+def _check_range(start: float, seconds: float, length: float, name: str) -> None:
+    """start 秒目から seconds 秒が、長さ length に収まるか確かめる。"""
+    if start + seconds > length + _LENGTH_TOLERANCE_SECONDS:
+        raise MovieError(
+            f"{name}は{length:.1f}秒しかありません。{start:.1f}秒目から{seconds:.1f}秒は使えません"
+        )
+
+
+def get_movie_job(job_id: str) -> MovieJob | None:
+    """ジョブを返す。無ければ None。"""
+    return runner.get(job_id, _to_schema)
+
+
+def list_movie_jobs() -> list[MovieJob]:
+    """ジョブを新しい順に返す。"""
+    return runner.list_all(_to_schema)
+
+
+def _render(
+    job: _MovieJob,
+    clips: list[media.Clip],
+    placed: list[media.PlacedAudio],
+    orientation: VideoOrientation,
+    original_volume: float,
+) -> Video:
+    with tempfile.TemporaryDirectory() as work_dir:
+        output = Path(work_dir) / "movie.mp4"
+        try:
+            with log_progress(logger, f"タイムラインから動画を作成中: ジョブID={job.id} 映像={len(clips)} 音声={len(placed)}"):
+                media.concat_videos(
+                    clips,
+                    output,
+                    canvas=(orientation.width, orientation.height),
+                    placed_audio=placed,
+                    original_volume=original_volume,
+                    cancel=job.cancelled,
+                )
+            seconds = media.video_seconds(output)
+        except media.MediaError as exc:
+            # 取り消したときも MediaError になるが、その場合は土台が記録を残さずに終える
+            logger.warning("タイムラインから動画を作るのに失敗: ジョブID=%s 理由=%s", job.id, exc)
+            raise MovieError("動画を作れませんでした。もとの動画・画像・音声が壊れていないか確認してください") from exc
+        # 取り消されていたら、動画として保存しない
+        job.raise_if_cancelled()
+        video = save_video_file(output, orientation, max(round(seconds), 1))
+    logger.info("タイムラインから作った動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
+    return video
+
+
+def _to_schema(job: _MovieJob) -> MovieJob:
+    return MovieJob(
+        id=job.id,
+        status=job.status,
+        title=job.title,
+        video_clip_count=job.video_clip_count,
+        audio_clip_count=job.audio_clip_count,
+        created_at=job.created_at,
+        elapsed_seconds=job.elapsed_seconds,
+        video=job.result,
+        error=job.error,
+    )

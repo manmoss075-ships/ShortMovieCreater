@@ -214,10 +214,26 @@ class Transition:
 
 @dataclass(frozen=True)
 class Clip:
-    """つなげる1本。動画か画像。画像は still_seconds 秒だけ止まった絵として出す。"""
+    """つなげる1本。動画か画像。画像は still_seconds 秒だけ止まった絵として出す。
+
+    動画は start 秒目から seconds 秒だけ使う（seconds が None なら終わりまで）。画像では使わない。
+    """
 
     path: Path
     still_seconds: float | None = None
+    start: float = 0
+    seconds: float | None = None
+
+
+@dataclass(frozen=True)
+class PlacedAudio:
+    """つなげた動画の at 秒目から鳴らす音声。音声の start 秒目から seconds 秒だけ、volume 倍の音量で鳴らす。"""
+
+    path: Path
+    at: float
+    start: float
+    seconds: float
+    volume: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -238,6 +254,8 @@ class BackgroundAudio:
 
 # 重ねた音声を、動画の終わりで消していく長さ（秒）
 _AUDIO_FADE_OUT_SECONDS = 1.0
+# 置いた音声の頭と終わりを絞る長さ（秒）。切れ目でプツッと鳴らないようにする
+_PLACED_AUDIO_FADE_SECONDS = 0.02
 
 
 def concat_videos(
@@ -247,6 +265,8 @@ def concat_videos(
     canvas: tuple[int, int],
     transition: Transition | None = None,
     audio: BackgroundAudio | None = None,
+    placed_audio: list[PlacedAudio] | None = None,
+    original_volume: float = 1.0,
     cancel: threading.Event | None = None,
 ) -> None:
     """動画・画像を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
@@ -255,14 +275,17 @@ def concat_videos(
     音声の無い動画と画像は、その長さだけ無音にする。cancel が立ったら途中で止める。
     transition を指定すると、つなぎ目ごとにその効果で切り替える（重ねた分だけ全体は短くなる）。
     audio を指定すると、その音声を全体の長さに合わせて重ねる（長ければ切り、終わりは消えていくようにする）。
+    placed_audio の音声は、それぞれ決めた位置から鳴らす（全体より後ろにはみ出す分は切る）。
+    original_volume は、もとの動画の音の音量の倍率（0 で消す）。
     """
     width, height = canvas
-    durations = [clip.still_seconds or video_seconds(clip.path) for clip in clips]
+    durations = [_clip_seconds(clip) for clip in clips]
     filters = []
     inputs: list[str] = []
     for index, (clip, seconds) in enumerate(zip(clips, durations, strict=True)):
         if clip.still_seconds is None:
-            inputs += ["-i", str(clip.path)]
+            seek = ["-ss", f"{clip.start:.3f}"] if clip.start > 0 else []
+            inputs += [*seek, "-i", str(clip.path)]
         else:
             # 画像は1枚を繰り返して、指定の長さの映像にする
             inputs += ["-loop", "1", "-framerate", str(_CONCAT_FPS), "-t", f"{seconds:.3f}", "-i", str(clip.path)]
@@ -287,11 +310,20 @@ def concat_videos(
         transition_filters, total = _transition_filters(durations, transition)
         filters += transition_filters
 
+    joined = "[joineda]"
+    if original_volume != 1.0:
+        filters.append(f"{joined}volume={original_volume:.3f}[origa]")
+        joined = "[origa]"
+    if placed_audio:
+        filters += _placed_audio_filters(joined, len(clips), placed_audio)
+        inputs += [arg for placed in placed_audio for arg in _placed_audio_input(placed)]
+        joined = "[placeda]"
+
     if audio is None:
-        filters.append("[joineda]anull[outa]")
+        filters.append(f"{joined}anull[outa]")
     else:
         inputs += _audio_input(audio)
-        filters += _overlay_audio_filters("[joineda]", len(clips), audio, total)
+        filters += _overlay_audio_filters(joined, len(clips) + len(placed_audio or []), audio, total)
 
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
@@ -300,6 +332,42 @@ def concat_videos(
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
     )
+
+
+def _clip_seconds(clip: Clip) -> float:
+    """つなげる1本の長さ（秒）。動画は、使う範囲の長さ。"""
+    if clip.still_seconds is not None:
+        return clip.still_seconds
+    if clip.seconds is not None:
+        return clip.seconds
+    return max(video_seconds(clip.path) - clip.start, 0)
+
+
+def _placed_audio_input(placed: PlacedAudio) -> list[str]:
+    """置いた音声を読む ffmpeg の入力の指定。使う範囲だけを読む。"""
+    seek = ["-ss", f"{placed.start:.3f}"] if placed.start > 0 else []
+    return [*seek, "-t", f"{placed.seconds:.3f}", "-i", str(placed.path)]
+
+
+def _placed_audio_filters(original: str, first_index: int, placed_audio: list[PlacedAudio]) -> list[str]:
+    """first_index 番目から並べた入力の音声を、それぞれの位置から鳴らして original に重ね、[placeda] にするフィルター。
+
+    長さは original に合わせる（はみ出す分は切る）。
+    """
+    filters, labels = [], []
+    for number, placed in enumerate(placed_audio):
+        delay = round(placed.at * 1000)
+        fade_out = max(placed.seconds - _PLACED_AUDIO_FADE_SECONDS, 0)
+        filters.append(
+            f"[{first_index + number}:a]{_CONCAT_AUDIO},volume={placed.volume:.3f},"
+            f"atrim=duration={placed.seconds:.3f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:d={_PLACED_AUDIO_FADE_SECONDS},afade=t=out:st={fade_out:.3f}:d={_PLACED_AUDIO_FADE_SECONDS},"
+            f"adelay={delay}:all=1[pa{number}]"
+        )
+        labels.append(f"[pa{number}]")
+    # normalize=0 で、重ねても互いの音量を下げない。duration=first で、長さはもとの音声（全体の長さ）に合わせる
+    filters.append(f"{original}{''.join(labels)}amix=inputs={len(labels) + 1}:duration=first:normalize=0[placeda]")
+    return filters
 
 
 def _audio_input(audio: BackgroundAudio) -> list[str]:
