@@ -237,6 +237,7 @@ function onContextPlay() {
 }
 
 function confirmClear() {
+  moreMenu.value = null
   if (window.confirm(t({ en: 'Clear the whole timeline?', ja: 'タイムライン全体をクリアしますか？' }))) {
     preview.pause()
     clearAll()
@@ -259,6 +260,7 @@ function onKey(event: KeyboardEvent) {
     splitAtPlayhead()
   } else if (event.key === 'Escape') {
     if (transitionMenu.value) transitionMenu.value = null
+    else if (moreMenu.value) moreMenu.value = null
     else select(null)
   }
 }
@@ -285,11 +287,26 @@ function chooseTransition(transition: MovieTransition) {
   transitionMenu.value = null
 }
 
-// 一覧の外を押したら閉じる
+// ⋯ で開くメニュー。開いている間は、ボタンの上に出す位置（画面の右下からの px）を持つ
+const moreButton = ref<HTMLButtonElement | null>(null)
+const moreMenuElement = ref<HTMLElement | null>(null)
+const moreMenu = ref<{ right: number; bottom: number } | null>(null)
+
+function toggleMoreMenu() {
+  const button = moreButton.value
+  if (moreMenu.value || !button) {
+    moreMenu.value = null
+    return
+  }
+  const rect = button.getBoundingClientRect()
+  moreMenu.value = { right: window.innerWidth - rect.right, bottom: window.innerHeight - rect.top + 4 }
+}
+
+// 一覧・メニューの外を押したら閉じる
 function onOutsidePointer(event: PointerEvent) {
   const target = event.target as Node
-  if (transitionMenuElement.value?.contains(target) || transitionButton.value?.contains(target)) return
-  transitionMenu.value = null
+  if (!transitionMenuElement.value?.contains(target) && !transitionButton.value?.contains(target)) transitionMenu.value = null
+  if (!moreMenuElement.value?.contains(target) && !moreButton.value?.contains(target)) moreMenu.value = null
 }
 
 // 倍率の欄に入れた % で Timeline を拡大・縮小する。範囲の外なら端に収め、欄も収めた値に戻す
@@ -320,7 +337,7 @@ const ORIENTATION_LABELS = {
     :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }"
   >
     <div class="movie-workspace">
-      <!-- 左の列。名前・向き・もとの音と、作成のボタン -->
+      <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
         <label>
           Title
@@ -331,13 +348,6 @@ const ORIENTATION_LABELS = {
           <select v-model="orientation">
             <option v-for="(label, value) in ORIENTATION_LABELS" :key="value" :value="value">{{ t(label) }}</option>
           </select>
-        </label>
-        <label class="movie-volume">
-          {{ t({ en: 'Original sound of the videos', ja: '動画のもとの音' }) }}
-          <span>
-            <input v-model.number="originalVolume" type="range" min="0" max="1" step="0.05" />
-            {{ Math.round(originalVolume * 100) }}%
-          </span>
         </label>
         <button type="button" :disabled="loading || busy || problem !== null" @click="submit">
           {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
@@ -521,9 +531,36 @@ const ORIENTATION_LABELS = {
         >
           +
         </button>
-        <button type="button" class="link danger" :disabled="videoClips.length === 0 && audioClips.length === 0" @click="confirmClear">
-          {{ t({ en: 'Clear all', ja: '全体をクリア' }) }}
+        <!-- ⋯ のメニュー。取り消せない「全体をクリア」は、押し間違えないようここにしまう -->
+        <button
+          ref="moreButton"
+          type="button"
+          class="plain movie-more-button"
+          :title="t({ en: 'More', ja: 'その他' })"
+          :aria-label="t({ en: 'More', ja: 'その他' })"
+          aria-haspopup="menu"
+          :aria-expanded="moreMenu !== null"
+          @click="toggleMoreMenu"
+        >
+          <span aria-hidden="true">⋯</span>
         </button>
+        <div
+          v-if="moreMenu"
+          ref="moreMenuElement"
+          class="movie-transition-menu movie-more-menu"
+          role="menu"
+          :style="{ right: `${moreMenu.right}px`, bottom: `${moreMenu.bottom}px` }"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            class="plain danger"
+            :disabled="videoClips.length === 0 && audioClips.length === 0"
+            @click="confirmClear"
+          >
+            {{ t({ en: 'Clear the whole timeline…', ja: 'タイムライン全体をクリア…' }) }}
+          </button>
+        </div>
       </div>
 
       <MovieTimeline
@@ -532,6 +569,7 @@ const ORIENTATION_LABELS = {
         :audio-clips="audioClips"
         :px-per-second="pxPerSecond"
         :playhead="playhead"
+        v-model:original-volume="originalVolume"
         :selected-key="selectedKey"
         @seek="onSeek"
         @select="select"

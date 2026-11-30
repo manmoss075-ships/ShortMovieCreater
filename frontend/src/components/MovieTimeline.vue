@@ -29,7 +29,9 @@ import {
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
 // 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を context で知らせる。
-// 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる
+// 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる。
+// 映像の見出しには、映像のもとの音の音量（originalVolume。0〜1）のフェーダーと消音のボタンを置く
+const originalVolume = defineModel<number>('originalVolume', { required: true })
 const props = defineProps<{
   videoClips: VideoClip[]
   audioClips: AudioClip[]
@@ -49,8 +51,8 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 
-// 左の見出しの列の幅（px）
-const HEAD_WIDTH = 72
+// 左の見出しの列の幅（px）。映像の見出しに音量のフェーダーを置ける幅にする
+const HEAD_WIDTH = 104
 // これより動かしたら、押した（選ぶ）のではなくドラッグとみなす（px）
 const DRAG_THRESHOLD_PX = 3
 // 音声を動かすとき、映像の境目や再生位置にこの距離（px）まで近づいたら吸い付ける
@@ -64,6 +66,24 @@ const gridTicks = computed(() => ticks.value.filter((tick) => tick.level === 'ma
 const starts = computed(() => videoStarts(props.videoClips))
 const lanes = computed(() => audioLanes(props.audioClips))
 const laneCount = computed(() => Math.max(1, ...lanes.value.map((lane) => lane + 1)))
+
+// ---- 映像のもとの音
+
+// 消音する前の音量。消音を戻すときにこの音量にする
+let volumeBeforeMute = 1
+
+function toggleMute() {
+  if (originalVolume.value > 0) {
+    volumeBeforeMute = originalVolume.value
+    originalVolume.value = 0
+  } else {
+    originalVolume.value = volumeBeforeMute
+  }
+}
+
+function volumeLabel(): string {
+  return t({ en: `Original sound of the videos: ${Math.round(originalVolume.value * 100)}%`, ja: `動画のもとの音: ${Math.round(originalVolume.value * 100)}%` })
+}
 
 function px(value: number): string {
   return `${value * props.pxPerSecond}px`
@@ -280,7 +300,22 @@ function videoTitle(clip: VideoClip): string {
 
       <!-- 映像のトラック -->
       <div class="movie-row movie-video-row">
-        <span class="movie-head">🎬 {{ t({ en: 'Video', ja: '映像' }) }}</span>
+        <div class="movie-head movie-video-head">
+          <span>🎬 {{ t({ en: 'Video', ja: '映像' }) }}</span>
+          <!-- 映像のもとの音。動画編集ソフトのトラックの音量のように、見出しで変える -->
+          <span class="movie-track-volume" :title="volumeLabel()">
+            <button
+              type="button"
+              class="plain"
+              :aria-label="originalVolume > 0 ? t({ en: 'Mute the original sound', ja: 'もとの音を消す' }) : t({ en: 'Unmute the original sound', ja: 'もとの音を戻す' })"
+              :aria-pressed="originalVolume === 0"
+              @click="toggleMute"
+            >
+              <span aria-hidden="true">{{ originalVolume > 0 ? '🔊' : '🔇' }}</span>
+            </button>
+            <input v-model.number="originalVolume" type="range" min="0" max="1" step="0.05" :aria-label="volumeLabel()" />
+          </span>
+        </div>
         <div
           class="movie-lane movie-video-lane"
           :style="{ width: `${width}px` }"

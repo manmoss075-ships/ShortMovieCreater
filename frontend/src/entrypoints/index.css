@@ -2728,7 +2728,8 @@ button.beat-track-name:hover,
 }
 
 /* 音量は、ミキサーのフェーダーのように見せる */
-.beat-volume input {
+.beat-volume input,
+.movie-track-volume input {
   width: 6rem;
   height: 1.25rem;
   margin: 0;
@@ -2737,21 +2738,24 @@ button.beat-track-name:hover,
   cursor: pointer;
 }
 
-.beat-volume input::-webkit-slider-runnable-track {
+.beat-volume input::-webkit-slider-runnable-track,
+.movie-track-volume input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: #050d17;
   box-shadow: 0 1px 0 #ffffff1a;
 }
 
-.beat-volume input::-moz-range-track {
+.beat-volume input::-moz-range-track,
+.movie-track-volume input::-moz-range-track {
   height: 4px;
   border-radius: 2px;
   background: #050d17;
   box-shadow: 0 1px 0 #ffffff1a;
 }
 
-.beat-volume input::-webkit-slider-thumb {
+.beat-volume input::-webkit-slider-thumb,
+.movie-track-volume input::-webkit-slider-thumb {
   width: 0.7rem;
   height: 1.2rem;
   margin-top: calc(2px - 0.6rem);
@@ -2761,7 +2765,8 @@ button.beat-track-name:hover,
   appearance: none;
 }
 
-.beat-volume input::-moz-range-thumb {
+.beat-volume input::-moz-range-thumb,
+.movie-track-volume input::-moz-range-thumb {
   width: 0.7rem;
   height: 1.2rem;
   border: 1px solid #050d17;
@@ -4083,13 +4088,6 @@ main.page-movie > * {
   font-size: 0.85rem;
 }
 
-.movie-volume span {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
 .movie-stage {
   display: flex;
   justify-content: flex-end;
@@ -4279,6 +4277,15 @@ main.page-movie > * {
   text-align: right;
 }
 
+/* ⋯ のメニュー。中の取り消せない操作は赤い文字にする */
+.movie-more-menu {
+  min-width: 0;
+}
+
+.movie-more-menu button.danger:not(:disabled) {
+  color: #f87171;
+}
+
 .movie-toolbar-gap {
   flex: 1;
 }
@@ -4334,6 +4341,32 @@ main.page-movie > * {
   background: #0a2238;
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+/* 映像の見出し。名前の下に、もとの音の消音のボタンとフェーダーを並べる */
+.movie-video-head {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+}
+
+.movie-track-volume {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.movie-track-volume button {
+  flex: none;
+  padding: 0 0.15rem;
+  border: 0;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.movie-track-volume input {
+  width: 100%;
+  min-width: 0;
 }
 
 .movie-ruler {
