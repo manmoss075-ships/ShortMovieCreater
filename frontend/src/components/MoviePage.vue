@@ -301,12 +301,22 @@ function toggleTransitionMenu() {
   }
   const rect = button.getBoundingClientRect()
   transitionMenu.value = { left: rect.left, bottom: window.innerHeight - rect.top + 4 }
+  menuLength.value = selectedJoin.value?.transitionSeconds ?? null
 }
 
-// つなぎ目を選んでいればその効果を変え、選んでいなければ再生位置で分けてそこに入れる
+// ▾ の一覧で選んでいる切り替えの長さ（秒）。null は効果ごとの既定の長さ
+const menuLength = ref<number | null>(null)
+
+// 長さを選ぶ。つなぎ目を選んでいればすぐにその長さにする（一覧は開いたまま。続けて効果も選べる）
+function chooseLength(seconds: number | null) {
+  menuLength.value = seconds
+  if (selectedJoin.value) setTransitionSeconds(selectedJoin.value.key, seconds)
+}
+
+// つなぎ目を選んでいればその効果を変え、選んでいなければ再生位置で分けて、選んだ長さで入れる
 function chooseTransition(transition: MovieTransition) {
   if (selectedJoin.value) setTransition(selectedJoin.value.key, transition)
-  else splitWithTransition(transition)
+  else splitWithTransition(transition, menuLength.value)
   transitionMenu.value = null
 }
 
@@ -495,6 +505,25 @@ const ORIENTATION_LABELS = {
                 : t({ en: 'Split here with a transition', ja: '分けて切り替えを入れる' })
             }}
           </p>
+          <!-- 切り替えの長さ。分けて入れるときは、先に長さを選んでから効果を選ぶ -->
+          <div class="movie-transition-lengths" role="group" :aria-label="t({ en: 'Length', ja: '長さ' })">
+            <span class="movie-transition-menu-title">{{ t({ en: 'Length', ja: '長さ' }) }}</span>
+            <span class="movie-transition-length-options">
+              <button
+                v-for="length in TRANSITION_LENGTHS"
+                :key="length ?? 'standard'"
+                type="button"
+                role="menuitemradio"
+                :aria-checked="menuLength === length"
+                :class="['plain', { current: menuLength === length }]"
+                :disabled="selectedJoin?.transition === 'none'"
+                @click="chooseLength(length)"
+              >
+                {{ t(transitionLengthLabel(length, selectedJoin?.transition ?? null)) }}
+              </button>
+            </span>
+          </div>
+          <p class="movie-transition-menu-title">{{ t({ en: 'Effect', ja: '効果' }) }}</p>
           <template v-for="group in TRANSITION_GROUPS" :key="group.label.en">
             <!-- 分けて入れるときは、効果なし（カット）は ✂ と同じなので出さない -->
             <template v-for="option in group.options" :key="option.value">

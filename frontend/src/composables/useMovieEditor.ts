@@ -306,8 +306,9 @@ export function useMovieEditor() {
   }
 
   // 再生位置で映像を分け、できたつなぎ目に切り替えの効果を入れる。
-  // 再生位置がちょうどつなぎ目にあれば、分けずにそのつなぎ目に入れる。入れたつなぎ目を選んだ状態にする
-  function splitWithTransition(transition: MovieTransition) {
+  // 再生位置がちょうどつなぎ目にあれば、分けずにそのつなぎ目に入れる。入れたつなぎ目を選んだ状態にする。
+  // seconds は切り替えの長さ（秒）。null なら効果ごとの既定の長さ
+  function splitWithTransition(transition: MovieTransition, seconds: number | null = null) {
     const found = videoAt(videoClips.value, playhead.value)
     if (!found) return
     const clip = videoClips.value[found.index]
@@ -325,6 +326,7 @@ export function useMovieEditor() {
     }
     if (!after) return
     setTransition(after.key, transition)
+    setTransitionSeconds(after.key, seconds)
     selectedKey.value = joinKey(after.key)
   }
 

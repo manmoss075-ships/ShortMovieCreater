@@ -460,9 +460,10 @@ export const TRANSITION_DEFAULT_SECONDS: Record<MovieTransition, number> = {
 // 選べる切り替えの長さ（秒）。null は効果ごとの既定の長さ。上限はバックエンドの MAX_TRANSITION_SECONDS と同じ5秒
 export const TRANSITION_LENGTHS: (number | null)[] = [null, 0.5, 1, 1.5, 2, 3, 5]
 
-// 切り替えの長さの選択肢の表示名
-export function transitionLengthLabel(seconds: number | null, transition: MovieTransition): Localized {
+// 切り替えの長さの選択肢の表示名。効果が決まっていなければ（null）、標準の秒数は出さない
+export function transitionLengthLabel(seconds: number | null, transition: MovieTransition | null): Localized {
   if (seconds === null) {
+    if (transition === null || transition === 'none') return { en: 'Standard', ja: '標準' }
     const standard = TRANSITION_DEFAULT_SECONDS[transition]
     return { en: `Standard (${standard}s)`, ja: `標準（${standard}秒）` }
   }
