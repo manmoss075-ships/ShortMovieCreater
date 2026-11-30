@@ -275,18 +275,48 @@ function splitByKind(
   return { patterns, tracks }
 }
 
-// 再生・書き出しで鳴らす行の大きさ（行の音量 × Track の音量）。ミュートの Track と、
-// どれかの Track がソロのときのソロでない Track の行は 0（鳴らさない）
-export function rowGain(beat: BeatState, track: TrackState | undefined, row: BeatRow): number {
-  if (!track) return row.volume
+// Track の大きさ。ミュートの Track と、どれかの Track がソロのときのソロでない Track は 0
+export function trackGain(beat: BeatState, track: TrackState): number {
   const soloing = beat.tracks.some((item) => item.solo)
-  if (track.muted || (soloing && !track.solo)) return 0
-  return row.volume * track.volume
+  return track.muted || (soloing && !track.solo) ? 0 : track.volume
 }
 
 // 試しに鳴らす・パッドを叩くときの大きさ。ミュート・ソロにかかわらず鳴らし、Track の音量だけかける
 export function auditionGain(track: TrackState | undefined, row: BeatRow): number {
   return row.volume * (track?.volume ?? 1)
+}
+
+// Clip を ID で探す。置いてある Track も返す
+export function findClip(beat: BeatState, clipId: string | null): { track: TrackState; clip: BeatClip } | undefined {
+  for (const track of beat.tracks) {
+    const clip = track.clips.find((item) => item.id === clipId)
+    if (clip) return { track, clip }
+  }
+  return undefined
+}
+
+// clipId の Clip を start・length に変えたときの、アレンジ全体の長さ（マスの数）
+export function arrangementStepsWith(beat: BeatState, clipId: string, start: number, length: number): number {
+  let end = start + length
+  for (const track of beat.tracks) {
+    for (const clip of track.clips) if (clip.id !== clipId) end = Math.max(end, clipEnd(clip))
+  }
+  return end
+}
+
+// アレンジの長さ（マスの数）が上限（MAX_EXPORT_SECONDS 秒。保存できる長さ）を超えるか
+export function exceedsLength(beat: BeatState, steps: number): boolean {
+  return steps * stepSeconds(beat.bpm) > MAX_EXPORT_SECONDS + 1e-9
+}
+
+// Clip の複製。もとの Clip のすぐ後ろに、同じ長さで置く
+export function copyClip(clip: BeatClip): BeatClip {
+  return { ...clip, id: newId('clip'), start_step: clipEnd(clip) }
+}
+
+// 音声の Clip を置く。音声の長さ（秒）が入るマスの数で、Track の後ろに置く
+export function newAudioClip(assetId: string, startStep: number, lengthSteps: number): BeatClip {
+  return { id: newId('clip'), start_step: startStep, length_steps: lengthSteps, pattern_id: null, asset_id: assetId, offset_seconds: 0 }
 }
 
 // Clip の帯に描く、中のマスを縮めた絵の点。Clip の頭からのマスの位置（パターンを繰り返した分も含む）と、行の番号
@@ -304,13 +334,50 @@ export function clipDots(pattern: PatternState, lengthSteps: number): { step: nu
 
 // ---- 再生・書き出しの範囲
 
-// 何を鳴らすか。アレンジ全体（Clip の並び）か、1つのパターンだけを繰り返すか
-export type PlayScope = { kind: 'arrangement' } | { kind: 'pattern'; patternId: string }
+// Timeline で選んだ範囲。start は Timeline の頭からのマス、length はマスの数
+export type StepRange = { start: number; length: number }
+
+// アレンジ（全体か範囲）を、1つの Track だけで鳴らすとき、その Track の ID。その Track はミュート・ソロにかかわらず鳴らす
+type TrackOnly = { trackId?: string | null }
+
+// 何を鳴らすか。アレンジ全体（Clip の並び）か、1つのパターンだけを繰り返すか、アレンジの中の選んだ範囲だけを繰り返すか
+export type PlayScope =
+  | ({ kind: 'arrangement' } & TrackOnly)
+  | { kind: 'pattern'; patternId: string }
+  | ({ kind: 'range' } & StepRange & TrackOnly)
+
+// その Track を鳴らすときの大きさ。1つの Track だけで鳴らすなら、ミュート・ソロにかかわらず Track の音量。ほかの Track は 0
+function scopeTrackGain(beat: BeatState, scope: PlayScope, track: TrackState): number {
+  if (scope.kind === 'pattern' || !scope.trackId) return trackGain(beat, track)
+  return track.id === scope.trackId ? track.volume : 0
+}
 
 // 1回分の長さ（マスの数）。アレンジに Clip が無ければ、1小節の無音
 export function scopeSteps(beat: BeatState, scope: PlayScope): number {
   if (scope.kind === 'pattern') return (findPattern(beat, scope.patternId)?.bars ?? 1) * STEPS_PER_BAR
+  if (scope.kind === 'range') return scope.length
   return arrangementSteps(beat) || STEPS_PER_BAR
+}
+
+// 1回分の頭が、Timeline の頭から何マス目か（範囲なら範囲の頭。ほかは0）
+export function scopeStart(scope: PlayScope): number {
+  return scope.kind === 'range' ? scope.start : 0
+}
+
+// Timeline の頭からのマス（Playhead を置いた位置）を、1回分の中のマスにする。範囲の外なら範囲の頭
+export function stepInScope(beat: BeatState, scope: PlayScope, step: number): number {
+  if (scope.kind === 'range') return step >= scope.start && step < scope.start + scope.length ? step - scope.start : 0
+  return step % scopeSteps(beat, scope)
+}
+
+// 目盛りでドラッグした2つの位置（Timeline の頭からのマス）を、grid マスの区切り（1小節なら32）にそろえた範囲にする。
+// 押した位置の区切りから、離した位置の区切りまでを含む（同じ区切りの中なら、その1区切り）
+export function snapRange(from: number, to: number, grid: number): StepRange {
+  const low = Math.max(0, Math.min(from, to))
+  const high = Math.max(0, Math.max(from, to))
+  const start = Math.floor(low / grid) * grid
+  const end = (Math.floor(high / grid) + 1) * grid
+  return { start, length: end - start }
 }
 
 export type Hit = { row: RowState; note: BeatStep; gain: number }
@@ -318,27 +385,71 @@ export type Hit = { row: RowState; note: BeatStep; gain: number }
 // 1回分の中の step マス目で鳴らす音。ミュート・ソロで鳴らさない行は入れない
 export function hitsAt(beat: BeatState, scope: PlayScope, step: number): Hit[] {
   const hits: Hit[] = []
-  const add = (pattern: PatternState, index: number, track: TrackState | undefined) => {
+  // trackGain は Track の大きさ（ミュート・ソロを含む）。行の大きさは、行の音量×Track の大きさ
+  const add = (pattern: PatternState, index: number, trackGain: number) => {
     for (const row of pattern.rows) {
       const note = row.steps[index]
-      const gain = rowGain(beat, track, row)
+      const gain = row.volume * trackGain
       if (note && gain > 0) hits.push({ row, note, gain })
     }
   }
   if (scope.kind === 'pattern') {
     const pattern = findPattern(beat, scope.patternId)
-    if (pattern) add(pattern, step % (pattern.bars * STEPS_PER_BAR), findTrack(beat, pattern.trackId))
+    const track = findTrack(beat, pattern?.trackId ?? null)
+    if (pattern) add(pattern, step % (pattern.bars * STEPS_PER_BAR), track ? trackGain(beat, track) : 1)
     return hits
   }
+  // 範囲なら、アレンジの中の範囲の頭からのマス
+  step += scopeStart(scope)
   for (const track of beat.tracks) {
+    const gain = scopeTrackGain(beat, scope, track)
+    if (gain <= 0) continue
     for (const clip of track.clips) {
       if (step < clip.start_step || step >= clipEnd(clip)) continue
       const pattern = findPattern(beat, clip.pattern_id)
       // パターンより長い Clip は、パターンを繰り返す
-      if (pattern) add(pattern, (step - clip.start_step) % (pattern.bars * STEPS_PER_BAR), track)
+      if (pattern) add(pattern, (step - clip.start_step) % (pattern.bars * STEPS_PER_BAR), gain)
     }
   }
   return hits
+}
+
+// 鳴らし始める音声の Clip。offset は音声の何秒目から、seconds は何秒鳴らすか
+export type AudioStart = { clip: BeatClip; assetId: string; gain: number; offset: number; seconds: number }
+
+// アレンジ全体を鳴らすときに、step マス目で鳴らし始める音声の Clip。ふだんは、そのマスで始まる Clip だけ。
+// resume なら（そのマスから鳴らし始めたとき）、そのマスにかかっている Clip を、途中から鳴らす。
+// パターンだけを鳴らすときと、ミュート・ソロで鳴らさない Track の Clip は入れない。
+// 範囲を鳴らすときは、範囲の頭（step が0）でも、かかっている Clip を途中から鳴らし、範囲の終わりで止める
+export function audioStartsAt(beat: BeatState, scope: PlayScope, step: number, resume: boolean): AudioStart[] {
+  if (scope.kind === 'pattern') return []
+  if (step === 0 && scope.kind === 'range') resume = true
+  const until = scope.kind === 'range' ? scope.start + scope.length : Infinity
+  step += scopeStart(scope)
+  const seconds = stepSeconds(beat.bpm)
+  const starts: AudioStart[] = []
+  for (const track of beat.tracks) {
+    const gain = scopeTrackGain(beat, scope, track)
+    if (gain <= 0) continue
+    for (const clip of track.clips) {
+      if (clip.asset_id === null) continue
+      const inside = step >= clip.start_step && step < clipEnd(clip)
+      if (!(step === clip.start_step || (resume && inside))) continue
+      starts.push({
+        clip,
+        assetId: clip.asset_id,
+        gain,
+        offset: clip.offset_seconds + (step - clip.start_step) * seconds,
+        seconds: (Math.min(clipEnd(clip), until) - step) * seconds,
+      })
+    }
+  }
+  return starts
+}
+
+// 音声の長さ（秒）を、それを入れるのに要るマスの数にする（切り上げ）
+export function secondsToSteps(seconds: number, bpm: number): number {
+  return Math.max(1, Math.ceil(seconds / stepSeconds(bpm) - 1e-9))
 }
 
 type GenreInfo = {
@@ -621,7 +732,34 @@ export function encodeWav(channels: Float32Array[], sampleRate: number): ArrayBu
 }
 
 // 書き出すファイルの名前。ファイル名に使えない文字は「_」にする
-export function exportFileName(name: string, format: 'wav' | 'mp3'): string {
+export function exportFileName(name: string, format: 'wav' | 'mp3', suffix = ''): string {
   const base = name.trim().replace(/[\\/:*?"<>|]/g, '_') || 'beat'
-  return `${base}.${format}`
+  return `${base}${suffix}.${format}`
+}
+
+// 範囲の頭と終わりの小節（小節の区切りでなければ「小節.拍」）。終わりは、範囲に含まれる最後の小節（拍）
+function rangeBounds(range: StepRange): { first: string; last: string; wholeBars: boolean } {
+  const wholeBars = range.start % STEPS_PER_BAR === 0 && range.length % STEPS_PER_BAR === 0
+  const label = (step: number) => {
+    const bar = Math.floor(step / STEPS_PER_BAR) + 1
+    return wholeBars ? `${bar}` : `${bar}.${Math.floor((step % STEPS_PER_BAR) / STEPS_PER_BEAT) + 1}`
+  }
+  const lastStep = range.start + range.length - (wholeBars ? STEPS_PER_BAR : STEPS_PER_BEAT)
+  return { first: label(range.start), last: label(lastStep), wholeBars }
+}
+
+// 範囲の書き出しのファイル名に足すもの。「 bar 3」「 bars 3-4」、小節の途中で区切ったときは「 3.2-4.1」
+export function rangeFileSuffix(range: StepRange): string {
+  const { first, last, wholeBars } = rangeBounds(range)
+  if (!wholeBars) return first === last ? ` ${first}` : ` ${first}-${last}`
+  return first === last ? ` bar ${first}` : ` bars ${first}-${last}`
+}
+
+// 画面に出す範囲の名前。「3小節目」「3〜4小節目」、小節の途中で区切ったときは「3.2〜4.1拍」
+export function rangeLabel(range: StepRange): Localized {
+  const { first, last, wholeBars } = rangeBounds(range)
+  if (!wholeBars) {
+    return first === last ? { en: `beat ${first}`, ja: `${first}拍` } : { en: `beats ${first}–${last}`, ja: `${first}〜${last}拍` }
+  }
+  return first === last ? { en: `bar ${first}`, ja: `${first}小節目` } : { en: `bars ${first}–${last}`, ja: `${first}〜${last}小節目` }
 }

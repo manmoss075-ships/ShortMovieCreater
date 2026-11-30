@@ -23,18 +23,40 @@ import {
   variantsOf,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
+  stepSeconds,
   type PatternState,
   type TrackState,
 } from '../modules/beat.ts'
+import { ACCEPT_AUDIO, assetName } from '../modules/asset.ts'
 import { barsToPx, repeatedSteps, STEP_NOTE_MIN_PX, stepPx, stepsEditable, timelineBars } from '../modules/timeline.ts'
 import { formatTime } from '../modules/youtube.ts'
-import type { BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import type { Asset, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import AssetGrid from './AssetGrid.vue'
 import BeatClipBand from './BeatClipBand.vue'
 import BeatTimeline from './BeatTimeline.vue'
 
 const {
   beat,
   view,
+  playheadStep,
+  selection,
+  playingTrackId,
+  toggleTrackPlay,
+  selectionLabel,
+  selectRange,
+  selectedClipId,
+  audioAssets,
+  missingClipIds,
+  seek,
+  selectClip,
+  moveClip,
+  resizeClip,
+  duplicateClip,
+  removeClip,
+  loadAudioAssets,
+  placeAudio,
+  uploadAudio,
+  removeMissingClips,
   editingId,
   editing,
   editingTrack,
@@ -50,6 +72,8 @@ const {
   repeatTimes,
   exportSecondsChoice,
   format,
+  exportDownload,
+  exportSaveAsset,
   recording,
   exportDuration,
   exportProblem,
@@ -89,8 +113,8 @@ const {
 const { tab } = useNavigation()
 const { t, intl } = useLocale()
 
-// Timeline の左の見出しの列の幅（px）。行はパッド・名前・種類・音量・消すを、Track は開閉・名前・M・S・音量・＋・消すを1行に並べる
-const LANE_HEAD_WIDTH = 288
+// Timeline の左の見出しの列の幅（px）。行はパッド・名前・種類・音量・消すを、Track は開閉・名前・▶（アレンジ表示）・M・S・音量・＋・消すを1行に並べる
+const LANE_HEAD_WIDTH = 344
 
 // Timeline に出す小節の数。アレンジのいちばん後ろの Clip の先に少し余白を足す
 const totalBars = computed(() => timelineBars(lengthSteps.value))
@@ -136,12 +160,56 @@ function patternHits(pattern: PatternState): number[] {
   return [...positions]
 }
 
-// Track に置いた Clip のうち、パターンの Clip と、そのパターン（音声の Clip はタスク4で扱う）
-function placedClips(track: TrackState): { clip: BeatClip; pattern: PatternState }[] {
-  return track.clips.flatMap((clip) => {
+// Track に置いた Clip と、帯に出すもの（パターンの Clip はそのパターン、音声の Clip は素材の名前と、素材が消えたか）。
+// 指すパターンが無い Clip は出さない
+type PlacedClip = { clip: BeatClip; pattern: PatternState | null; audioName: string; missing: boolean }
+
+function placedClips(track: TrackState): PlacedClip[] {
+  return track.clips.flatMap((clip): PlacedClip[] => {
+    if (clip.asset_id !== null) {
+      const asset = audioAssets.value.find((item) => item.id === clip.asset_id)
+      return [{ clip, pattern: null, audioName: asset ? t(assetName(asset)) : t({ en: 'Audio', ja: '音声' }), missing: missingClipIds.value.includes(clip.id) }]
+    }
     const pattern = findPattern(beat.value, clip.pattern_id)
-    return pattern ? [{ clip, pattern }] : []
+    return pattern ? [{ clip, pattern, audioName: '', missing: false }] : []
   })
+}
+
+// 選んでいる Clip と、その名前
+const selectedClip = computed(() => {
+  for (const track of beat.value.tracks) {
+    const item = placedClips(track).find((entry) => entry.clip.id === selectedClipId.value)
+    if (item) return item
+  }
+  return null
+})
+
+// 音声の Clip を置くダイアログ。開いているあいだは、置く先の Track のID
+const audioDialog = ref<HTMLDialogElement | null>(null)
+const audioTrackId = ref<string | null>(null)
+const audioTrackName = computed(() => beat.value.tracks.find((track) => track.id === audioTrackId.value)?.name ?? '')
+const audioFile = ref<HTMLInputElement | null>(null)
+// 開くたびに素材の一覧を作り直し、アップロードしたばかりの音声も出す
+const audioDialogKey = ref(0)
+
+function openAudioDialog(trackId: string) {
+  audioTrackId.value = trackId
+  audioDialogKey.value++
+  void loadAudioAssets()
+  audioDialog.value?.showModal()
+}
+
+async function chooseAudio(asset: Asset) {
+  if (audioTrackId.value) await placeAudio(audioTrackId.value, asset)
+  audioDialog.value?.close()
+}
+
+async function onAudioFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file && audioTrackId.value) await uploadAudio(audioTrackId.value, file)
+  audioDialog.value?.close()
 }
 
 // パターンを選ぶ欄で選んだ
@@ -160,12 +228,44 @@ watch(tab, (next) => {
 
 onMounted(() => {
   void refresh()
+  void loadAudioAssets()
   window.addEventListener('keydown', onPadKey)
+  window.addEventListener('keydown', onEditKey)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onPadKey)
+  window.removeEventListener('keydown', onEditKey)
   dispose()
 })
+
+// 編集のキー。スペースで再生・停止、Delete/Backspace で選んだ Clip を消す、⌘/Ctrl+D で選んだ Clip を複製、
+// Esc で Clip を選ぶのをやめる（Clip を選んでいなければ、範囲を選ぶのをやめる）。
+// 文字を入力している欄・ボタンにいるとき（スペースでボタンが押されるため）と、ダイアログを開いているときは効かせない
+function onEditKey(event: KeyboardEvent) {
+  if (tab.value !== 'beats' || event.repeat || event.defaultPrevented) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, select, textarea, button, [contenteditable="true"], dialog')) return
+  if (event.key === ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault()
+    void togglePlay()
+    return
+  }
+  const clipId = selectedClipId.value
+  if (!clipId && event.key === 'Escape' && selection.value) {
+    void selectRange(null)
+    return
+  }
+  if (!clipId || view.value !== 'arrangement') return
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    removeClip(clipId)
+  } else if (event.key.toLowerCase() === 'd' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    duplicateClip(clipId)
+  } else if (event.key === 'Escape') {
+    selectClip(null)
+  }
+}
 
 // 叩いたパッドを、少しのあいだ光らせる
 const PAD_FLASH_MS = 120
@@ -278,6 +378,25 @@ function onStepWheel(event: WheelEvent, rowIndex: number, index: number) {
   if (event.deltaY !== 0) shiftPitch(rowIndex, index, event.deltaY < 0 ? 1 : -1)
 }
 
+// 再生ボタンは記号（▶ / ■）だけにして、何を鳴らすか・止めるかは、重ねたときの説明と読み上げで伝える
+const playLabel = computed(() => {
+  if (loadingSounds.value) return t({ en: 'Loading sounds…', ja: '音を読み込み中…' })
+  if (playing.value) return t({ en: 'Stop (Space)', ja: '停止（スペース）' })
+  if (view.value === 'pattern') return t({ en: 'Play the pattern (Space)', ja: 'パターンを再生（スペース）' })
+  if (selection.value) return t({ en: 'Play the selected range (Space)', ja: '選んだ範囲を再生（スペース）' })
+  return t({ en: 'Play the arrangement (Space)', ja: 'アレンジを再生（スペース）' })
+})
+
+// 書き出しの「〜を N 回くり返す」の、何をくり返すか
+const exportTargetLabel = computed(() => {
+  if (view.value === 'pattern') return t({ en: 'Repeat the pattern', ja: 'パターンを' })
+  if (selection.value && selectionLabel.value) {
+    const range = selectionLabel.value
+    return t({ en: `Repeat ${range.en}`, ja: `${range.ja}を` })
+  }
+  return t({ en: 'Repeat the arrangement', ja: 'アレンジを' })
+})
+
 // 書き出しの設定を開く。開くときは前の結果の知らせを消す
 function openExport() {
   error.value = ''
@@ -364,27 +483,6 @@ function formatDate(value: string): string {
       </form>
 
       <div class="beat-transport">
-        <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
-          {{
-            loadingSounds
-              ? t({ en: 'Loading…', ja: '読み込み中…' })
-              : playing
-                ? t({ en: '■ Stop', ja: '■ 停止' })
-                : view === 'pattern'
-                  ? t({ en: '▶ Play pattern', ja: '▶ パターンを再生' })
-                  : t({ en: '▶ Play arrangement', ja: '▶ アレンジを再生' })
-          }}
-        </button>
-        <button
-          v-if="view === 'pattern'"
-          type="button"
-          :class="['beat-record', { on: recording }]"
-          :aria-pressed="recording"
-          :title="t({ en: 'Turn on and hit the pads during playback to record hits on the nearest step', ja: '点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
-          @click="recording = !recording"
-        >
-          {{ t({ en: '● Rec', ja: '● 記録' }) }}
-        </button>
         <span class="beat-status">
           {{
             beatId
@@ -458,6 +556,66 @@ function formatDate(value: string): string {
         </template>
       </div>
 
+      <!-- アレンジ表示で選んでいる Clip の操作 -->
+      <div v-if="view === 'arrangement' && selectedClip" class="beat-clip-bar" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいる Clip' })">
+        <span class="beat-clip-bar-name">
+          {{ t({ en: 'Selected:', ja: '選んでいる Clip：' }) }}
+          <strong>{{ selectedClip.pattern?.name ?? selectedClip.audioName }}</strong>
+        </span>
+        <button v-if="selectedClip.pattern" type="button" class="plain" @click="editPattern(selectedClip.pattern.id)">
+          {{ t({ en: 'Edit pattern', ja: 'パターンを編集' }) }}
+        </button>
+        <button type="button" class="plain" :title="t({ en: 'Duplicate (⌘/Ctrl+D)', ja: '複製（⌘/Ctrl+D）' })" @click="duplicateClip(selectedClip.clip.id)">
+          {{ t({ en: 'Duplicate', ja: '複製' }) }}
+        </button>
+        <button type="button" class="link danger" :title="t({ en: 'Delete (Delete key)', ja: '消す（Delete キー）' })" @click="removeClip(selectedClip.clip.id)">
+          {{ t({ en: 'Delete', ja: '消す' }) }}
+        </button>
+        <span class="beat-clip-bar-hint">{{
+          t({
+            en: 'Drag to move (Alt/⌥ to copy), drag the right edge to resize. Snaps to beats; hold Shift for steps.',
+            ja: 'ドラッグで移動（Alt/⌥ を押すと複製）、右端のドラッグで長さを変えます。拍に吸着し、Shift でマス単位。',
+          })
+        }}</span>
+      </div>
+
+      <!-- アレンジ表示で、目盛りをドラッグして選んだ範囲。再生と書き出しは、この範囲だけになる -->
+      <div v-if="view === 'arrangement' && selection && selectionLabel" class="beat-range-bar" role="group" :aria-label="t({ en: 'Selected range', ja: '選んでいる範囲' })">
+        <span>
+          {{ t({ en: 'Selected range:', ja: '選んでいる範囲：' }) }}
+          <strong>{{ t(selectionLabel) }}</strong>
+          {{
+            t({
+              en: `(${(selection.length * stepSeconds(beat.bpm)).toFixed(1)} s)`,
+              ja: `（${(selection.length * stepSeconds(beat.bpm)).toFixed(1)}秒）`,
+            })
+          }}
+        </span>
+        <button type="button" class="plain" @click="openExport">{{ t({ en: 'Export this range', ja: 'この範囲を書き出す' }) }}</button>
+        <button type="button" class="link" :title="t({ en: 'Esc also works', ja: 'Esc キーでも' })" @click="selectRange(null)">
+          {{ t({ en: 'Clear selection', ja: '選ぶのをやめる' }) }}
+        </button>
+        <span class="beat-clip-bar-hint">{{
+          t({
+            en: 'Play and export use only this range.',
+            ja: '再生と書き出しは、この範囲だけになります。',
+          })
+        }}</span>
+      </div>
+
+      <!-- 素材が消えた Audio Clip があるときの知らせ。保存の前に消してもらう -->
+      <p v-if="missingClipIds.length > 0" class="beat-missing" role="status">
+        {{
+          t({
+            en: `${missingClipIds.length} audio ${missingClipIds.length === 1 ? 'clip has' : 'clips have'} no asset and will not play. Remove ${missingClipIds.length === 1 ? 'it' : 'them'} before saving.`,
+            ja: `素材の無い Audio Clip が${missingClipIds.length}個あります（鳴りません）。保存する前に消してください。`,
+          })
+        }}
+        <button type="button" class="link danger" @click="removeMissingClips">
+          {{ t({ en: 'Remove clips without assets', ja: '素材の無い Clip を消す' }) }}
+        </button>
+      </p>
+
       <!-- 中央の Timeline。アレンジ表示では、Track ごとに置いた Clip（パターン）を帯で並べる。
            パターン編集表示では、編集中のパターンの行を、そのパターンの Track の下に出して打ち込む -->
       <BeatTimeline
@@ -466,7 +624,38 @@ function formatDate(value: string): string {
         :bpm="beat.bpm"
         :head-width="LANE_HEAD_WIDTH"
         :pattern-bars="view === 'pattern' && editing ? editing.bars : undefined"
+        :playhead-step="playheadStep"
+        :selectable="view === 'arrangement'"
+        :selection="view === 'arrangement' ? selection : null"
+        @seek="seek"
+        @select="selectRange"
       >
+        <!-- 再生・停止と記録は、Timeline の見出しの横に置く -->
+        <template #toolbar>
+          <div class="beat-transport">
+            <button
+              type="button"
+              :class="['beat-play', { playing }]"
+              :disabled="loadingSounds"
+              :title="playLabel"
+              :aria-label="playLabel"
+              @click="togglePlay"
+            >
+              <span aria-hidden="true">{{ loadingSounds ? '…' : playing ? '■' : '▶' }}</span>
+            </button>
+            <button
+              v-if="view === 'pattern'"
+              type="button"
+              :class="['beat-record', { on: recording }]"
+              :aria-pressed="recording"
+              :aria-label="t({ en: 'Record', ja: '記録' })"
+              :title="t({ en: 'Record: turn on and hit the pads during playback to record hits on the nearest step', ja: '記録：点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
+              @click="recording = !recording"
+            >
+              <span aria-hidden="true">●</span>
+            </button>
+          </div>
+        </template>
         <template #lanes="{ pxPerBeat, gridStyle }">
           <template v-for="track in beat.tracks" :key="track.id">
             <!-- Track の見出しの行。開閉・名前・ミュート・ソロ・音量・追加・Track を消す -->
@@ -507,6 +696,25 @@ function formatDate(value: string): string {
                     ($event.target as HTMLInputElement).value = track.name
                   "
                 />
+                <button
+                  v-if="view === 'arrangement'"
+                  type="button"
+                  :class="['beat-track-switch', 'play', { on: playing && playingTrackId === track.id }]"
+                  :disabled="loadingSounds"
+                  :title="
+                    playing && playingTrackId === track.id
+                      ? t({ en: 'Stop', ja: '停止' })
+                      : t({ en: 'Play only this track (even if muted)', ja: 'この Track だけを再生（ミュートでも鳴らす）' })
+                  "
+                  :aria-label="
+                    playing && playingTrackId === track.id
+                      ? t({ en: `Stop ${track.name}`, ja: `${track.name}を停止` })
+                      : t({ en: `Play only ${track.name}`, ja: `${track.name}だけを再生` })
+                  "
+                  @click="toggleTrackPlay(track.id)"
+                >
+                  <span aria-hidden="true">{{ playing && playingTrackId === track.id ? '■' : '▶' }}</span>
+                </button>
                 <button
                   type="button"
                   :class="['beat-track-switch', 'mute', { on: track.muted }]"
@@ -565,6 +773,15 @@ function formatDate(value: string): string {
                 </button>
                 <button
                   type="button"
+                  class="beat-track-add beat-track-audio"
+                  :title="t({ en: `Place audio on ${track.name}`, ja: `${track.name}に音声を置く` })"
+                  :aria-label="t({ en: `Place audio on ${track.name}`, ja: `${track.name}に音声を置く` })"
+                  @click="openAudioDialog(track.id)"
+                >
+                  ♪
+                </button>
+                <button
+                  type="button"
                   class="beat-remove"
                   :title="t({ en: 'Delete this track', ja: 'この Track を消す' })"
                   :aria-label="t({ en: `Delete the track ${track.name}`, ja: `Track ${track.name}を消す` })"
@@ -573,7 +790,12 @@ function formatDate(value: string): string {
                   ×
                 </button>
               </span>
-              <div class="timeline-lane beat-lane beat-track-lane" :style="gridStyle">
+              <div
+                class="timeline-lane beat-lane beat-track-lane"
+                :style="gridStyle"
+                :data-track-id="track.id"
+                @pointerdown.self="selectClip(null)"
+              >
                 <!-- 編集中のパターンの Track を閉じているときは、中の行で点いているマスをまとめて薄く見せる -->
                 <span v-if="view === 'pattern' && track.id === editingTrack?.id && track.collapsed && editing" class="beat-lane-rest" aria-hidden="true">
                   <span
@@ -596,9 +818,15 @@ function formatDate(value: string): string {
                     :key="item.clip.id"
                     :clip="item.clip"
                     :pattern="item.pattern"
+                    :audio-name="item.audioName"
+                    :missing="item.missing"
+                    :selected="item.clip.id === selectedClipId"
+                    :active="item.pattern !== null && item.pattern.id === editingId"
                     :px-per-beat="pxPerBeat"
-                    :active="item.pattern.id === editingId"
+                    @select="selectClip"
                     @open="editPattern"
+                    @move="(clipId, trackId, start, copy) => moveClip(clipId, trackId ?? track.id, start, copy)"
+                    @resize="resizeClip"
                   />
                   <span v-if="track.clips.length === 0" class="beat-track-empty">
                     {{ t({ en: 'No clips yet. Make a pattern with +.', ja: 'まだ Clip がありません。＋でパターンを作ります。' }) }}
@@ -807,7 +1035,7 @@ function formatDate(value: string): string {
           <label class="check">
             <input v-model="exportMode" type="radio" value="repeat" />
             <span>
-              {{ view === 'pattern' ? t({ en: 'Repeat the pattern', ja: 'パターンを' }) : t({ en: 'Repeat the arrangement', ja: 'アレンジを' }) }}
+              {{ exportTargetLabel }}
               <input
                 v-model.number="repeatTimes"
                 class="beat-repeat"
@@ -830,7 +1058,9 @@ function formatDate(value: string): string {
               <small>{{
                 view === 'pattern'
                   ? t({ en: 'Repeats the pattern and cuts off at the end, even mid-pattern', ja: 'パターンをくり返し、最後は途中でも切ります' })
-                  : t({ en: 'Repeats the arrangement and cuts off at the end', ja: 'アレンジをくり返し、最後は途中でも切ります' })
+                  : selection
+                    ? t({ en: 'Repeats the range and cuts off at the end', ja: '範囲をくり返し、最後は途中でも切ります' })
+                    : t({ en: 'Repeats the arrangement and cuts off at the end', ja: 'アレンジをくり返し、最後は途中でも切ります' })
               }}</small>
             </span>
           </label>
@@ -844,6 +1074,20 @@ function formatDate(value: string): string {
           <label class="check">
             <input v-model="format" type="radio" value="mp3" />
             <span>mp3<small>{{ t({ en: 'Small file that plays anywhere', ja: 'ファイルが小さく、どこでも再生できます' }) }}</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="beat-format">
+          <legend>{{ t({ en: 'Destination', ja: '書き出し先' }) }}</legend>
+          <label class="check">
+            <input v-model="exportDownload" type="checkbox" />
+            <span>{{ t({ en: 'Download the file', ja: 'ファイルをダウンロードする' }) }}</span>
+          </label>
+          <label class="check">
+            <input v-model="exportSaveAsset" type="checkbox" />
+            <span>
+              {{ t({ en: 'Save as an audio asset', ja: '音声の素材に保存する' }) }}
+              <small>{{ t({ en: 'Use it in Vertical and Merge, or place it with ♪', ja: 'Vertical・Merge で重ねたり、♪で Track に置いたりできます' }) }}</small>
+            </span>
           </label>
         </fieldset>
         <p class="hint">
@@ -865,6 +1109,27 @@ function formatDate(value: string): string {
       </form>
     </dialog>
 
+
+    <!-- 音声の Clip を置くダイアログ。保存してある音声から選ぶか、その場でアップロードする -->
+    <dialog ref="audioDialog" class="beat-export-dialog beat-audio-dialog" aria-labelledby="beat-audio-title" @click.self="audioDialog?.close()">
+      <h3 id="beat-audio-title">{{ t({ en: `Place audio on ${audioTrackName}`, ja: `${audioTrackName}に音声を置く` }) }}</h3>
+      <p class="hint">
+        {{
+          t({
+            en: 'The audio is placed at the end of the track, as long as the audio.',
+            ja: '選んだ音声を、Track の後ろに音声の長さで置きます。',
+          })
+        }}
+      </p>
+      <input ref="audioFile" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" :accept="ACCEPT_AUDIO" @change="onAudioFile" />
+      <button type="button" class="plain" @click="audioFile?.click()">
+        {{ t({ en: 'Upload audio (MP3, WAV, M4A, AAC, OGG)', ja: '音声をアップロード（MP3・WAV・M4A・AAC・OGG）' }) }}
+      </button>
+      <AssetGrid v-if="audioTrackId" :key="audioDialogKey" action="pick" kind="audio" @pick="chooseAudio" />
+      <div class="beat-export-actions">
+        <button type="button" class="plain" @click="audioDialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+      </div>
+    </dialog>
 
     <p v-if="error && !exportOpen" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="beat-notice" role="status">{{ notice }}</p>
