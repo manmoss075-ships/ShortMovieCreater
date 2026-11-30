@@ -303,14 +303,6 @@ const ORIENTATION_LABELS = {
       @move-video="moveVideo"
       @drop="onDrop"
     />
-    <p class="hint">
-      {{
-        t({
-          en: 'Drag items from the list below, or files from your computer, onto the timeline to add them where you drop. Drag a clip to move it, and drag its edges to trim. Clips snap to 0.1 s; audio also snaps to video cuts and the playhead.',
-          ja: '下の一覧の項目や、パソコンのファイルをタイムラインにドラッグすると、落とした位置に入れます。クリップはドラッグで動かし、両端のドラッグで使う範囲を変えます。0.1秒刻みで、音声は映像の切れ目と再生位置にも吸い付きます。',
-        })
-      }}
-    </p>
 
     <!-- 選んでいるクリップを数値で直す -->
     <div v-if="selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
