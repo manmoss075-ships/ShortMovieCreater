@@ -12,9 +12,9 @@ import {
   formatClock,
   MAX_AUDIO_REPEAT,
   MAX_MOVIE_SECONDS,
-  MAX_PX_PER_SECOND,
+  MAX_ZOOM_PERCENT,
   MIN_CLIP_SECONDS,
-  MIN_PX_PER_SECOND,
+  MIN_ZOOM_PERCENT,
   repeatAudio,
   snap,
 } from '../modules/movie.ts'
@@ -34,6 +34,7 @@ const {
   selectedAudio,
   playhead,
   pxPerSecond,
+  zoomPercent,
   loading,
   busy,
   error,
@@ -56,6 +57,7 @@ const {
   splitAtPlayhead,
   seek,
   zoom,
+  setZoom,
   submit,
   clearAll,
 } = useMovieEditor()
@@ -186,6 +188,13 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
+// 倍率の欄に入れた % で Timeline を拡大・縮小する。範囲の外なら端に収め、欄も収めた値に戻す
+function onZoomInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  setZoom(input.valueAsNumber)
+  input.value = String(zoomPercent.value)
+}
+
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
@@ -282,17 +291,29 @@ const ORIENTATION_LABELS = {
         <button
           type="button"
           class="plain"
-          :disabled="pxPerSecond <= MIN_PX_PER_SECOND"
+          :disabled="zoomPercent <= MIN_ZOOM_PERCENT"
           :title="t({ en: 'Zoom out', ja: '縮小' })"
           :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
           @click="zoom(-1)"
         >
           −
         </button>
+        <label class="movie-zoom" :title="t({ en: 'Timeline zoom (100% by default)', ja: 'Timeline の倍率（既定は100%）' })">
+          <input
+            type="number"
+            :min="MIN_ZOOM_PERCENT"
+            :max="MAX_ZOOM_PERCENT"
+            step="1"
+            :value="zoomPercent"
+            :aria-label="t({ en: 'Zoom (%)', ja: '倍率（%）' })"
+            @change="onZoomInput"
+          />
+          %
+        </label>
         <button
           type="button"
           class="plain"
-          :disabled="pxPerSecond >= MAX_PX_PER_SECOND"
+          :disabled="zoomPercent >= MAX_ZOOM_PERCENT"
           :title="t({ en: 'Zoom in', ja: '拡大' })"
           :aria-label="t({ en: 'Zoom in', ja: '拡大' })"
           @click="zoom(1)"

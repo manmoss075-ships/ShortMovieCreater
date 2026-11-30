@@ -13,11 +13,12 @@ export const MAX_AUDIO_REPEAT = 100
 export const DEFAULT_IMAGE_SECONDS = 3
 // ドラッグで動かす・切り詰めるときにそろえる刻み（秒）
 export const SNAP_SECONDS = 0.1
-// 拡大・縮小の範囲（1秒を何 px で描くか）と既定値
-export const MIN_PX_PER_SECOND = 8
-export const MAX_PX_PER_SECOND = 240
+// 拡大・縮小。100% のときに1秒を何 px で描くかと、倍率（%）の範囲
 export const DEFAULT_PX_PER_SECOND = 48
-export const ZOOM_FACTOR = 1.25
+export const MIN_ZOOM_PERCENT = 20
+export const MAX_ZOOM_PERCENT = 500
+// − / + で順に移る倍率（%）
+export const ZOOM_STEPS = [20, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 500]
 // タイムラインの後ろに足しておく余白（秒）と、少なくとも見せる長さ（秒）
 export const TIMELINE_MARGIN_SECONDS = 10
 export const MIN_TIMELINE_SECONDS = 30
@@ -316,4 +317,22 @@ export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[]): 
     return { en: `Up to ${MAX_MOVIE_AUDIO_CLIPS} clips on the audio track.`, ja: `音声のトラックに置けるのは${MAX_MOVIE_AUDIO_CLIPS}個までです。` }
   }
   return null
+}
+
+// 倍率（%）を範囲に収め、整数にする。数でなければ 100%
+export function clampZoomPercent(percent: number): number {
+  if (!Number.isFinite(percent)) return 100
+  return Math.round(clamp(percent, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT))
+}
+
+// 今の倍率から、− / + で移る次の倍率。direction は 1 で拡大、-1 で縮小。
+// 途中の値（手で入れた 110% など）からは、その向きでいちばん近い段に移る
+export function nextZoomPercent(percent: number, direction: 1 | -1): number {
+  const next = direction > 0 ? ZOOM_STEPS.find((step) => step > percent) : ZOOM_STEPS.findLast((step) => step < percent)
+  return next ?? (direction > 0 ? MAX_ZOOM_PERCENT : MIN_ZOOM_PERCENT)
+}
+
+// 倍率（%）から、1秒を何 px で描くか
+export function pxPerSecondAt(percent: number): number {
+  return (DEFAULT_PX_PER_SECOND * percent) / 100
 }

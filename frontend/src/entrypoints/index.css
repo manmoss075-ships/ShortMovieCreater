@@ -4201,6 +4201,18 @@ main.page-movie > * {
   gap: 0.5rem;
 }
 
+.movie-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.movie-zoom input {
+  width: 4rem;
+  text-align: right;
+}
+
 .movie-toolbar-gap {
   flex: 1;
 }

@@ -7,23 +7,22 @@ import {
   audioClipOf,
   audioEnd,
   clamp,
-  DEFAULT_PX_PER_SECOND,
+  clampZoomPercent,
   MAX_MOVIE_AUDIO_CLIPS,
   MAX_MOVIE_VIDEO_CLIPS,
-  MAX_PX_PER_SECOND,
-  MIN_PX_PER_SECOND,
   type MovieOrientation,
   movieProblem,
   movieRequestBody,
   moveToSlot,
   nearestSlot,
+  nextZoomPercent,
+  pxPerSecondAt,
   splitVideoClip,
   type VideoClip,
   videoAt,
   videoClipOf,
   videoStarts,
   videoTotal,
-  ZOOM_FACTOR,
 } from '../modules/movie.ts'
 import type { Asset, BeatSummary, MovieJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
@@ -48,8 +47,10 @@ const originalVolume = ref(1)
 const selectedKey = ref<string | null>(null)
 // 再生位置（タイムラインの頭からの秒）
 const playhead = ref(0)
+// Timeline の倍率（%）。100% が既定
+const zoomPercent = ref(100)
 // 1秒を何 px で描くか
-const pxPerSecond = ref(DEFAULT_PX_PER_SECOND)
+const pxPerSecond = computed(() => pxPerSecondAt(zoomPercent.value))
 // 依頼中か・素材を足している途中か
 const loading = ref(false)
 const busy = ref(false)
@@ -266,8 +267,14 @@ export function useMovieEditor() {
     playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), 0))
   }
 
-  function zoom(steps: number) {
-    pxPerSecond.value = clamp(pxPerSecond.value * ZOOM_FACTOR ** steps, MIN_PX_PER_SECOND, MAX_PX_PER_SECOND)
+  // − / + で、決まった段の次の倍率に移る
+  function zoom(direction: 1 | -1) {
+    zoomPercent.value = nextZoomPercent(zoomPercent.value, direction)
+  }
+
+  // 倍率（%）を入れて変える。範囲の外なら端に収める
+  function setZoom(percent: number) {
+    zoomPercent.value = clampZoomPercent(percent)
   }
 
   // ---- 依頼
@@ -317,6 +324,7 @@ export function useMovieEditor() {
     selectedAudio,
     playhead,
     pxPerSecond,
+    zoomPercent,
     loading,
     busy,
     error,
@@ -339,6 +347,7 @@ export function useMovieEditor() {
     splitAtPlayhead,
     seek,
     zoom,
+    setZoom,
     submit,
     clearAll,
   }
