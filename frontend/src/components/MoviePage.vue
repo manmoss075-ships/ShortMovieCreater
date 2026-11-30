@@ -390,7 +390,6 @@ const ORIENTATION_LABELS = {
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <!-- タイムラインに足すもの -->
-    <h3>{{ t({ en: 'Add to the timeline', ja: 'タイムラインに足す' }) }}</h3>
     <div class="concat-sources" role="tablist">
       <button
         v-for="item in [
@@ -412,15 +411,7 @@ const ORIENTATION_LABELS = {
     <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
 
     <template v-if="source === 'videos'">
-      <p v-if="candidates.length === 0" class="placeholder">
-        {{
-          t({
-            en: 'Nothing yet. Videos you make in other screens appear here. (Restarting the backend clears the task history.)',
-            ja: 'まだありません。ほかの画面で作った動画がここに並びます（バックエンドを再起動すると、それまでのタスクの記録は消えます）。',
-          })
-        }}
-      </p>
-      <ul v-else class="concat-candidates">
+      <ul v-if="candidates.length > 0" class="concat-candidates">
         <li
           v-for="candidate in candidates"
           :key="candidate.jobId"
