@@ -28,6 +28,7 @@ import {
 // クリップは押すと選び、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
+// 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を context で知らせる。
 // 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる
 const props = defineProps<{
   videoClips: VideoClip[]
@@ -43,6 +44,7 @@ const emit = defineEmits<{
   updateAudio: [key: string, clip: AudioClip]
   moveVideo: [from: number, slot: number]
   drop: [seconds: number, item: DragItem | null, files: File[]]
+  context: [seconds: number, clipKey: string | null, x: number, y: number]
 }>()
 
 const { t } = useLocale()
@@ -201,6 +203,12 @@ function secondsAt(clientX: number): number {
   return snap(Math.max(0, x / props.pxPerSecond))
 }
 
+// 右クリックした位置と、押したクリップを知らせる（つなぎ目の印やクリップの端の上でも、その位置にする）
+function onContextMenu(event: MouseEvent) {
+  const clip = (event.target as HTMLElement).closest<HTMLElement>('[data-clip-key]')
+  emit('context', secondsAt(event.clientX), clip?.dataset.clipKey ?? null, event.clientX, event.clientY)
+}
+
 function onDragOver(event: DragEvent) {
   if (!acceptsDrag(event.dataTransfer)) return
   event.preventDefault()
@@ -240,6 +248,7 @@ function videoTitle(clip: VideoClip): string {
     <div
       ref="scroller"
       :class="['movie-timeline-scroll', { dropping: dropAt !== null }]"
+      @contextmenu.prevent="onContextMenu"
       @dragover="onDragOver"
       @dragleave="onDragLeave"
       @drop="onDrop"
@@ -284,6 +293,7 @@ function videoTitle(clip: VideoClip): string {
           <div
             v-for="(clip, index) in videoClips"
             :key="clip.key"
+            :data-clip-key="clip.key"
             :class="[
               'movie-clip',
               'video',
@@ -343,6 +353,7 @@ function videoTitle(clip: VideoClip): string {
           <div
             v-for="(clip, index) in audioClips"
             :key="clip.key"
+            :data-clip-key="clip.key"
             :class="['movie-clip', 'audio', { selected: clip.key === selectedKey }]"
             :style="{
               left: px(clip.at),

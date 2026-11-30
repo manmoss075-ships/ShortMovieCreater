@@ -356,3 +356,18 @@ export function joinKey(clipKey: string): string {
 export function joinClipKey(key: string | null): string | null {
   return key?.startsWith(JOIN_PREFIX) ? key.slice(JOIN_PREFIX.length) : null
 }
+
+// at 秒がつなぎ目の上（前後 tolerance 秒以内）なら、そのつなぎ目の後ろのクリップ。つなぎ目の上でなければ null。
+// 1本目の頭はつなぎ目ではない
+export function joinAt(clips: VideoClip[], at: number, tolerance = 0.05): VideoClip | null {
+  const starts = videoStarts(clips)
+  const index = starts.findIndex((start, i) => i > 0 && Math.abs(start - at) <= tolerance)
+  return index > 0 ? (clips[index] ?? null) : null
+}
+
+// at 秒で映像のクリップを2つに分けられるか（クリップの頭・終わりに近すぎず、刻みにそろえても短すぎない）
+export function canSplitAt(clips: VideoClip[], at: number): boolean {
+  const found = videoAt(clips, at)
+  const clip = found ? clips[found.index] : undefined
+  return clip !== undefined && found !== null && splitVideoClip(clip, found.offset) !== null
+}

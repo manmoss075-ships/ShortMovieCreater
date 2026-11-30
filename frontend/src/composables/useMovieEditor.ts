@@ -37,7 +37,9 @@ const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエ
 // 足す位置。タイムラインにドラッグして落としたときの、落とした位置（タイムラインの頭からの秒）。
 // 映像はその位置にいちばん近い境目に入れ、音声はその位置に置く。いくつも足すときは、足したものの後ろへ進める。
 // 指定が無ければ、映像はトラックの最後、音声は再生位置
-export type Place = { at: number }
+// split が true なら、映像は at の位置でクリップを分けてから、ちょうどそこに入れる（無ければいちばん近い境目に入れる）
+// transition があれば、入れた映像の前後のつなぎ目（入り・出）にその切り替えを入れる
+export type Place = { at: number; split?: boolean; transition?: ConcatTransition }
 
 // Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
 const videoClips = ref<VideoClip[]>([])
@@ -54,6 +56,8 @@ const playhead = ref(0)
 const zoomPercent = ref(100)
 // 1秒を何 px で描くか
 const pxPerSecond = computed(() => pxPerSecondAt(zoomPercent.value))
+// 右クリックのメニューで選んだ、足すものを入れる位置。null なら、映像は最後・音声は再生位置に足す
+const insertPlace = ref<Place | null>(null)
 // 依頼中か・素材を足している途中か
 const loading = ref(false)
 const busy = ref(false)
@@ -154,9 +158,16 @@ export function useMovieEditor() {
 
   // 映像のクリップを足す。place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
   function pushVideo(clip: VideoClip, place?: Place) {
+    if (place?.split) splitAt(place.at)
     const slot = place ? nearestSlot(videoClips.value, place.at) : videoClips.value.length
     const next = [...videoClips.value]
-    next.splice(slot, 0, clip)
+    const transition = place?.transition
+    if (transition) {
+      // 入り（前の映像からこの映像へ）と、出（この映像から後ろの映像へ）。1本目の前はつなぎ目ではないので使われない
+      next.splice(slot, 0, { ...clip, transition })
+      const after = next[slot + 1]
+      if (after) next[slot + 1] = { ...after, transition }
+    } else next.splice(slot, 0, clip)
     videoClips.value = next
     selectedKey.value = clip.key
     // 続けて足すものは、このクリップの後ろに入れる
@@ -272,7 +283,12 @@ export function useMovieEditor() {
 
   // 映像のトラックの、再生位置にかかっているクリップを、再生位置で2つに分ける
   function splitAtPlayhead() {
-    const found = videoAt(videoClips.value, playhead.value)
+    splitAt(playhead.value)
+  }
+
+  // 映像のトラックの、at 秒にかかっているクリップを、そこで2つに分ける。分けたら後ろのほうを選ぶ
+  function splitAt(at: number) {
+    const found = videoAt(videoClips.value, at)
     if (!found) return
     const clip = videoClips.value[found.index]
     const parts = clip ? splitVideoClip(clip, found.offset) : null
@@ -354,6 +370,7 @@ export function useMovieEditor() {
     audioClips.value = []
     selectedKey.value = null
     playhead.value = 0
+    insertPlace.value = null
   }
 
   return {
@@ -366,6 +383,7 @@ export function useMovieEditor() {
     selectedVideo,
     selectedAudio,
     selectedJoin,
+    insertPlace,
     playhead,
     pxPerSecond,
     zoomPercent,
