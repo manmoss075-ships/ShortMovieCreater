@@ -6,6 +6,7 @@
 import subprocess
 import time
 import uuid
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,7 +17,6 @@ from app.main import app
 from app.services import asset as asset_service
 from app.services import movie
 from app.services import video as video_service
-from tests.test_concat import audio_asset, image_asset, output_path, saved_video
 from tests.test_layout import frame, loudness, near
 
 client = TestClient(app)
@@ -36,6 +36,40 @@ def storage(monkeypatch, tmp_path):
     movie.runner.clear()
     yield settings
     movie.runner.clear()
+
+
+def saved_video(settings: Settings, size: str, color: str, seconds: float = 1, *, audio: bool = True) -> str:
+    """ffmpeg で単色の動画を作り、作ってある動画として置く。動画のIDを返す。"""
+    video_id = uuid.uuid4().hex
+    settings.video_dir.mkdir(parents=True, exist_ok=True)
+    sound = ["-f", "lavfi", "-i", "sine=frequency=440", "-c:a", "aac"] if audio else []
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:size={size}:rate=10", *sound]
+        + ["-t", f"{seconds:g}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(settings.video_dir / f"{video_id}.mp4")],
+        check=True,
+    )
+    return video_id
+
+
+def saved_asset(settings: Settings, name: str, *args: str) -> str:
+    """ffmpeg で作ったファイルを、素材として置く（拡張子で種類が決まる）。素材のIDを返す。"""
+    asset_id = uuid.uuid4().hex
+    settings.asset_dir.mkdir(parents=True, exist_ok=True)
+    path = settings.asset_dir / f"{asset_id}{Path(name).suffix}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", *args, str(path)], check=True)
+    return asset_id
+
+
+def image_asset(settings: Settings, size: str, color: str) -> str:
+    return saved_asset(settings, "x.png", "-i", f"color=c={color}:size={size}", "-frames:v", "1")
+
+
+def audio_asset(settings: Settings, seconds: float, frequency: int = 440) -> str:
+    return saved_asset(settings, "x.mp3", "-i", f"sine=frequency={frequency}", "-t", f"{seconds:g}")
+
+
+def output_path(settings: Settings, job: dict) -> Path:
+    return settings.video_dir / f"{job['video']['id']}.mp4"
 
 
 def red_then_blue_video(settings: Settings) -> str:
@@ -125,6 +159,51 @@ def test_つなぎ目ごとに効果を選べ_効果のつなぎ目だけ重ね�
     # カットのつなぎ目（3.5秒）の直後から緑
     assert near(frame(path, 3.7).getpixel((960, 540)), GREEN)
     assert near(frame(path, 7.0).getpixel((960, 540)), RED)
+
+
+@pytest.mark.parametrize(
+    ("transition", "overlap"),
+    [
+        ("fade", 0.5),
+        ("fade_black", 0.6),
+        ("fade_white", 0.6),
+        ("slide_left", 0.4),
+        ("slide_right", 0.4),
+        ("slide_up", 0.4),
+        ("slide_down", 0.4),
+        ("whip_pan", 0.3),
+        ("glitch", 0.3),
+    ],
+)
+def test_どの効果も重ねた分だけ短くなり_前後の映像は残る(storage, transition, overlap):
+    red = saved_video(storage, "108x192", RED, 2)
+    blue = saved_video(storage, "108x192", BLUE, 2, audio=False)
+
+    job = make_and_wait(
+        {
+            "orientation": "vertical",
+            "video_clips": [{"video_id": red, "seconds": 2}, {"video_id": blue, "seconds": 2, "transition": transition}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(4 - overlap, abs=0.2)
+    assert near(frame(path, 0.5).getpixel((540, 960)), RED)
+    assert near(frame(path, 4 - overlap - 0.3).getpixel((540, 960)), BLUE)
+
+
+def test_フェードではつなぎ目で前後の映像が混ざる(storage):
+    red = image_asset(storage, "192x108", RED)
+    blue = image_asset(storage, "192x108", BLUE)
+
+    job = make_and_wait(
+        {"video_clips": [{"asset_id": red, "seconds": 2}, {"asset_id": blue, "seconds": 2, "transition": "fade"}]}
+    )
+
+    # 切り替えの真ん中（1.5〜2.0秒の間）では、赤と青が半々に混ざる
+    red_value, _, blue_value = frame(output_path(storage, job), 1.75).getpixel((960, 540))[:3]
+    assert 60 < red_value < 200 and 60 < blue_value < 200
 
 
 def test_つなぎ目の効果を選ばなければカット(storage):
@@ -284,6 +363,14 @@ def test_長さの合計が上限を超えると422を返す(storage):
     image = image_asset(storage, "192x108", GREEN)
 
     response = client.post("/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 400}] * 2})
+
+    assert response.status_code == 422
+
+
+def test_もとの音の音量は100パーセントまで():
+    response = client.post(
+        "/api/movies", json={"video_clips": [{"asset_id": "a" * 32, "seconds": 1}], "original_volume": 1.5}
+    )
 
     assert response.status_code == 422
 

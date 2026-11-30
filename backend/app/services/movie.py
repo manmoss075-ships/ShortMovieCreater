@@ -1,7 +1,7 @@
 """Movie の画面のタイムラインで組んだ動画を、1本の動画にする。AIは使わない。
 
 映像のトラックの動画・画像を並びの順に隙間なくつなげ（動画は使う範囲だけを切り出す）、
-音声のトラックの音声を、それぞれ決めた位置から重ねる。つなげる仕組みは、動画のつなぎ合わせ（concat_video）と同じ media.concat_videos。
+音声のトラックの音声を、それぞれ決めた位置から重ねる。つなげる仕組みは media.concat_videos。
 
 時間がかかるので、ジョブにして裏のスレッドで進める。できた動画は新しい動画として backend/data/videos/ に置く。
 """
@@ -15,11 +15,9 @@ from pathlib import Path
 from app import media
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
-from app.schemas.concat import ConcatTransition
-from app.schemas.movie import MovieAudioClip, MovieJob, MovieRequest, MovieVideoClip
+from app.schemas.movie import MovieAudioClip, MovieJob, MovieRequest, MovieTransition, MovieVideoClip
 from app.schemas.video import Video, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
-from app.services.concat_video import media_transition
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
 
@@ -27,6 +25,36 @@ logger = logging.getLogger(__name__)
 
 # 使う範囲が、もとの長さを少しはみ出すのは許す（秒）。長さの丸めのずれのため
 _LENGTH_TOLERANCE_SECONDS = 0.1
+
+
+def _media_transition(transition: MovieTransition, width: int) -> media.Transition | None:
+    """つなぎ目の効果を、ffmpeg での作り方にする。width は動画の幅（ブレや色ずれの大きさをこれに合わせる）。"""
+    match transition:
+        case MovieTransition.NONE:
+            return None
+        case MovieTransition.FADE:
+            return media.Transition("fade", 0.5)
+        case MovieTransition.FADE_BLACK:
+            return media.Transition("fadeblack", 0.6)
+        case MovieTransition.FADE_WHITE:
+            return media.Transition("fadewhite", 0.6)
+        case MovieTransition.SLIDE_LEFT:
+            return media.Transition("slideleft", 0.4)
+        case MovieTransition.SLIDE_RIGHT:
+            return media.Transition("slideright", 0.4)
+        case MovieTransition.SLIDE_UP:
+            return media.Transition("slideup", 0.4)
+        case MovieTransition.SLIDE_DOWN:
+            return media.Transition("slidedown", 0.4)
+        case MovieTransition.WHIP_PAN:
+            # 素早く横へ流しながら、横方向だけに強くぼかす
+            return media.Transition("slideleft", 0.3, (f"avgblur=sizeX={width // 20}:sizeY=1",))
+        case MovieTransition.GLITCH:
+            # 短く切り替えながら、赤と青を左右にずらし、ノイズを乗せる
+            shift = width // 30
+            return media.Transition(
+                "fade", 0.3, (f"rgbashift=rh={shift}:bh=-{shift}:gv={shift // 2}", "noise=alls=40:allf=t")
+            )
 
 
 class MovieError(Exception):
@@ -37,7 +65,7 @@ class MovieError(Exception):
 class _MovieJob(Job[Video]):
     video_clip_count: int
     audio_clip_count: int
-    transitions: list[ConcatTransition]
+    transitions: list[MovieTransition]
 
 
 runner: JobRunner[_MovieJob] = JobRunner(
@@ -146,7 +174,7 @@ def _render(
     placed: list[media.PlacedAudio],
     orientation: VideoOrientation,
     original_volume: float,
-    transitions: list[ConcatTransition],
+    transitions: list[MovieTransition],
 ) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "movie.mp4"
@@ -156,7 +184,7 @@ def _render(
                     clips,
                     output,
                     canvas=(orientation.width, orientation.height),
-                    transition=[media_transition(transition, orientation.width) for transition in transitions],
+                    transitions=[_media_transition(transition, orientation.width) for transition in transitions],
                     placed_audio=placed,
                     original_volume=original_volume,
                     cancel=job.cancelled,

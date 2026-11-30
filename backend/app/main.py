@@ -9,7 +9,6 @@ from app.routers import (
     app_settings,
     assets,
     beats,
-    concat,
     health,
     jobs,
     layouts,
@@ -22,7 +21,6 @@ from app.routers import (
 )
 from app.services.asset import AssetError
 from app.services.beat import BeatError
-from app.services.concat_video import ConcatError
 from app.services.movie import MovieError
 from app.youtube import YoutubeError
 
@@ -41,7 +39,6 @@ app.include_router(youtube.router)
 app.include_router(scripts.router)
 app.include_router(saved_scripts.router)
 app.include_router(layouts.router)
-app.include_router(concat.router)
 app.include_router(movies.router)
 app.include_router(videos.router)
 app.include_router(beats.router)
@@ -66,11 +63,6 @@ def youtube_error(_: Request, exc: YoutubeError) -> JSONResponse:
 
 @app.exception_handler(LayoutError)
 def layout_error(_: Request, exc: LayoutError) -> JSONResponse:
-    return JSONResponse(status_code=400, content={"detail": str(exc)})
-
-
-@app.exception_handler(ConcatError)
-def concat_error(_: Request, exc: ConcatError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 

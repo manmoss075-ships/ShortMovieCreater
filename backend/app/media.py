@@ -242,7 +242,7 @@ class PlacedAudio:
 
 @dataclass(frozen=True)
 class BackgroundAudio:
-    """つなげた動画に重ねる音声（曲など）。
+    """動画に重ねる音声（曲など）。
 
     volume は音量の倍率（1 でそのまま）。keep_original が False なら、もとの動画の音は消して、この音声だけにする。
     loop が True なら、動画より短い音声を繰り返す（False なら、終わったあとは無音）。
@@ -267,8 +267,7 @@ def concat_videos(
     destination: Path,
     *,
     canvas: tuple[int, int],
-    transition: Transition | None | list[Transition | None] = None,
-    audio: BackgroundAudio | None = None,
+    transitions: list[Transition | None] | None = None,
     placed_audio: list[PlacedAudio] | None = None,
     original_volume: float = 1.0,
     cancel: threading.Event | None = None,
@@ -277,9 +276,8 @@ def concat_videos(
 
     どの動画・画像も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
     音声の無い動画と画像は、その長さだけ無音にする。cancel が立ったら途中で止める。
-    transition を指定すると、つなぎ目ごとにその効果で切り替える（重ねた分だけ全体は短くなる）。
-    つなぎ目ごとに変えるときは、つなぎ目の数（len(clips) - 1）だけのリストにする（None のつなぎ目はカット）。
-    audio を指定すると、その音声を全体の長さに合わせて重ねる（長ければ切り、終わりは消えていくようにする）。
+    transitions は、つなぎ目ごとの効果（つなぎ目の数 len(clips) - 1 だけのリスト。None のつなぎ目はカット）。
+    効果のつなぎ目は前後を重ねて切り替えるので、重ねた分だけ全体は短くなる。省けばすべてカット。
     placed_audio の音声は、それぞれ決めた位置から鳴らす（全体より後ろにはみ出す分は切る）。
     original_volume は、もとの動画の音の音量の倍率（0 で消す）。
     """
@@ -307,16 +305,14 @@ def concat_videos(
         source = f"[{index}:a]{_CONCAT_AUDIO}" if has_audio else "anullsrc=r=48000:cl=stereo"
         filters.append(f"{source},apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
 
-    joins = transition if isinstance(transition, list) else [transition] * (len(clips) - 1)
+    joins = transitions if transitions is not None else [None] * (len(clips) - 1)
     if len(joins) != len(clips) - 1:
         raise ValueError("つなぎ目の効果は、つなぎ目の数だけ指定してください")
     if all(join is None for join in joins):
         segments = "".join(f"[v{index}][a{index}]" for index in range(len(clips)))
         filters.append(f"{segments}concat=n={len(clips)}:v=1:a=1[outv][joineda]")
-        total = sum(durations)
     else:
-        transition_filters, total = _transition_filters(durations, joins)
-        filters += transition_filters
+        filters += _transition_filters(durations, joins)
 
     joined = "[joineda]"
     if original_volume != 1.0:
@@ -327,11 +323,7 @@ def concat_videos(
         inputs += [arg for placed in placed_audio for arg in _placed_audio_input(placed)]
         joined = "[placeda]"
 
-    if audio is None:
-        filters.append(f"{joined}anull[outa]")
-    else:
-        inputs += _audio_input(audio)
-        filters += _overlay_audio_filters(joined, len(clips) + len(placed_audio or []), audio, total)
+    filters.append(f"{joined}anull[outa]")
 
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
@@ -410,8 +402,8 @@ def _overlay_audio_filters(original: str, index: int, audio: BackgroundAudio, to
     return filters
 
 
-def _transition_filters(durations: list[float], joins: list[Transition | None]) -> tuple[list[str], float]:
-    """[v0][a0]… を、つなぎ目ごとに joins の効果で切り替えながら [outv][joineda] にまとめるフィルターと、全体の長さ（秒）。
+def _transition_filters(durations: list[float], joins: list[Transition | None]) -> list[str]:
+    """[v0][a0]… を、つなぎ目ごとに joins の効果で切り替えながら [outv][joineda] にまとめるフィルター。
 
     joins[i] は i 本目と i+1 本目のつなぎ目の効果で、None ならそのつなぎ目は重ねずにそのままつなぐ（カット）。
     """
@@ -445,7 +437,7 @@ def _transition_filters(durations: list[float], joins: list[Transition | None]) 
     ]
     filters.append(f"{video}{','.join([*chain, 'format=yuv420p'])}[outv]")
     filters.append(f"{audio}anull[joineda]")
-    return filters, end
+    return filters
 
 
 def _run(command: list[str], *, timeout: int = _TIMEOUT_SECONDS, cancel: threading.Event | None = None) -> bytes:
