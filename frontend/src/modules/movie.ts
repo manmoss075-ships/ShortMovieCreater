@@ -236,17 +236,36 @@ export function audioLanes(clips: AudioClip[]): number[] {
 
 // ---- 時間の目盛り
 
-export type SecondTick = { seconds: number; label: string; major: boolean }
+// 目盛りの段。major はラベル付きの秒、second は秒、half は 0.5 秒、tenth は 0.1 秒
+export type TickLevel = 'major' | 'second' | 'half' | 'tenth'
+export type SecondTick = { seconds: number; label: string; level: TickLevel }
 
-// 0〜total 秒の目盛り。1秒の幅に合わせて、ラベルを付ける間隔を決める
+// 目盛りどうしをこれより詰めては描かない（px）
+const MIN_TICK_GAP_PX = 10
+const MIN_HALF_GAP_PX = 8
+const MIN_TENTH_GAP_PX = 4
+
+// 0〜total 秒の目盛り。1目盛りを1秒にして、幅があれば 0.5 秒と 0.1 秒の細かい目盛りを足す。
+// 1秒の幅に合わせて、ラベルを付ける間隔を決める（縮めて1秒が狭すぎるときは、秒の目盛りを間引く）
 export function secondTicks(total: number, pxPerSecond: number): SecondTick[] {
   const steps = [1, 2, 5, 10, 15, 30, 60]
   const labelEvery = steps.find((step) => step * pxPerSecond >= 56) ?? 120
-  const tickEvery = steps.find((step) => step * pxPerSecond >= 10) ?? labelEvery
+  const tickEvery = steps.find((step) => step * pxPerSecond >= MIN_TICK_GAP_PX) ?? labelEvery
+  // 0.1 秒の目盛りを何本ごとに描くか（1 なら 0.1 秒ごと、5 なら 0.5 秒ごと、0 なら描かない）
+  const tenthEvery = pxPerSecond / 10 >= MIN_TENTH_GAP_PX ? 1 : pxPerSecond / 2 >= MIN_HALF_GAP_PX ? 5 : 0
   const ticks: SecondTick[] = []
-  for (let seconds = 0; seconds <= total + 1e-6; seconds += tickEvery) {
-    const major = seconds % labelEvery === 0
-    ticks.push({ seconds, label: major ? formatClock(seconds) : '', major })
+  const tenths = Math.floor(total * 10 + 1e-6)
+  for (let tenth = 0; tenth <= tenths; tenth += 1) {
+    const seconds = tenth / 10
+    let level: TickLevel | null = null
+    if (tenth % 10 === 0) {
+      const whole = tenth / 10
+      if (whole % labelEvery === 0) level = 'major'
+      else if (whole % tickEvery === 0) level = 'second'
+    } else if (tenthEvery > 0 && tenth % tenthEvery === 0) {
+      level = tenth % 5 === 0 ? 'half' : 'tenth'
+    }
+    if (level) ticks.push({ seconds, label: level === 'major' ? formatClock(seconds) : '', level })
   }
   return ticks
 }

@@ -4356,6 +4356,16 @@ main.page-movie > * {
   border-left-color: #7d9bb3aa;
 }
 
+.movie-tick.half {
+  height: 0.3rem;
+  border-left-color: #7d9bb355;
+}
+
+.movie-tick.tenth {
+  height: 0.18rem;
+  border-left-color: #7d9bb340;
+}
+
 .movie-tick-label {
   position: absolute;
   top: 0.2rem;
