@@ -3939,6 +3939,12 @@ button.beat-track-name:hover,
   padding-bottom: var(--movie-panel-height, 0px);
 }
 
+/* Timeline のパネルを開いているあいだは、ページを下にスクロールさせない。
+   プレビューはパネルの上に収まる大きさにしてあり、パネルの中の欄はパネルの中でスクロールする */
+html:has(.movie-page.panel-open) {
+  overflow: hidden;
+}
+
 /* Timeline のパネル。画面の下に貼り付け、ページをスクロールしても動かない。
    高くなりすぎたら（音声の段が増えたときなど）パネルの中でスクロールする */
 .movie-bottom-panel {
