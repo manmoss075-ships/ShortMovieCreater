@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useAiVideo } from '../composables/useAiVideo.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
@@ -6,7 +7,7 @@ import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
-import { SAMPLE_INPUT, WRITING_SECTIONS } from '../modules/scenarioExample.ts'
+import { DETAIL_FIELDS, hasDetails, SAMPLE_INPUT, THEME_POINTS } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 
@@ -14,6 +15,7 @@ const {
   theme,
   durationSeconds,
   instructions,
+  details,
   busy,
   error,
   errorIn,
@@ -44,7 +46,7 @@ const { t } = useLocale()
 // 書き方の例の入力例を、入力欄に入れる。入力済みなら、書き換えてよいか確かめる
 function applySample() {
   if (
-    (theme.value.trim() || instructions.value.trim()) &&
+    (theme.value.trim() || instructions.value.trim() || hasDetails(details.value)) &&
     !window.confirm(t({ en: 'Replace what you have entered with the example?', ja: '入力済みの内容を、例で置き換えますか？' }))
   ) {
     return
@@ -52,7 +54,15 @@ function applySample() {
   theme.value = t(SAMPLE_INPUT.theme)
   durationSeconds.value = SAMPLE_INPUT.seconds
   instructions.value = t(SAMPLE_INPUT.instructions)
+  for (const field of DETAIL_FIELDS) details.value[field.key] = t(field.example)
+  detailsOpen.value = true
 }
+
+// 詳細設定の欄を開いているか。何か書いてあれば開いておく
+const detailsOpen = ref(hasDetails(details.value))
+watch(details, (next) => {
+  if (hasDetails(next)) detailsOpen.value = true
+})
 
 // 保存した台本を選んだ状態で、AI Video の画面を開く
 function makeVideo() {
@@ -84,15 +94,24 @@ function openSaved(item: Parameters<typeof open>[0]) {
   <section>
     <h2>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</h2>
 
-    <!-- 書き方の例。テーマと追加の指示に、どんな内容を書くとよいか（文は modules/scenarioExample.ts） -->
+    <!-- 書き方の例。テーマと詳細設定に、どんな内容を書くとよいか（文は modules/scenarioExample.ts） -->
     <details class="scenario-example" open>
       <summary>{{ t({ en: 'How to write it (examples)', ja: '書き方の例' }) }}</summary>
-      <div v-for="section in WRITING_SECTIONS" :key="section.field.en" class="scenario-example-section">
-        <h4>{{ t({ en: `What to write in "${section.field.en}"`, ja: `「${section.field.ja}」に書くとよいこと` }) }}</h4>
+      <div class="scenario-example-section">
+        <h4>{{ t({ en: 'What to write in "Theme"', ja: '「テーマ」に書くとよいこと' }) }}</h4>
         <ul>
-          <li v-for="point in section.points" :key="point.what.en">
+          <li v-for="point in THEME_POINTS" :key="point.what.en">
             <strong>{{ t(point.what) }}</strong>
             <span class="scenario-example-sample">{{ t({ en: `e.g. ${point.example.en}`, ja: `例: ${point.example.ja}` }) }}</span>
+          </li>
+        </ul>
+      </div>
+      <div class="scenario-example-section">
+        <h4>{{ t({ en: 'What to write in "Details"', ja: '「詳細設定」に書くとよいこと' }) }}</h4>
+        <ul>
+          <li v-for="field in DETAIL_FIELDS" :key="field.key">
+            <strong>{{ t(field.label) }}</strong>：{{ t(field.what) }}
+            <span class="scenario-example-sample">{{ t({ en: `e.g. ${field.example.en}`, ja: `例: ${field.example.ja}` }) }}</span>
           </li>
         </ul>
       </div>
@@ -105,6 +124,10 @@ function openSaved(item: Parameters<typeof open>[0]) {
           <dd>{{ t({ en: `${SAMPLE_INPUT.seconds} s`, ja: `${SAMPLE_INPUT.seconds}秒` }) }}</dd>
           <dt>{{ t({ en: 'Additional instructions', ja: '追加の指示' }) }}</dt>
           <dd>{{ t(SAMPLE_INPUT.instructions) }}</dd>
+          <template v-for="field in DETAIL_FIELDS" :key="field.key">
+            <dt>{{ t(field.label) }}</dt>
+            <dd>{{ t(field.example) }}</dd>
+          </template>
         </dl>
         <button type="button" class="plain" @click="applySample">{{ t({ en: 'Use this example', ja: 'この例を入力欄に入れる' }) }}</button>
       </div>
@@ -136,6 +159,22 @@ function openSaved(item: Parameters<typeof open>[0]) {
           maxlength="1000"
         />
       </label>
+
+      <!-- 詳細設定（任意）。書いた項目だけを、台本を作るAIに渡す -->
+      <details class="script-details" :open="detailsOpen" @toggle="detailsOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>{{ t({ en: 'Details (optional)', ja: '詳細設定（任意）' }) }}</summary>
+        <div class="script-details-fields">
+          <label v-for="field in DETAIL_FIELDS" :key="field.key">
+            {{ t(field.label) }}
+            <input
+              v-model="details[field.key]"
+              type="text"
+              maxlength="300"
+              :placeholder="t({ en: `e.g. ${field.example.en}`, ja: `例: ${field.example.ja}` })"
+            />
+          </label>
+        </div>
+      </details>
 
       <AssetPicker />
 

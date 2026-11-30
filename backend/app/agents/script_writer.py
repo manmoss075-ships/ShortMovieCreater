@@ -163,6 +163,9 @@ def build_user_prompt(request: ScriptRequest, references: list[ScriptReference] 
     )
     if request.instructions.strip():
         prompt += f"追加の指示: {request.instructions.strip()}\n"
+    details = request.details.lines()
+    if details:
+        prompt += "詳細設定（台本に反映してください）:\n" + "".join(f"- {label}: {text}\n" for label, text in details)
     if references:
         prompt += f"参考素材: この後ろに{len(references)}点を添付しています（参考1〜参考{len(references)}）\n"
     if request.current_script is not None:

@@ -1,8 +1,9 @@
 import { computed, ref, toRaw, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
+import { emptyDetails } from '../modules/scenarioExample.ts'
 import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
-import type { SavedScript, SavedScriptInput, Script } from '../types/api.ts'
+import type { SavedScript, SavedScriptInput, Script, ScriptDetails } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 import { useLocale } from './useLocale.ts'
 import { useSavedScripts } from './useSavedScripts.ts'
@@ -12,6 +13,8 @@ const theme = ref('')
 // 初期値は、1回で動画にできる上限
 const durationSeconds = ref(MAX_SECONDS)
 const instructions = ref('')
+// 詳細設定（登場人物・背景・口調・映像の見た目・始まり・終わり方）。どれも任意
+const details = ref<ScriptDetails>(emptyDetails())
 
 // 進行中の依頼。'create' は新しく作る、'revise' は今の台本の書き直し、'scene' は1つの場面の作り直し、'save' は保存
 const busy = ref<'create' | 'revise' | 'scene' | 'save' | null>(null)
@@ -63,6 +66,7 @@ export function useScriptForm() {
           theme: theme.value,
           duration_seconds: durationSeconds.value,
           instructions: instructions.value,
+          details: details.value,
           current_script: current,
           revision_instructions: revisionText,
           scene_index: sceneIndex,
@@ -150,6 +154,7 @@ export function useScriptForm() {
       theme: theme.value,
       duration_seconds: durationSeconds.value,
       instructions: instructions.value,
+      details: { ...details.value },
       asset_ids: assetIds(),
     }
     const id = asNew ? null : savedId.value
@@ -196,6 +201,8 @@ export function useScriptForm() {
     theme.value = item.theme
     durationSeconds.value = item.duration_seconds
     instructions.value = item.instructions
+    // 前に保存した台本には詳細設定が無いことがあるので、空の項目で埋める
+    details.value = { ...emptyDetails(), ...item.details }
     revision.value = ''
     revisionHistory.value = []
     sceneRevision.value = null
@@ -221,6 +228,7 @@ export function useScriptForm() {
     theme,
     durationSeconds,
     instructions,
+    details,
     busy,
     error,
     errorIn,
