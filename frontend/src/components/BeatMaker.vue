@@ -40,6 +40,8 @@ const {
   view,
   playheadStep,
   selection,
+  playingTrackId,
+  toggleTrackPlay,
   selectionLabel,
   selectRange,
   selectedClipId,
@@ -111,8 +113,8 @@ const {
 const { tab } = useNavigation()
 const { t, intl } = useLocale()
 
-// Timeline の左の見出しの列の幅（px）。行はパッド・名前・種類・音量・消すを、Track は開閉・名前・M・S・音量・＋・消すを1行に並べる
-const LANE_HEAD_WIDTH = 316
+// Timeline の左の見出しの列の幅（px）。行はパッド・名前・種類・音量・消すを、Track は開閉・名前・▶（アレンジ表示）・M・S・音量・＋・消すを1行に並べる
+const LANE_HEAD_WIDTH = 344
 
 // Timeline に出す小節の数。アレンジのいちばん後ろの Clip の先に少し余白を足す
 const totalBars = computed(() => timelineBars(lengthSteps.value))
@@ -694,6 +696,25 @@ function formatDate(value: string): string {
                     ($event.target as HTMLInputElement).value = track.name
                   "
                 />
+                <button
+                  v-if="view === 'arrangement'"
+                  type="button"
+                  :class="['beat-track-switch', 'play', { on: playing && playingTrackId === track.id }]"
+                  :disabled="loadingSounds"
+                  :title="
+                    playing && playingTrackId === track.id
+                      ? t({ en: 'Stop', ja: '停止' })
+                      : t({ en: 'Play only this track (even if muted)', ja: 'この Track だけを再生（ミュートでも鳴らす）' })
+                  "
+                  :aria-label="
+                    playing && playingTrackId === track.id
+                      ? t({ en: `Stop ${track.name}`, ja: `${track.name}を停止` })
+                      : t({ en: `Play only ${track.name}`, ja: `${track.name}だけを再生` })
+                  "
+                  @click="toggleTrackPlay(track.id)"
+                >
+                  <span aria-hidden="true">{{ playing && playingTrackId === track.id ? '■' : '▶' }}</span>
+                </button>
                 <button
                   type="button"
                   :class="['beat-track-switch', 'mute', { on: track.muted }]"

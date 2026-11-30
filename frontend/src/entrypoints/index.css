@@ -3190,6 +3190,13 @@ button.beat-track-name:hover,
   color: #facc15;
 }
 
+/* 1つの Track だけを鳴らしている間は、その Track の ▶（■）を光らせる */
+.beat-track-switch.play.on {
+  border-color: #38e1f0;
+  background: #38e1f033;
+  color: #38e1f0;
+}
+
 .beat-track-head .beat-volume input {
   width: 3.5rem;
 }

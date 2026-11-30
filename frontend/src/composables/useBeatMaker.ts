@@ -78,12 +78,15 @@ export function useBeatMaker() {
   const editingTrack = computed(() => findTrack(beat.value, editing.value?.trackId ?? null) ?? null)
   // アレンジ表示で、目盛りをドラッグして選んだ範囲。選んでいなければ null
   const selection = ref<StepRange | null>(null)
+  // アレンジ表示で、1つの Track だけを鳴らしているとき、その Track の ID。全部の Track を鳴らしているか、止まっていれば null
+  const playingTrackId = ref<string | null>(null)
   // 再生・書き出しで鳴らすもの。パターン編集表示なら編集中のパターンを繰り返し、アレンジ表示なら
   // 範囲を選んでいればその範囲、選んでいなければアレンジ全体
   const scope = computed<PlayScope>(() => {
     if (view.value === 'pattern' && editing.value) return { kind: 'pattern', patternId: editing.value.id }
-    if (view.value === 'arrangement' && selection.value) return { kind: 'range', ...selection.value }
-    return { kind: 'arrangement' }
+    const trackId = playingTrackId.value
+    if (view.value === 'arrangement' && selection.value) return { kind: 'range', ...selection.value, trackId }
+    return { kind: 'arrangement', trackId }
   })
   const lengthSteps = computed(() => arrangementSteps(beat.value))
 
@@ -126,6 +129,11 @@ export function useBeatMaker() {
     () => beat.value,
     () => scope.value,
   )
+  // 止まったら（どこで止めても）、1つの Track だけを鳴らすのをやめる
+  watch(audio.playing, (playing) => {
+    if (!playing) playingTrackId.value = null
+  })
+
   // Playhead の位置（マス）。鳴っていれば鳴っているマス、止まっていれば次に鳴らし始めるマス
   // 範囲を鳴らしているときは、範囲の中のマスを Timeline の頭からのマスに直す
   const playheadStep = computed(() => {
@@ -395,6 +403,21 @@ export function useBeatMaker() {
       audio.stop()
       return
     }
+    playingTrackId.value = null
+    await startPlaying(stepInScope(beat.value, scope.value, cursorStep.value))
+  }
+
+  // Track の ▶ を押したとき。その Track だけを Playhead の位置から鳴らす（鳴っていれば、今の位置から鳴らし直す）。
+  // その Track だけを鳴らしている最中なら止める（Playhead は止めた位置に残す）
+  async function toggleTrackPlay(trackId: string) {
+    if (audio.playing.value) {
+      cursorStep.value = playheadStep.value
+      if (playingTrackId.value === trackId) {
+        audio.stop()
+        return
+      }
+    }
+    playingTrackId.value = trackId
     await startPlaying(stepInScope(beat.value, scope.value, cursorStep.value))
   }
 
@@ -673,7 +696,8 @@ export function useBeatMaker() {
     if (exportProblem.value) return
     exporting.value = true
     clearMessages()
-    const target = scope.value
+    // 書き出しは、Track の ▶ で1つの Track だけを鳴らしていても、全部の Track で行う
+    const target: PlayScope = scope.value.kind === 'pattern' ? scope.value : { ...scope.value, trackId: null }
     try {
       const wav = await audio.render(beat.value, target, exportLength.value)
       let file = new Blob([wav], { type: 'audio/wav' })
@@ -728,6 +752,8 @@ export function useBeatMaker() {
     view,
     playheadStep,
     selection,
+    playingTrackId,
+    toggleTrackPlay,
     selectionLabel: computed(() => (selection.value ? rangeLabel(selection.value) : null)),
     selectRange,
     selectedClipId,

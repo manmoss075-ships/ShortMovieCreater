@@ -275,12 +275,6 @@ function splitByKind(
   return { patterns, tracks }
 }
 
-// 再生・書き出しで鳴らす行の大きさ（行の音量 × Track の音量）。ミュートの Track と、
-// どれかの Track がソロのときのソロでない Track の行は 0（鳴らさない）
-export function rowGain(beat: BeatState, track: TrackState | undefined, row: BeatRow): number {
-  return row.volume * (track ? trackGain(beat, track) : 1)
-}
-
 // Track の大きさ。ミュートの Track と、どれかの Track がソロのときのソロでない Track は 0
 export function trackGain(beat: BeatState, track: TrackState): number {
   const soloing = beat.tracks.some((item) => item.solo)
@@ -343,8 +337,20 @@ export function clipDots(pattern: PatternState, lengthSteps: number): { step: nu
 // Timeline で選んだ範囲。start は Timeline の頭からのマス、length はマスの数
 export type StepRange = { start: number; length: number }
 
+// アレンジ（全体か範囲）を、1つの Track だけで鳴らすとき、その Track の ID。その Track はミュート・ソロにかかわらず鳴らす
+type TrackOnly = { trackId?: string | null }
+
 // 何を鳴らすか。アレンジ全体（Clip の並び）か、1つのパターンだけを繰り返すか、アレンジの中の選んだ範囲だけを繰り返すか
-export type PlayScope = { kind: 'arrangement' } | { kind: 'pattern'; patternId: string } | ({ kind: 'range' } & StepRange)
+export type PlayScope =
+  | ({ kind: 'arrangement' } & TrackOnly)
+  | { kind: 'pattern'; patternId: string }
+  | ({ kind: 'range' } & StepRange & TrackOnly)
+
+// その Track を鳴らすときの大きさ。1つの Track だけで鳴らすなら、ミュート・ソロにかかわらず Track の音量。ほかの Track は 0
+function scopeTrackGain(beat: BeatState, scope: PlayScope, track: TrackState): number {
+  if (scope.kind === 'pattern' || !scope.trackId) return trackGain(beat, track)
+  return track.id === scope.trackId ? track.volume : 0
+}
 
 // 1回分の長さ（マスの数）。アレンジに Clip が無ければ、1小節の無音
 export function scopeSteps(beat: BeatState, scope: PlayScope): number {
@@ -379,26 +385,30 @@ export type Hit = { row: RowState; note: BeatStep; gain: number }
 // 1回分の中の step マス目で鳴らす音。ミュート・ソロで鳴らさない行は入れない
 export function hitsAt(beat: BeatState, scope: PlayScope, step: number): Hit[] {
   const hits: Hit[] = []
-  const add = (pattern: PatternState, index: number, track: TrackState | undefined) => {
+  // trackGain は Track の大きさ（ミュート・ソロを含む）。行の大きさは、行の音量×Track の大きさ
+  const add = (pattern: PatternState, index: number, trackGain: number) => {
     for (const row of pattern.rows) {
       const note = row.steps[index]
-      const gain = rowGain(beat, track, row)
+      const gain = row.volume * trackGain
       if (note && gain > 0) hits.push({ row, note, gain })
     }
   }
   if (scope.kind === 'pattern') {
     const pattern = findPattern(beat, scope.patternId)
-    if (pattern) add(pattern, step % (pattern.bars * STEPS_PER_BAR), findTrack(beat, pattern.trackId))
+    const track = findTrack(beat, pattern?.trackId ?? null)
+    if (pattern) add(pattern, step % (pattern.bars * STEPS_PER_BAR), track ? trackGain(beat, track) : 1)
     return hits
   }
   // 範囲なら、アレンジの中の範囲の頭からのマス
   step += scopeStart(scope)
   for (const track of beat.tracks) {
+    const gain = scopeTrackGain(beat, scope, track)
+    if (gain <= 0) continue
     for (const clip of track.clips) {
       if (step < clip.start_step || step >= clipEnd(clip)) continue
       const pattern = findPattern(beat, clip.pattern_id)
       // パターンより長い Clip は、パターンを繰り返す
-      if (pattern) add(pattern, (step - clip.start_step) % (pattern.bars * STEPS_PER_BAR), track)
+      if (pattern) add(pattern, (step - clip.start_step) % (pattern.bars * STEPS_PER_BAR), gain)
     }
   }
   return hits
@@ -419,7 +429,7 @@ export function audioStartsAt(beat: BeatState, scope: PlayScope, step: number, r
   const seconds = stepSeconds(beat.bpm)
   const starts: AudioStart[] = []
   for (const track of beat.tracks) {
-    const gain = trackGain(beat, track)
+    const gain = scopeTrackGain(beat, scope, track)
     if (gain <= 0) continue
     for (const clip of track.clips) {
       if (clip.asset_id === null) continue
