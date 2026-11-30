@@ -213,7 +213,7 @@ const ORIENTATION_LABELS = {
       <!-- 左の列。名前・向き・もとの音と、作成のボタン -->
       <div class="movie-side">
         <label>
-          {{ t({ en: 'Name', ja: '名前' }) }}
+          Title
           <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
         </label>
         <label>
