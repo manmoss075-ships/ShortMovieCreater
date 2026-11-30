@@ -7,8 +7,7 @@ import AssetPicker from './AssetPicker.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
-import { MAX_SECONDS, MIN_SECONDS } from '../modules/video.ts'
-import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
+import { MAX_SECONDS } from '../modules/video.ts'
 
 const {
   theme,
@@ -39,7 +38,7 @@ const {
 } = useScriptForm()
 const { goCreate } = useNavigation()
 const { select } = useAiVideo()
-const { t, locale } = useLocale()
+const { t } = useLocale()
 
 // 保存した台本を選んだ状態で、AI Video の画面を開く
 function makeVideo() {
@@ -70,63 +69,6 @@ function openSaved(item: Parameters<typeof open>[0]) {
 <template>
   <section>
     <h2>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</h2>
-
-    <div class="guide">
-      <p v-if="locale === 'ja'" class="guide-limit">
-        AIで作れる動画は<strong>{{ MIN_SECONDS }}〜{{ MAX_SECONDS }}秒</strong>です（動画生成AIが1回で作れる長さの上限）。
-        それより長い動画（{{ MAX_IMPORT_SECONDS }}秒まで）は、「YouTubeの動画を加工」で作れます（AIは使いません）。
-      </p>
-      <p v-else class="guide-limit">
-        AI videos can be <strong>{{ MIN_SECONDS }}–{{ MAX_SECONDS }} seconds</strong> long (the most the video AI can make at once).
-        Longer videos (up to {{ MAX_IMPORT_SECONDS }} seconds) can be made from a YouTube video instead, without AI.
-      </p>
-      <ol class="guide-steps">
-        <li>
-          <strong>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</strong>:
-          {{
-            t({
-              en: 'Enter a theme and length and press "Write script", and the AI writes a scene-by-scene script.',
-              ja: 'テーマと長さを入れて「台本を作成」を押すと、AIが場面ごとの台本を書きます。',
-            })
-          }}
-        </li>
-        <li>
-          <strong>{{ t({ en: 'Edit the script', ja: '台本を直す' }) }}</strong>:
-          {{
-            t({
-              en: 'You can edit the script directly, or ask the AI to revise it.',
-              ja: '出てきた台本は直接書き換えられます。AIに直してもらうこともできます。',
-            })
-          }}
-        </li>
-        <li>
-          <strong>{{ t({ en: 'Save the script', ja: '台本を保存する' }) }}</strong>:
-          {{
-            t({
-              en: 'Press "Save" under the script. Saved scripts are listed at the bottom of this page, and you can open them again to edit.',
-              ja: '台本の下の「保存」を押します。保存した台本はこの画面の下に並び、開き直して直せます。',
-            })
-          }}
-        </li>
-        <li>
-          <strong>{{ t({ en: 'Make the video', ja: '動画を作る' }) }}</strong>:
-          {{
-            t({
-              en: 'In AI Video under Shorts, choose a saved script, then the orientation, voice and subtitles, and press "Make video". It is made in the background and appears in Jobs.',
-              ja: '「Shorts」の「AI Video」で保存した台本を選び、向き・声・字幕を選んで「動画を作成」を押します。動画は裏で作られ、「Jobs」に並びます。',
-            })
-          }}
-        </li>
-      </ol>
-      <p class="guide-note">
-        {{
-          t({
-            en: 'Scripts are written by OpenAI or Gemini (choose in Settings, the gear at the top right), and videos by Gemini. Making videos requires GEMINI_API_KEY.',
-            ja: '台本はOpenAIかGemini（右上の歯車の「設定」で選べます）、動画はGeminiで作ります。動画まで作るには GEMINI_API_KEY が必要です。',
-          })
-        }}
-      </p>
-    </div>
 
     <form class="script-form" @submit.prevent="submit">
       <label>
