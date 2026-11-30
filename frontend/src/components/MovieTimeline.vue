@@ -8,6 +8,7 @@ import {
   audioLength,
   formatClock,
   joinKey,
+  joinSeconds,
   moveAudio,
   nearestSlot,
   secondTicks,
@@ -83,6 +84,17 @@ function toggleMute() {
 
 function volumeLabel(): string {
   return t({ en: `Original sound of the videos: ${Math.round(originalVolume.value * 100)}%`, ja: `動画のもとの音: ${Math.round(originalVolume.value * 100)}%` })
+}
+
+// index+1 本目の前のつなぎ目の説明（効果と、実際に重ねる長さ）
+function joinDescription(index: number): { en: string; ja: string } {
+  const previous = props.videoClips[index]
+  const next = props.videoClips[index + 1]
+  if (!previous || !next) return { en: '', ja: '' }
+  const label = transitionLabel(next.transition)
+  if (next.transition === 'none') return { en: `Transition: ${label.en}`, ja: `つなぎ目の効果: ${label.ja}` }
+  const seconds = joinSeconds(previous, next)
+  return { en: `Transition: ${label.en} (${seconds}s)`, ja: `つなぎ目の効果: ${label.ja}（${seconds}秒）` }
 }
 
 function px(value: number): string {
@@ -362,8 +374,8 @@ function videoTitle(clip: VideoClip): string {
             type="button"
             :class="['movie-join', { active: clip.transition !== 'none', selected: joinKey(clip.key) === selectedKey }]"
             :style="{ left: px(starts[index + 1] ?? 0) }"
-            :title="t({ en: `Transition: ${transitionLabel(clip.transition).en}`, ja: `つなぎ目の効果: ${transitionLabel(clip.transition).ja}` })"
-            :aria-label="t({ en: `Transition: ${transitionLabel(clip.transition).en}`, ja: `つなぎ目の効果: ${transitionLabel(clip.transition).ja}` })"
+            :title="t(joinDescription(index))"
+            :aria-label="t(joinDescription(index))"
             @pointerdown.stop
             @click="emit('select', joinKey(clip.key))"
           >

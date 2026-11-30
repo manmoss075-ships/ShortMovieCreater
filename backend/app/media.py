@@ -407,8 +407,6 @@ def _transition_filters(durations: list[float], joins: list[Transition | None]) 
 
     joins[i] は i 本目と i+1 本目のつなぎ目の効果で、None ならそのつなぎ目は重ねずにそのままつなぐ（カット）。
     """
-    # 短い動画では、前後のつなぎ目が重ならないよう、切り替えの長さを動画の1/3までに縮める
-    limit = min(durations) / 3
     filters = []
     # 効果（ブレや色ずれ）ごとの、切り替えている時間帯
     windows: dict[tuple[str, ...], list[str]] = {}
@@ -420,7 +418,8 @@ def _transition_filters(durations: list[float], joins: list[Transition | None]) 
             filters.append(f"{audio}[a{index}]concat=n=2:v=0:a=1[xa{index}]")
             video, audio, end = f"[xv{index}]", f"[xa{index}]", end + durations[index]
             continue
-        overlap = min(join.seconds, limit)
+        # 前後のつなぎ目の切り替えが重ならないよう、前後の動画の短いほうの半分までに縮める
+        overlap = min(join.seconds, durations[index - 1] / 2, durations[index] / 2)
         # 切り替えは、ここまでつないだ映像の終わりの overlap 秒で行う
         offset = end - overlap
         filters.append(

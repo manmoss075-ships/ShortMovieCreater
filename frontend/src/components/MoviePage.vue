@@ -13,6 +13,8 @@ import {
   canSplitAt,
   formatClock,
   joinAt,
+  joinSeconds,
+  joinShortened,
   MAX_AUDIO_REPEAT,
   MAX_MOVIE_SECONDS,
   MAX_ZOOM_PERCENT,
@@ -21,6 +23,9 @@ import {
   repeatAudio,
   snap,
   TRANSITION_GROUPS,
+  TRANSITION_LENGTHS,
+  transitionLengthLabel,
+  type VideoClip,
 } from '../modules/movie.ts'
 import { formatDuration } from '../modules/video.ts'
 import type { MovieTransition } from '../types/api.ts'
@@ -64,6 +69,7 @@ const {
   moveVideo,
   remove,
   setTransition,
+  setTransitionSeconds,
   splitWithTransition,
   splitAtPlayhead,
   seek,
@@ -219,13 +225,30 @@ function onContextTransition(transition: MovieTransition) {
   else splitWithTransition(transition)
 }
 
-// 選んでいる映像のクリップの位置と、その後ろのクリップ（出の切り替えは、後ろのクリップの transition）
+// 選んでいる映像のクリップの位置と、その前後のクリップ。
+// つなぎ目の切り替えは、つなぎ目の後ろのクリップの transition・transitionSeconds に持つ
 const selectedVideoIndex = computed(() => videoClips.value.findIndex((clip) => clip.key === selectedVideo.value?.key))
+const previousVideo = computed(() => (selectedVideoIndex.value > 0 ? (videoClips.value[selectedVideoIndex.value - 1] ?? null) : null))
 const nextVideo = computed(() => (selectedVideoIndex.value >= 0 ? (videoClips.value[selectedVideoIndex.value + 1] ?? null) : null))
+// 選んでいるクリップの前後のつなぎ目。in は前のクリップからこのクリップへ、out はこのクリップから次のクリップへ
+const selectedJoins = computed(() => {
+  const clip = selectedVideo.value
+  if (!clip) return []
+  const joins: { side: 'in' | 'out'; previous: VideoClip; next: VideoClip }[] = []
+  if (previousVideo.value) joins.push({ side: 'in', previous: previousVideo.value, next: clip })
+  if (nextVideo.value) joins.push({ side: 'out', previous: clip, next: nextVideo.value })
+  return joins
+})
 
 // key のクリップの前のつなぎ目の切り替えを、選んだものにする
 function onJoinTransition(key: string, event: Event) {
   setTransition(key, (event.target as HTMLSelectElement).value as MovieTransition)
+}
+
+// key のクリップの前のつなぎ目の切り替えの長さを、選んだものにする（空は標準）
+function onJoinSeconds(key: string, event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  setTransitionSeconds(key, value === '' ? null : Number(value))
 }
 
 function onContextRemove() {
@@ -617,23 +640,48 @@ const ORIENTATION_LABELS = {
           <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
             {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
           </span>
-          <!-- このクリップの前後のつなぎ目の切り替え。前（後ろ）にクリップが無ければ出さない -->
-          <label v-if="selectedVideoIndex > 0">
-            {{ t({ en: 'Transition in', ja: '入りの切り替え' }) }}
-            <select :value="selectedVideo.transition" @change="onJoinTransition(selectedVideo.key, $event)">
-              <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
-                <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
-              </optgroup>
-            </select>
-          </label>
-          <label v-if="nextVideo">
-            {{ t({ en: 'Transition out', ja: '出の切り替え' }) }}
-            <select :value="nextVideo.transition" @change="onJoinTransition(nextVideo.key, $event)">
-              <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
-                <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
-              </optgroup>
-            </select>
-          </label>
+          <!-- このクリップの前後のつなぎ目の切り替え。前（後ろ）にクリップが無ければ、その行は出さない -->
+          <fieldset v-if="previousVideo || nextVideo" class="movie-joins">
+            <legend>{{ t({ en: 'Transitions at the joins', ja: 'つなぎ目の切り替え' }) }}</legend>
+            <template v-for="join in selectedJoins" :key="join.next.key">
+              <div class="movie-join-row">
+                <span class="movie-join-route">
+                  <span class="movie-join-clip" :title="join.previous.source.title">{{ join.previous.source.title }}</span>
+                  <span aria-hidden="true">→</span>
+                  <span class="movie-join-clip" :title="join.next.source.title">{{ join.next.source.title }}</span>
+                  <small>{{ t(join.side === 'in' ? { en: '(into this clip)', ja: '（このクリップの始まり）' } : { en: '(out of this clip)', ja: '（このクリップの終わり）' }) }}</small>
+                </span>
+                <label>
+                  {{ t({ en: 'Effect', ja: '効果' }) }}
+                  <select :value="join.next.transition" @change="onJoinTransition(join.next.key, $event)">
+                    <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
+                      <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+                    </optgroup>
+                  </select>
+                </label>
+                <label>
+                  {{ t({ en: 'Length', ja: '長さ' }) }}
+                  <select
+                    :value="join.next.transitionSeconds ?? ''"
+                    :disabled="join.next.transition === 'none'"
+                    @change="onJoinSeconds(join.next.key, $event)"
+                  >
+                    <option v-for="length in TRANSITION_LENGTHS" :key="length ?? 'standard'" :value="length ?? ''">
+                      {{ t(transitionLengthLabel(length, join.next.transition)) }}
+                    </option>
+                  </select>
+                </label>
+                <span v-if="joinShortened(join.previous, join.next)" class="hint">
+                  {{
+                    t({
+                      en: `The clips are short, so it becomes ${joinSeconds(join.previous, join.next)}s (up to half the shorter clip).`,
+                      ja: `クリップが短いので ${joinSeconds(join.previous, join.next)}秒になります（短いほうのクリップの半分まで）。`,
+                    })
+                  }}
+                </span>
+              </div>
+            </template>
+          </fieldset>
         </div>
         <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
           <strong>🎵 {{ selectedAudio.title }}</strong>

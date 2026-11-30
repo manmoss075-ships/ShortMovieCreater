@@ -215,6 +215,59 @@ def test_つなぎ目の効果を選ばなければカット(storage):
     assert media.video_seconds(output_path(storage, job)) == pytest.approx(2, abs=0.2)
 
 
+def test_切り替えの長さを指定すると_その分だけ重ねる(storage):
+    red = image_asset(storage, "192x108", RED)
+    blue = image_asset(storage, "192x108", BLUE)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": red, "seconds": 4},
+                {"asset_id": blue, "seconds": 4, "transition": "fade", "transition_seconds": 2},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(6, abs=0.2)
+    # 切り替えの真ん中（2〜4秒の間）では、赤と青が混ざる
+    red_value, _, blue_value = frame(path, 3).getpixel((960, 540))[:3]
+    assert 60 < red_value < 200 and 60 < blue_value < 200
+
+
+def test_切り替えの長さは_前後の映像の短いほうの半分までに縮める(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": image, "seconds": 2},
+                {"asset_id": image, "seconds": 6, "transition": "fade", "transition_seconds": 5},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    # 重ねるのは2秒の半分の1秒だけ
+    assert media.video_seconds(output_path(storage, job)) == pytest.approx(7, abs=0.2)
+
+
+@pytest.mark.parametrize("seconds", [0, 5.5])
+def test_切り替えの長さが範囲の外なら422を返す(seconds):
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [
+                {"asset_id": "a" * 32, "seconds": 1},
+                {"asset_id": "a" * 32, "seconds": 1, "transition": "fade", "transition_seconds": seconds},
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+
+
 def test_知らないつなぎ目の効果は422を返す():
     response = client.post(
         "/api/movies",

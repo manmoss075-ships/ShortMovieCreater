@@ -265,6 +265,11 @@ export function useMovieEditor() {
     videoClips.value = moveToSlot(videoClips.value, from, slot)
   }
 
+  // key のクリップの前のつなぎ目の切り替えの長さ（秒）を変える。null なら効果ごとの既定の長さ
+  function setTransitionSeconds(key: string, seconds: number | null) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transitionSeconds: seconds } : clip))
+  }
+
   // つなぎ目の効果を変える。key はつなぎ目の後ろのクリップのキー
   function setTransition(key: string, transition: MovieTransition) {
     videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transition } : clip))
@@ -408,6 +413,7 @@ export function useMovieEditor() {
     moveVideo,
     remove,
     setTransition,
+    setTransitionSeconds,
     splitWithTransition,
     splitAtPlayhead,
     seek,
