@@ -1086,7 +1086,7 @@ function formatDate(value: string): string {
             <input v-model="exportSaveAsset" type="checkbox" />
             <span>
               {{ t({ en: 'Save as an audio asset', ja: '音声の素材に保存する' }) }}
-              <small>{{ t({ en: 'Use it in Vertical and Merge, or place it with ♪', ja: 'Vertical・Merge で重ねたり、♪で Track に置いたりできます' }) }}</small>
+              <small>{{ t({ en: 'Use it in Shorts and Merge, or place it with ♪', ja: 'Shorts・Merge で重ねたり、♪で Track に置いたりできます' }) }}</small>
             </span>
           </label>
         </fieldset>

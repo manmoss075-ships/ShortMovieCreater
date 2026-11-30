@@ -26,7 +26,7 @@ watch([tab, createTab], ([nextTab, nextCreateTab]) => {
   if (nextTab === 'create' && nextCreateTab === 'youtube') gridKey.value++
 })
 
-// 取り込み済みの動画を選んだら、「Vertical」の編集画面で縦型にする
+// 取り込み済みの動画を選んだら、「Shorts」の編集画面で縦型にする
 function makeVertical(asset: Asset) {
   useVideo(asset)
   go('vertical')
