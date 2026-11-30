@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useElementHeight } from '../composables/useElementHeight.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
@@ -62,6 +63,9 @@ const { tab } = useNavigation()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
+// 下に貼り付けた Timeline のパネル。高さを測って、ページの下の余白とプレビューの大きさに使う
+const bottomPanel = ref<HTMLElement | null>(null)
+const bottomPanelHeight = useElementHeight(bottomPanel)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
@@ -190,7 +194,7 @@ const ORIENTATION_LABELS = {
 </script>
 
 <template>
-  <section class="movie-page">
+  <section class="movie-page" :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }">
     <!-- エディターの見出しの行。設定と作成のボタンを1行にまとめ、プレビューに縦の場所を譲る -->
     <div class="movie-header">
       <label>
@@ -227,153 +231,156 @@ const ORIENTATION_LABELS = {
       </div>
     </div>
 
-    <!-- 再生・編集の操作。ボタンは記号だけにして、説明は重ねたときに出す -->
-    <div class="movie-toolbar" role="toolbar" :aria-label="t({ en: 'Timeline tools', ja: 'タイムラインの操作' })">
-      <button
-        type="button"
-        :class="['movie-play', { playing: preview.playing.value }]"
-        :title="preview.playing.value ? t({ en: 'Stop (Space)', ja: '停止（スペース）' }) : t({ en: 'Play (Space)', ja: '再生（スペース）' })"
-        :aria-label="preview.playing.value ? t({ en: 'Stop', ja: '停止' }) : t({ en: 'Play', ja: '再生' })"
-        @click="preview.toggle()"
-      >
-        <span aria-hidden="true">{{ preview.playing.value ? '■' : '▶' }}</span>
-      </button>
-      <span class="movie-time">{{ formatClock(playhead, true) }} / {{ formatClock(total, true) }}</span>
-      <button
-        type="button"
-        class="plain"
-        :title="t({ en: 'Split the video at the playhead (S)', ja: '再生位置で映像を分ける（S）' })"
-        :aria-label="t({ en: 'Split at the playhead', ja: '再生位置で分ける' })"
-        :disabled="videoClips.length === 0"
-        @click="splitAtPlayhead"
-      >
-        <span aria-hidden="true">✂</span>
-      </button>
-      <button
-        type="button"
-        class="plain"
-        :title="t({ en: 'Remove the selected clip (Delete)', ja: '選んだクリップを外す（Delete）' })"
-        :aria-label="t({ en: 'Remove the selected clip', ja: '選んだクリップを外す' })"
-        :disabled="!selectedKey"
-        @click="selectedKey && remove(selectedKey)"
-      >
-        <span aria-hidden="true">🗑</span>
-      </button>
-      <span class="movie-toolbar-gap" />
-      <button
-        type="button"
-        class="plain"
-        :disabled="pxPerSecond <= MIN_PX_PER_SECOND"
-        :title="t({ en: 'Zoom out', ja: '縮小' })"
-        :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
-        @click="zoom(-1)"
-      >
-        −
-      </button>
-      <button
-        type="button"
-        class="plain"
-        :disabled="pxPerSecond >= MAX_PX_PER_SECOND"
-        :title="t({ en: 'Zoom in', ja: '拡大' })"
-        :aria-label="t({ en: 'Zoom in', ja: '拡大' })"
-        @click="zoom(1)"
-      >
-        +
-      </button>
-      <button type="button" class="link danger" :disabled="videoClips.length === 0 && audioClips.length === 0" @click="confirmClear">
-        {{ t({ en: 'Clear', ja: '空にする' }) }}
-      </button>
-    </div>
+    <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値 -->
+    <div ref="bottomPanel" class="movie-bottom-panel">
+      <!-- 再生・編集の操作。ボタンは記号だけにして、説明は重ねたときに出す -->
+      <div class="movie-toolbar" role="toolbar" :aria-label="t({ en: 'Timeline tools', ja: 'タイムラインの操作' })">
+        <button
+          type="button"
+          :class="['movie-play', { playing: preview.playing.value }]"
+          :title="preview.playing.value ? t({ en: 'Stop (Space)', ja: '停止（スペース）' }) : t({ en: 'Play (Space)', ja: '再生（スペース）' })"
+          :aria-label="preview.playing.value ? t({ en: 'Stop', ja: '停止' }) : t({ en: 'Play', ja: '再生' })"
+          @click="preview.toggle()"
+        >
+          <span aria-hidden="true">{{ preview.playing.value ? '■' : '▶' }}</span>
+        </button>
+        <span class="movie-time">{{ formatClock(playhead, true) }} / {{ formatClock(total, true) }}</span>
+        <button
+          type="button"
+          class="plain"
+          :title="t({ en: 'Split the video at the playhead (S)', ja: '再生位置で映像を分ける（S）' })"
+          :aria-label="t({ en: 'Split at the playhead', ja: '再生位置で分ける' })"
+          :disabled="videoClips.length === 0"
+          @click="splitAtPlayhead"
+        >
+          <span aria-hidden="true">✂</span>
+        </button>
+        <button
+          type="button"
+          class="plain"
+          :title="t({ en: 'Remove the selected clip (Delete)', ja: '選んだクリップを外す（Delete）' })"
+          :aria-label="t({ en: 'Remove the selected clip', ja: '選んだクリップを外す' })"
+          :disabled="!selectedKey"
+          @click="selectedKey && remove(selectedKey)"
+        >
+          <span aria-hidden="true">🗑</span>
+        </button>
+        <span class="movie-toolbar-gap" />
+        <button
+          type="button"
+          class="plain"
+          :disabled="pxPerSecond <= MIN_PX_PER_SECOND"
+          :title="t({ en: 'Zoom out', ja: '縮小' })"
+          :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
+          @click="zoom(-1)"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          class="plain"
+          :disabled="pxPerSecond >= MAX_PX_PER_SECOND"
+          :title="t({ en: 'Zoom in', ja: '拡大' })"
+          :aria-label="t({ en: 'Zoom in', ja: '拡大' })"
+          @click="zoom(1)"
+        >
+          +
+        </button>
+        <button type="button" class="link danger" :disabled="videoClips.length === 0 && audioClips.length === 0" @click="confirmClear">
+          {{ t({ en: 'Clear', ja: '空にする' }) }}
+        </button>
+      </div>
 
-    <MovieTimeline
-      :video-clips="videoClips"
-      :audio-clips="audioClips"
-      :px-per-second="pxPerSecond"
-      :playhead="playhead"
-      :selected-key="selectedKey"
-      @seek="onSeek"
-      @select="select"
-      @update-video="updateVideo"
-      @update-audio="updateAudio"
-      @move-video="moveVideo"
-      @drop="onDrop"
-    />
+      <MovieTimeline
+        :video-clips="videoClips"
+        :audio-clips="audioClips"
+        :px-per-second="pxPerSecond"
+        :playhead="playhead"
+        :selected-key="selectedKey"
+        @seek="onSeek"
+        @select="select"
+        @update-video="updateVideo"
+        @update-audio="updateAudio"
+        @move-video="moveVideo"
+        @drop="onDrop"
+      />
 
-    <!-- 選んでいるクリップを数値で直す -->
-    <div v-if="selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
-      <strong>🎬 {{ selectedVideo.source.title }}</strong>
-      <label v-if="selectedVideo.source.sourceSeconds !== null">
-        {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
-        <input type="number" min="0" step="0.1" :value="selectedVideo.start" @change="setVideoStart" />
-      </label>
-      <label>
-        {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
-        <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
-      </label>
-      <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
-        {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
-      </span>
-    </div>
-    <div v-else-if="selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
-      <strong>🎵 {{ selectedAudio.title }}</strong>
-      <label>
-        {{ t({ en: 'Position (s)', ja: '置く位置（秒）' }) }}
-        <input type="number" min="0" step="0.1" :value="selectedAudio.at" @change="setAudioAt" />
-      </label>
-      <label>
-        {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
-        <input type="number" min="0" step="0.1" :value="selectedAudio.start" @change="setAudioStart" />
-      </label>
-      <label>
-        {{ t({ en: 'Length of one play (s)', ja: '1回分の長さ（秒）' }) }}
-        <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedAudio.seconds" @change="setAudioSeconds" />
-      </label>
-      <label>
-        {{ t({ en: 'Repeat', ja: '繰り返す回数' }) }}
-        <span class="movie-repeat">
-          <button
-            type="button"
-            class="plain"
-            :disabled="selectedAudio.repeat <= 1"
-            :aria-label="t({ en: 'One fewer time', ja: '1回減らす' })"
-            @click="setAudioRepeat(selectedAudio.repeat - 1)"
-          >
-            −
-          </button>
-          <input
-            type="number"
-            min="1"
-            :max="MAX_AUDIO_REPEAT"
-            step="1"
-            :value="selectedAudio.repeat"
-            @change="setAudioRepeat(numberOf($event))"
-          />
-          <button
-            type="button"
-            class="plain"
-            :disabled="selectedAudio.repeat >= MAX_AUDIO_REPEAT"
-            :aria-label="t({ en: 'One more time', ja: '1回増やす' })"
-            @click="setAudioRepeat(selectedAudio.repeat + 1)"
-          >
-            +
-          </button>
+      <!-- 選んでいるクリップを数値で直す -->
+      <div v-if="selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
+        <strong>🎬 {{ selectedVideo.source.title }}</strong>
+        <label v-if="selectedVideo.source.sourceSeconds !== null">
+          {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
+          <input type="number" min="0" step="0.1" :value="selectedVideo.start" @change="setVideoStart" />
+        </label>
+        <label>
+          {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
+          <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
+        </label>
+        <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
+          {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
         </span>
-      </label>
-      <span class="hint">
-        {{
-          t({
-            en: `Plays up to the length of the audio file (${formatClock(selectedAudio.sourceSeconds, true)}) each time · total ${audioLength(selectedAudio).toFixed(1)} s`,
-            ja: `1回分は音声ファイルの長さ（${formatClock(selectedAudio.sourceSeconds, true)}）まで・合計${audioLength(selectedAudio).toFixed(1)}秒`,
-          })
-        }}
-      </span>
-      <label class="movie-volume">
-        {{ t({ en: 'Volume', ja: '音量' }) }}
-        <span>
-          <input type="range" min="0" max="2" step="0.05" :value="selectedAudio.volume" @input="setAudioVolume" />
-          {{ Math.round(selectedAudio.volume * 100) }}%
+      </div>
+      <div v-else-if="selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
+        <strong>🎵 {{ selectedAudio.title }}</strong>
+        <label>
+          {{ t({ en: 'Position (s)', ja: '置く位置（秒）' }) }}
+          <input type="number" min="0" step="0.1" :value="selectedAudio.at" @change="setAudioAt" />
+        </label>
+        <label>
+          {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
+          <input type="number" min="0" step="0.1" :value="selectedAudio.start" @change="setAudioStart" />
+        </label>
+        <label>
+          {{ t({ en: 'Length of one play (s)', ja: '1回分の長さ（秒）' }) }}
+          <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedAudio.seconds" @change="setAudioSeconds" />
+        </label>
+        <label>
+          {{ t({ en: 'Repeat', ja: '繰り返す回数' }) }}
+          <span class="movie-repeat">
+            <button
+              type="button"
+              class="plain"
+              :disabled="selectedAudio.repeat <= 1"
+              :aria-label="t({ en: 'One fewer time', ja: '1回減らす' })"
+              @click="setAudioRepeat(selectedAudio.repeat - 1)"
+            >
+              −
+            </button>
+            <input
+              type="number"
+              min="1"
+              :max="MAX_AUDIO_REPEAT"
+              step="1"
+              :value="selectedAudio.repeat"
+              @change="setAudioRepeat(numberOf($event))"
+            />
+            <button
+              type="button"
+              class="plain"
+              :disabled="selectedAudio.repeat >= MAX_AUDIO_REPEAT"
+              :aria-label="t({ en: 'One more time', ja: '1回増やす' })"
+              @click="setAudioRepeat(selectedAudio.repeat + 1)"
+            >
+              +
+            </button>
+          </span>
+        </label>
+        <span class="hint">
+          {{
+            t({
+              en: `Plays up to the length of the audio file (${formatClock(selectedAudio.sourceSeconds, true)}) each time · total ${audioLength(selectedAudio).toFixed(1)} s`,
+              ja: `1回分は音声ファイルの長さ（${formatClock(selectedAudio.sourceSeconds, true)}）まで・合計${audioLength(selectedAudio).toFixed(1)}秒`,
+            })
+          }}
         </span>
-      </label>
+        <label class="movie-volume">
+          {{ t({ en: 'Volume', ja: '音量' }) }}
+          <span>
+            <input type="range" min="0" max="2" step="0.05" :value="selectedAudio.volume" @input="setAudioVolume" />
+            {{ Math.round(selectedAudio.volume * 100) }}%
+          </span>
+        </label>
+      </div>
     </div>
 
     <!-- タイムラインに足すもの -->

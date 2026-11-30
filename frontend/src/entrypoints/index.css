@@ -4057,10 +4057,37 @@ button.beat-track-name:hover,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  /* 下に貼り付けたパネルに隠れないよう、パネルの高さだけ下を空ける */
+  padding-bottom: var(--movie-panel-height, 0px);
+}
+
+/* Timeline のパネル。画面の下に貼り付け、ページをスクロールしても動かない。
+   高くなりすぎたら（音声の段が増えたときなど）パネルの中でスクロールする */
+.movie-bottom-panel {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.5rem 1rem 0.75rem;
+  border-top: 1px solid #2d5275;
+  background: #0a2540;
+  box-shadow: 0 -4px 16px #0006;
 }
 
 main.page-movie {
   overflow-x: clip;
+}
+
+/* 浮かび上がる入り方は transform を使い、その間は下に貼り付けたパネルの位置がずれるので、Movie では使わない */
+main.page-movie > * {
+  animation: none;
 }
 
 .movie-page h3 {
@@ -4110,9 +4137,9 @@ main.page-movie {
 }
 
 /* プレビュー。向きに合わせた枠に、縦横比を保って収め、右に寄せる。
-   横は、ブラウザーの窓に収まるいちばん大きな大きさ（幅いっぱいか、ヘッダーと見出しの行の下に高さが収まるまで）。
-   縦は、画面の高さの7割ほどにとどめる */
+   ブラウザーの窓のうち、上のヘッダー・見出しの行と下の Timeline のパネルを除いた場所に収まるいちばん大きな大きさにする */
 .movie-preview {
+  --movie-preview-room: calc(100vh - var(--header-height) - var(--movie-panel-height, 0px) - 6rem);
   position: relative;
   display: grid;
   place-items: center;
@@ -4123,12 +4150,12 @@ main.page-movie {
 }
 
 .movie-preview.horizontal {
-  width: min(100%, max(20rem, (100vh - var(--header-height) - 7rem) * 16 / 9));
+  width: min(100%, max(20rem, var(--movie-preview-room) * 16 / 9));
   aspect-ratio: 16 / 9;
 }
 
 .movie-preview.vertical {
-  width: min(100%, clamp(13.5rem, 72vh * 9 / 16, 34rem));
+  width: min(100%, max(9rem, var(--movie-preview-room) * 9 / 16));
   aspect-ratio: 9 / 16;
 }
 
