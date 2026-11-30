@@ -423,7 +423,8 @@ def _transition_filters(durations: list[float], joins: list[Transition | None]) 
     video, audio, end = "[v0]", "[a0]", durations[0]
     for index, join in enumerate(joins, start=1):
         if join is None:
-            filters.append(f"{video}[v{index}]concat=n=2:v=1:a=0[xv{index}]")
+            # concat は時間の単位を変えるので、続く xfade と合うよう、フレームレートの単位に戻す
+            filters.append(f"{video}[v{index}]concat=n=2:v=1:a=0,settb=1/{_CONCAT_FPS}[xv{index}]")
             filters.append(f"{audio}[a{index}]concat=n=2:v=0:a=1[xa{index}]")
             video, audio, end = f"[xv{index}]", f"[xa{index}]", end + durations[index]
             continue
