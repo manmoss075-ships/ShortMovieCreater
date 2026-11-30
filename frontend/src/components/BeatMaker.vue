@@ -376,6 +376,15 @@ function onStepWheel(event: WheelEvent, rowIndex: number, index: number) {
   if (event.deltaY !== 0) shiftPitch(rowIndex, index, event.deltaY < 0 ? 1 : -1)
 }
 
+// 再生ボタンは記号（▶ / ■）だけにして、何を鳴らすか・止めるかは、重ねたときの説明と読み上げで伝える
+const playLabel = computed(() => {
+  if (loadingSounds.value) return t({ en: 'Loading sounds…', ja: '音を読み込み中…' })
+  if (playing.value) return t({ en: 'Stop (Space)', ja: '停止（スペース）' })
+  if (view.value === 'pattern') return t({ en: 'Play the pattern (Space)', ja: 'パターンを再生（スペース）' })
+  if (selection.value) return t({ en: 'Play the selected range (Space)', ja: '選んだ範囲を再生（スペース）' })
+  return t({ en: 'Play the arrangement (Space)', ja: 'アレンジを再生（スペース）' })
+})
+
 // 書き出しの「〜を N 回くり返す」の、何をくり返すか
 const exportTargetLabel = computed(() => {
   if (view.value === 'pattern') return t({ en: 'Repeat the pattern', ja: 'パターンを' })
@@ -622,28 +631,26 @@ function formatDate(value: string): string {
         <!-- 再生・停止と記録は、Timeline の見出しの横に置く -->
         <template #toolbar>
           <div class="beat-transport">
-            <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
-              {{
-                loadingSounds
-                  ? t({ en: 'Loading…', ja: '読み込み中…' })
-                  : playing
-                    ? t({ en: '■ Stop', ja: '■ 停止' })
-                    : view === 'pattern'
-                      ? t({ en: '▶ Play pattern', ja: '▶ パターンを再生' })
-                      : selection
-                        ? t({ en: '▶ Play range', ja: '▶ 範囲を再生' })
-                        : t({ en: '▶ Play arrangement', ja: '▶ アレンジを再生' })
-              }}
+            <button
+              type="button"
+              :class="['beat-play', { playing }]"
+              :disabled="loadingSounds"
+              :title="playLabel"
+              :aria-label="playLabel"
+              @click="togglePlay"
+            >
+              <span aria-hidden="true">{{ loadingSounds ? '…' : playing ? '■' : '▶' }}</span>
             </button>
             <button
               v-if="view === 'pattern'"
               type="button"
               :class="['beat-record', { on: recording }]"
               :aria-pressed="recording"
-              :title="t({ en: 'Turn on and hit the pads during playback to record hits on the nearest step', ja: '点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
+              :aria-label="t({ en: 'Record', ja: '記録' })"
+              :title="t({ en: 'Record: turn on and hit the pads during playback to record hits on the nearest step', ja: '記録：点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
               @click="recording = !recording"
             >
-              {{ t({ en: '● Rec', ja: '● 記録' }) }}
+              <span aria-hidden="true">●</span>
             </button>
           </div>
         </template>
