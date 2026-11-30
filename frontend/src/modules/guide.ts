@@ -29,7 +29,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: { en: 'Open Import', ja: '「Import」を開く' },
-        text: { en: 'Choose Import under Clips at the top to show the URL field.', ja: '上の「Clips」から「Import」を選ぶと、URLを入れる欄が出ます。' },
+        text: { en: 'Choose Import under Shorts at the top to show the URL field.', ja: '上の「Shorts」から「Import」を選ぶと、URLを入れる欄が出ます。' },
         image: 'youtube-1.png',
       },
       {
@@ -104,7 +104,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: { en: 'Open Merge', ja: '「Merge」を開く' },
-        text: { en: 'Choose Merge under Clips at the top.', ja: '上の「Clips」から「Merge」を選びます。' },
+        text: { en: 'Choose Merge under Shorts at the top.', ja: '上の「Shorts」から「Merge」を選びます。' },
         image: 'concat-1.png',
       },
       {
