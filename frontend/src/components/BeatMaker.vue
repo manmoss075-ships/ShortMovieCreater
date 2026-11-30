@@ -154,8 +154,10 @@ function patternHits(pattern: PatternState): number[] {
 
 // Track に置いた Clip と、帯に出すもの（パターンの Clip はそのパターン、音声の Clip は素材の名前と、素材が消えたか）。
 // 指すパターンが無い Clip は出さない
-function placedClips(track: TrackState): { clip: BeatClip; pattern: PatternState | null; audioName: string; missing: boolean }[] {
-  return track.clips.flatMap((clip) => {
+type PlacedClip = { clip: BeatClip; pattern: PatternState | null; audioName: string; missing: boolean }
+
+function placedClips(track: TrackState): PlacedClip[] {
+  return track.clips.flatMap((clip): PlacedClip[] => {
     if (clip.asset_id !== null) {
       const asset = audioAssets.value.find((item) => item.id === clip.asset_id)
       return [{ clip, pattern: null, audioName: asset ? t(assetName(asset)) : t({ en: 'Audio', ja: '音声' }), missing: missingClipIds.value.includes(clip.id) }]
