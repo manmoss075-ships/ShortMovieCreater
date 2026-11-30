@@ -233,10 +233,21 @@ const ORIENTATION_LABELS = {
       </div>
     </div>
 
-    <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値 -->
+    <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値、タイムラインに足すもの。
+         左上のボタンで開け閉めし、閉じると操作の行だけを残す -->
     <div ref="bottomPanel" class="movie-bottom-panel">
       <!-- 再生・編集の操作。ボタンは記号だけにして、説明は重ねたときに出す -->
       <div class="movie-toolbar" role="toolbar" :aria-label="t({ en: 'Timeline tools', ja: 'タイムラインの操作' })">
+        <button
+          type="button"
+          class="plain"
+          :title="panelOpen ? t({ en: 'Close the panel', ja: 'パネルを閉じる' }) : t({ en: 'Open the panel', ja: 'パネルを開く' })"
+          :aria-label="panelOpen ? t({ en: 'Close the panel', ja: 'パネルを閉じる' }) : t({ en: 'Open the panel', ja: 'パネルを開く' })"
+          :aria-expanded="panelOpen"
+          @click="panelOpen = !panelOpen"
+        >
+          <span aria-hidden="true">{{ panelOpen ? '▾' : '▴' }}</span>
+        </button>
         <button
           type="button"
           :class="['movie-play', { playing: preview.playing.value }]"
@@ -290,16 +301,6 @@ const ORIENTATION_LABELS = {
         </button>
         <button type="button" class="link danger" :disabled="videoClips.length === 0 && audioClips.length === 0" @click="confirmClear">
           {{ t({ en: 'Clear', ja: '空にする' }) }}
-        </button>
-        <button
-          type="button"
-          class="plain"
-          :title="panelOpen ? t({ en: 'Close the timeline', ja: 'Timeline を閉じる' }) : t({ en: 'Open the timeline', ja: 'Timeline を開く' })"
-          :aria-label="panelOpen ? t({ en: 'Close the timeline', ja: 'Timeline を閉じる' }) : t({ en: 'Open the timeline', ja: 'Timeline を開く' })"
-          :aria-expanded="panelOpen"
-          @click="panelOpen = !panelOpen"
-        >
-          <span aria-hidden="true">{{ panelOpen ? '▾' : '▴' }}</span>
         </button>
       </div>
 
@@ -394,86 +395,88 @@ const ORIENTATION_LABELS = {
           </span>
         </label>
       </div>
+
+      <!-- タイムラインに足すもの -->
+      <div v-show="panelOpen" class="movie-sources">
+        <div class="concat-sources" role="tablist">
+          <button
+            v-for="item in [
+              { id: 'videos', label: { en: 'Finished videos', ja: 'できあがった動画' } },
+              { id: 'assets', label: { en: 'Images & videos', ja: '画像・動画' } },
+              { id: 'audio', label: { en: 'Audio', ja: '音声' } },
+              { id: 'beats', label: { en: 'Beats', ja: 'ビート' } },
+            ] as const"
+            :key="item.id"
+            type="button"
+            role="tab"
+            :class="['plain', { selected: source === item.id }]"
+            :aria-selected="source === item.id"
+            @click="source = item.id"
+          >
+            {{ t(item.label) }}
+          </button>
+        </div>
+        <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
+
+        <template v-if="source === 'videos'">
+          <ul v-if="candidates.length > 0" class="concat-candidates">
+            <li
+              v-for="candidate in candidates"
+              :key="candidate.jobId"
+              draggable="true"
+              @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+            >
+              <span class="concat-thumb-box">
+                <VideoThumbnail :class="['concat-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+              </span>
+              <span class="concat-text">
+                <span class="concat-title">{{ candidate.title }}</span>
+                <span class="concat-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
+              </span>
+              <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+            </li>
+          </ul>
+        </template>
+
+        <template v-else-if="source === 'assets' || source === 'audio'">
+          <p class="note">
+            {{
+              source === 'audio'
+                ? t({ en: 'Upload audio, or click a saved one to place it at the playhead.', ja: '音声をアップロードするか、保存してあるものを押すと、再生位置に置きます。' })
+                : t({ en: 'Upload images or videos, or click a saved one to add it to the end of the video track.', ja: '画像・動画をアップロードするか、保存してあるものを押すと、映像のトラックの最後に足します。' })
+            }}
+          </p>
+          <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
+          <button type="button" class="plain file-button" :disabled="busy" @click="fileInput?.click()">
+            {{ t({ en: 'Upload files', ja: 'ファイルをアップロード' }) }}
+          </button>
+          <AssetGrid
+            :key="`${source}-${uploadCount}`"
+            action="pick"
+            draggable
+            :kind="source === 'audio' ? 'audio' : ['image', 'video']"
+            @pick="addAsset"
+          />
+        </template>
+
+        <template v-else>
+          <p class="note">
+            {{
+              t({
+                en: 'Beats saved in Beat Editor are exported once (the whole arrangement), saved as audio, and placed at the playhead.',
+                ja: 'Beat Editor で保存したビートを、アレンジ全体を1回分だけ音声に書き出して素材に保存し、再生位置に置きます。',
+              })
+            }}
+          </p>
+          <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
+          <ul v-else class="movie-beats">
+            <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
+              <span>{{ beat.name }}</span>
+              <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+            </li>
+          </ul>
+        </template>
+      </div>
     </div>
-
-    <!-- タイムラインに足すもの -->
-    <div class="concat-sources" role="tablist">
-      <button
-        v-for="item in [
-          { id: 'videos', label: { en: 'Finished videos', ja: 'できあがった動画' } },
-          { id: 'assets', label: { en: 'Images & videos', ja: '画像・動画' } },
-          { id: 'audio', label: { en: 'Audio', ja: '音声' } },
-          { id: 'beats', label: { en: 'Beats', ja: 'ビート' } },
-        ] as const"
-        :key="item.id"
-        type="button"
-        role="tab"
-        :class="['plain', { selected: source === item.id }]"
-        :aria-selected="source === item.id"
-        @click="source = item.id"
-      >
-        {{ t(item.label) }}
-      </button>
-    </div>
-    <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
-
-    <template v-if="source === 'videos'">
-      <ul v-if="candidates.length > 0" class="concat-candidates">
-        <li
-          v-for="candidate in candidates"
-          :key="candidate.jobId"
-          draggable="true"
-          @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
-        >
-          <span class="concat-thumb-box">
-            <VideoThumbnail :class="['concat-thumb', candidate.video.orientation]" :src="candidate.video.url" />
-          </span>
-          <span class="concat-text">
-            <span class="concat-title">{{ candidate.title }}</span>
-            <span class="concat-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
-          </span>
-          <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
-        </li>
-      </ul>
-    </template>
-
-    <template v-else-if="source === 'assets' || source === 'audio'">
-      <p class="note">
-        {{
-          source === 'audio'
-            ? t({ en: 'Upload audio, or click a saved one to place it at the playhead.', ja: '音声をアップロードするか、保存してあるものを押すと、再生位置に置きます。' })
-            : t({ en: 'Upload images or videos, or click a saved one to add it to the end of the video track.', ja: '画像・動画をアップロードするか、保存してあるものを押すと、映像のトラックの最後に足します。' })
-        }}
-      </p>
-      <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
-      <button type="button" class="plain file-button" :disabled="busy" @click="fileInput?.click()">
-        {{ t({ en: 'Upload files', ja: 'ファイルをアップロード' }) }}
-      </button>
-      <AssetGrid
-        :key="`${source}-${uploadCount}`"
-        action="pick"
-        draggable
-        :kind="source === 'audio' ? 'audio' : ['image', 'video']"
-        @pick="addAsset"
-      />
-    </template>
-
-    <template v-else>
-      <p class="note">
-        {{
-          t({
-            en: 'Beats saved in Beat Editor are exported once (the whole arrangement), saved as audio, and placed at the playhead.',
-            ja: 'Beat Editor で保存したビートを、アレンジ全体を1回分だけ音声に書き出して素材に保存し、再生位置に置きます。',
-          })
-        }}
-      </p>
-      <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
-      <ul v-else class="movie-beats">
-        <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
-          <span>{{ beat.name }}</span>
-          <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
-        </li>
-      </ul>
-    </template>
   </section>
 </template>
