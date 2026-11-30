@@ -25,7 +25,7 @@ watch(target, (next) => {
   <section class="youtube-page">
     <!-- 動画を選ぶ画面。選んだら編集画面に移る -->
     <div v-if="!target" class="youtube-picker">
-      <h2>Vertical</h2>
+      <h2>Shorts</h2>
       <p class="note">
         {{
           t({

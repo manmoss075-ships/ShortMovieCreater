@@ -47,7 +47,7 @@ async function removeItem(item: SavedScript) {
       {{
         loading
           ? t({ en: 'Loading…', ja: '読み込み中…' })
-          : t({ en: 'No saved scripts yet. Scripts you save on the Script page appear here.', ja: 'まだありません。Script の画面で保存した台本が、ここに並びます。' })
+          : t({ en: 'No saved scripts yet. Scripts you save on the Scenario page appear here.', ja: 'まだありません。Scenario の画面で保存した台本が、ここに並びます。' })
       }}
     </p>
     <ul v-else class="saved-script-list">

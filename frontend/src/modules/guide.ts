@@ -68,8 +68,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     lead: { en: 'This uses AI, so it costs money.', ja: 'AIを使うので、料金がかかります。' },
     steps: [
       {
-        title: { en: 'Open Script', ja: '「Script」を開く' },
-        text: { en: 'Choose Script under Movie at the top.', ja: '上の「Movie」から「Script」を選びます。' },
+        title: { en: 'Open Scenario', ja: '「Scenario」を開く' },
+        text: { en: 'Choose Scenario under Movie at the top.', ja: '上の「Movie」から「Scenario」を選びます。' },
         image: 'ai-1.png',
       },
       {

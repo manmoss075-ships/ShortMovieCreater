@@ -68,7 +68,7 @@ function openSaved(item: Parameters<typeof open>[0]) {
 
 <template>
   <section>
-    <h2>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</h2>
+    <h2>Scenario</h2>
 
     <form class="script-form" @submit.prevent="submit">
       <label>

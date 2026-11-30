@@ -49,7 +49,7 @@ function addToReferences() {
   if (importedAsset.value) addAsset(importedAsset.value)
 }
 
-// 取り込んだ動画を縦型にする。「Vertical」の編集画面（左で入力、右に縦型のプレビュー）に移る
+// 取り込んだ動画を縦型にする。「Shorts」の編集画面（左で入力、右に縦型のプレビュー）に移る
 const { useVideo } = useYoutubeWorkspace()
 const { go } = useNavigation()
 
@@ -107,7 +107,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
           {{
             t({
               en: 'Downloading from YouTube and converting to mp4. High-quality videos can take a few minutes. When done, you can make it vertical or choose it as a reference for a script.',
-              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「Script」で台本の参考に選んだりできます。',
+              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「Scenario」で台本の参考に選んだりできます。',
             })
           }}
         </p>
@@ -122,7 +122,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
           }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
         <p v-if="selected" class="note">
-          {{ t({ en: 'Selected as a reference for the script.', ja: '「Script」で、台本の参考に選んであります。' }) }}
+          {{ t({ en: 'Selected as a reference for the script.', ja: '「Scenario」で、台本の参考に選んであります。' }) }}
         </p>
         <template v-else>
           <!-- 外したあとや、上限で追加できなかったときに、もう一度選べるようにする -->
@@ -132,7 +132,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
             :disabled="assets.length >= MAX_ASSETS"
             @click="addToReferences"
           >
-            {{ t({ en: 'Add as a reference for the script', ja: '「Script」の台本の参考に追加する' }) }}
+            {{ t({ en: 'Add as a reference for the script', ja: '「Scenario」の台本の参考に追加する' }) }}
           </button>
           <p v-if="assets.length >= MAX_ASSETS" class="note">
             {{
