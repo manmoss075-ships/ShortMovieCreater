@@ -122,7 +122,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
           }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
         <p v-if="selected" class="note">
-          {{ t({ en: 'Selected as a reference for the script.', ja: '「Script」で、台本の参考に選んであります。' }) }}
+          {{ t({ en: 'Selected as a reference for the script.', ja: '「Scenario」で、台本の参考に選んであります。' }) }}
         </p>
         <template v-else>
           <!-- 外したあとや、上限で追加できなかったときに、もう一度選べるようにする -->
