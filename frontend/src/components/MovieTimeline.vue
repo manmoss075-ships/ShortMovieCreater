@@ -29,7 +29,9 @@ import {
 // クリップは押すと選び、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
-// 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を context で知らせる。
+// トラックのクリップや空いたところを（ドラッグせずに）押して離すか、右クリックすると、その位置（秒）と、
+// 押したクリップのキー（クリップの外なら null）と、画面の位置を context で知らせる（その位置のメニューを出す）。
+// 目盛りの行は再生位置を置くだけで、メニューは出さない（右クリックを除く）。
 // 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる。
 // 映像の見出しには、映像のもとの音の音量（originalVolume。0〜1）のフェーダーと消音のボタンを置く
 const originalVolume = defineModel<number>('originalVolume', { required: true })
@@ -168,8 +170,12 @@ function onMove(event: PointerEvent) {
   }
 }
 
-function onUp() {
+function onUp(event?: Event) {
   if (drag?.kind === 'video-move' && drag.moved && dropSlot.value !== null) emit('moveVideo', drag.index, dropSlot.value)
+  // 動かさずに押して離したら、そのクリップのその位置のメニューを出す
+  if (drag && !drag.moved && event instanceof PointerEvent && event.type === 'pointerup') {
+    emit('context', secondsAt(event.clientX), drag.video?.key ?? drag.audio?.key ?? null, event.clientX, event.clientY)
+  }
   drag = null
   movingKey.value = null
   moveOffset.value = 0
@@ -179,7 +185,7 @@ function onUp() {
   window.removeEventListener('pointercancel', onUp)
 }
 
-onBeforeUnmount(onUp)
+onBeforeUnmount(() => onUp())
 
 // 動かしている映像のクリップの真ん中の位置（秒）
 function videoCenter(index: number, clip: VideoClip, delta: number): number {
@@ -201,6 +207,8 @@ function magnet(at: number, length: number): number {
 
 // 目盛りや空いたところを押す（ドラッグする）と、その位置に再生位置を置く
 let scrubbing = false
+// 押したときの横の位置（px）。離したときに動いていなければ、押した（メニューを出す）とみなす
+let scrubStartX = 0
 
 function positionOf(event: PointerEvent, element: HTMLElement): number {
   return Math.max(0, (event.clientX - element.getBoundingClientRect().left) / props.pxPerSecond)
@@ -211,6 +219,7 @@ function onScrubDown(event: PointerEvent, clearSelection: boolean) {
   const element = event.currentTarget as HTMLElement
   element.setPointerCapture(event.pointerId)
   scrubbing = true
+  scrubStartX = event.clientX
   if (clearSelection) emit('select', null)
   emit('seek', snap(positionOf(event, element)))
 }
@@ -219,8 +228,13 @@ function onScrubMove(event: PointerEvent) {
   if (scrubbing) emit('seek', snap(positionOf(event, event.currentTarget as HTMLElement)))
 }
 
-function onScrubUp() {
+// 離したとき。openMenu（トラックの空いたところ）で、動かさずに離したなら、その位置のメニューを出す
+function onScrubUp(event: PointerEvent, openMenu: boolean) {
+  if (!scrubbing) return
   scrubbing = false
+  if (openMenu && event.type === 'pointerup' && Math.abs(event.clientX - scrubStartX) < DRAG_THRESHOLD_PX) {
+    emit('context', secondsAt(event.clientX), null, event.clientX, event.clientY)
+  }
 }
 
 // ---- 一覧の項目・ファイルを落とす
@@ -296,8 +310,8 @@ function videoTitle(clip: VideoClip): string {
           :title="t({ en: 'Click or drag to move the playhead', ja: '押す・ドラッグすると、再生位置を動かします' })"
           @pointerdown="onScrubDown($event, false)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
+          @pointerup="onScrubUp($event, false)"
+          @pointercancel="onScrubUp($event, false)"
         >
           <span
             v-for="tick in ticks"
@@ -333,8 +347,8 @@ function videoTitle(clip: VideoClip): string {
           :style="{ width: `${width}px` }"
           @pointerdown="onScrubDown($event, true)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
+          @pointerup="onScrubUp($event, true)"
+          @pointercancel="onScrubUp($event, true)"
         >
           <!-- 格子。目盛りと同じ位置に縦の線を引く -->
           <span
@@ -398,8 +412,8 @@ function videoTitle(clip: VideoClip): string {
           :style="{ width: `${width}px`, height: `calc(${laneCount} * var(--movie-audio-lane-height))` }"
           @pointerdown="onScrubDown($event, true)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
+          @pointerup="onScrubUp($event, true)"
+          @pointercancel="onScrubUp($event, true)"
         >
           <!-- 格子。目盛りと同じ位置に縦の線を引く -->
           <span
