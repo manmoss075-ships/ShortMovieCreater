@@ -4370,17 +4370,6 @@ main.page-movie > * {
   height: var(--movie-video-lane-height);
 }
 
-.movie-lane-empty {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  transform: translateY(-50%);
-  font-size: 0.8rem;
-  opacity: 0.6;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 .movie-clip {
   position: absolute;
   top: 0.25rem;

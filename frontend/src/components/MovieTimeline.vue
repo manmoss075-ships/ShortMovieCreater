@@ -287,9 +287,6 @@ function videoTitle(clip: VideoClip): string {
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
         >
-          <span v-if="videoClips.length === 0" class="movie-lane-empty">
-            {{ t({ en: 'Add videos or images from below.', ja: '下から動画・画像を足してください。' }) }}
-          </span>
           <div
             v-for="(clip, index) in videoClips"
             :key="clip.key"
@@ -347,9 +344,6 @@ function videoTitle(clip: VideoClip): string {
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
         >
-          <span v-if="audioClips.length === 0" class="movie-lane-empty">
-            {{ t({ en: 'Audio is placed at the playhead.', ja: '音声は再生位置に置きます。' }) }}
-          </span>
           <div
             v-for="(clip, index) in audioClips"
             :key="clip.key"
