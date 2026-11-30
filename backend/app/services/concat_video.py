@@ -23,8 +23,11 @@ from app.services.video import find_video_file, save_video_file
 logger = logging.getLogger(__name__)
 
 
-def _media_transition(transition: ConcatTransition, width: int) -> media.Transition | None:
-    """つなぎ目の効果を、ffmpeg での作り方にする。width は動画の幅（ブレや色ずれの大きさをこれに合わせる）。"""
+def media_transition(transition: ConcatTransition, width: int) -> media.Transition | None:
+    """つなぎ目の効果を、ffmpeg での作り方にする。width は動画の幅（ブレや色ずれの大きさをこれに合わせる）。
+
+    Movie（services/movie.py）も同じ効果を使う。
+    """
     match transition:
         case ConcatTransition.NONE:
             return None
@@ -149,7 +152,7 @@ def _concat(
                     clips,
                     output,
                     canvas=(orientation.width, orientation.height),
-                    transition=_media_transition(job.transition, orientation.width),
+                    transition=media_transition(job.transition, orientation.width),
                     audio=audio,
                     cancel=job.cancelled,
                 )

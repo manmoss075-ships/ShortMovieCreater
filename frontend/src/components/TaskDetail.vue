@@ -230,8 +230,8 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
         <p class="total">
           {{
             t({
-              en: `Video ${job.video_clip_count} · audio ${job.audio_clip_count} · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
-              ja: `映像${job.video_clip_count}本・音声${job.audio_clip_count}つ・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+              en: `Video ${job.video_clip_count} (${transitionLabel(job.transition).en}) · audio ${job.audio_clip_count} · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
+              ja: `映像${job.video_clip_count}本（${transitionLabel(job.transition).ja}）・音声${job.audio_clip_count}つ・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
             })
           }}
           <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>

@@ -270,6 +270,8 @@ export type MovieJob = {
   // 映像のトラックに並べた数と、音声のトラックに置いた数
   video_clip_count: number
   audio_clip_count: number
+  // 映像のつなぎ目の効果
+  transition: ConcatTransition
   created_at: string
   elapsed_seconds: number
   video: Video | null

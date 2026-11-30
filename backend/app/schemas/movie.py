@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.asset import ASSET_ID_PATTERN
+from app.schemas.concat import ConcatTransition
 from app.schemas.job import JobStatus
 from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoOrientation
 
@@ -73,6 +74,10 @@ class MovieRequest(BaseModel):
     original_volume: float = Field(
         default=1.0, ge=0, le=2, description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す）"
     )
+    transition: ConcatTransition = Field(
+        default=ConcatTransition.NONE,
+        description="映像のつなぎ目の効果（Merge と同じ）。すべてのつなぎ目に同じ効果を使い、重ねた分だけ全体は短くなる",
+    )
 
     @model_validator(mode="after")
     def _within_limit(self) -> "MovieRequest":
@@ -96,6 +101,7 @@ class MovieJob(BaseModel):
     title: str = Field(description="タスクの名前")
     video_clip_count: int = Field(description="映像のトラックに並べた数")
     audio_clip_count: int = Field(description="音声のトラックに置いた数")
+    transition: ConcatTransition = Field(description="映像のつなぎ目の効果")
     created_at: datetime = Field(description="依頼を受けた日時")
     elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
     video: Video | None = Field(default=None, description="できた動画。できるまでは null")

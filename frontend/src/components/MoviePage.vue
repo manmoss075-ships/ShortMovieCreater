@@ -7,6 +7,7 @@ import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
+import { CONCAT_TRANSITION_GROUPS } from '../modules/concat.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
   audioLength,
@@ -30,6 +31,7 @@ const {
   title,
   orientation,
   originalVolume,
+  transition,
   selectedKey,
   selectedVideo,
   selectedAudio,
@@ -307,6 +309,18 @@ const ORIENTATION_LABELS = {
         >
           <span aria-hidden="true">🗑</span>
         </button>
+        <!-- 映像のつなぎ目の効果（Merge と同じ）。すべてのつなぎ目にかける -->
+        <label
+          :class="['movie-transition', { active: transition !== 'none' }]"
+          :title="t({ en: 'Transition at every join (same as Merge)', ja: 'すべてのつなぎ目の効果（Merge と同じ）' })"
+        >
+          <span aria-hidden="true">✨</span>
+          <select v-model="transition" :aria-label="t({ en: 'Transition', ja: 'つなぎ目の効果' })">
+            <optgroup v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
+              <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+            </optgroup>
+          </select>
+        </label>
         <span class="movie-toolbar-gap" />
         <button
           type="button"

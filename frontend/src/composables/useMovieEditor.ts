@@ -24,7 +24,7 @@ import {
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
-import type { Asset, BeatSummary, MovieJob } from '../types/api.ts'
+import type { Asset, BeatSummary, ConcatTransition, MovieJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
@@ -43,6 +43,8 @@ const title = ref('')
 const orientation = ref<MovieOrientation>('horizontal')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
+// 映像のつなぎ目の効果（Merge と同じ）。すべてのつなぎ目に同じ効果を使う
+const transition = ref<ConcatTransition>('none')
 // 選んでいるクリップ（映像か音声）の key
 const selectedKey = ref<string | null>(null)
 // 再生位置（タイムラインの頭からの秒）
@@ -289,7 +291,7 @@ export function useMovieEditor() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          movieRequestBody(title.value, orientation.value, originalVolume.value, videoClips.value, audioClips.value),
+          movieRequestBody(title.value, orientation.value, originalVolume.value, transition.value, videoClips.value, audioClips.value),
         ),
       })
       const body: unknown = await res.json().catch(() => null)
@@ -319,6 +321,7 @@ export function useMovieEditor() {
     title,
     orientation,
     originalVolume,
+    transition,
     selectedKey,
     selectedVideo,
     selectedAudio,

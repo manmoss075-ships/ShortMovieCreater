@@ -1,6 +1,7 @@
 // Movie の画面（タイムラインで動画を組む）の、時間の計算と依頼の形。Vue も fetch も使わない。
 // 時間はすべて秒。映像のトラックはクリップを隙間なく並べ、音声のトラックはクリップを好きな位置に置く
 
+import type { ConcatTransition } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
 
 // バックエンドの schemas/movie.py と同じ上限
@@ -267,6 +268,7 @@ export type MovieRequestBody = {
   title: string
   orientation: MovieOrientation
   original_volume: number
+  transition: ConcatTransition
   video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
 }
@@ -276,6 +278,7 @@ export function movieRequestBody(
   title: string,
   orientation: MovieOrientation,
   originalVolume: number,
+  transition: ConcatTransition,
   videoClips: VideoClip[],
   audioClips: AudioClip[],
 ): MovieRequestBody {
@@ -283,6 +286,7 @@ export function movieRequestBody(
     title,
     orientation,
     original_volume: originalVolume,
+    transition,
     video_clips: videoClips.map((clip) => ({
       ...(clip.source.type === 'video' ? { video_id: clip.source.videoId } : { asset_id: clip.source.assetId }),
       start_seconds: clip.start,

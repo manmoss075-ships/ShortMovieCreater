@@ -15,9 +15,11 @@ from pathlib import Path
 from app import media
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
+from app.schemas.concat import ConcatTransition
 from app.schemas.movie import MovieAudioClip, MovieJob, MovieRequest, MovieVideoClip
 from app.schemas.video import Video, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
+from app.services.concat_video import media_transition
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
 
@@ -35,6 +37,7 @@ class MovieError(Exception):
 class _MovieJob(Job[Video]):
     video_clip_count: int
     audio_clip_count: int
+    transition: ConcatTransition
 
 
 runner: JobRunner[_MovieJob] = JobRunner(
@@ -60,7 +63,8 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         title=title,
         video_clip_count=len(clips),
         audio_clip_count=len(request.audio_clips),
-        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume),
+        transition=request.transition,
+        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, request.transition),
     )
     return runner.start(
         job,
@@ -69,6 +73,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         映像=len(clips),
         音声=len(placed),
         向き=request.orientation.value,
+        つなぎ目=request.transition.value,
         長さ=f"{total:.1f}秒",
     )
 
@@ -141,6 +146,7 @@ def _render(
     placed: list[media.PlacedAudio],
     orientation: VideoOrientation,
     original_volume: float,
+    transition: ConcatTransition,
 ) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "movie.mp4"
@@ -150,6 +156,7 @@ def _render(
                     clips,
                     output,
                     canvas=(orientation.width, orientation.height),
+                    transition=media_transition(transition, orientation.width),
                     placed_audio=placed,
                     original_volume=original_volume,
                     cancel=job.cancelled,
@@ -173,6 +180,7 @@ def _to_schema(job: _MovieJob) -> MovieJob:
         title=job.title,
         video_clip_count=job.video_clip_count,
         audio_clip_count=job.audio_clip_count,
+        transition=job.transition,
         created_at=job.created_at,
         elapsed_seconds=job.elapsed_seconds,
         video=job.result,
