@@ -13,7 +13,7 @@ import {
   stepPx,
   zoomPercent,
 } from '../modules/timeline.ts'
-import { STEPS_PER_BEAT } from '../modules/beat.ts'
+import { snapRange, STEPS_PER_BAR, STEPS_PER_BEAT, type StepRange } from '../modules/beat.ts'
 
 // Beat Editor の中央の Timeline。上に小節・拍の目盛り（ルーラー）を置き、その下に行（レーン）を並べる。
 // 横にスクロールし、拡大・縮小できる。どの行も、左の見出しの列はスクロールしても左に残す。
@@ -22,16 +22,28 @@ import { STEPS_PER_BEAT } from '../modules/beat.ts'
 // headWidth は左の見出しの列の幅（px）。patternBars を渡すと、目盛りにパターンの範囲（その先は繰り返し）を示す。
 // 行の下（スクロールの外）に置くものは「after」のスロットで足す。
 // playheadStep を渡すと、その位置（Timeline の頭からのマス）に再生位置の縦線（Playhead）を引く。
-// 目盛りを押すと、その位置（拍の頭。Shift を押していればマス）を seek で知らせる
+// 目盛りを押すと、その位置（拍の頭。Shift を押していればマス）を seek で知らせる。
+// selectable なら、目盛りをドラッグして範囲（小節の区切り。Shift を押していれば拍の区切り）を選べ、select で知らせる。
+// selection を渡すと、その範囲を目盛りと行の上に色を付けて示す
 const props = withDefaults(
-  defineProps<{ totalBars: number; bpm: number; headWidth?: number; patternBars?: number; playheadStep?: number | null }>(),
+  defineProps<{
+    totalBars: number
+    bpm: number
+    headWidth?: number
+    patternBars?: number
+    playheadStep?: number | null
+    selectable?: boolean
+    selection?: StepRange | null
+  }>(),
   {
     headWidth: 128,
     patternBars: undefined,
     playheadStep: null,
+    selectable: false,
+    selection: null,
   },
 )
-const emit = defineEmits<{ seek: [step: number] }>()
+const emit = defineEmits<{ seek: [step: number]; select: [range: StepRange] }>()
 
 const { t } = useLocale()
 
@@ -51,12 +63,50 @@ function tickTitle(bar: number, beat: number): string {
   return t({ en: `Bar ${bar}, beat ${beat} (${formatTime(seconds)})`, ja: `${bar}小節目の${beat}拍目（${formatTime(seconds)}）` })
 }
 
-// 目盛りを押した位置から、Playhead を置くマスを決める
-function onRulerDown(event: PointerEvent) {
+// これより動かしたら、押した（Playhead を置く）のではなく、ドラッグ（範囲を選ぶ）とみなす（px）
+const DRAG_THRESHOLD_PX = 4
+
+// 目盛りを押している間の状態。押した位置（画面の x と、Timeline の頭からのマス）と、ドラッグになったか
+let press: { x: number; step: number; dragging: boolean } | null = null
+
+// 目盛りの上の位置を、Timeline の頭からのマスにする
+function rulerStep(event: PointerEvent): number {
   const ruler = event.currentTarget as HTMLElement
-  const step = pxToStep(event.clientX - ruler.getBoundingClientRect().left, pxPerBeat.value)
-  emit('seek', event.shiftKey ? step : Math.floor(step / STEPS_PER_BEAT) * STEPS_PER_BEAT)
+  return pxToStep(event.clientX - ruler.getBoundingClientRect().left, pxPerBeat.value)
 }
+
+function onRulerDown(event: PointerEvent) {
+  if (event.button !== 0) return
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  press = { x: event.clientX, step: rulerStep(event), dragging: false }
+}
+
+// ドラッグしている間は、押した位置から今の位置までを、小節（Shift なら拍）の区切りにそろえて選ぶ
+function onRulerMove(event: PointerEvent) {
+  if (!press || !props.selectable) return
+  if (!press.dragging && Math.abs(event.clientX - press.x) < DRAG_THRESHOLD_PX) return
+  press.dragging = true
+  emit('select', snapRange(press.step, rulerStep(event), event.shiftKey ? STEPS_PER_BEAT : STEPS_PER_BAR))
+}
+
+// ドラッグしなかったら、押した位置（拍の頭。Shift ならマス）に Playhead を置く
+function onRulerUp(event: PointerEvent) {
+  if (!press) return
+  const { step, dragging } = press
+  press = null
+  if (!dragging) emit('seek', event.shiftKey ? step : Math.floor(step / STEPS_PER_BEAT) * STEPS_PER_BEAT)
+}
+
+function onRulerCancel() {
+  press = null
+}
+
+// 選んだ範囲の位置と幅（目盛りの左端からの px）
+const selectionBox = computed(() => {
+  if (!props.selection) return null
+  const px = stepPx(pxPerBeat.value)
+  return { left: props.selection.start * px, width: props.selection.length * px }
+})
 
 // Playhead の左端からの位置（見出しの列も含めた、スクロールの中の px）
 const playheadLeft = computed(() =>
@@ -112,10 +162,22 @@ const gridStyle = computed(() => ({
         <div
           class="timeline-ruler"
           :style="{ width: `${contentWidth}px` }"
-          :title="t({ en: 'Click to move the playhead here', ja: '押すと、ここに再生位置を置きます' })"
+          :title="
+            selectable
+              ? t({ en: 'Click to move the playhead here. Drag to select bars (Shift: beats)', ja: '押すと、ここに再生位置を置きます。ドラッグで小節の範囲を選びます（Shift で拍単位）' })
+              : t({ en: 'Click to move the playhead here', ja: '押すと、ここに再生位置を置きます' })
+          "
           aria-hidden="true"
           @pointerdown="onRulerDown"
+          @pointermove="onRulerMove"
+          @pointerup="onRulerUp"
+          @pointercancel="onRulerCancel"
         >
+          <span
+            v-if="selectionBox"
+            class="timeline-selection-range"
+            :style="{ left: `${selectionBox.left}px`, width: `${selectionBox.width}px` }"
+          />
           <span v-if="patternWidth !== null" class="timeline-pattern-range" :style="{ width: `${patternWidth}px` }" />
           <span
             v-if="patternWidth !== null && patternWidth < contentWidth"
@@ -135,6 +197,14 @@ const gridStyle = computed(() => ({
           </span>
         </div>
       </div>
+
+      <!-- 選んだ範囲。目盛りから一番下の行まで、薄く色を付ける -->
+      <span
+        v-if="selectionBox"
+        class="timeline-selection"
+        :style="{ left: `${headWidth + selectionBox.left}px`, width: `${selectionBox.width}px` }"
+        aria-hidden="true"
+      />
 
       <!-- 再生位置の縦線（Playhead）。目盛りから一番下の行まで引く -->
       <span v-if="playheadLeft !== null" class="timeline-playhead" :style="{ left: `${playheadLeft}px` }" aria-hidden="true" />

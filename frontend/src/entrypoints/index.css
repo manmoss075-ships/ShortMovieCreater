@@ -3444,6 +3444,40 @@ button.beat-track-name:hover,
   cursor: pointer;
 }
 
+/* 目盛りをドラッグして選んだ範囲。目盛りの上の帯と、行の上に重ねる薄い色 */
+.timeline-selection-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #f7c94840;
+  border-left: 2px solid #f7c948;
+  border-right: 2px solid #f7c948;
+  pointer-events: none;
+}
+
+.timeline-selection {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #f7c94814;
+  border-left: 1px dashed #f7c94899;
+  border-right: 1px dashed #f7c94899;
+  pointer-events: none;
+}
+
+.timeline-ruler {
+  touch-action: none;
+  user-select: none;
+}
+
+.beat-range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+}
+
 .beat-audio-dialog {
   width: min(48rem, 92vw);
 }

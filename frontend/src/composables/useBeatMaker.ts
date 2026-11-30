@@ -33,7 +33,11 @@ import {
   nextPatternName,
   nextVariant,
   resizeSteps,
+  rangeFileSuffix,
+  rangeLabel,
+  scopeStart,
   scopeSteps,
+  stepInScope,
   shiftNote,
   STEPS_PER_BAR,
   stepSeconds,
@@ -44,6 +48,7 @@ import {
   type BeatState,
   type ExportLength,
   type PlayScope,
+  type StepRange,
 } from '../modules/beat.ts'
 import type { Asset, Beat, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
 import { loadAudioBuffer, useBeatAudio } from './useBeatAudio.ts'
@@ -71,10 +76,15 @@ export function useBeatMaker() {
   const editingId = ref<string | null>(beat.value.patterns[0]?.id ?? null)
   const editing = computed(() => findPattern(beat.value, editingId.value) ?? null)
   const editingTrack = computed(() => findTrack(beat.value, editing.value?.trackId ?? null) ?? null)
-  // 再生・書き出しで鳴らすもの。パターン編集表示なら編集中のパターンを繰り返し、アレンジ表示ならアレンジ全体
-  const scope = computed<PlayScope>(() =>
-    view.value === 'pattern' && editing.value ? { kind: 'pattern', patternId: editing.value.id } : { kind: 'arrangement' },
-  )
+  // アレンジ表示で、目盛りをドラッグして選んだ範囲。選んでいなければ null
+  const selection = ref<StepRange | null>(null)
+  // 再生・書き出しで鳴らすもの。パターン編集表示なら編集中のパターンを繰り返し、アレンジ表示なら
+  // 範囲を選んでいればその範囲、選んでいなければアレンジ全体
+  const scope = computed<PlayScope>(() => {
+    if (view.value === 'pattern' && editing.value) return { kind: 'pattern', patternId: editing.value.id }
+    if (view.value === 'arrangement' && selection.value) return { kind: 'range', ...selection.value }
+    return { kind: 'arrangement' }
+  })
   const lengthSteps = computed(() => arrangementSteps(beat.value))
 
   // Playhead。止まっているときに置いた位置（鳴らし始める位置）
@@ -106,6 +116,9 @@ export function useBeatMaker() {
   const repeatTimes = ref(8)
   const exportSecondsChoice = ref(30)
   const format = ref<ExportFormat>('wav')
+  // 書き出したものを、ダウンロードするか・音声の素材として保存するか（両方も選べる）
+  const exportDownload = ref(true)
+  const exportSaveAsset = ref(false)
   // 再生中にパッドを叩いたら、そのタイミングのマスに打ち込むか
   const recording = ref(false)
 
@@ -114,9 +127,11 @@ export function useBeatMaker() {
     () => scope.value,
   )
   // Playhead の位置（マス）。鳴っていれば鳴っているマス、止まっていれば次に鳴らし始めるマス
+  // 範囲を鳴らしているときは、範囲の中のマスを Timeline の頭からのマスに直す
   const playheadStep = computed(() => {
-    if (audio.playing.value && audio.currentStep.value >= 0) return audio.currentStep.value
-    return cursorStep.value % scopeSteps(beat.value, scope.value)
+    const start = scopeStart(scope.value)
+    if (audio.playing.value && audio.currentStep.value >= 0) return start + audio.currentStep.value
+    return start + stepInScope(beat.value, scope.value, cursorStep.value)
   })
 
   // 既定の名前（「新しいビート」、Drums・ドラム など）の言語を、今の言語にそろえる。
@@ -162,14 +177,18 @@ export function useBeatMaker() {
   // 1回分（パターン1回か、アレンジ全体）の長さ（秒）
   const loopSeconds = computed(() => scopeSteps(beat.value, scope.value) * stepSeconds(beat.value.bpm))
   const exportDuration = computed(() => exportSeconds(exportLength.value, loopSeconds.value))
-  const exportProblem = computed(() =>
-    exportDuration.value > MAX_EXPORT_SECONDS
-      ? t({
-          en: `You can export up to ${MAX_EXPORT_SECONDS} seconds. Reduce the number of repeats.`,
-          ja: `書き出せるのは${MAX_EXPORT_SECONDS}秒までです。くり返す回数を減らしてください。`,
-        })
-      : '',
-  )
+  const exportProblem = computed(() => {
+    if (exportDuration.value > MAX_EXPORT_SECONDS) {
+      return t({
+        en: `You can export up to ${MAX_EXPORT_SECONDS} seconds. Reduce the number of repeats.`,
+        ja: `書き出せるのは${MAX_EXPORT_SECONDS}秒までです。くり返す回数を減らしてください。`,
+      })
+    }
+    if (!exportDownload.value && !exportSaveAsset.value) {
+      return t({ en: 'Choose download, save as an asset, or both.', ja: 'ダウンロードか素材に保存の、少なくとも一方を選んでください。' })
+    }
+    return ''
+  })
 
   function clearMessages() {
     error.value = ''
@@ -374,13 +393,20 @@ export function useBeatMaker() {
       audio.stop()
       return
     }
-    await startPlaying(cursorStep.value)
+    await startPlaying(stepInScope(beat.value, scope.value, cursorStep.value))
   }
 
-  // Playhead をそのマスに置く。鳴っていれば、そこから鳴らし直す
+  // Playhead をそのマスに置く。鳴っていれば、そこから鳴らし直す（範囲を選んでいて、その外なら範囲の頭から）
   async function seek(step: number) {
     cursorStep.value = Math.max(0, Math.round(step))
-    if (audio.playing.value) await startPlaying(cursorStep.value)
+    if (audio.playing.value) await startPlaying(stepInScope(beat.value, scope.value, cursorStep.value))
+  }
+
+  // 範囲を選ぶ（null なら選ぶのをやめる）。Playhead は範囲の頭に置き、鳴っていればそこから鳴らし直す
+  async function selectRange(range: StepRange | null) {
+    selection.value = range && range.length > 0 ? range : null
+    if (selection.value) cursorStep.value = selection.value.start
+    if (audio.playing.value) await startPlaying(stepInScope(beat.value, scope.value, cursorStep.value))
   }
 
   // ---- Clip（アレンジ表示で、選ぶ・動かす・長さを変える・複製・消す）
@@ -523,6 +549,7 @@ export function useBeatMaker() {
     audio.stop()
     cursorStep.value = 0
     selectedClipId.value = null
+    selection.value = null
     // 音声の Clip の長さの上限に使うので、置いてある音声の長さを読んでおく
     for (const assetId of new Set(next.tracks.flatMap((track) => track.clips.flatMap((clip) => (clip.asset_id ? [clip.asset_id] : []))))) {
       void measureAudio(assetId)
@@ -545,6 +572,7 @@ export function useBeatMaker() {
     beat.value = defaultBeat(beat.value.name, genre, t)
     editingId.value = beat.value.patterns[0]?.id ?? null
     selectedClipId.value = null
+    selection.value = null
   }
 
   async function refresh() {
@@ -637,13 +665,15 @@ export function useBeatMaker() {
     }
   }
 
-  // ビートを音声ファイルにしてダウンロードする。mp3 はバックエンド（ffmpeg）で変換する
+  // ビートを音声ファイルにして、ダウンロードする・音声の素材として保存する。mp3 はバックエンド（ffmpeg）で変換する。
+  // 範囲を選んでいれば、その範囲だけを書き出し、ファイル名に範囲（「 bars 3-4」）を足す
   async function exportAudio() {
     if (exportProblem.value) return
     exporting.value = true
     clearMessages()
+    const target = scope.value
     try {
-      const wav = await audio.render(beat.value, scope.value, exportLength.value)
+      const wav = await audio.render(beat.value, target, exportLength.value)
       let file = new Blob([wav], { type: 'audio/wav' })
       if (format.value === 'mp3') {
         const form = new FormData()
@@ -656,10 +686,31 @@ export function useBeatMaker() {
         }
         file = await res.blob()
       }
-      const name = exportFileName(beat.value.name, format.value)
-      download(file, name)
+      const name = exportFileName(beat.value.name, format.value, target.kind === 'range' ? rangeFileSuffix(target) : '')
+      if (exportSaveAsset.value) {
+        const form = new FormData()
+        form.append('file', file, name)
+        const res = await fetch('/api/assets', { method: 'POST', body: form })
+        if (!res.ok) {
+          const body: unknown = await res.json().catch(() => null)
+          error.value = t(errorMessage(body, res.status, { en: 'Saving as an asset', ja: '素材への保存' }))
+          return
+        }
+        // ♪の一覧（音声を置く）にすぐ出す
+        void loadAudioAssets()
+      }
+      if (exportDownload.value) download(file, name)
       const seconds = exportDuration.value.toFixed(1)
-      notice.value = t({ en: `Exported ${name} (${seconds} s).`, ja: `${name} を書き出しました（${seconds}秒）。` })
+      if (!exportSaveAsset.value) {
+        notice.value = t({ en: `Exported ${name} (${seconds} s).`, ja: `${name}（${seconds}秒）を書き出しました。` })
+      } else if (!exportDownload.value) {
+        notice.value = t({ en: `Saved ${name} (${seconds} s) as an audio asset.`, ja: `${name}（${seconds}秒）を音声の素材に保存しました。` })
+      } else {
+        notice.value = t({
+          en: `Exported ${name} (${seconds} s) and saved it as an audio asset.`,
+          ja: `${name}（${seconds}秒）を書き出し、音声の素材に保存しました。`,
+        })
+      }
     } catch {
       error.value = t({
         en: 'Could not export. Check that the backend is running and try again.',
@@ -674,6 +725,9 @@ export function useBeatMaker() {
     beat,
     view,
     playheadStep,
+    selection,
+    selectionLabel: computed(() => (selection.value ? rangeLabel(selection.value) : null)),
+    selectRange,
     selectedClipId,
     audioAssets,
     audioSeconds,
@@ -704,6 +758,8 @@ export function useBeatMaker() {
     repeatTimes,
     exportSecondsChoice,
     format,
+    exportDownload,
+    exportSaveAsset,
     recording,
     exportDuration,
     exportProblem,

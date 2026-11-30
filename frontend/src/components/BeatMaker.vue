@@ -23,6 +23,7 @@ import {
   variantsOf,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
+  stepSeconds,
   type PatternState,
   type TrackState,
 } from '../modules/beat.ts'
@@ -38,6 +39,9 @@ const {
   beat,
   view,
   playheadStep,
+  selection,
+  selectionLabel,
+  selectRange,
   selectedClipId,
   audioAssets,
   missingClipIds,
@@ -66,6 +70,8 @@ const {
   repeatTimes,
   exportSecondsChoice,
   format,
+  exportDownload,
+  exportSaveAsset,
   recording,
   exportDuration,
   exportProblem,
@@ -230,7 +236,8 @@ onBeforeUnmount(() => {
   dispose()
 })
 
-// 編集のキー。スペースで再生・停止、Delete/Backspace で選んだ Clip を消す、⌘/Ctrl+D で選んだ Clip を複製、Esc で選ぶのをやめる。
+// 編集のキー。スペースで再生・停止、Delete/Backspace で選んだ Clip を消す、⌘/Ctrl+D で選んだ Clip を複製、
+// Esc で Clip を選ぶのをやめる（Clip を選んでいなければ、範囲を選ぶのをやめる）。
 // 文字を入力している欄・ボタンにいるとき（スペースでボタンが押されるため）と、ダイアログを開いているときは効かせない
 function onEditKey(event: KeyboardEvent) {
   if (tab.value !== 'beats' || event.repeat || event.defaultPrevented) return
@@ -242,6 +249,10 @@ function onEditKey(event: KeyboardEvent) {
     return
   }
   const clipId = selectedClipId.value
+  if (!clipId && event.key === 'Escape' && selection.value) {
+    void selectRange(null)
+    return
+  }
   if (!clipId || view.value !== 'arrangement') return
   if (event.key === 'Delete' || event.key === 'Backspace') {
     event.preventDefault()
@@ -364,6 +375,16 @@ function onStepWheel(event: WheelEvent, rowIndex: number, index: number) {
   event.preventDefault()
   if (event.deltaY !== 0) shiftPitch(rowIndex, index, event.deltaY < 0 ? 1 : -1)
 }
+
+// 書き出しの「〜を N 回くり返す」の、何をくり返すか
+const exportTargetLabel = computed(() => {
+  if (view.value === 'pattern') return t({ en: 'Repeat the pattern', ja: 'パターンを' })
+  if (selection.value && selectionLabel.value) {
+    const range = selectionLabel.value
+    return t({ en: `Repeat ${range.en}`, ja: `${range.ja}を` })
+  }
+  return t({ en: 'Repeat the arrangement', ja: 'アレンジを' })
+})
 
 // 書き出しの設定を開く。開くときは前の結果の知らせを消す
 function openExport() {
@@ -568,6 +589,30 @@ function formatDate(value: string): string {
         }}</span>
       </div>
 
+      <!-- アレンジ表示で、目盛りをドラッグして選んだ範囲。再生と書き出しは、この範囲だけになる -->
+      <div v-if="view === 'arrangement' && selection && selectionLabel" class="beat-range-bar" role="group" :aria-label="t({ en: 'Selected range', ja: '選んでいる範囲' })">
+        <span>
+          {{ t({ en: 'Selected range:', ja: '選んでいる範囲：' }) }}
+          <strong>{{ t(selectionLabel) }}</strong>
+          {{
+            t({
+              en: `(${(selection.length * stepSeconds(beat.bpm)).toFixed(1)} s)`,
+              ja: `（${(selection.length * stepSeconds(beat.bpm)).toFixed(1)}秒）`,
+            })
+          }}
+        </span>
+        <button type="button" class="plain" @click="openExport">{{ t({ en: 'Export this range', ja: 'この範囲を書き出す' }) }}</button>
+        <button type="button" class="link" :title="t({ en: 'Esc also works', ja: 'Esc キーでも' })" @click="selectRange(null)">
+          {{ t({ en: 'Clear selection', ja: '選ぶのをやめる' }) }}
+        </button>
+        <span class="beat-clip-bar-hint">{{
+          t({
+            en: 'Play and export use only this range.',
+            ja: '再生と書き出しは、この範囲だけになります。',
+          })
+        }}</span>
+      </div>
+
       <!-- 素材が消えた Audio Clip があるときの知らせ。保存の前に消してもらう -->
       <p v-if="missingClipIds.length > 0" class="beat-missing" role="status">
         {{
@@ -590,7 +635,10 @@ function formatDate(value: string): string {
         :head-width="LANE_HEAD_WIDTH"
         :pattern-bars="view === 'pattern' && editing ? editing.bars : undefined"
         :playhead-step="playheadStep"
+        :selectable="view === 'arrangement'"
+        :selection="view === 'arrangement' ? selection : null"
         @seek="seek"
+        @select="selectRange"
       >
         <template #lanes="{ pxPerBeat, gridStyle }">
           <template v-for="track in beat.tracks" :key="track.id">
@@ -952,7 +1000,7 @@ function formatDate(value: string): string {
           <label class="check">
             <input v-model="exportMode" type="radio" value="repeat" />
             <span>
-              {{ view === 'pattern' ? t({ en: 'Repeat the pattern', ja: 'パターンを' }) : t({ en: 'Repeat the arrangement', ja: 'アレンジを' }) }}
+              {{ exportTargetLabel }}
               <input
                 v-model.number="repeatTimes"
                 class="beat-repeat"
@@ -975,7 +1023,9 @@ function formatDate(value: string): string {
               <small>{{
                 view === 'pattern'
                   ? t({ en: 'Repeats the pattern and cuts off at the end, even mid-pattern', ja: 'パターンをくり返し、最後は途中でも切ります' })
-                  : t({ en: 'Repeats the arrangement and cuts off at the end', ja: 'アレンジをくり返し、最後は途中でも切ります' })
+                  : selection
+                    ? t({ en: 'Repeats the range and cuts off at the end', ja: '範囲をくり返し、最後は途中でも切ります' })
+                    : t({ en: 'Repeats the arrangement and cuts off at the end', ja: 'アレンジをくり返し、最後は途中でも切ります' })
               }}</small>
             </span>
           </label>
@@ -989,6 +1039,20 @@ function formatDate(value: string): string {
           <label class="check">
             <input v-model="format" type="radio" value="mp3" />
             <span>mp3<small>{{ t({ en: 'Small file that plays anywhere', ja: 'ファイルが小さく、どこでも再生できます' }) }}</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="beat-format">
+          <legend>{{ t({ en: 'Destination', ja: '書き出し先' }) }}</legend>
+          <label class="check">
+            <input v-model="exportDownload" type="checkbox" />
+            <span>{{ t({ en: 'Download the file', ja: 'ファイルをダウンロードする' }) }}</span>
+          </label>
+          <label class="check">
+            <input v-model="exportSaveAsset" type="checkbox" />
+            <span>
+              {{ t({ en: 'Save as an audio asset', ja: '音声の素材に保存する' }) }}
+              <small>{{ t({ en: 'Use it in Vertical and Merge, or place it with ♪', ja: 'Vertical・Merge で重ねたり、♪で Track に置いたりできます' }) }}</small>
+            </span>
           </label>
         </fieldset>
         <p class="hint">
