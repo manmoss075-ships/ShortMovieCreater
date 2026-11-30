@@ -1,0 +1,319 @@
+// Movie の画面（タイムラインで動画を組む）の、時間の計算と依頼の形。Vue も fetch も使わない。
+// 時間はすべて秒。映像のトラックはクリップを隙間なく並べ、音声のトラックはクリップを好きな位置に置く
+
+import type { Localized } from './i18n.ts'
+
+// バックエンドの schemas/movie.py と同じ上限
+export const MAX_MOVIE_VIDEO_CLIPS = 50
+export const MAX_MOVIE_AUDIO_CLIPS = 30
+export const MAX_MOVIE_SECONDS = 600
+export const MIN_CLIP_SECONDS = 0.1
+export const MAX_AUDIO_REPEAT = 100
+// 画像を足したときの長さ（秒）
+export const DEFAULT_IMAGE_SECONDS = 3
+// ドラッグで動かす・切り詰めるときにそろえる刻み（秒）
+export const SNAP_SECONDS = 0.1
+// 拡大・縮小の範囲（1秒を何 px で描くか）と既定値
+export const MIN_PX_PER_SECOND = 8
+export const MAX_PX_PER_SECOND = 240
+export const DEFAULT_PX_PER_SECOND = 48
+export const ZOOM_FACTOR = 1.25
+// タイムラインの後ろに足しておく余白（秒）と、少なくとも見せる長さ（秒）
+export const TIMELINE_MARGIN_SECONDS = 10
+export const MIN_TIMELINE_SECONDS = 30
+
+export type MovieOrientation = 'horizontal' | 'vertical'
+
+// 映像のクリップのもと。作ってある動画か、素材の画像・動画。
+// sourceSeconds は、もとの動画の長さ（秒）。画像は長さが無いので null
+export type VideoSource =
+  | { type: 'video'; videoId: string; url: string; title: string; sourceSeconds: number }
+  | { type: 'asset'; assetId: string; url: string; title: string; kind: 'video'; sourceSeconds: number }
+  | { type: 'asset'; assetId: string; url: string; title: string; kind: 'image'; sourceSeconds: null }
+
+// 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
+export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number }
+
+// 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
+// 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
+export type AudioClip = {
+  key: string
+  assetId: string
+  url: string
+  title: string
+  sourceSeconds: number
+  at: number
+  start: number
+  seconds: number
+  volume: number
+  repeat: number
+}
+
+let counter = 0
+export function newKey(prefix: string): string {
+  counter += 1
+  return `${prefix}-${Date.now().toString(36)}-${counter}`
+}
+
+// 秒を刻みにそろえる（小数の誤差を残さない）
+export function snap(seconds: number, step = SNAP_SECONDS): number {
+  return Math.round(Math.round(seconds / step) * step * 1000) / 1000
+}
+
+export function clamp(value: number, low: number, high: number): number {
+  return Math.min(Math.max(value, low), high)
+}
+
+// もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は既定の長さだけ出す
+export function videoClipOf(source: VideoSource): VideoClip {
+  const seconds = source.sourceSeconds === null ? DEFAULT_IMAGE_SECONDS : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
+  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds) }
+}
+
+// 音声を、at 秒目に置くクリップにする。音声全体を使う
+export function audioClipOf(asset: { assetId: string; url: string; title: string; sourceSeconds: number }, at: number): AudioClip {
+  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1 }
+}
+
+// 刻みに切り捨てる（もとの長さを超えないように）
+function snapDown(seconds: number): number {
+  return Math.max(MIN_CLIP_SECONDS, Math.floor(seconds / SNAP_SECONDS + 1e-6) * SNAP_SECONDS)
+}
+
+// ---- 映像のトラック
+
+// 映像のトラックの長さ（＝できあがる動画の長さ）
+export function videoTotal(clips: VideoClip[]): number {
+  return clips.reduce((sum, clip) => sum + clip.seconds, 0)
+}
+
+// それぞれのクリップの始まりの位置（タイムラインの頭からの秒）
+export function videoStarts(clips: VideoClip[]): number[] {
+  const starts: number[] = []
+  let at = 0
+  for (const clip of clips) {
+    starts.push(at)
+    at += clip.seconds
+  }
+  return starts
+}
+
+// 映像のトラックの at 秒目にあるクリップの番号と、そのクリップの中の秒。どれにもかからなければ null
+export function videoAt(clips: VideoClip[], at: number): { index: number; offset: number } | null {
+  let start = 0
+  for (const [index, clip] of clips.entries()) {
+    if (at >= start && at < start + clip.seconds) return { index, offset: at - start }
+    start += clip.seconds
+  }
+  return null
+}
+
+// クリップの左端を delta 秒だけ動かす（使い始めの位置を変える）。右端（使い終わりの位置）は動かさない。
+// 動画は、もとの頭より前には伸ばせない。画像は長さだけが変わる
+export function trimVideoStart(clip: VideoClip, delta: number): VideoClip {
+  const end = clip.start + clip.seconds
+  if (clip.source.sourceSeconds === null) {
+    const seconds = snap(clamp(clip.seconds - delta, MIN_CLIP_SECONDS, MAX_MOVIE_SECONDS))
+    return { ...clip, seconds }
+  }
+  const start = snap(clamp(clip.start + delta, 0, end - MIN_CLIP_SECONDS))
+  return { ...clip, start, seconds: snap(end - start) }
+}
+
+// クリップの右端を delta 秒だけ動かす（長さを変える）。動画は、もとの終わりより後ろには伸ばせない
+export function trimVideoEnd(clip: VideoClip, delta: number): VideoClip {
+  const limit = clip.source.sourceSeconds === null ? MAX_MOVIE_SECONDS : clip.source.sourceSeconds - clip.start
+  // 刻みにそろえても、もとの終わりを超えないよう、上限は切り捨てる
+  return { ...clip, seconds: Math.min(snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, limit)), snapDown(limit)) }
+}
+
+// 映像のトラックの並びで、at 秒目にいちばん近いクリップの境目の番号（0〜本数）。ドラッグで並べ替えるときの入れ先
+export function nearestSlot(clips: VideoClip[], at: number): number {
+  let best = 0
+  let bestDistance = Math.abs(at)
+  let edge = 0
+  for (const [index, clip] of clips.entries()) {
+    edge += clip.seconds
+    const distance = Math.abs(at - edge)
+    if (distance < bestDistance) {
+      best = index + 1
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+// 並びの from 番目を、境目 slot（slot 番目の前。0〜本数）へ動かした新しい並び
+export function moveToSlot<T>(items: T[], from: number, slot: number): T[] {
+  if (from < 0 || from >= items.length) return items
+  // 取り出すと、それより後ろの境目は1つ前にずれる
+  const to = slot > from ? slot - 1 : slot
+  if (to === from) return items
+  const next = [...items]
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item as T)
+  return next
+}
+
+// クリップを分ける。at はクリップの中の秒（頭から）。分けられない位置なら null
+export function splitVideoClip(clip: VideoClip, at: number): [VideoClip, VideoClip] | null {
+  const offset = snap(at)
+  if (offset < MIN_CLIP_SECONDS || clip.seconds - offset < MIN_CLIP_SECONDS) return null
+  const first = { ...clip, seconds: offset }
+  const second = {
+    ...clip,
+    key: newKey('video'),
+    start: clip.source.sourceSeconds === null ? clip.start : snap(clip.start + offset),
+    seconds: snap(clip.seconds - offset),
+  }
+  return [first, second]
+}
+
+// ---- 音声のトラック
+
+// 音声のクリップがタイムラインで占める長さ（1回分×繰り返す回数）
+export function audioLength(clip: AudioClip): number {
+  return clip.seconds * clip.repeat
+}
+
+// 音声のクリップの終わりの位置（タイムラインの頭からの秒）
+export function audioEnd(clip: AudioClip): number {
+  return clip.at + audioLength(clip)
+}
+
+// 音声のクリップを at 秒目に動かす
+export function moveAudio(clip: AudioClip, at: number): AudioClip {
+  return { ...clip, at: snap(clamp(at, 0, Math.max(0, MAX_MOVIE_SECONDS - audioLength(clip)))) }
+}
+
+// 繰り返す回数を変える（1〜MAX_AUDIO_REPEAT）
+export function repeatAudio(clip: AudioClip, repeat: number): AudioClip {
+  return { ...clip, repeat: Math.round(clamp(repeat, 1, MAX_AUDIO_REPEAT)) }
+}
+
+// タイムラインの at 秒目に、音声のクリップが鳴らすもとの位置（秒）。鳴らしていなければ null
+export function audioSourceAt(clip: AudioClip, at: number): number | null {
+  if (at < clip.at || at >= audioEnd(clip)) return null
+  return clip.start + ((at - clip.at) % clip.seconds)
+}
+
+// 音声のクリップの左端を delta 秒だけ動かす。右端（鳴り終わりの位置）は動かさない
+export function trimAudioStart(clip: AudioClip, delta: number): AudioClip {
+  const shift = clamp(delta, -Math.min(clip.start, clip.at), clip.seconds - MIN_CLIP_SECONDS)
+  return { ...clip, at: snap(clip.at + shift), start: snap(clip.start + shift), seconds: snap(clip.seconds - shift) }
+}
+
+// 音声のクリップの右端を delta 秒だけ動かす（1回分の長さを変える）。1回分は、音声の終わりより後ろには伸ばせない。
+// 繰り返しているときは、右端がドラッグに付いてくるよう、1回分は delta を回数で割った分だけ変える
+export function trimAudioEnd(clip: AudioClip, delta: number): AudioClip {
+  const limit = clip.sourceSeconds - clip.start
+  const seconds = clip.seconds + delta / clip.repeat
+  return { ...clip, seconds: Math.min(snap(clamp(seconds, MIN_CLIP_SECONDS, limit)), snapDown(limit)) }
+}
+
+// 音声のクリップを、重ならないように段に分ける。並びと同じ順で、それぞれの段の番号（0から）を返す
+export function audioLanes(clips: AudioClip[]): number[] {
+  const order = clips.map((clip, index) => ({ clip, index })).sort((a, b) => a.clip.at - b.clip.at)
+  const laneEnds: number[] = []
+  const lanes = new Array<number>(clips.length).fill(0)
+  for (const { clip, index } of order) {
+    let lane = laneEnds.findIndex((end) => end <= clip.at + 1e-6)
+    if (lane === -1) {
+      lane = laneEnds.length
+      laneEnds.push(0)
+    }
+    laneEnds[lane] = audioEnd(clip)
+    lanes[index] = lane
+  }
+  return lanes
+}
+
+// ---- 時間の目盛り
+
+export type SecondTick = { seconds: number; label: string; major: boolean }
+
+// 0〜total 秒の目盛り。1秒の幅に合わせて、ラベルを付ける間隔を決める
+export function secondTicks(total: number, pxPerSecond: number): SecondTick[] {
+  const steps = [1, 2, 5, 10, 15, 30, 60]
+  const labelEvery = steps.find((step) => step * pxPerSecond >= 56) ?? 120
+  const tickEvery = steps.find((step) => step * pxPerSecond >= 10) ?? labelEvery
+  const ticks: SecondTick[] = []
+  for (let seconds = 0; seconds <= total + 1e-6; seconds += tickEvery) {
+    const major = seconds % labelEvery === 0
+    ticks.push({ seconds, label: major ? formatClock(seconds) : '', major })
+  }
+  return ticks
+}
+
+// 秒を「1:05」や「0:03.5」の形にする（小数は1桁まで）
+export function formatClock(seconds: number, decimals = false): string {
+  const whole = Math.max(0, seconds)
+  const minutes = Math.floor(whole / 60)
+  const rest = whole - minutes * 60
+  const text = decimals ? rest.toFixed(1).padStart(4, '0') : String(Math.floor(rest)).padStart(2, '0')
+  return `${minutes}:${text}`
+}
+
+// タイムラインに出す長さ（秒）。中身の後ろに余白を足す
+export function timelineSeconds(videoClips: VideoClip[], audioClips: AudioClip[]): number {
+  const end = Math.max(videoTotal(videoClips), ...audioClips.map(audioEnd), 0)
+  return Math.max(MIN_TIMELINE_SECONDS, Math.ceil(end + TIMELINE_MARGIN_SECONDS))
+}
+
+// ---- 依頼
+
+export type MovieRequestBody = {
+  title: string
+  orientation: MovieOrientation
+  original_volume: number
+  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number }[]
+  audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
+}
+
+// 画面の状態を、POST /api/movies の依頼の形にする
+export function movieRequestBody(
+  title: string,
+  orientation: MovieOrientation,
+  originalVolume: number,
+  videoClips: VideoClip[],
+  audioClips: AudioClip[],
+): MovieRequestBody {
+  return {
+    title,
+    orientation,
+    original_volume: originalVolume,
+    video_clips: videoClips.map((clip) => ({
+      ...(clip.source.type === 'video' ? { video_id: clip.source.videoId } : { asset_id: clip.source.assetId }),
+      start_seconds: clip.start,
+      seconds: clip.seconds,
+    })),
+    // 全体より後ろから鳴らし始める音声は鳴らないので送らない
+    audio_clips: audioClips
+      .filter((clip) => clip.at < videoTotal(videoClips))
+      .map((clip) => ({
+        asset_id: clip.assetId,
+        at_seconds: clip.at,
+        start_seconds: clip.start,
+        seconds: clip.seconds,
+        volume: clip.volume,
+        repeat: clip.repeat,
+      })),
+  }
+}
+
+// 依頼できない理由。問題が無ければ null
+export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[]): Localized | null {
+  if (videoClips.length === 0) {
+    return { en: 'Add at least one video or image to the video track.', ja: '映像のトラックに、動画か画像を1つ以上置いてください。' }
+  }
+  if (videoTotal(videoClips) > MAX_MOVIE_SECONDS + 1e-6) {
+    return { en: `The movie can be up to ${MAX_MOVIE_SECONDS / 60} minutes long.`, ja: `動画の長さは${MAX_MOVIE_SECONDS / 60}分までです。` }
+  }
+  if (videoClips.length > MAX_MOVIE_VIDEO_CLIPS) {
+    return { en: `Up to ${MAX_MOVIE_VIDEO_CLIPS} clips on the video track.`, ja: `映像のトラックに置けるのは${MAX_MOVIE_VIDEO_CLIPS}個までです。` }
+  }
+  if (audioClips.length > MAX_MOVIE_AUDIO_CLIPS) {
+    return { en: `Up to ${MAX_MOVIE_AUDIO_CLIPS} clips on the audio track.`, ja: `音声のトラックに置けるのは${MAX_MOVIE_AUDIO_CLIPS}個までです。` }
+  }
+  return null
+}

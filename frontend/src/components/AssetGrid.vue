@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { ASSET_KIND_LABELS, assetName, formatSavedAt } from '../modules/asset.ts'
+import { writeDragItem } from '../modules/dragItem.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
 
@@ -13,12 +14,14 @@ import VideoThumbnail from './VideoThumbnail.vue'
 // limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
 // 音声は AI の参考にできないので、'reference' では押せないカードにして、ファイル名と再生の欄を出す。
-// marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（動画をつなげる並びの番号など）
+// marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（動画をつなげる並びの番号など）。
+// draggable を付けると、カードをドラッグしてほかの場所（Movie のタイムラインなど）に落とせる
 const props = defineProps<{
   action: 'reference' | 'pick'
   kind?: AssetKind | AssetKind[]
   limit?: number
   marks?: Record<string, string>
+  draggable?: boolean
 }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
@@ -117,7 +120,12 @@ function confirmRemove(asset: Asset) {
     </p>
 
     <ul class="library">
-      <li v-for="asset in shown" :key="asset.id">
+      <li
+        v-for="asset in shown"
+        :key="asset.id"
+        :draggable="draggable ? 'true' : undefined"
+        @dragstart="draggable && $event.dataTransfer && writeDragItem($event.dataTransfer, { type: 'asset', asset })"
+      >
         <!-- 参考にできない音声は、押せないカードにする -->
         <span v-if="!selectable(asset)" class="asset-select audio-card">
           <span class="audio-icon" aria-hidden="true">♪</span>

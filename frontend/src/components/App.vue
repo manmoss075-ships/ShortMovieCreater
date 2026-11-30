@@ -12,6 +12,7 @@ import BeatMaker from './BeatMaker.vue'
 import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
+import MoviePage from './MoviePage.vue'
 import NotificationBell from './NotificationBell.vue'
 import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
@@ -107,6 +108,8 @@ onMounted(() => {
     <ConcatForm v-if="tab === 'concat'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />
+    <!-- 組んでいるタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
+    <MoviePage v-show="tab === 'movie'" />
     <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->

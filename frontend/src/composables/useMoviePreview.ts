@@ -1,0 +1,138 @@
+import { computed, onBeforeUnmount, type Ref, ref, watch } from 'vue'
+import { type AudioClip, audioEnd, audioSourceAt, type VideoClip, videoAt, videoTotal } from '../modules/movie.ts'
+
+// 再生中に、要素の再生位置がこれよりずれたら合わせ直す（秒）
+const DRIFT_SECONDS = 0.25
+
+// Movie の画面のプレビュー。タイムラインの再生位置（playhead）にある映像のクリップを video（画像なら画像）で見せ、
+// 置いた音声を一緒に鳴らす。再生中は playhead を進め、止まっていれば playhead のコマを見せる
+export function useMoviePreview(
+  videoElement: Ref<HTMLVideoElement | null>,
+  playhead: Ref<number>,
+  videoClips: Ref<VideoClip[]>,
+  audioClips: Ref<AudioClip[]>,
+  originalVolume: Ref<number>,
+) {
+  const playing = ref(false)
+  // 鳴らす音声の要素（音声のクリップごと）
+  const audioElements = new Map<string, HTMLAudioElement>()
+  let frame: number | null = null
+  // 再生を始めた時刻（performance.now()）と、そのときの再生位置
+  let startedAt = 0
+  let startedFrom = 0
+
+  // 再生位置にある映像のクリップ。どれにもかからなければ null
+  const current = computed(() => {
+    const found = videoAt(videoClips.value, playhead.value)
+    if (!found) return null
+    const clip = videoClips.value[found.index]
+    return clip ? { clip, offset: found.offset } : null
+  })
+  // 再生位置にあるのが画像なら、その URL
+  const imageUrl = computed(() => (current.value?.clip.source.sourceSeconds === null ? current.value.clip.source.url : null))
+  // 鳴らし終わる位置（映像と音声のいちばん後ろ）
+  const end = computed(() => Math.max(videoTotal(videoClips.value), ...audioClips.value.map(audioEnd), 0))
+
+  // video 要素を、再生位置のコマに合わせる。play なら鳴らし、そうでなければ止める
+  function syncVideo(play: boolean) {
+    const element = videoElement.value
+    if (!element) return
+    const found = current.value
+    if (!found || found.clip.source.sourceSeconds === null) {
+      element.pause()
+      return
+    }
+    const { clip, offset } = found
+    const url = clip.source.url
+    if (!element.src.endsWith(url)) element.src = url
+    const target = clip.start + offset
+    if (!play || Math.abs(element.currentTime - target) > DRIFT_SECONDS) element.currentTime = target
+    element.volume = Math.min(1, originalVolume.value)
+    element.muted = originalVolume.value <= 0
+    if (play && element.paused) void element.play().catch(() => {})
+    if (!play && !element.paused) element.pause()
+  }
+
+  // 音声の要素を、再生位置に合わせて鳴らす・止める
+  function syncAudio(play: boolean) {
+    const keys = new Set(audioClips.value.map((clip) => clip.key))
+    for (const [key, element] of audioElements) {
+      if (!keys.has(key)) {
+        element.pause()
+        audioElements.delete(key)
+      }
+    }
+    for (const clip of audioClips.value) {
+      let element = audioElements.get(clip.key)
+      if (!element) {
+        element = new Audio(clip.url)
+        element.preload = 'auto'
+        audioElements.set(clip.key, element)
+      }
+      // 繰り返すときは、1回分の終わりで頭に戻す（ずれを直すのと同じ仕組みで、位置を合わせ直す）
+      const target = audioSourceAt(clip, playhead.value)
+      if (!play || target === null) {
+        if (!element.paused) element.pause()
+        continue
+      }
+      if (element.paused || Math.abs(element.currentTime - target) > DRIFT_SECONDS) element.currentTime = target
+      element.volume = Math.min(1, clip.volume)
+      if (element.paused) void element.play().catch(() => {})
+    }
+  }
+
+  function tick() {
+    playhead.value = startedFrom + (performance.now() - startedAt) / 1000
+    if (playhead.value >= end.value) {
+      playhead.value = end.value
+      pause()
+      return
+    }
+    syncVideo(true)
+    syncAudio(true)
+    frame = requestAnimationFrame(tick)
+  }
+
+  function play() {
+    if (playing.value || end.value <= 0) return
+    // 終わりまで鳴らしたあとなら、頭から鳴らす
+    if (playhead.value >= end.value - 0.05) playhead.value = 0
+    playing.value = true
+    startedAt = performance.now()
+    startedFrom = playhead.value
+    frame = requestAnimationFrame(tick)
+  }
+
+  function pause() {
+    playing.value = false
+    if (frame !== null) cancelAnimationFrame(frame)
+    frame = null
+    syncVideo(false)
+    syncAudio(false)
+  }
+
+  function toggle() {
+    if (playing.value) pause()
+    else play()
+  }
+
+  // 再生中に位置を変えたら（目盛りを押したなど）、そこから鳴らし直す
+  function restartFrom(seconds: number) {
+    playhead.value = seconds
+    if (!playing.value) return
+    startedAt = performance.now()
+    startedFrom = seconds
+  }
+
+  // 止まっているときは、再生位置やクリップが変わるたびに、そのコマを見せる
+  watch([playhead, videoClips, originalVolume], () => {
+    if (!playing.value) syncVideo(false)
+  })
+
+  onBeforeUnmount(() => {
+    pause()
+    audioElements.clear()
+  })
+
+  return { playing, imageUrl, current, play, pause, toggle, restartFrom }
+}

@@ -1,0 +1,259 @@
+"""Movie の画面のタイムラインから、1本の動画を作る機能を確かめる。AIは使わない機能なので、差し替えるものは無い。
+
+作るのには本物の ffmpeg を使う。
+"""
+
+import subprocess
+import time
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import media
+from app.config import Settings
+from app.main import app
+from app.services import asset as asset_service
+from app.services import movie
+from app.services import video as video_service
+from tests.test_concat import audio_asset, image_asset, output_path, saved_video
+from tests.test_layout import frame, loudness, near
+
+client = TestClient(app)
+
+RED, GREEN, BLUE = "#FF0000", "#00FF00", "#0000FF"
+# 無音とみなす大きさ（dB）と、鳴っているとみなす大きさ
+SILENT_DB = -60
+SOUNDING_DB = -40
+
+
+@pytest.fixture(autouse=True)
+def storage(monkeypatch, tmp_path):
+    """動画と素材の置き場を一時フォルダーにし、ジョブの記録を空にする。"""
+    settings = Settings(_env_file=None, asset_dir=tmp_path / "assets", video_dir=tmp_path / "videos")
+    monkeypatch.setattr(video_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(asset_service, "get_settings", lambda: settings)
+    movie.runner.clear()
+    yield settings
+    movie.runner.clear()
+
+
+def red_then_blue_video(settings: Settings) -> str:
+    """はじめの1秒が赤、次の1秒が青の、音の無い横長の動画を、作ってある動画として置く。動画のIDを返す。"""
+    video_id = uuid.uuid4().hex
+    settings.video_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-filter_complex"]
+        + [
+            f"color=c={RED}:size=192x108:rate=10:d=1[r];color=c={BLUE}:size=192x108:rate=10:d=1[b];[r][b]concat=n=2:v=1[v]",
+            "-map",
+            "[v]",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            str(settings.video_dir / f"{video_id}.mp4"),
+        ],
+        check=True,
+    )
+    return video_id
+
+
+def make_and_wait(body: dict) -> dict:
+    response = client.post("/api/movies", json=body)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    deadline = time.monotonic() + 60
+    while job["status"] == "running":
+        assert time.monotonic() < deadline, "ジョブが終わらない"
+        time.sleep(0.05)
+        job = client.get(f"/api/movies/jobs/{job['id']}").json()
+    return job
+
+
+def test_動画は使う範囲だけを切り出し_画像は決めた長さだけ出して_並びの順につなげる(storage):
+    video = red_then_blue_video(storage)
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                # 動画の1秒目から1秒（青のところ）だけ使う
+                {"video_id": video, "start_seconds": 1, "seconds": 1},
+                {"asset_id": image, "seconds": 1.5},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    assert job["kind"] == "movie"
+    assert job["title"] == "Movie（2本）"
+    assert job["video_clip_count"] == 2
+    assert job["audio_clip_count"] == 0
+    # 向きを指定しなければ横型
+    assert job["video"]["orientation"] == "horizontal"
+    path = output_path(storage, job)
+    assert media.video_size(path) == (1920, 1080)
+    assert media.video_seconds(path) == pytest.approx(2.5, abs=0.2)
+    assert near(frame(path, 0.5).getpixel((960, 540)), BLUE)
+    assert near(frame(path, 1.8).getpixel((960, 540)), GREEN)
+
+
+def test_縦を選ぶと縦型にする(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait({"orientation": "vertical", "video_clips": [{"asset_id": image, "seconds": 1}], "title": "縦"})
+
+    assert job["status"] == "done", job
+    assert job["title"] == "縦"
+    assert media.video_size(output_path(storage, job)) == (1080, 1920)
+
+
+def test_音声は置いた位置から決めた長さだけ鳴らす(storage):
+    silent = saved_video(storage, "192x108", RED, 3, audio=False)
+    sound = audio_asset(storage, 5)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 3}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 1, "start_seconds": 2, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    assert job["audio_clip_count"] == 1
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(3, abs=0.2)
+    assert loudness(path, 0.1, 0.7) < SILENT_DB
+    assert loudness(path, 1.2, 0.6) > SOUNDING_DB
+    assert loudness(path, 2.2, 0.6) < SILENT_DB
+
+
+def test_音声は1回分を決めた回数だけ続けて繰り返す(storage):
+    silent = saved_video(storage, "192x108", RED, 5, audio=False)
+    sound = audio_asset(storage, 1)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 5}],
+            # 1秒の音声の頭から0.5秒を、1秒目から3回（1〜2.5秒）鳴らす
+            "audio_clips": [{"asset_id": sound, "at_seconds": 1, "seconds": 0.5, "repeat": 3}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert loudness(path, 0.2, 0.6) < SILENT_DB
+    assert loudness(path, 1.1, 0.3) > SOUNDING_DB
+    assert loudness(path, 1.6, 0.3) > SOUNDING_DB
+    assert loudness(path, 2.1, 0.3) > SOUNDING_DB
+    assert loudness(path, 2.8, 1.5) < SILENT_DB
+
+
+def test_1回分が音声の長さを超えると400を返す(storage):
+    silent = saved_video(storage, "192x108", RED, 3, audio=False)
+    sound = audio_asset(storage, 1)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"video_id": silent, "seconds": 3}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 0, "seconds": 2, "repeat": 1}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "音声の1つ目は" in response.json()["detail"]
+
+
+def test_全体より後ろにはみ出す音声は切る(storage):
+    silent = saved_video(storage, "192x108", RED, 2, audio=False)
+    sound = audio_asset(storage, 5)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 2}],
+            "audio_clips": [
+                {"asset_id": sound, "at_seconds": 1, "seconds": 4},
+                # 全体（2秒）より後ろから鳴らす音声は入れない
+                {"asset_id": sound, "at_seconds": 3, "seconds": 1},
+            ],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(2, abs=0.2)
+    assert loudness(path, 1.2, 0.6) > SOUNDING_DB
+
+
+def test_もとの音の音量を0にすると_動画の音を消す(storage):
+    with_sound = saved_video(storage, "192x108", RED, 2)
+
+    job = make_and_wait({"video_clips": [{"video_id": with_sound, "seconds": 2}], "original_volume": 0})
+
+    assert job["status"] == "done", job
+    assert loudness(output_path(storage, job), 0.2, 1.5) < SILENT_DB
+
+
+def test_使う範囲が動画の長さを超えると_ジョブにせず400を返す(storage):
+    video = saved_video(storage, "192x108", RED, 1)
+
+    response = client.post("/api/movies", json={"video_clips": [{"video_id": video, "start_seconds": 0.5, "seconds": 2}]})
+
+    assert response.status_code == 400
+    assert "映像の1本目の動画は" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+def test_音声を映像のトラックに置くと400を返す(storage):
+    sound = audio_asset(storage, 1)
+
+    response = client.post("/api/movies", json={"video_clips": [{"asset_id": sound, "seconds": 1}]})
+
+    assert response.status_code == 400
+    assert "音声なので" in response.json()["detail"]
+
+
+def test_画像を音声のトラックに置くと400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={"video_clips": [{"asset_id": image, "seconds": 1}], "audio_clips": [{"asset_id": image, "at_seconds": 0, "seconds": 1}]},
+    )
+
+    assert response.status_code == 400
+    assert "音声ではない" in response.json()["detail"]
+
+
+def test_見つからない動画は400を返す(storage):
+    response = client.post("/api/movies", json={"video_clips": [{"video_id": uuid.uuid4().hex, "seconds": 1}]})
+
+    assert response.status_code == 400
+    assert "見つかりません" in response.json()["detail"]
+
+
+def test_長さの合計が上限を超えると422を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post("/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 400}] * 2})
+
+    assert response.status_code == 422
+
+
+def test_映像のトラックが空なら422を返す():
+    response = client.post("/api/movies", json={"video_clips": []})
+
+    assert response.status_code == 422
+
+
+def test_タスクの一覧に出て_消せる(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    job = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1}]})
+
+    jobs = client.get("/api/jobs").json()
+    assert [item["kind"] for item in jobs if item["id"] == job["id"]] == ["movie"]
+
+    assert client.delete(f"/api/jobs/{job['id']}").status_code == 204
+    assert movie.list_movie_jobs() == []

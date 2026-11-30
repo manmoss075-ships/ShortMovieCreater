@@ -209,6 +209,36 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       </article>
     </template>
 
+    <!-- Movie（タイムラインから作る動画） -->
+    <template v-else-if="job.kind === 'movie'">
+      <template v-if="job.status === 'running'">
+        <div class="progress" role="progressbar" :aria-label="t({ en: 'Making the movie', ja: '動画を作成中' })" />
+        <p class="note">
+          {{
+            t({
+              en: `Making one video from ${job.video_clip_count} video ${job.video_clip_count === 1 ? 'clip' : 'clips'} and ${job.audio_clip_count} audio ${job.audio_clip_count === 1 ? 'clip' : 'clips'}. This takes from tens of seconds to a few minutes, depending on the length.`,
+              ja: `映像${job.video_clip_count}本・音声${job.audio_clip_count}つから、1本の動画を作っています。動画の長さによって数十秒〜数分かかります。`,
+            })
+          }}
+        </p>
+      </template>
+
+      <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
+
+      <article v-else-if="job.video" class="video">
+        <video :class="job.video.orientation" :src="job.video.url" controls playsinline />
+        <p class="total">
+          {{
+            t({
+              en: `Video ${job.video_clip_count} · audio ${job.audio_clip_count} · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
+              ja: `映像${job.video_clip_count}本・音声${job.audio_clip_count}つ・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+            })
+          }}
+          <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
+        </p>
+      </article>
+    </template>
+
     <!-- 動画の作成・修正 -->
     <template v-else>
       <template v-if="job.status === 'running'">

@@ -1,0 +1,102 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.asset import ASSET_ID_PATTERN
+from app.schemas.job import JobStatus
+from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoOrientation
+
+# 映像のトラックに並べられる数と、音声のトラックに置ける数
+MAX_MOVIE_VIDEO_CLIPS = 50
+MAX_MOVIE_AUDIO_CLIPS = 30
+# できあがる動画の長さの上限（秒）
+MAX_MOVIE_SECONDS = 600
+# 1つのクリップの長さの下限（秒）
+MIN_MOVIE_CLIP_SECONDS = 0.1
+# 音声のクリップを繰り返せる回数の上限
+MAX_MOVIE_AUDIO_REPEAT = 100
+
+
+class MovieVideoClip(BaseModel):
+    """映像のトラックに並べる1本。作ってある動画（video_id）か、素材の画像・動画（asset_id）のどちらか1つを指定する。
+
+    動画は start_seconds 秒目から seconds 秒だけ使う。画像は seconds 秒だけ止まった絵として出す。
+    """
+
+    video_id: Annotated[str, Field(pattern=VIDEO_ID_PATTERN)] | None = Field(
+        default=None, description="作ってある動画のID"
+    )
+    asset_id: Annotated[str, Field(pattern=ASSET_ID_PATTERN)] | None = Field(
+        default=None, description="素材（画像・動画）のID"
+    )
+    start_seconds: float = Field(default=0, ge=0, description="動画の何秒目から使うか。画像では使わない")
+    seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="使う長さ（秒）")
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "MovieVideoClip":
+        if (self.video_id is None) == (self.asset_id is None):
+            raise ValueError("video_id と asset_id のどちらか1つを指定してください")
+        return self
+
+
+class MovieAudioClip(BaseModel):
+    """音声のトラックに置く1つ。できあがる動画の at_seconds 秒目から、音声の start_seconds 秒目を seconds 秒だけ鳴らす。
+
+    1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す。
+    """
+
+    asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="音声の素材のID")
+    at_seconds: float = Field(ge=0, le=MAX_MOVIE_SECONDS, description="できあがる動画の何秒目から鳴らすか")
+    start_seconds: float = Field(default=0, ge=0, description="音声の何秒目から使うか")
+    seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="鳴らす長さ（秒）")
+    volume: float = Field(default=1.0, ge=0, le=2, description="音量の倍率。1 でそのまま")
+    repeat: int = Field(default=1, ge=1, le=MAX_MOVIE_AUDIO_REPEAT, description="1回分を続けて鳴らす回数")
+
+
+class MovieRequest(BaseModel):
+    """タイムラインで組んだ動画を、1本の動画にする依頼。AIは使わない。
+
+    映像は video_clips を並びの順に隙間なくつなげ、音声は audio_clips をそれぞれの位置から重ねる。
+    """
+
+    title: str = Field(default="", max_length=200, description="タスクの一覧に出す名前。空なら決まった名前にする")
+    orientation: VideoOrientation = Field(
+        default=VideoOrientation.HORIZONTAL, description="できあがる動画の向き（横なら 1920×1080、縦なら 1080×1920）"
+    )
+    video_clips: list[MovieVideoClip] = Field(
+        min_length=1, max_length=MAX_MOVIE_VIDEO_CLIPS, description="映像のトラック。この順に隙間なくつなげる"
+    )
+    audio_clips: list[MovieAudioClip] = Field(
+        default=[], max_length=MAX_MOVIE_AUDIO_CLIPS, description="音声のトラックに置いた音声"
+    )
+    original_volume: float = Field(
+        default=1.0, ge=0, le=2, description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す）"
+    )
+
+    @model_validator(mode="after")
+    def _within_limit(self) -> "MovieRequest":
+        if self.total_seconds() > MAX_MOVIE_SECONDS + 1e-6:
+            raise ValueError(f"できあがる動画の長さは{MAX_MOVIE_SECONDS}秒までにしてください")
+        return self
+
+    def total_seconds(self) -> float:
+        """できあがる動画の長さ（秒）。映像のトラックの長さの合計。"""
+        return sum(clip.seconds for clip in self.video_clips)
+
+
+class MovieJob(BaseModel):
+    """タイムラインから動画を作るジョブ。時間がかかるので、依頼にはこれをすぐ返し、裏で進める。"""
+
+    id: str = Field(description="ジョブのID")
+    kind: Literal["movie"] = Field(
+        default="movie", description="ジョブの種類。タスクの一覧で、ほかの種類のジョブと見分ける"
+    )
+    status: JobStatus = Field(description="状態")
+    title: str = Field(description="タスクの名前")
+    video_clip_count: int = Field(description="映像のトラックに並べた数")
+    audio_clip_count: int = Field(description="音声のトラックに置いた数")
+    created_at: datetime = Field(description="依頼を受けた日時")
+    elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
+    video: Video | None = Field(default=None, description="できた動画。できるまでは null")
+    error: str | None = Field(default=None, description="失敗の理由。失敗していなければ null")

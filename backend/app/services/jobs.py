@@ -6,24 +6,32 @@ from pydantic import Field
 
 from app.schemas.concat import ConcatJob
 from app.schemas.layout import LayoutJob
+from app.schemas.movie import MovieJob
 from app.schemas.video import VideoJob
 from app.schemas.youtube import YoutubeImportJob
-from app.services import concat_video, layout_video, video_job, youtube_import
+from app.services import concat_video, layout_video, movie, video_job, youtube_import
 from app.services.concat_video import list_concat_jobs
 from app.services.layout_video import list_layout_jobs
+from app.services.movie import list_movie_jobs
 from app.services.video_job import list_video_jobs
 from app.services.youtube_import import list_youtube_import_jobs
 
 # どの種類のジョブかは kind で見分ける
-AnyJob = Annotated[VideoJob | YoutubeImportJob | LayoutJob | ConcatJob, Field(discriminator="kind")]
+AnyJob = Annotated[VideoJob | YoutubeImportJob | LayoutJob | ConcatJob | MovieJob, Field(discriminator="kind")]
 
 
 def list_jobs() -> list[AnyJob]:
-    """動画の作成・修正、YouTubeからの取り込み、縦型レイアウト、動画のつなぎ合わせのジョブを、まとめて新しい順に返す。"""
-    jobs: list[AnyJob] = [*list_video_jobs(), *list_youtube_import_jobs(), *list_layout_jobs(), *list_concat_jobs()]
+    """動画の作成・修正、YouTubeからの取り込み、縦型レイアウト、動画のつなぎ合わせ、Movie のジョブを、まとめて新しい順に返す。"""
+    jobs: list[AnyJob] = [
+        *list_video_jobs(),
+        *list_youtube_import_jobs(),
+        *list_layout_jobs(),
+        *list_concat_jobs(),
+        *list_movie_jobs(),
+    ]
     return sorted(jobs, key=lambda job: job.created_at, reverse=True)
 
 
 def delete_job(job_id: str) -> bool:
     """ジョブを一覧から消す。実行中なら取り消す。無ければ False。できたファイルは消さない。"""
-    return any(module.runner.remove(job_id) for module in (video_job, youtube_import, layout_video, concat_video))
+    return any(module.runner.remove(job_id) for module in (video_job, youtube_import, layout_video, concat_video, movie))

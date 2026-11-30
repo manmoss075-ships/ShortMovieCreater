@@ -542,8 +542,9 @@ main.page-assets {
   max-width: 64rem;
 }
 
-/* Beat Editor は Timeline を主役にするので、画面の幅を広く使う */
-main.page-beats {
+/* Beat Editor と Movie は Timeline を主役にするので、画面の幅を広く使う */
+main.page-beats,
+main.page-movie {
   max-width: 120rem;
 }
 
@@ -4047,4 +4048,390 @@ button.beat-track-name:hover,
 
 .library-caption small {
   opacity: 0.7;
+}
+
+/* ---- Movie（タイムラインで動画を組む画面） */
+.movie-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.movie-page h3 {
+  margin: 1rem 0 0;
+}
+
+.movie-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.5rem;
+}
+
+.movie-settings label,
+.movie-inspector label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.movie-settings input[type='text'] {
+  width: 18rem;
+}
+
+.movie-volume span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.movie-stage {
+  display: flex;
+  justify-content: center;
+}
+
+/* プレビュー。向きに合わせた枠に、縦横比を保って収める */
+.movie-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #2d5275;
+  border-radius: 8px;
+  background: #000;
+}
+
+.movie-preview.horizontal {
+  width: min(40rem, 100%);
+  aspect-ratio: 16 / 9;
+}
+
+.movie-preview.vertical {
+  height: 24rem;
+  aspect-ratio: 9 / 16;
+}
+
+.movie-preview video,
+.movie-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.movie-preview-empty {
+  position: absolute;
+  color: #7d9bb3;
+  font-size: 0.9rem;
+}
+
+.movie-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.movie-toolbar-gap {
+  flex: 1;
+}
+
+.movie-play {
+  min-width: 3.5rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.movie-play.playing {
+  color: #ff5c5c;
+}
+
+.movie-time {
+  font-family: var(--machine-font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* タイムライン本体。横にスクロールし、左の見出しの列は残す */
+.movie-timeline {
+  --movie-video-lane-height: 4rem;
+  --movie-audio-lane-height: 2.5rem;
+}
+
+.movie-timeline-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid #2d5275;
+  border-radius: 8px;
+  background: #041526;
+}
+
+.movie-row {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  border-top: 1px solid #2d527566;
+}
+
+.movie-ruler-row {
+  border-top: 0;
+}
+
+.movie-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--movie-head-width);
+  padding: 0.35rem 0.5rem;
+  background: #0a2238;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.movie-ruler {
+  position: relative;
+  flex: none;
+  height: 1.75rem;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.movie-tick {
+  position: absolute;
+  bottom: 0;
+  height: 0.4rem;
+  border-left: 1px solid #7d9bb366;
+}
+
+.movie-tick.major {
+  height: 100%;
+  border-left-color: #7d9bb3aa;
+}
+
+.movie-tick-label {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.25rem;
+  font-size: 0.7rem;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.movie-lane {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.movie-video-lane {
+  height: var(--movie-video-lane-height);
+}
+
+.movie-lane-empty {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  font-size: 0.8rem;
+  opacity: 0.6;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.movie-clip {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 4px;
+  overflow: hidden;
+  padding: 0 0.6rem;
+  border: 1px solid #38e1f0aa;
+  border-radius: 5px;
+  background: #1a4a6e;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  font-size: 0.75rem;
+  cursor: grab;
+}
+
+.movie-clip.image {
+  border-color: #c084fcaa;
+}
+
+.movie-clip.image .movie-clip-name,
+.movie-clip.image .movie-clip-length {
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.movie-clip.audio {
+  top: 0;
+  bottom: auto;
+  height: calc(var(--movie-audio-lane-height) - 0.4rem);
+  margin-top: 0.2rem;
+  border-color: #facc15aa;
+  background: #4a3c0e;
+}
+
+.movie-clip.selected {
+  border: 2px solid #fff;
+  box-shadow: 0 0 8px #38e1f0;
+}
+
+.movie-clip.moving {
+  z-index: 3;
+  opacity: 0.8;
+  cursor: grabbing;
+}
+
+.movie-clip-name,
+.movie-clip-length {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.movie-clip-length {
+  opacity: 0.75;
+}
+
+/* 両端の、使う範囲を変えるつまみ */
+.movie-clip-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.45rem;
+  cursor: ew-resize;
+}
+
+.movie-clip-handle.start {
+  left: 0;
+}
+
+.movie-clip-handle.end {
+  right: 0;
+}
+
+.movie-clip-handle:hover {
+  background: #ffffff40;
+}
+
+.movie-drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 3px;
+  margin-left: -1px;
+  background: #facc15;
+  pointer-events: none;
+}
+
+.movie-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  background: #ff5c5c;
+  box-shadow: 0 0 6px #ff5c5c;
+  pointer-events: none;
+}
+
+.movie-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #2d5275;
+  border-radius: 8px;
+}
+
+.movie-inspector input[type='number'] {
+  width: 6rem;
+}
+
+.movie-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.movie-beats {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movie-beats li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #2d527566;
+  border-radius: 6px;
+}
+
+/* 一覧の項目・ファイルをドラッグしてきている間の、落とす位置の線とタイムラインの枠 */
+.movie-timeline-scroll.dropping {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px #facc1555;
+}
+
+.movie-drop-at {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 2px;
+  margin-left: -1px;
+  background: #facc15;
+  pointer-events: none;
+}
+
+.movie-drop-label {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.3rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: #facc15;
+  color: #041526;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+/* ドラッグできる一覧の項目 */
+.movie-page [draggable='true'] {
+  cursor: grab;
+}
+
+/* 音声のクリップの、繰り返しの区切り */
+.movie-loop-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #facc15cc;
+  pointer-events: none;
+}
+
+.movie-repeat {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.movie-repeat input[type='number'] {
+  width: 4rem;
 }

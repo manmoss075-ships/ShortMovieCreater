@@ -5,7 +5,7 @@ import type { Localized } from './i18n.ts'
 
 // settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
-export type Tab = 'create' | 'script' | 'vertical' | 'concat' | 'beats' | 'jobs' | 'assets' | 'guide' | 'settings'
+export type Tab = 'create' | 'script' | 'vertical' | 'concat' | 'beats' | 'movie' | 'jobs' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
@@ -28,6 +28,8 @@ export const MENUS: Menu[] = [
       { label: 'AI Video', tab: 'create', createTab: 'script' },
     ],
   },
+  // タイムラインで動画・画像・音声を並べて、1本の動画にする
+  { label: 'Movie', items: [{ label: 'Movie Editor', tab: 'movie' }] },
 ]
 
 // メニューの横に並べる、中の項目を持たない直接のリンク
@@ -68,7 +70,7 @@ export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Locati
   if (first === 'guide') return { tab: 'guide', createTab: fallback }
   // 「#/tasks」は、Jobs がタスクという名前だったころの URL
   if (first === 'jobs' || first === 'tasks') return { tab: 'jobs', createTab: fallback }
-  if (first === 'script' || first === 'vertical' || first === 'concat' || first === 'beats' || first === 'assets') {
+  if (first === 'script' || first === 'vertical' || first === 'concat' || first === 'beats' || first === 'movie' || first === 'assets') {
     return { tab: first, createTab: fallback }
   }
   const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'
