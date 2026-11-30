@@ -4416,3 +4416,22 @@ button.beat-track-name:hover,
 .movie-page [draggable='true'] {
   cursor: grab;
 }
+
+/* 音声のクリップの、繰り返しの区切り */
+.movie-loop-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #facc15cc;
+  pointer-events: none;
+}
+
+.movie-repeat {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.movie-repeat input[type='number'] {
+  width: 4rem;
+}

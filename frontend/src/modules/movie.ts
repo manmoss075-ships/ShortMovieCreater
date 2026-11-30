@@ -8,6 +8,7 @@ export const MAX_MOVIE_VIDEO_CLIPS = 50
 export const MAX_MOVIE_AUDIO_CLIPS = 30
 export const MAX_MOVIE_SECONDS = 600
 export const MIN_CLIP_SECONDS = 0.1
+export const MAX_AUDIO_REPEAT = 100
 // 画像を足したときの長さ（秒）
 export const DEFAULT_IMAGE_SECONDS = 3
 // ドラッグで動かす・切り詰めるときにそろえる刻み（秒）
@@ -33,7 +34,8 @@ export type VideoSource =
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
 export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number }
 
-// 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす
+// 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
+// 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
 export type AudioClip = {
   key: string
   assetId: string
@@ -44,6 +46,7 @@ export type AudioClip = {
   start: number
   seconds: number
   volume: number
+  repeat: number
 }
 
 let counter = 0
@@ -69,7 +72,7 @@ export function videoClipOf(source: VideoSource): VideoClip {
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
 export function audioClipOf(asset: { assetId: string; url: string; title: string; sourceSeconds: number }, at: number): AudioClip {
-  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1 }
+  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1 }
 }
 
 // 刻みに切り捨てる（もとの長さを超えないように）
@@ -168,14 +171,30 @@ export function splitVideoClip(clip: VideoClip, at: number): [VideoClip, VideoCl
 
 // ---- 音声のトラック
 
+// 音声のクリップがタイムラインで占める長さ（1回分×繰り返す回数）
+export function audioLength(clip: AudioClip): number {
+  return clip.seconds * clip.repeat
+}
+
 // 音声のクリップの終わりの位置（タイムラインの頭からの秒）
 export function audioEnd(clip: AudioClip): number {
-  return clip.at + clip.seconds
+  return clip.at + audioLength(clip)
 }
 
 // 音声のクリップを at 秒目に動かす
 export function moveAudio(clip: AudioClip, at: number): AudioClip {
-  return { ...clip, at: snap(clamp(at, 0, MAX_MOVIE_SECONDS - clip.seconds)) }
+  return { ...clip, at: snap(clamp(at, 0, Math.max(0, MAX_MOVIE_SECONDS - audioLength(clip)))) }
+}
+
+// 繰り返す回数を変える（1〜MAX_AUDIO_REPEAT）
+export function repeatAudio(clip: AudioClip, repeat: number): AudioClip {
+  return { ...clip, repeat: Math.round(clamp(repeat, 1, MAX_AUDIO_REPEAT)) }
+}
+
+// タイムラインの at 秒目に、音声のクリップが鳴らすもとの位置（秒）。鳴らしていなければ null
+export function audioSourceAt(clip: AudioClip, at: number): number | null {
+  if (at < clip.at || at >= audioEnd(clip)) return null
+  return clip.start + ((at - clip.at) % clip.seconds)
 }
 
 // 音声のクリップの左端を delta 秒だけ動かす。右端（鳴り終わりの位置）は動かさない
@@ -184,10 +203,12 @@ export function trimAudioStart(clip: AudioClip, delta: number): AudioClip {
   return { ...clip, at: snap(clip.at + shift), start: snap(clip.start + shift), seconds: snap(clip.seconds - shift) }
 }
 
-// 音声のクリップの右端を delta 秒だけ動かす。音声の終わりより後ろには伸ばせない
+// 音声のクリップの右端を delta 秒だけ動かす（1回分の長さを変える）。1回分は、音声の終わりより後ろには伸ばせない。
+// 繰り返しているときは、右端がドラッグに付いてくるよう、1回分は delta を回数で割った分だけ変える
 export function trimAudioEnd(clip: AudioClip, delta: number): AudioClip {
   const limit = clip.sourceSeconds - clip.start
-  return { ...clip, seconds: Math.min(snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, limit)), snapDown(limit)) }
+  const seconds = clip.seconds + delta / clip.repeat
+  return { ...clip, seconds: Math.min(snap(clamp(seconds, MIN_CLIP_SECONDS, limit)), snapDown(limit)) }
 }
 
 // 音声のクリップを、重ならないように段に分ける。並びと同じ順で、それぞれの段の番号（0から）を返す
@@ -246,7 +267,7 @@ export type MovieRequestBody = {
   orientation: MovieOrientation
   original_volume: number
   video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number }[]
-  audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number }[]
+  audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
 }
 
 // 画面の状態を、POST /api/movies の依頼の形にする
@@ -269,7 +290,14 @@ export function movieRequestBody(
     // 全体より後ろから鳴らし始める音声は鳴らないので送らない
     audio_clips: audioClips
       .filter((clip) => clip.at < videoTotal(videoClips))
-      .map((clip) => ({ asset_id: clip.assetId, at_seconds: clip.at, start_seconds: clip.start, seconds: clip.seconds, volume: clip.volume })),
+      .map((clip) => ({
+        asset_id: clip.assetId,
+        at_seconds: clip.at,
+        start_seconds: clip.start,
+        seconds: clip.seconds,
+        volume: clip.volume,
+        repeat: clip.repeat,
+      })),
   }
 }
 

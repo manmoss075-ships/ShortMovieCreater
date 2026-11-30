@@ -5,6 +5,7 @@ import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts
 import {
   type AudioClip,
   audioLanes,
+  audioLength,
   formatClock,
   moveAudio,
   nearestSlot,
@@ -117,7 +118,7 @@ function onMove(event: PointerEvent) {
       }
       break
     case 'audio-move':
-      if (audio) emit('updateAudio', audio.key, moveAudio(audio, magnet(audio.at + delta, audio.seconds)))
+      if (audio) emit('updateAudio', audio.key, moveAudio(audio, magnet(audio.at + delta, audioLength(audio))))
       break
     case 'audio-start':
       if (audio) emit('updateAudio', audio.key, trimAudioStart(audio, delta))
@@ -328,15 +329,17 @@ function videoTitle(clip: VideoClip): string {
             :class="['movie-clip', 'audio', { selected: clip.key === selectedKey }]"
             :style="{
               left: px(clip.at),
-              width: px(clip.seconds),
+              width: px(audioLength(clip)),
               top: `calc(${lanes[index] ?? 0} * var(--movie-audio-lane-height))`,
             }"
-            :title="`${clip.title}（${formatClock(clip.at, true)}〜${formatClock(clip.at + clip.seconds, true)}）`"
+            :title="`${clip.title}（${formatClock(clip.at, true)}〜${formatClock(clip.at + audioLength(clip), true)}${clip.repeat > 1 ? t({ en: `, ${clip.repeat} times`, ja: `・${clip.repeat}回` }) : ''}）`"
             @pointerdown="startAudio($event, 'audio-move', index)"
           >
             <span class="movie-clip-handle start" @pointerdown="startAudio($event, 'audio-start', index)" />
-            <span class="movie-clip-name">{{ clip.title }}</span>
-            <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
+            <!-- 繰り返しの区切り -->
+            <span v-for="n in clip.repeat - 1" :key="n" class="movie-loop-mark" :style="{ left: px(clip.seconds * n) }" aria-hidden="true" />
+            <span class="movie-clip-name">{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
+            <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
             <span class="movie-clip-handle end" @pointerdown="startAudio($event, 'audio-end', index)" />
           </div>
         </div>

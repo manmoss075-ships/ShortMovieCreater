@@ -5,6 +5,7 @@ import { type ConcatCandidate, concatCandidates } from '../modules/concat.ts'
 import {
   type AudioClip,
   audioClipOf,
+  audioEnd,
   clamp,
   DEFAULT_PX_PER_SECOND,
   MAX_MOVIE_AUDIO_CLIPS,
@@ -138,7 +139,7 @@ export function useMovieEditor() {
     audioClips.value = [...audioClips.value, clip]
     selectedKey.value = clip.key
     // 続けて足すものは、この音声の後ろに置く
-    if (place) place.at = clip.at + clip.seconds
+    if (place) place.at = audioEnd(clip)
   }
 
   // 映像のクリップを足す。place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
@@ -262,7 +263,7 @@ export function useMovieEditor() {
   }
 
   function seek(seconds: number) {
-    playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map((clip) => clip.at + clip.seconds), 0))
+    playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), 0))
   }
 
   function zoom(steps: number) {

@@ -105,7 +105,7 @@ def _audio_clip(number: int, clip: MovieAudioClip) -> media.PlacedAudio:
     length = _length(path, media.audio_seconds, f"音声の{number}つ目")
     _check_range(clip.start_seconds, clip.seconds, length, f"音声の{number}つ目")
     return media.PlacedAudio(
-        path, at=clip.at_seconds, start=clip.start_seconds, seconds=clip.seconds, volume=clip.volume
+        path, at=clip.at_seconds, start=clip.start_seconds, seconds=clip.seconds, volume=clip.volume, repeat=clip.repeat
     )
 
 

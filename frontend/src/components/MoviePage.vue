@@ -6,7 +6,17 @@ import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
-import { formatClock, MAX_MOVIE_SECONDS, MAX_PX_PER_SECOND, MIN_CLIP_SECONDS, MIN_PX_PER_SECOND, snap } from '../modules/movie.ts'
+import {
+  audioLength,
+  formatClock,
+  MAX_AUDIO_REPEAT,
+  MAX_MOVIE_SECONDS,
+  MAX_PX_PER_SECOND,
+  MIN_CLIP_SECONDS,
+  MIN_PX_PER_SECOND,
+  repeatAudio,
+  snap,
+} from '../modules/movie.ts'
 import { formatDuration } from '../modules/video.ts'
 import AssetGrid from './AssetGrid.vue'
 import MovieTimeline from './MovieTimeline.vue'
@@ -132,6 +142,11 @@ function setAudioSeconds(event: Event) {
   const clip = selectedAudio.value
   if (!clip) return
   updateAudio(clip.key, { ...clip, seconds: snap(Math.min(Math.max(numberOf(event), MIN_CLIP_SECONDS), clip.sourceSeconds - clip.start)) })
+}
+
+function setAudioRepeat(repeat: number) {
+  const clip = selectedAudio.value
+  if (clip) updateAudio(clip.key, repeatAudio(clip, repeat))
 }
 
 function setAudioVolume(event: Event) {
@@ -323,9 +338,48 @@ const ORIENTATION_LABELS = {
         <input type="number" min="0" step="0.1" :value="selectedAudio.start" @change="setAudioStart" />
       </label>
       <label>
-        {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
+        {{ t({ en: 'Length of one play (s)', ja: '1回分の長さ（秒）' }) }}
         <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedAudio.seconds" @change="setAudioSeconds" />
       </label>
+      <label>
+        {{ t({ en: 'Repeat', ja: '繰り返す回数' }) }}
+        <span class="movie-repeat">
+          <button
+            type="button"
+            class="plain"
+            :disabled="selectedAudio.repeat <= 1"
+            :aria-label="t({ en: 'One fewer time', ja: '1回減らす' })"
+            @click="setAudioRepeat(selectedAudio.repeat - 1)"
+          >
+            −
+          </button>
+          <input
+            type="number"
+            min="1"
+            :max="MAX_AUDIO_REPEAT"
+            step="1"
+            :value="selectedAudio.repeat"
+            @change="setAudioRepeat(numberOf($event))"
+          />
+          <button
+            type="button"
+            class="plain"
+            :disabled="selectedAudio.repeat >= MAX_AUDIO_REPEAT"
+            :aria-label="t({ en: 'One more time', ja: '1回増やす' })"
+            @click="setAudioRepeat(selectedAudio.repeat + 1)"
+          >
+            +
+          </button>
+        </span>
+      </label>
+      <span class="hint">
+        {{
+          t({
+            en: `Plays up to the length of the audio file (${formatClock(selectedAudio.sourceSeconds, true)}) each time · total ${audioLength(selectedAudio).toFixed(1)} s`,
+            ja: `1回分は音声ファイルの長さ（${formatClock(selectedAudio.sourceSeconds, true)}）まで・合計${audioLength(selectedAudio).toFixed(1)}秒`,
+          })
+        }}
+      </span>
       <label class="movie-volume">
         {{ t({ en: 'Volume', ja: '音量' }) }}
         <span>

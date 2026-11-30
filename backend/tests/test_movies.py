@@ -129,6 +129,43 @@ def test_音声は置いた位置から決めた長さだけ鳴らす(storage):
     assert loudness(path, 2.2, 0.6) < SILENT_DB
 
 
+def test_音声は1回分を決めた回数だけ続けて繰り返す(storage):
+    silent = saved_video(storage, "192x108", RED, 5, audio=False)
+    sound = audio_asset(storage, 1)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 5}],
+            # 1秒の音声の頭から0.5秒を、1秒目から3回（1〜2.5秒）鳴らす
+            "audio_clips": [{"asset_id": sound, "at_seconds": 1, "seconds": 0.5, "repeat": 3}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert loudness(path, 0.2, 0.6) < SILENT_DB
+    assert loudness(path, 1.1, 0.3) > SOUNDING_DB
+    assert loudness(path, 1.6, 0.3) > SOUNDING_DB
+    assert loudness(path, 2.1, 0.3) > SOUNDING_DB
+    assert loudness(path, 2.8, 1.5) < SILENT_DB
+
+
+def test_1回分が音声の長さを超えると400を返す(storage):
+    silent = saved_video(storage, "192x108", RED, 3, audio=False)
+    sound = audio_asset(storage, 1)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"video_id": silent, "seconds": 3}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 0, "seconds": 2, "repeat": 1}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "音声の1つ目は" in response.json()["detail"]
+
+
 def test_全体より後ろにはみ出す音声は切る(storage):
     silent = saved_video(storage, "192x108", RED, 2, audio=False)
     sound = audio_asset(storage, 5)

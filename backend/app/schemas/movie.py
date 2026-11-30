@@ -14,6 +14,8 @@ MAX_MOVIE_AUDIO_CLIPS = 30
 MAX_MOVIE_SECONDS = 600
 # 1つのクリップの長さの下限（秒）
 MIN_MOVIE_CLIP_SECONDS = 0.1
+# 音声のクリップを繰り返せる回数の上限
+MAX_MOVIE_AUDIO_REPEAT = 100
 
 
 class MovieVideoClip(BaseModel):
@@ -39,13 +41,17 @@ class MovieVideoClip(BaseModel):
 
 
 class MovieAudioClip(BaseModel):
-    """音声のトラックに置く1つ。できあがる動画の at_seconds 秒目から、音声の start_seconds 秒目を seconds 秒だけ鳴らす。"""
+    """音声のトラックに置く1つ。できあがる動画の at_seconds 秒目から、音声の start_seconds 秒目を seconds 秒だけ鳴らす。
+
+    1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す。
+    """
 
     asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="音声の素材のID")
     at_seconds: float = Field(ge=0, le=MAX_MOVIE_SECONDS, description="できあがる動画の何秒目から鳴らすか")
     start_seconds: float = Field(default=0, ge=0, description="音声の何秒目から使うか")
     seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="鳴らす長さ（秒）")
     volume: float = Field(default=1.0, ge=0, le=2, description="音量の倍率。1 でそのまま")
+    repeat: int = Field(default=1, ge=1, le=MAX_MOVIE_AUDIO_REPEAT, description="1回分を続けて鳴らす回数")
 
 
 class MovieRequest(BaseModel):

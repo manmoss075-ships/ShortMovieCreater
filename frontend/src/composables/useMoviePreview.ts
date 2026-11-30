@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, type Ref, ref, watch } from 'vue'
-import { type AudioClip, audioEnd, type VideoClip, videoAt, videoTotal } from '../modules/movie.ts'
+import { type AudioClip, audioEnd, audioSourceAt, type VideoClip, videoAt, videoTotal } from '../modules/movie.ts'
 
 // 再生中に、要素の再生位置がこれよりずれたら合わせ直す（秒）
 const DRIFT_SECONDS = 0.25
@@ -69,12 +69,12 @@ export function useMoviePreview(
         element.preload = 'auto'
         audioElements.set(clip.key, element)
       }
-      const inside = playhead.value >= clip.at && playhead.value < audioEnd(clip)
-      if (!play || !inside) {
+      // 繰り返すときは、1回分の終わりで頭に戻す（ずれを直すのと同じ仕組みで、位置を合わせ直す）
+      const target = audioSourceAt(clip, playhead.value)
+      if (!play || target === null) {
         if (!element.paused) element.pause()
         continue
       }
-      const target = clip.start + (playhead.value - clip.at)
       if (element.paused || Math.abs(element.currentTime - target) > DRIFT_SECONDS) element.currentTime = target
       element.volume = Math.min(1, clip.volume)
       if (element.paused) void element.play().catch(() => {})

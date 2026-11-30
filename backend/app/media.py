@@ -227,13 +227,17 @@ class Clip:
 
 @dataclass(frozen=True)
 class PlacedAudio:
-    """つなげた動画の at 秒目から鳴らす音声。音声の start 秒目から seconds 秒だけ、volume 倍の音量で鳴らす。"""
+    """つなげた動画の at 秒目から鳴らす音声。音声の start 秒目から seconds 秒だけ、volume 倍の音量で鳴らす。
+
+    repeat 回だけ、その seconds 秒を続けて繰り返す。
+    """
 
     path: Path
     at: float
     start: float
     seconds: float
     volume: float = 1.0
+    repeat: int = 1
 
 
 @dataclass(frozen=True)
@@ -358,11 +362,17 @@ def _placed_audio_filters(original: str, first_index: int, placed_audio: list[Pl
     for number, placed in enumerate(placed_audio):
         delay = round(placed.at * 1000)
         fade_out = max(placed.seconds - _PLACED_AUDIO_FADE_SECONDS, 0)
+        # 繰り返すときは、1回分（頭と終わりを絞ったもの）を aloop で続ける。size は1回分のサンプル数（48000Hz にそろえてある）
+        repeat = (
+            f"aloop=loop={placed.repeat - 1}:size={round(placed.seconds * 48000)},asetpts=N/SR/TB,"
+            if placed.repeat > 1
+            else ""
+        )
         filters.append(
             f"[{first_index + number}:a]{_CONCAT_AUDIO},volume={placed.volume:.3f},"
             f"atrim=duration={placed.seconds:.3f},asetpts=PTS-STARTPTS,"
             f"afade=t=in:d={_PLACED_AUDIO_FADE_SECONDS},afade=t=out:st={fade_out:.3f}:d={_PLACED_AUDIO_FADE_SECONDS},"
-            f"adelay={delay}:all=1[pa{number}]"
+            f"{repeat}adelay={delay}:all=1[pa{number}]"
         )
         labels.append(f"[pa{number}]")
     # normalize=0 で、重ねても互いの音量を下げない。duration=first で、長さはもとの音声（全体の長さ）に合わせる
