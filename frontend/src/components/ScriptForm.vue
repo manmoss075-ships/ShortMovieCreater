@@ -6,6 +6,7 @@ import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
+import { SAMPLE_INPUT, WRITING_SECTIONS } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 
@@ -40,6 +41,19 @@ const { goCreate } = useNavigation()
 const { select } = useAiVideo()
 const { t } = useLocale()
 
+// 書き方の例の入力例を、入力欄に入れる。入力済みなら、書き換えてよいか確かめる
+function applySample() {
+  if (
+    (theme.value.trim() || instructions.value.trim()) &&
+    !window.confirm(t({ en: 'Replace what you have entered with the example?', ja: '入力済みの内容を、例で置き換えますか？' }))
+  ) {
+    return
+  }
+  theme.value = t(SAMPLE_INPUT.theme)
+  durationSeconds.value = SAMPLE_INPUT.seconds
+  instructions.value = t(SAMPLE_INPUT.instructions)
+}
+
 // 保存した台本を選んだ状態で、AI Video の画面を開く
 function makeVideo() {
   if (!savedId.value) return
@@ -69,6 +83,32 @@ function openSaved(item: Parameters<typeof open>[0]) {
 <template>
   <section>
     <h2>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</h2>
+
+    <!-- 書き方の例。テーマと追加の指示に、どんな内容を書くとよいか（文は modules/scenarioExample.ts） -->
+    <details class="scenario-example" open>
+      <summary>{{ t({ en: 'How to write it (examples)', ja: '書き方の例' }) }}</summary>
+      <div v-for="section in WRITING_SECTIONS" :key="section.field.en" class="scenario-example-section">
+        <h4>{{ t({ en: `What to write in "${section.field.en}"`, ja: `「${section.field.ja}」に書くとよいこと` }) }}</h4>
+        <ul>
+          <li v-for="point in section.points" :key="point.what.en">
+            <strong>{{ t(point.what) }}</strong>
+            <span class="scenario-example-sample">{{ t({ en: `e.g. ${point.example.en}`, ja: `例: ${point.example.ja}` }) }}</span>
+          </li>
+        </ul>
+      </div>
+      <div class="scenario-example-section">
+        <h4>{{ t({ en: 'Example input', ja: '入力例' }) }}</h4>
+        <dl class="scenario-example-input">
+          <dt>{{ t({ en: 'Theme', ja: 'テーマ' }) }}</dt>
+          <dd>{{ t(SAMPLE_INPUT.theme) }}</dd>
+          <dt>{{ t({ en: 'Length', ja: '長さ' }) }}</dt>
+          <dd>{{ t({ en: `${SAMPLE_INPUT.seconds} s`, ja: `${SAMPLE_INPUT.seconds}秒` }) }}</dd>
+          <dt>{{ t({ en: 'Additional instructions', ja: '追加の指示' }) }}</dt>
+          <dd>{{ t(SAMPLE_INPUT.instructions) }}</dd>
+        </dl>
+        <button type="button" class="plain" @click="applySample">{{ t({ en: 'Use this example', ja: 'この例を入力欄に入れる' }) }}</button>
+      </div>
+    </details>
 
     <form class="script-form" @submit.prevent="submit">
       <label>
