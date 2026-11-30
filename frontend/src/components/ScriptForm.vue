@@ -7,7 +7,7 @@ import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
-import { DETAIL_FIELDS, hasDetails, SAMPLE_INPUT, THEME_POINTS } from '../modules/scenarioExample.ts'
+import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 
@@ -42,21 +42,6 @@ const {
 const { goCreate } = useNavigation()
 const { select } = useAiVideo()
 const { t } = useLocale()
-
-// 書き方の例の入力例を、入力欄に入れる。入力済みなら、書き換えてよいか確かめる
-function applySample() {
-  if (
-    (theme.value.trim() || instructions.value.trim() || hasDetails(details.value)) &&
-    !window.confirm(t({ en: 'Replace what you have entered with the example?', ja: '入力済みの内容を、例で置き換えますか？' }))
-  ) {
-    return
-  }
-  theme.value = t(SAMPLE_INPUT.theme)
-  durationSeconds.value = SAMPLE_INPUT.seconds
-  instructions.value = t(SAMPLE_INPUT.instructions)
-  for (const field of DETAIL_FIELDS) details.value[field.key] = t(field.example)
-  detailsOpen.value = true
-}
 
 // 詳細設定の欄を開いているか。何か書いてあれば開いておく
 const detailsOpen = ref(hasDetails(details.value))
@@ -93,45 +78,6 @@ function openSaved(item: Parameters<typeof open>[0]) {
 <template>
   <section>
     <h2>{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</h2>
-
-    <!-- 書き方の例。テーマと詳細設定に、どんな内容を書くとよいか（文は modules/scenarioExample.ts） -->
-    <details class="scenario-example" open>
-      <summary>{{ t({ en: 'How to write it (examples)', ja: '書き方の例' }) }}</summary>
-      <div class="scenario-example-section">
-        <h4>{{ t({ en: 'What to write in "Theme"', ja: '「テーマ」に書くとよいこと' }) }}</h4>
-        <ul>
-          <li v-for="point in THEME_POINTS" :key="point.what.en">
-            <strong>{{ t(point.what) }}</strong>
-            <span class="scenario-example-sample">{{ t({ en: `e.g. ${point.example.en}`, ja: `例: ${point.example.ja}` }) }}</span>
-          </li>
-        </ul>
-      </div>
-      <div class="scenario-example-section">
-        <h4>{{ t({ en: 'What to write in "Details"', ja: '「詳細設定」に書くとよいこと' }) }}</h4>
-        <ul>
-          <li v-for="field in DETAIL_FIELDS" :key="field.key">
-            <strong>{{ t(field.label) }}</strong>：{{ t(field.what) }}
-            <span class="scenario-example-sample">{{ t({ en: `e.g. ${field.example.en}`, ja: `例: ${field.example.ja}` }) }}</span>
-          </li>
-        </ul>
-      </div>
-      <div class="scenario-example-section">
-        <h4>{{ t({ en: 'Example input', ja: '入力例' }) }}</h4>
-        <dl class="scenario-example-input">
-          <dt>{{ t({ en: 'Theme', ja: 'テーマ' }) }}</dt>
-          <dd>{{ t(SAMPLE_INPUT.theme) }}</dd>
-          <dt>{{ t({ en: 'Length', ja: '長さ' }) }}</dt>
-          <dd>{{ t({ en: `${SAMPLE_INPUT.seconds} s`, ja: `${SAMPLE_INPUT.seconds}秒` }) }}</dd>
-          <dt>{{ t({ en: 'Additional instructions', ja: '追加の指示' }) }}</dt>
-          <dd>{{ t(SAMPLE_INPUT.instructions) }}</dd>
-          <template v-for="field in DETAIL_FIELDS" :key="field.key">
-            <dt>{{ t(field.label) }}</dt>
-            <dd>{{ t(field.example) }}</dd>
-          </template>
-        </dl>
-        <button type="button" class="plain" @click="applySample">{{ t({ en: 'Use this example', ja: 'この例を入力欄に入れる' }) }}</button>
-      </div>
-    </details>
 
     <form class="script-form" @submit.prevent="submit">
       <label>

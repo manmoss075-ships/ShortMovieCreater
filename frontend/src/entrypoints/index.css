@@ -4436,58 +4436,6 @@ button.beat-track-name:hover,
   width: 4rem;
 }
 
-/* Scenario の画面の「書き方の例」 */
-.scenario-example {
-  margin-bottom: 1.25rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb366;
-  border-radius: 6px;
-  background: #7d9bb314;
-  font-size: 0.9rem;
-}
-
-.scenario-example summary {
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.scenario-example-section {
-  margin-top: 0.75rem;
-}
-
-.scenario-example-section h4 {
-  margin: 0 0 0.35rem;
-  font-size: 0.9rem;
-}
-
-.scenario-example-section ul {
-  display: grid;
-  gap: 0.3rem;
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
-.scenario-example-sample {
-  display: block;
-  font-size: 0.85rem;
-  opacity: 0.75;
-}
-
-.scenario-example-input {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.3rem 0.75rem;
-  margin: 0 0 0.6rem;
-}
-
-.scenario-example-input dt {
-  font-weight: 600;
-}
-
-.scenario-example-input dd {
-  margin: 0;
-}
-
 /* Scenario の画面の詳細設定（任意） */
 .script-details {
   padding: 0.5rem 0.75rem;
