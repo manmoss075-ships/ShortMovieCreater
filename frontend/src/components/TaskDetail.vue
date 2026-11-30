@@ -7,7 +7,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
-import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
+import { formatCreatedAt, formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 import { movieCandidates } from '../modules/movie.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
@@ -17,7 +17,7 @@ const props = defineProps<{ job: Job }>()
 
 const { assets, addAsset } = useAssets()
 const { removeError, removeJob } = useJobs()
-const { t, locale } = useLocale()
+const { t, locale, intl } = useLocale()
 
 function confirmRemove() {
   // AIを使うのは動画の作成・修正（kind が video）だけ。YouTube の取り込みと縦型の組み立てに料金はかからない
@@ -87,8 +87,8 @@ async function addToMovie() {
       <span v-else>
         {{
           t({
-            en: `Took ${formatElapsed(job.elapsed_seconds).en}`,
-            ja: `かかった時間 ${formatElapsed(job.elapsed_seconds).ja}`,
+            en: `Created ${formatCreatedAt(job.created_at, intl)}`,
+            ja: `作成日時 ${formatCreatedAt(job.created_at, intl)}`,
           })
         }}
       </span>
