@@ -18,7 +18,7 @@ export const MENUS: Menu[] = [
   { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats' }] },
   // Movie Editor はタイムラインで動画・画像・音声を並べて、1本の動画にする。
   // Import で YouTube の動画を取り込み、Shorts（画面の中の名前は vertical）で縦型にし、Merge でつなげる。
-  // Script で台本を作って保存し、AI Video で保存した台本を選んで動画にする
+  // Scenario（画面の中の名前は script）で台本を作って保存し、AI Video で保存した台本を選んで動画にする
   {
     label: 'Movie',
     items: [
@@ -26,7 +26,7 @@ export const MENUS: Menu[] = [
       { label: 'Import', tab: 'create', createTab: 'youtube' },
       { label: 'Shorts', tab: 'vertical' },
       { label: 'Merge', tab: 'concat' },
-      { label: 'Script', tab: 'script' },
+      { label: 'Scenario', tab: 'script' },
       { label: 'AI Video', tab: 'create', createTab: 'script' },
     ],
   },

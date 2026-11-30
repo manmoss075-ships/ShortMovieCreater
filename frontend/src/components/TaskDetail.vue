@@ -107,7 +107,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
           {{
             t({
               en: 'Downloading from YouTube and converting to mp4. High-quality videos can take a few minutes. When done, you can make it vertical or choose it as a reference for a script.',
-              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「Script」で台本の参考に選んだりできます。',
+              ja: 'YouTubeからダウンロードして、mp4に変換しています。高画質の動画だと数分かかります。終わると、縦型動画にしたり、「Scenario」で台本の参考に選んだりできます。',
             })
           }}
         </p>
@@ -132,7 +132,7 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
             :disabled="assets.length >= MAX_ASSETS"
             @click="addToReferences"
           >
-            {{ t({ en: 'Add as a reference for the script', ja: '「Script」の台本の参考に追加する' }) }}
+            {{ t({ en: 'Add as a reference for the script', ja: '「Scenario」の台本の参考に追加する' }) }}
           </button>
           <p v-if="assets.length >= MAX_ASSETS" class="note">
             {{

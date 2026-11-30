@@ -7,13 +7,13 @@ import { SCENE_PURPOSES, totalSeconds } from '../modules/script.ts'
 import SavedScriptList from './SavedScriptList.vue'
 import VideoForm from './VideoForm.vue'
 
-// 台本は Script の画面で作って保存し、ここでは保存した台本を選んで動画にする
+// 台本は Scenario の画面で作って保存し、ここでは保存した台本を選んで動画にする
 const { selectedId, selected, assets, missing, assetError, problem, select } = useAiVideo()
 const { script, saved, open } = useScriptForm()
 const { go, goCreate } = useNavigation()
 const { t } = useLocale()
 
-// 選んだ台本を Script の画面で開いて直す
+// 選んだ台本を Scenario の画面で開いて直す
 function editSelected() {
   if (!selected.value) return
   if (
@@ -21,8 +21,8 @@ function editSelected() {
     !saved.value &&
     !window.confirm(
       t({
-        en: 'The script open on the Script page has unsaved changes. Open this script instead?',
-        ja: 'Script の画面で開いている台本に、保存していない変更があります。この台本を開きますか？',
+        en: 'The script open on the Scenario page has unsaved changes. Open this script instead?',
+        ja: 'Scenario の画面で開いている台本に、保存していない変更があります。この台本を開きますか？',
       }),
     )
   ) {
