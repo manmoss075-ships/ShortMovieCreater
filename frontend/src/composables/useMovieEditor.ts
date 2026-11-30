@@ -38,7 +38,8 @@ const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエ
 // 映像はその位置にいちばん近い境目に入れ、音声はその位置に置く。いくつも足すときは、足したものの後ろへ進める。
 // 指定が無ければ、映像はトラックの最後、音声は再生位置
 // split が true なら、映像は at の位置でクリップを分けてから、ちょうどそこに入れる（無ければいちばん近い境目に入れる）
-export type Place = { at: number; split?: boolean }
+// transition があれば、入れた映像の前後のつなぎ目（入り・出）にその切り替えを入れる
+export type Place = { at: number; split?: boolean; transition?: ConcatTransition }
 
 // Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
 const videoClips = ref<VideoClip[]>([])
@@ -160,7 +161,13 @@ export function useMovieEditor() {
     if (place?.split) splitAt(place.at)
     const slot = place ? nearestSlot(videoClips.value, place.at) : videoClips.value.length
     const next = [...videoClips.value]
-    next.splice(slot, 0, clip)
+    const transition = place?.transition
+    if (transition) {
+      // 入り（前の映像からこの映像へ）と、出（この映像から後ろの映像へ）。1本目の前はつなぎ目ではないので使われない
+      next.splice(slot, 0, { ...clip, transition })
+      const after = next[slot + 1]
+      if (after) next[slot + 1] = { ...after, transition }
+    } else next.splice(slot, 0, clip)
     videoClips.value = next
     selectedKey.value = clip.key
     // 続けて足すものは、このクリップの後ろに入れる

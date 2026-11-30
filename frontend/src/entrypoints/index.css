@@ -4291,6 +4291,7 @@ main.page-movie > * {
 .movie-insert-at {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0;
   padding: 0.4rem 0.75rem;
@@ -4298,6 +4299,13 @@ main.page-movie > * {
   border-radius: 6px;
   background: #3d321033;
   font-size: 0.85rem;
+}
+
+.movie-insert-transition {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
 }
 
 /* ✂ と ▾ をくっつけて1つのボタンのように見せる */

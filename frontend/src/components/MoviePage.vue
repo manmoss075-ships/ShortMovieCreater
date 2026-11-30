@@ -212,6 +212,15 @@ function onContextTransition(transition: ConcatTransition) {
   else splitWithTransition(transition)
 }
 
+// 選んでいる映像のクリップの位置と、その後ろのクリップ（出の切り替えは、後ろのクリップの transition）
+const selectedVideoIndex = computed(() => videoClips.value.findIndex((clip) => clip.key === selectedVideo.value?.key))
+const nextVideo = computed(() => (selectedVideoIndex.value >= 0 ? (videoClips.value[selectedVideoIndex.value + 1] ?? null) : null))
+
+// key のクリップの前のつなぎ目の切り替えを、選んだものにする
+function onJoinTransition(key: string, event: Event) {
+  setTransition(key, (event.target as HTMLSelectElement).value as ConcatTransition)
+}
+
 function onContextRemove() {
   if (contextMenu.value?.clipKey) remove(contextMenu.value.clipKey)
 }
@@ -537,6 +546,23 @@ const ORIENTATION_LABELS = {
         <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
           {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
         </span>
+        <!-- このクリップの前後のつなぎ目の切り替え。前（後ろ）にクリップが無ければ出さない -->
+        <label v-if="selectedVideoIndex > 0">
+          {{ t({ en: 'Transition in', ja: '入りの切り替え' }) }}
+          <select :value="selectedVideo.transition" @change="onJoinTransition(selectedVideo.key, $event)">
+            <optgroup v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
+              <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+            </optgroup>
+          </select>
+        </label>
+        <label v-if="nextVideo">
+          {{ t({ en: 'Transition out', ja: '出の切り替え' }) }}
+          <select :value="nextVideo.transition" @change="onJoinTransition(nextVideo.key, $event)">
+            <optgroup v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
+              <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+            </optgroup>
+          </select>
+        </label>
       </div>
       <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
         <strong>🎵 {{ selectedAudio.title }}</strong>
@@ -611,6 +637,20 @@ const ORIENTATION_LABELS = {
               ja: `Timeline の ${formatClock(insertPlace.at, true)} に足します`,
             })
           }}
+          <!-- 挿入する映像の前後のつなぎ目（2か所）に入れる切り替え。音声には使わない -->
+          <label v-if="insertPlace.split" class="movie-insert-transition">
+            {{ t({ en: 'Transition before and after', ja: '前後の切り替え' }) }}
+            <select v-model="insertPlace.transition">
+              <option :value="undefined">{{ t({ en: 'Cut (no effect)', ja: 'カット（効果なし）' }) }}</option>
+              <template v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en">
+                <optgroup v-if="group.options.some((option) => option.value !== 'none')" :label="t(group.label)">
+                  <template v-for="option in group.options" :key="option.value">
+                    <option v-if="option.value !== 'none'" :value="option.value">{{ t(option.label) }}</option>
+                  </template>
+                </optgroup>
+              </template>
+            </select>
+          </label>
           <button type="button" class="link" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
         </p>
         <div class="concat-sources" role="tablist">
