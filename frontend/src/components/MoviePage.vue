@@ -66,6 +66,8 @@ const previewVideo = ref<HTMLVideoElement | null>(null)
 // 下に貼り付けた Timeline のパネル。高さを測って、ページの下の余白とプレビューの大きさに使う
 const bottomPanel = ref<HTMLElement | null>(null)
 const bottomPanelHeight = useElementHeight(bottomPanel)
+// パネルを開いているか。閉じると操作のボタンの行だけを残し、Timeline と数値の欄を隠す
+const panelOpen = ref(true)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
@@ -289,9 +291,20 @@ const ORIENTATION_LABELS = {
         <button type="button" class="link danger" :disabled="videoClips.length === 0 && audioClips.length === 0" @click="confirmClear">
           {{ t({ en: 'Clear', ja: '空にする' }) }}
         </button>
+        <button
+          type="button"
+          class="plain"
+          :title="panelOpen ? t({ en: 'Close the timeline', ja: 'Timeline を閉じる' }) : t({ en: 'Open the timeline', ja: 'Timeline を開く' })"
+          :aria-label="panelOpen ? t({ en: 'Close the timeline', ja: 'Timeline を閉じる' }) : t({ en: 'Open the timeline', ja: 'Timeline を開く' })"
+          :aria-expanded="panelOpen"
+          @click="panelOpen = !panelOpen"
+        >
+          <span aria-hidden="true">{{ panelOpen ? '▾' : '▴' }}</span>
+        </button>
       </div>
 
       <MovieTimeline
+        v-show="panelOpen"
         :video-clips="videoClips"
         :audio-clips="audioClips"
         :px-per-second="pxPerSecond"
@@ -306,7 +319,7 @@ const ORIENTATION_LABELS = {
       />
 
       <!-- 選んでいるクリップを数値で直す -->
-      <div v-if="selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
+      <div v-if="panelOpen && selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
         <strong>🎬 {{ selectedVideo.source.title }}</strong>
         <label v-if="selectedVideo.source.sourceSeconds !== null">
           {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
@@ -320,7 +333,7 @@ const ORIENTATION_LABELS = {
           {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
         </span>
       </div>
-      <div v-else-if="selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
+      <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
         <strong>🎵 {{ selectedAudio.title }}</strong>
         <label>
           {{ t({ en: 'Position (s)', ja: '置く位置（秒）' }) }}
