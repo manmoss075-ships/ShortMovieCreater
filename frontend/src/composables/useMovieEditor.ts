@@ -9,6 +9,8 @@ import {
   clamp,
   clampZoomPercent,
   joinClipKey,
+  joinKey,
+  MIN_CLIP_SECONDS,
   MAX_MOVIE_AUDIO_CLIPS,
   MAX_MOVIE_VIDEO_CLIPS,
   type MovieOrientation,
@@ -281,6 +283,29 @@ export function useMovieEditor() {
     selectedKey.value = parts[1].key
   }
 
+  // 再生位置で映像を分け、できたつなぎ目に切り替えの効果を入れる。
+  // 再生位置がちょうどつなぎ目にあれば、分けずにそのつなぎ目に入れる。入れたつなぎ目を選んだ状態にする
+  function splitWithTransition(transition: ConcatTransition) {
+    const found = videoAt(videoClips.value, playhead.value)
+    if (!found) return
+    const clip = videoClips.value[found.index]
+    if (!clip) return
+    // つなぎ目の後ろのクリップ。再生位置がクリップの頭・終わりにあれば、そこのつなぎ目を使う
+    let after: VideoClip | undefined
+    if (found.offset < MIN_CLIP_SECONDS) after = found.index > 0 ? clip : undefined
+    else if (clip.seconds - found.offset < MIN_CLIP_SECONDS) after = videoClips.value[found.index + 1]
+    else {
+      const count = videoClips.value.length
+      splitAtPlayhead()
+      // 分けられなかったら（刻みにそろえると短すぎるなど）何もしない
+      if (videoClips.value.length === count) return
+      after = videoClips.value[found.index + 1]
+    }
+    if (!after) return
+    setTransition(after.key, transition)
+    selectedKey.value = joinKey(after.key)
+  }
+
   function seek(seconds: number) {
     playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), 0))
   }
@@ -364,6 +389,7 @@ export function useMovieEditor() {
     moveVideo,
     remove,
     setTransition,
+    splitWithTransition,
     splitAtPlayhead,
     seek,
     zoom,

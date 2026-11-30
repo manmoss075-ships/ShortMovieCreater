@@ -59,6 +59,7 @@ const {
   moveVideo,
   remove,
   setTransition,
+  splitWithTransition,
   splitAtPlayhead,
   seek,
   zoom,
@@ -191,13 +192,38 @@ function onKey(event: KeyboardEvent) {
   } else if (event.key.toLowerCase() === 's') {
     splitAtPlayhead()
   } else if (event.key === 'Escape') {
-    select(null)
+    if (transitionMenu.value) transitionMenu.value = null
+    else select(null)
   }
 }
 
-// 選んでいるつなぎ目の効果を、選んだものに変える
-function onTransitionChange(event: Event) {
-  if (selectedJoin.value) setTransition(selectedJoin.value.key, (event.target as HTMLSelectElement).value as ConcatTransition)
+// ✂ の横の ▾ で開く、切り替えの効果の一覧。開いている間は、ボタンの上に出す位置（画面の左下からの px）を持つ
+const transitionButton = ref<HTMLButtonElement | null>(null)
+const transitionMenuElement = ref<HTMLElement | null>(null)
+const transitionMenu = ref<{ left: number; bottom: number } | null>(null)
+
+function toggleTransitionMenu() {
+  const button = transitionButton.value
+  if (transitionMenu.value || !button) {
+    transitionMenu.value = null
+    return
+  }
+  const rect = button.getBoundingClientRect()
+  transitionMenu.value = { left: rect.left, bottom: window.innerHeight - rect.top + 4 }
+}
+
+// つなぎ目を選んでいればその効果を変え、選んでいなければ再生位置で分けてそこに入れる
+function chooseTransition(transition: ConcatTransition) {
+  if (selectedJoin.value) setTransition(selectedJoin.value.key, transition)
+  else splitWithTransition(transition)
+  transitionMenu.value = null
+}
+
+// 一覧の外を押したら閉じる
+function onOutsidePointer(event: PointerEvent) {
+  const target = event.target as Node
+  if (transitionMenuElement.value?.contains(target) || transitionButton.value?.contains(target)) return
+  transitionMenu.value = null
 }
 
 // 倍率の欄に入れた % で Timeline を拡大・縮小する。範囲の外なら端に収め、欄も収めた値に戻す
@@ -207,8 +233,14 @@ function onZoomInput(event: Event) {
   input.value = String(zoomPercent.value)
 }
 
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('pointerdown', onOutsidePointer)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('pointerdown', onOutsidePointer)
+})
 
 const ORIENTATION_LABELS = {
   horizontal: { en: 'Horizontal (16:9)', ja: '横（16:9）' },
@@ -296,16 +328,66 @@ const ORIENTATION_LABELS = {
           <span aria-hidden="true">{{ preview.playing.value ? '■' : '▶' }}</span>
         </button>
         <span class="movie-time">{{ formatClock(playhead, true) }} / {{ formatClock(total, true) }}</span>
-        <button
-          type="button"
-          class="plain"
-          :title="t({ en: 'Split the video at the playhead (S)', ja: '再生位置で映像を分ける（S）' })"
-          :aria-label="t({ en: 'Split at the playhead', ja: '再生位置で分ける' })"
-          :disabled="videoClips.length === 0"
-          @click="splitAtPlayhead"
+        <!-- ✂ は再生位置で分ける。▾ は切り替えの効果の一覧を開く（分けて入れる。つなぎ目を選んでいればその効果を変える） -->
+        <span class="movie-split">
+          <button
+            type="button"
+            class="plain"
+            :title="t({ en: 'Split the video at the playhead (S)', ja: '再生位置で映像を分ける（S）' })"
+            :aria-label="t({ en: 'Split at the playhead', ja: '再生位置で分ける' })"
+            :disabled="videoClips.length === 0"
+            @click="splitAtPlayhead"
+          >
+            <span aria-hidden="true">✂</span>
+          </button>
+          <button
+            ref="transitionButton"
+            type="button"
+            class="plain movie-split-more"
+            :title="
+              selectedJoin
+                ? t({ en: 'Transition at the selected join', ja: '選んでいるつなぎ目の切り替え' })
+                : t({ en: 'Split at the playhead with a transition', ja: '再生位置で分けて、切り替えを入れる' })
+            "
+            :aria-label="t({ en: 'Transitions', ja: '切り替えの効果' })"
+            aria-haspopup="menu"
+            :aria-expanded="transitionMenu !== null"
+            :disabled="videoClips.length === 0"
+            @click="toggleTransitionMenu"
+          >
+            <span aria-hidden="true">▾</span>
+          </button>
+        </span>
+        <div
+          v-if="transitionMenu"
+          ref="transitionMenuElement"
+          class="movie-transition-menu"
+          role="menu"
+          :style="{ left: `${transitionMenu.left}px`, bottom: `${transitionMenu.bottom}px` }"
         >
-          <span aria-hidden="true">✂</span>
-        </button>
+          <p class="movie-transition-menu-title">
+            {{
+              selectedJoin
+                ? t({ en: 'Transition at this join', ja: 'このつなぎ目の切り替え' })
+                : t({ en: 'Split here with a transition', ja: '分けて切り替えを入れる' })
+            }}
+          </p>
+          <template v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en">
+            <!-- 分けて入れるときは、効果なし（カット）は ✂ と同じなので出さない -->
+            <template v-for="option in group.options" :key="option.value">
+              <button
+                v-if="selectedJoin || option.value !== 'none'"
+                type="button"
+                role="menuitemradio"
+                :aria-checked="selectedJoin?.transition === option.value"
+                :class="['plain', { current: selectedJoin?.transition === option.value }]"
+                @click="chooseTransition(option.value)"
+              >
+                {{ t(option.label) }}
+              </button>
+            </template>
+          </template>
+        </div>
         <button
           type="button"
           class="plain"
@@ -316,27 +398,6 @@ const ORIENTATION_LABELS = {
         >
           <span aria-hidden="true">🗑</span>
         </button>
-        <!-- 選んでいるつなぎ目の効果（Merge と同じ選択肢）。Timeline のつなぎ目の印（◆）を押して選ぶ -->
-        <label
-          :class="['movie-transition', { active: selectedJoin !== null && selectedJoin.transition !== 'none' }]"
-          :title="
-            selectedJoin
-              ? t({ en: 'Transition at the selected join', ja: '選んでいるつなぎ目の効果' })
-              : t({ en: 'Select a join (◆) on the timeline to choose its transition', ja: 'Timeline のつなぎ目（◆）を選ぶと、効果を選べます' })
-          "
-        >
-          <span aria-hidden="true">✨</span>
-          <select
-            :value="selectedJoin?.transition ?? 'none'"
-            :disabled="selectedJoin === null"
-            :aria-label="t({ en: 'Transition at the selected join', ja: '選んでいるつなぎ目の効果' })"
-            @change="onTransitionChange"
-          >
-            <optgroup v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
-              <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
-            </optgroup>
-          </select>
-        </label>
         <span class="movie-toolbar-gap" />
         <button
           type="button"
