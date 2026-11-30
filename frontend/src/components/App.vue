@@ -7,9 +7,9 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
+import AssetsIcon from './AssetsIcon.vue'
 import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
-import ConcatForm from './ConcatForm.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
 import MoviePage from './MoviePage.vue'
@@ -56,12 +56,7 @@ onMounted(() => {
         :title="t({ en: 'Assets', ja: '素材' })"
         @click.prevent="go('assets')"
       >
-        <!-- 写真 -->
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" />
-          <circle cx="9" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.6" />
-          <path d="M4 17l5-4.5 3.5 3 3-2.5L20 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-        </svg>
+        <AssetsIcon />
       </a>
       <!-- タスクが終わったなどの知らせ -->
       <NotificationBell />
@@ -105,7 +100,6 @@ onMounted(() => {
     <ScriptForm v-show="tab === 'script'" />
     <!-- 縦型の編集中の入力は、タスクを見ている間も残しておく -->
     <VerticalPage v-show="tab === 'vertical'" />
-    <ConcatForm v-if="tab === 'concat'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />
     <!-- 組んでいるタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->

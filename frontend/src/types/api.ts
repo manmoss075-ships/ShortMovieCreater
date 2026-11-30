@@ -227,8 +227,8 @@ export type LayoutJob = {
   error: string | null
 }
 
-// つなぎ目の効果。バックエンドの ConcatTransition と同じ値
-export type ConcatTransition =
+// 映像のつなぎ目の効果。バックエンドの MovieTransition と同じ値
+export type MovieTransition =
   | 'none'
   | 'fade'
   | 'fade_black'
@@ -239,26 +239,6 @@ export type ConcatTransition =
   | 'slide_down'
   | 'whip_pan'
   | 'glitch'
-
-// 作ってある動画や素材の画像・動画を、並びの順に1本につなげるジョブ。音声を重ねることもある。AIは使わない
-export type ConcatJob = {
-  id: string
-  kind: 'concat'
-  status: JobStatus
-  title: string
-  // つなげた動画のうち、作ってある動画のID（つなげた順）
-  source_video_ids: string[]
-  // つなげた動画・画像の数
-  clip_count: number
-  // つなぎ目の効果
-  transition: ConcatTransition
-  // 重ねた音声の素材のID。無ければ null
-  audio_asset_id: string | null
-  created_at: string
-  elapsed_seconds: number
-  video: Video | null
-  error: string | null
-}
 
 // タスクの一覧に並ぶジョブ。種類は kind で見分ける
 // Movie の画面のタイムラインから、1本の動画を作るジョブ。AIは使わない
@@ -271,14 +251,14 @@ export type MovieJob = {
   video_clip_count: number
   audio_clip_count: number
   // 映像のつなぎ目ごとの効果（前から順に）
-  transitions: ConcatTransition[]
+  transitions: MovieTransition[]
   created_at: string
   elapsed_seconds: number
   video: Video | null
   error: string | null
 }
 
-export type Job = VideoJob | YoutubeImportJob | LayoutJob | ConcatJob | MovieJob
+export type Job = VideoJob | YoutubeImportJob | LayoutJob | MovieJob
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'

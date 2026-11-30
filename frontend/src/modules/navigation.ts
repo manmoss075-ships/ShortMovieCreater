@@ -5,7 +5,7 @@ import type { Localized } from './i18n.ts'
 
 // settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
-export type Tab = 'create' | 'script' | 'vertical' | 'concat' | 'beats' | 'movie' | 'jobs' | 'assets' | 'guide' | 'settings'
+export type Tab = 'create' | 'script' | 'vertical' | 'beats' | 'movie' | 'jobs' | 'assets' | 'guide' | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
@@ -17,7 +17,7 @@ export type Menu = { label: string; items: MenuItem[] }
 export const MENUS: Menu[] = [
   { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats' }] },
   // Movie Editor はタイムラインで動画・画像・音声を並べて、1本の動画にする。
-  // Import で YouTube の動画を取り込み、Shorts（画面の中の名前は vertical）で縦型にし、Merge でつなげる。
+  // Import で YouTube の動画を取り込み、Shorts（画面の中の名前は vertical）で縦型にする。
   // Scenario（画面の中の名前は script）で台本を作って保存し、AI Video で保存した台本を選んで動画にする
   {
     label: 'Movie',
@@ -25,7 +25,6 @@ export const MENUS: Menu[] = [
       { label: 'Movie Editor', tab: 'movie' },
       { label: 'Import', tab: 'create', createTab: 'youtube' },
       { label: 'Shorts', tab: 'vertical' },
-      { label: 'Merge', tab: 'concat' },
       { label: 'Scenario', tab: 'script' },
       { label: 'AI Video', tab: 'create', createTab: 'script' },
     ],
@@ -70,7 +69,7 @@ export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Locati
   if (first === 'guide') return { tab: 'guide', createTab: fallback }
   // 「#/tasks」は、Jobs がタスクという名前だったころの URL
   if (first === 'jobs' || first === 'tasks') return { tab: 'jobs', createTab: fallback }
-  if (first === 'script' || first === 'vertical' || first === 'concat' || first === 'beats' || first === 'movie' || first === 'assets') {
+  if (first === 'script' || first === 'vertical' || first === 'beats' || first === 'movie' || first === 'assets') {
     return { tab: first, createTab: fallback }
   }
   const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'

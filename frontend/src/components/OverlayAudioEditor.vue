@@ -6,7 +6,7 @@ import { ACCEPT_AUDIO, assetName } from '../modules/asset.ts'
 import { MAX_AUDIO_VOLUME_PERCENT } from '../modules/overlayAudio.ts'
 import AssetGrid from './AssetGrid.vue'
 
-// 作る動画に重ねる音声を選び、重ね方を決める欄。動画をつなげる画面と、縦型にする画面で使う。
+// 作る動画に重ねる音声を選び、重ね方を決める欄。縦型にする画面で使う。
 // 音声は、Beat Editor で作ったビート・アップロードしたファイル・保存してある音声から選ぶ
 const props = defineProps<{ audio: OverlayAudio }>()
 

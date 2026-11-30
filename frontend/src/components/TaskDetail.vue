@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
-import { useConcatForm } from '../composables/useConcatForm.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
-import { concatCandidates, transitionLabel } from '../modules/concat.ts'
 import { formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
+import { movieCandidates } from '../modules/movie.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
 import VideoEditForm from './VideoEditForm.vue'
@@ -59,9 +59,15 @@ function openLayout() {
   go('vertical')
 }
 
-// できあがった動画なら、「動画をつなげる」の並びに足せる
-const { addAndOpen, full: concatFull } = useConcatForm()
-const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
+// できあがった動画なら、Movie の映像のトラックの最後に足して、Movie の画面を開ける
+const { addCandidate } = useMovieEditor()
+const movieCandidate = computed(() => movieCandidates([props.job])[0] ?? null)
+
+async function addToMovie() {
+  if (!movieCandidate.value) return
+  await addCandidate(movieCandidate.value)
+  go('movie')
+}
 </script>
 
 <template>
@@ -179,36 +185,6 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       </article>
     </template>
 
-    <!-- 動画のつなぎ合わせ -->
-    <template v-else-if="job.kind === 'concat'">
-      <template v-if="job.status === 'running'">
-        <div class="progress" role="progressbar" :aria-label="t({ en: 'Joining the videos', ja: '動画をつなげ中' })" />
-        <p class="note">
-          {{
-            t({
-              en: `Joining ${job.clip_count} ${job.clip_count === 1 ? 'item' : 'items'} into one video${job.audio_asset_id ? ' with audio' : ''}. This takes from tens of seconds to a few minutes, depending on the length.`,
-              ja: `${job.clip_count}本を1本の動画に${job.audio_asset_id ? '（音声を重ねて）' : ''}しています。動画の長さによって数十秒〜数分かかります。`,
-            })
-          }}
-        </p>
-      </template>
-
-      <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
-
-      <article v-else-if="job.video" class="video">
-        <video :class="job.video.orientation" :src="job.video.url" controls playsinline />
-        <p class="total">
-          {{
-            t({
-              en: `Joined ${job.clip_count} (${transitionLabel(job.transition).en}${job.audio_asset_id ? ', with audio' : ''}) · ${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
-              ja: `${job.clip_count}本をつなげました（${transitionLabel(job.transition).ja}${job.audio_asset_id ? '・音声あり' : ''}）・${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
-            })
-          }}
-          <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
-        </p>
-      </article>
-    </template>
-
     <!-- Movie（タイムラインから作る動画） -->
     <template v-else-if="job.kind === 'movie'">
       <template v-if="job.status === 'running'">
@@ -271,9 +247,9 @@ const concatCandidate = computed(() => concatCandidates([props.job])[0] ?? null)
       </article>
     </template>
 
-    <p v-if="concatCandidate" class="concat-add">
-      <button type="button" class="link" :disabled="concatFull" @click="addAndOpen(concatCandidate)">
-        {{ t({ en: 'Add this video to Merge', ja: 'この動画を「動画をつなげる」に追加する' }) }}
+    <p v-if="movieCandidate" class="task-add-movie">
+      <button type="button" class="link" @click="addToMovie">
+        {{ t({ en: 'Add this video to Movie Editor', ja: 'この動画を Movie Editor に追加する' }) }}
       </button>
     </p>
 

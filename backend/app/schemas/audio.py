@@ -7,7 +7,7 @@ MAX_AUDIO_START_SECONDS = 3600
 
 
 class OverlayAudio(BaseModel):
-    """作る動画に重ねる音声（素材の音声。曲・ビート・ナレーションなど）。動画をつなげるときと、縦型にするときに使う。"""
+    """作る動画に重ねる音声（素材の音声。曲・ビート・ナレーションなど）。縦型にするときに使う。"""
 
     asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="音声の素材のID")
     volume: float = Field(default=1.0, ge=0, le=2, description="音量の倍率。1 でそのまま")
