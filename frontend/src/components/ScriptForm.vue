@@ -92,11 +92,6 @@ function openSaved(item: Parameters<typeof open>[0]) {
       </label>
 
       <label>
-        {{ t({ en: `Length (seconds, up to ${MAX_SECONDS})`, ja: `長さ（秒・${MAX_SECONDS}秒まで）` }) }}
-        <input v-model.number="durationSeconds" class="seconds" type="number" min="5" :max="MAX_SECONDS" required />
-      </label>
-
-      <label>
         {{ t({ en: 'Additional instructions (optional)', ja: '追加の指示（任意）' }) }}
         <textarea
           v-model="instructions"
@@ -106,10 +101,14 @@ function openSaved(item: Parameters<typeof open>[0]) {
         />
       </label>
 
-      <!-- 詳細設定（任意）。書いた項目だけを、台本を作るAIに渡す -->
+      <!-- 詳細設定（任意）。長さ（既定は上限の秒数）と、書いた項目だけを、台本を作るAIに渡す -->
       <details class="script-details" :open="detailsOpen" @toggle="detailsOpen = ($event.target as HTMLDetailsElement).open">
         <summary>{{ t({ en: 'Details (optional)', ja: '詳細設定（任意）' }) }}</summary>
         <div class="script-details-fields">
+          <label>
+            {{ t({ en: `Length (seconds, up to ${MAX_SECONDS})`, ja: `長さ（秒・${MAX_SECONDS}秒まで）` }) }}
+            <input v-model.number="durationSeconds" class="seconds" type="number" min="5" :max="MAX_SECONDS" required />
+          </label>
           <label v-for="field in DETAIL_FIELDS" :key="field.key">
             {{ t(field.label) }}
             <input
