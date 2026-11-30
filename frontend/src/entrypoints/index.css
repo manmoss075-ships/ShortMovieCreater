@@ -4103,11 +4103,12 @@ button.beat-track-name:hover,
 
 .movie-stage {
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
 }
 
-/* プレビュー。向きに合わせた枠に、縦横比を保って収める。
-   画面の高さに合わせて大きくし、下の操作と Timeline の頭が見える分（高さの7割ほど）にとどめる */
+/* プレビュー。向きに合わせた枠に、縦横比を保って収め、右に寄せる。
+   横は、ブラウザーの窓に収まるいちばん大きな大きさ（幅いっぱいか、ヘッダーと見出しの行の下に高さが収まるまで）。
+   縦は、画面の高さの7割ほどにとどめる */
 .movie-preview {
   position: relative;
   display: grid;
@@ -4119,7 +4120,7 @@ button.beat-track-name:hover,
 }
 
 .movie-preview.horizontal {
-  width: min(100%, clamp(40rem, 68vh * 16 / 9, 96rem));
+  width: min(100%, max(20rem, (100vh - var(--header-height) - 7rem) * 16 / 9));
   aspect-ratio: 16 / 9;
 }
 
