@@ -250,7 +250,22 @@ export type ConcatJob = {
 }
 
 // タスクの一覧に並ぶジョブ。種類は kind で見分ける
-export type Job = VideoJob | YoutubeImportJob | LayoutJob | ConcatJob
+// Movie の画面のタイムラインから、1本の動画を作るジョブ。AIは使わない
+export type MovieJob = {
+  id: string
+  kind: 'movie'
+  status: JobStatus
+  title: string
+  // 映像のトラックに並べた数と、音声のトラックに置いた数
+  video_clip_count: number
+  audio_clip_count: number
+  created_at: string
+  elapsed_seconds: number
+  video: Video | null
+  error: string | null
+}
+
+export type Job = VideoJob | YoutubeImportJob | LayoutJob | ConcatJob | MovieJob
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'

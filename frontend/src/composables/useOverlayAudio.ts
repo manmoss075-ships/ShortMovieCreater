@@ -1,12 +1,39 @@
 import { ref, type Ref } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
-import { exportFileName, fromInput, type PlayScope, scopeSteps, stepSeconds } from '../modules/beat.ts'
+import { type ExportLength, exportFileName, fromInput, type PlayScope, scopeSteps, stepSeconds } from '../modules/beat.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { beatRenderLength, defaultOverlayAudioSettings, type OverlayAudioSettings, overlayAudioBody } from '../modules/overlayAudio.ts'
 import type { Asset, Beat, BeatSummary } from '../types/api.ts'
 import { useBeatAudio } from './useBeatAudio.ts'
 import { useLocale } from './useLocale.ts'
 
 const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
+
+// 保存したビートを読めなかったとき。reason は画面に出す理由
+export class BeatLoadError extends Error {
+  readonly reason: Localized
+
+  constructor(reason: Localized) {
+    super(reason.en)
+    this.reason = reason
+  }
+}
+
+// 保存したビートのアレンジ全体を、WAV のファイルにする。lengthOf は、ビートの1回分の長さ（秒）から書き出す長さを決める。
+// ビートを読めなければ BeatLoadError、つながらない・書き出せなければそのほかの例外
+export async function renderSavedBeat(beatId: string, lengthOf: (loopSeconds: number) => ExportLength): Promise<File> {
+  const res = await fetch(`/api/beats/${beatId}`)
+  const body: unknown = await res.json().catch(() => null)
+  if (!res.ok) throw new BeatLoadError(errorMessage(body, res.status, { en: 'Loading the beat', ja: 'ビート' }))
+  const beat = fromInput(body as Beat)
+  const scope: PlayScope = { kind: 'arrangement' }
+  const loopSeconds = scopeSteps(beat, scope) * stepSeconds(beat.bpm)
+  const wav = await useBeatAudio(
+    () => beat,
+    () => scope,
+  ).render(beat, scope, lengthOf(loopSeconds))
+  return new File([wav], exportFileName(beat.name, 'wav'), { type: 'audio/wav' })
+}
 
 // 作る動画に重ねる音声（素材の音声）の選択と重ね方。
 // 音声は、アップロードしたもの・保存してあるもの・Beat Editor で作ったビートから選ぶ。
@@ -87,27 +114,22 @@ export function useOverlayAudio(targetSeconds: Ref<number | null>) {
     error.value = ''
     busy.value = true
     try {
-      const res = await fetch(`/api/beats/${beatId}`)
-      const body: unknown = await res.json().catch(() => null)
-      if (!res.ok) {
-        error.value = t(errorMessage(body, res.status, { en: 'Loading the beat', ja: 'ビート' }))
-        return
-      }
       // アレンジ全体（Clip の並び）を書き出す
-      const beat = fromInput(body as Beat)
-      const scope: PlayScope = { kind: 'arrangement' }
-      const loopSeconds = scopeSteps(beat, scope) * stepSeconds(beat.bpm)
-      const { length, loop } = beatRenderLength(targetSeconds.value, loopSeconds)
-      const wav = await useBeatAudio(
-        () => beat,
-        () => scope,
-      ).render(beat, scope, length)
-      const file = new File([wav], exportFileName(beat.name, 'wav'), { type: 'audio/wav' })
+      let loop = false
+      const file = await renderSavedBeat(beatId, (loopSeconds) => {
+        const chosen = beatRenderLength(targetSeconds.value, loopSeconds)
+        loop = chosen.loop
+        return chosen.length
+      })
       const saved = await saveFile(file)
       if (!saved) return
       asset.value = saved
       settings.value = { ...settings.value, loop, startSeconds: 0 }
-    } catch {
+    } catch (caught) {
+      if (caught instanceof BeatLoadError) {
+        error.value = t(caught.reason)
+        return
+      }
       error.value = t({
         en: 'Could not turn the beat into audio. Check that the backend is running and try again.',
         ja: 'ビートを音声にできませんでした。バックエンドが動いているか確かめて、もう一度試してください。',
