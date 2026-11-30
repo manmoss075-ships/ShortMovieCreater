@@ -34,12 +34,23 @@ export type Script = {
   scenes: Scene[]
 }
 
+// 台本の詳細設定（任意）。バックエンドの ScriptDetails と同じ形。どれも空でよい
+export type ScriptDetails = {
+  characters: string
+  setting: string
+  tone: string
+  visual_style: string
+  opening: string
+  ending: string
+}
+
 // 保存する台本。台本のほかに、作ったときの条件と参考素材のIDも残す。バックエンドの SavedScriptInput と同じ形
 export type SavedScriptInput = {
   script: Script
   theme: string
   duration_seconds: number
   instructions: string
+  details: ScriptDetails
   // 並び順が「参考1」「参考2」…の番号
   asset_ids: string[]
 }

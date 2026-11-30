@@ -77,6 +77,33 @@ class Script(BaseModel):
         return sum(scene.seconds for scene in self.scenes)
 
 
+# 詳細設定の1項目の長さの上限
+MAX_DETAIL_LENGTH = 300
+
+
+class ScriptDetails(BaseModel):
+    """台本の詳細設定（任意）。どれも空でよく、書いたものだけを台本を作るAIに渡す。"""
+
+    characters: str = Field(default="", max_length=MAX_DETAIL_LENGTH, description="登場人物")
+    setting: str = Field(default="", max_length=MAX_DETAIL_LENGTH, description="背景（場所・時間帯など）")
+    tone: str = Field(default="", max_length=MAX_DETAIL_LENGTH, description="口調")
+    visual_style: str = Field(default="", max_length=MAX_DETAIL_LENGTH, description="映像の見た目")
+    opening: str = Field(default="", max_length=MAX_DETAIL_LENGTH, description="始まり")
+    ending: str = Field(default="", max_length=MAX_DETAIL_LENGTH, description="終わり方")
+
+    def lines(self) -> list[tuple[str, str]]:
+        """書いてある項目の (名前, 内容) を、決まった順に返す。"""
+        labels = {
+            "characters": "登場人物",
+            "setting": "背景",
+            "tone": "口調",
+            "visual_style": "映像の見た目",
+            "opening": "始まり",
+            "ending": "終わり方",
+        }
+        return [(label, getattr(self, name).strip()) for name, label in labels.items() if getattr(self, name).strip()]
+
+
 class ScriptRequest(BaseModel):
     """台本の作成依頼。current_script を付けると、その台本の書き直しの依頼になる。"""
 
@@ -85,6 +112,7 @@ class ScriptRequest(BaseModel):
     # これより長い台本は書けても動画にできない
     duration_seconds: int = Field(default=15, ge=5, le=15, description="動画全体の長さ（秒）")
     instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
+    details: ScriptDetails = Field(default_factory=ScriptDetails, description="詳細設定（登場人物・背景・口調など）")
     provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")
     language: ScriptLanguage | None = Field(default=None, description="台本を書く言語。省略時は設定の値")
     current_script: Script | None = Field(

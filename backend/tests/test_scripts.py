@@ -119,6 +119,29 @@ def test_追加の指示が無ければ依頼文に項目を出さない(fake_mo
     assert "追加の指示" not in fake_model.calls[0][1][1]
 
 
+def test_詳細設定は書いた項目だけを決まった順に依頼文に入れる(fake_model):
+    client.post(
+        "/api/scripts",
+        json={"theme": "朝のストレッチ", "details": {"ending": "保存を促す", "characters": "30代の女性トレーナー", "tone": "  "}},
+    )
+
+    prompt = fake_model.calls[0][1][1]
+    assert "詳細設定（台本に反映してください）:\n- 登場人物: 30代の女性トレーナー\n- 終わり方: 保存を促す\n" in prompt
+    assert "口調" not in prompt
+
+
+def test_詳細設定が無ければ依頼文に項目を出さない(fake_model):
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "details": {}})
+
+    assert "詳細設定" not in fake_model.calls[0][1][1]
+
+
+def test_詳細設定の項目が長すぎれば422(fake_model):
+    response = client.post("/api/scripts", json={"theme": "朝のストレッチ", "details": {"setting": "あ" * 301}})
+
+    assert response.status_code == 422
+
+
 CURRENT_SCRIPT = script(
     title="手で直した{タイトル}",
     scenes=[scene(4, narration="手で直したナレーション", video_prompt="手で直した映像")],

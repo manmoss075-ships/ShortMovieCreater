@@ -57,6 +57,18 @@ def test_保存した台本を一覧と1件で返す():
     assert client.get(f"/api/saved-scripts/{body['id']}").json() == body
 
 
+def test_詳細設定も保存し_前に保存した台本では空にする(storage):
+    details = {"characters": "女性トレーナー", "setting": "明るい部屋", "tone": "", "visual_style": "", "opening": "問いかけ", "ending": ""}
+    created = client.post("/api/saved-scripts", json=saved(details=details)).json()
+
+    assert client.get(f"/api/saved-scripts/{created['id']}").json()["details"] == details
+    # details の無い前の形
+    old = saved()
+    assert "details" not in old
+    reopened = client.post("/api/saved-scripts", json=old).json()
+    assert reopened["details"] == {key: "" for key in details}
+
+
 def test_一覧は最後に保存した順():
     first = client.post("/api/saved-scripts", json=saved("1本目")).json()
     client.post("/api/saved-scripts", json=saved("2本目"))

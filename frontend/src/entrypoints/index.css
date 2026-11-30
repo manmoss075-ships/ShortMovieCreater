@@ -4435,3 +4435,20 @@ button.beat-track-name:hover,
 .movie-repeat input[type='number'] {
   width: 4rem;
 }
+
+/* Scenario の画面の詳細設定（任意） */
+.script-details {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #7d9bb366;
+  border-radius: 6px;
+}
+
+.script-details summary {
+  cursor: pointer;
+}
+
+.script-details-fields {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useAiVideo } from '../composables/useAiVideo.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
@@ -6,6 +7,7 @@ import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
+import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 
@@ -13,6 +15,7 @@ const {
   theme,
   durationSeconds,
   instructions,
+  details,
   busy,
   error,
   errorIn,
@@ -39,6 +42,12 @@ const {
 const { goCreate } = useNavigation()
 const { select } = useAiVideo()
 const { t } = useLocale()
+
+// 詳細設定の欄を開いているか。何か書いてあれば開いておく
+const detailsOpen = ref(hasDetails(details.value))
+watch(details, (next) => {
+  if (hasDetails(next)) detailsOpen.value = true
+})
 
 // 保存した台本を選んだ状態で、AI Video の画面を開く
 function makeVideo() {
@@ -83,11 +92,6 @@ function openSaved(item: Parameters<typeof open>[0]) {
       </label>
 
       <label>
-        {{ t({ en: `Length (seconds, up to ${MAX_SECONDS})`, ja: `長さ（秒・${MAX_SECONDS}秒まで）` }) }}
-        <input v-model.number="durationSeconds" class="seconds" type="number" min="5" :max="MAX_SECONDS" required />
-      </label>
-
-      <label>
         {{ t({ en: 'Additional instructions (optional)', ja: '追加の指示（任意）' }) }}
         <textarea
           v-model="instructions"
@@ -96,6 +100,26 @@ function openSaved(item: Parameters<typeof open>[0]) {
           maxlength="1000"
         />
       </label>
+
+      <!-- 詳細設定（任意）。長さ（既定は上限の秒数）と、書いた項目だけを、台本を作るAIに渡す -->
+      <details class="script-details" :open="detailsOpen" @toggle="detailsOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>{{ t({ en: 'Details (optional)', ja: '詳細設定（任意）' }) }}</summary>
+        <div class="script-details-fields">
+          <label>
+            {{ t({ en: `Length (seconds, up to ${MAX_SECONDS})`, ja: `長さ（秒・${MAX_SECONDS}秒まで）` }) }}
+            <input v-model.number="durationSeconds" class="seconds" type="number" min="5" :max="MAX_SECONDS" required />
+          </label>
+          <label v-for="field in DETAIL_FIELDS" :key="field.key">
+            {{ t(field.label) }}
+            <input
+              v-model="details[field.key]"
+              type="text"
+              maxlength="300"
+              :placeholder="t({ en: `e.g. ${field.example.en}`, ja: `例: ${field.example.ja}` })"
+            />
+          </label>
+        </div>
+      </details>
 
       <AssetPicker />
 
