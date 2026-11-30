@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
+import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
   type AudioClip,
   audioLanes,
@@ -22,7 +23,8 @@ import {
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
 // 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）を並べる。
 // クリップは押すと選び、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
-// 目盛りや空いたところを押すと、そこに再生位置を置く
+// 目盛りや空いたところを押すと、そこに再生位置を置く。
+// 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる
 const props = defineProps<{
   videoClips: VideoClip[]
   audioClips: AudioClip[]
@@ -36,6 +38,7 @@ const emit = defineEmits<{
   updateVideo: [key: string, clip: VideoClip]
   updateAudio: [key: string, clip: AudioClip]
   moveVideo: [from: number, slot: number]
+  drop: [seconds: number, item: DragItem | null, files: File[]]
 }>()
 
 const { t } = useLocale()
@@ -180,6 +183,41 @@ function onScrubUp() {
   scrubbing = false
 }
 
+// ---- 一覧の項目・ファイルを落とす
+
+const scroller = ref<HTMLElement | null>(null)
+// 落とす位置（秒）。ドラッグしてきていなければ null
+const dropAt = ref<number | null>(null)
+
+// 画面の横の位置を、タイムラインの頭からの秒にする
+function secondsAt(clientX: number): number {
+  const element = scroller.value
+  if (!element) return 0
+  const x = clientX - element.getBoundingClientRect().left + element.scrollLeft - HEAD_WIDTH
+  return snap(Math.max(0, x / props.pxPerSecond))
+}
+
+function onDragOver(event: DragEvent) {
+  if (!acceptsDrag(event.dataTransfer)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  dropAt.value = secondsAt(event.clientX)
+}
+
+function onDragLeave(event: DragEvent) {
+  // 中の要素に移っただけなら、落とす位置の線は残す
+  if (!scroller.value?.contains(event.relatedTarget as Node | null)) dropAt.value = null
+}
+
+function onDrop(event: DragEvent) {
+  dropAt.value = null
+  const transfer = event.dataTransfer
+  if (!acceptsDrag(transfer) || !transfer) return
+  event.preventDefault()
+  // 中身は、落としたこの場でしか読めないので、ここで取り出して渡す
+  emit('drop', secondsAt(event.clientX), readDragItem(transfer), [...transfer.files])
+}
+
 // 映像のクリップに出す説明
 function videoTitle(clip: VideoClip): string {
   const range =
@@ -195,7 +233,13 @@ function videoTitle(clip: VideoClip): string {
 
 <template>
   <div class="movie-timeline" :style="{ '--movie-head-width': `${HEAD_WIDTH}px` }">
-    <div class="movie-timeline-scroll">
+    <div
+      ref="scroller"
+      :class="['movie-timeline-scroll', { dropping: dropAt !== null }]"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="onDrop"
+    >
       <!-- 秒の目盛り -->
       <div class="movie-row movie-ruler-row">
         <span class="movie-head">{{ t({ en: 'Time', ja: '時間' }) }}</span>
@@ -297,6 +341,11 @@ function videoTitle(clip: VideoClip): string {
           </div>
         </div>
       </div>
+
+      <!-- 落とす位置の縦線 -->
+      <span v-if="dropAt !== null" class="movie-drop-at" :style="{ left: `${HEAD_WIDTH + dropAt * pxPerSecond}px` }" aria-hidden="true">
+        <span class="movie-drop-label">{{ formatClock(dropAt, true) }}</span>
+      </span>
 
       <!-- 再生位置の縦線 -->
       <span class="movie-playhead" :style="{ left: `${HEAD_WIDTH + playhead * pxPerSecond}px` }" aria-hidden="true" />

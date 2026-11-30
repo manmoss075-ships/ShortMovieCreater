@@ -15,10 +15,12 @@ import {
   movieProblem,
   movieRequestBody,
   moveToSlot,
+  nearestSlot,
   splitVideoClip,
   type VideoClip,
   videoAt,
   videoClipOf,
+  videoStarts,
   videoTotal,
   ZOOM_FACTOR,
 } from '../modules/movie.ts'
@@ -28,6 +30,11 @@ import { useLocale } from './useLocale.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
 
 const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
+
+// 足す位置。タイムラインにドラッグして落としたときの、落とした位置（タイムラインの頭からの秒）。
+// 映像はその位置にいちばん近い境目に入れ、音声はその位置に置く。いくつも足すときは、足したものの後ろへ進める。
+// 指定が無ければ、映像はトラックの最後、音声は再生位置
+export type Place = { at: number }
 
 // Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
 const videoClips = ref<VideoClip[]>([])
@@ -90,23 +97,30 @@ export function useMovieEditor() {
 
   // ---- 足す
 
-  // できあがった動画を、映像のトラックの最後に足す
-  async function addCandidate(candidate: ConcatCandidate) {
+  // できあがった動画を、映像のトラックに足す（place が無ければ最後）
+  async function addCandidate(candidate: ConcatCandidate, place?: Place) {
     error.value = ''
     if (videoFull()) return
     const seconds = (await measure(candidate.video.url, 'video')) ?? candidate.video.duration_seconds
     pushVideo(
       videoClipOf({ type: 'video', videoId: candidate.video.id, url: candidate.video.url, title: candidate.title, sourceSeconds: seconds }),
+      place,
     )
   }
 
-  // 素材を足す。画像・動画は映像のトラックの最後に、音声は音声のトラックの再生位置に置く
-  async function addAsset(asset: Asset) {
+  // タスクのIDから、できあがった動画を足す（一覧からドラッグして落としたとき）
+  async function addCandidateById(jobId: string, place?: Place) {
+    const candidate = candidates.value.find((item) => item.jobId === jobId)
+    if (candidate) await addCandidate(candidate, place)
+  }
+
+  // 素材を足す。画像・動画は映像のトラックに（place が無ければ最後）、音声は音声のトラックに（place が無ければ再生位置）置く
+  async function addAsset(asset: Asset, place?: Place) {
     error.value = ''
     const name = t(assetName(asset))
     if (asset.kind === 'image') {
       if (videoFull()) return
-      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }))
+      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }), place)
       return
     }
     const seconds = await measure(asset.url, asset.kind)
@@ -116,18 +130,26 @@ export function useMovieEditor() {
     }
     if (asset.kind === 'video') {
       if (videoFull()) return
-      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds }))
+      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds }), place)
       return
     }
     if (audioFull()) return
-    const clip = audioClipOf({ assetId: asset.id, url: asset.url, title: name, sourceSeconds: seconds }, playhead.value)
+    const clip = audioClipOf({ assetId: asset.id, url: asset.url, title: name, sourceSeconds: seconds }, place?.at ?? playhead.value)
     audioClips.value = [...audioClips.value, clip]
     selectedKey.value = clip.key
+    // 続けて足すものは、この音声の後ろに置く
+    if (place) place.at = clip.at + clip.seconds
   }
 
-  function pushVideo(clip: VideoClip) {
-    videoClips.value = [...videoClips.value, clip]
+  // 映像のクリップを足す。place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
+  function pushVideo(clip: VideoClip, place?: Place) {
+    const slot = place ? nearestSlot(videoClips.value, place.at) : videoClips.value.length
+    const next = [...videoClips.value]
+    next.splice(slot, 0, clip)
+    videoClips.value = next
     selectedKey.value = clip.key
+    // 続けて足すものは、このクリップの後ろに入れる
+    if (place) place.at = (videoStarts(next)[slot] ?? 0) + clip.seconds
   }
 
   // ファイルを素材として保存する。できなければ error に理由を出して null
@@ -144,14 +166,14 @@ export function useMovieEditor() {
   }
 
   // 画像・動画・音声をアップロードして（素材としても残る）、タイムラインに足す
-  async function uploadFiles(files: File[]) {
+  async function uploadFiles(files: File[], place?: Place) {
     error.value = ''
     busy.value = true
     try {
       for (const file of files) {
         const asset = await saveFile(file)
         if (!asset) return
-        await addAsset(asset)
+        await addAsset(asset, place)
       }
     } catch {
       error.value = t(CANNOT_CONNECT)
@@ -177,7 +199,7 @@ export function useMovieEditor() {
   }
 
   // 保存したビートのアレンジ全体を1回分だけ WAV に書き出し、音声の素材として保存して、再生位置に置く
-  async function addBeat(beatId: string) {
+  async function addBeat(beatId: string, place?: Place) {
     error.value = ''
     if (audioFull()) return
     busy.value = true
@@ -186,7 +208,7 @@ export function useMovieEditor() {
       const asset = await saveFile(file)
       if (!asset) return
       uploadCount.value++
-      await addAsset(asset)
+      await addAsset(asset, place)
     } catch (caught) {
       error.value =
         caught instanceof BeatLoadError
@@ -303,6 +325,7 @@ export function useMovieEditor() {
     candidates,
     problem,
     addCandidate,
+    addCandidateById,
     addAsset,
     uploadFiles,
     loadBeats,

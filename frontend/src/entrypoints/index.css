@@ -4382,3 +4382,37 @@ button.beat-track-name:hover,
   border: 1px solid #2d527566;
   border-radius: 6px;
 }
+
+/* 一覧の項目・ファイルをドラッグしてきている間の、落とす位置の線とタイムラインの枠 */
+.movie-timeline-scroll.dropping {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px #facc1555;
+}
+
+.movie-drop-at {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 2px;
+  margin-left: -1px;
+  background: #facc15;
+  pointer-events: none;
+}
+
+.movie-drop-label {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.3rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: #facc15;
+  color: #041526;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+/* ドラッグできる一覧の項目 */
+.movie-page [draggable='true'] {
+  cursor: grab;
+}

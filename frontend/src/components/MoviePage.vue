@@ -5,6 +5,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
+import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import { formatClock, MAX_MOVIE_SECONDS, MAX_PX_PER_SECOND, MIN_CLIP_SECONDS, MIN_PX_PER_SECOND, snap } from '../modules/movie.ts'
 import { formatDuration } from '../modules/video.ts'
 import AssetGrid from './AssetGrid.vue'
@@ -31,6 +32,7 @@ const {
   candidates,
   problem,
   addCandidate,
+  addCandidateById,
   addAsset,
   uploadFiles,
   loadBeats,
@@ -62,6 +64,20 @@ function onSeek(seconds: number) {
 watch(tab, (next) => {
   if (next !== 'movie') preview.pause()
 })
+
+// タイムラインに落とされたもの（一覧の項目か、ファイル）を、落とした位置に足す
+async function onDrop(seconds: number, item: DragItem | null, files: File[]) {
+  const place = { at: seconds }
+  if (item?.type === 'asset') await addAsset(item.asset, place)
+  else if (item?.type === 'video') await addCandidateById(item.jobId, place)
+  else if (item?.type === 'beat') await addBeat(item.beatId, place)
+  else if (files.length > 0) await uploadFiles(files, place)
+}
+
+// 一覧の項目をドラッグし始めたら、タイムラインに渡すものを載せる
+function onDragStart(event: DragEvent, item: DragItem) {
+  if (event.dataTransfer) writeDragItem(event.dataTransfer, item)
+}
 
 // タイムラインに足すものを、どこから選ぶか
 const source = ref<'videos' | 'assets' | 'audio' | 'beats'>('videos')
@@ -270,12 +286,13 @@ const ORIENTATION_LABELS = {
       @update-video="updateVideo"
       @update-audio="updateAudio"
       @move-video="moveVideo"
+      @drop="onDrop"
     />
     <p class="hint">
       {{
         t({
-          en: 'Drag a clip to move it, and drag its edges to trim. Clips snap to 0.1 s; audio also snaps to video cuts and the playhead.',
-          ja: 'クリップはドラッグで動かし、両端のドラッグで使う範囲を変えます。0.1秒刻みで、音声は映像の切れ目と再生位置にも吸い付きます。',
+          en: 'Drag items from the list below, or files from your computer, onto the timeline to add them where you drop. Drag a clip to move it, and drag its edges to trim. Clips snap to 0.1 s; audio also snaps to video cuts and the playhead.',
+          ja: '下の一覧の項目や、パソコンのファイルをタイムラインにドラッグすると、落とした位置に入れます。クリップはドラッグで動かし、両端のドラッグで使う範囲を変えます。0.1秒刻みで、音声は映像の切れ目と再生位置にも吸い付きます。',
         })
       }}
     </p>
@@ -358,7 +375,12 @@ const ORIENTATION_LABELS = {
         }}
       </p>
       <ul v-else class="concat-candidates">
-        <li v-for="candidate in candidates" :key="candidate.jobId">
+        <li
+          v-for="candidate in candidates"
+          :key="candidate.jobId"
+          draggable="true"
+          @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+        >
           <span class="concat-thumb-box">
             <VideoThumbnail :class="['concat-thumb', candidate.video.orientation]" :src="candidate.video.url" />
           </span>
@@ -386,6 +408,7 @@ const ORIENTATION_LABELS = {
       <AssetGrid
         :key="`${source}-${uploadCount}`"
         action="pick"
+        draggable
         :kind="source === 'audio' ? 'audio' : ['image', 'video']"
         @pick="addAsset"
       />
@@ -402,7 +425,7 @@ const ORIENTATION_LABELS = {
       </p>
       <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
       <ul v-else class="movie-beats">
-        <li v-for="beat in beats" :key="beat.id">
+        <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
           <span>{{ beat.name }}</span>
           <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
         </li>
