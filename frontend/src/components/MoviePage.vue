@@ -560,176 +560,179 @@ const ORIENTATION_LABELS = {
         />
       </Teleport>
 
-      <!-- 選んでいるクリップを数値で直す -->
-      <div v-if="panelOpen && selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
-        <strong>🎬 {{ selectedVideo.source.title }}</strong>
-        <label v-if="selectedVideo.source.sourceSeconds !== null">
-          {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
-          <input type="number" min="0" step="0.1" :value="selectedVideo.start" @change="setVideoStart" />
-        </label>
-        <label>
-          {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
-          <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
-        </label>
-        <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
-          {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
-        </span>
-        <!-- このクリップの前後のつなぎ目の切り替え。前（後ろ）にクリップが無ければ出さない -->
-        <label v-if="selectedVideoIndex > 0">
-          {{ t({ en: 'Transition in', ja: '入りの切り替え' }) }}
-          <select :value="selectedVideo.transition" @change="onJoinTransition(selectedVideo.key, $event)">
-            <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
-              <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
-            </optgroup>
-          </select>
-        </label>
-        <label v-if="nextVideo">
-          {{ t({ en: 'Transition out', ja: '出の切り替え' }) }}
-          <select :value="nextVideo.transition" @change="onJoinTransition(nextVideo.key, $event)">
-            <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
-              <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
-            </optgroup>
-          </select>
-        </label>
-      </div>
-      <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
-        <strong>🎵 {{ selectedAudio.title }}</strong>
-        <label>
-          {{ t({ en: 'Position (s)', ja: '置く位置（秒）' }) }}
-          <input type="number" min="0" step="0.1" :value="selectedAudio.at" @change="setAudioAt" />
-        </label>
-        <label>
-          {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
-          <input type="number" min="0" step="0.1" :value="selectedAudio.start" @change="setAudioStart" />
-        </label>
-        <label>
-          {{ t({ en: 'Length of one play (s)', ja: '1回分の長さ（秒）' }) }}
-          <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedAudio.seconds" @change="setAudioSeconds" />
-        </label>
-        <label>
-          {{ t({ en: 'Repeat', ja: '繰り返す回数' }) }}
-          <span class="movie-repeat">
-            <button
-              type="button"
-              class="plain"
-              :disabled="selectedAudio.repeat <= 1"
-              :aria-label="t({ en: 'One fewer time', ja: '1回減らす' })"
-              @click="setAudioRepeat(selectedAudio.repeat - 1)"
-            >
-              −
-            </button>
-            <input
-              type="number"
-              min="1"
-              :max="MAX_AUDIO_REPEAT"
-              step="1"
-              :value="selectedAudio.repeat"
-              @change="setAudioRepeat(numberOf($event))"
-            />
-            <button
-              type="button"
-              class="plain"
-              :disabled="selectedAudio.repeat >= MAX_AUDIO_REPEAT"
-              :aria-label="t({ en: 'One more time', ja: '1回増やす' })"
-              @click="setAudioRepeat(selectedAudio.repeat + 1)"
-            >
-              +
-            </button>
+      <!-- Timeline の下。数値の欄と足すものの一覧は、ここだけでスクロールし、上の操作の行と Timeline は動かさない -->
+      <div class="movie-panel-body">
+        <!-- 選んでいるクリップを数値で直す -->
+        <div v-if="panelOpen && selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
+          <strong>🎬 {{ selectedVideo.source.title }}</strong>
+          <label v-if="selectedVideo.source.sourceSeconds !== null">
+            {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
+            <input type="number" min="0" step="0.1" :value="selectedVideo.start" @change="setVideoStart" />
+          </label>
+          <label>
+            {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
+            <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
+          </label>
+          <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
+            {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
           </span>
-        </label>
-        <span class="hint">
-          {{
-            t({
-              en: `Plays up to the length of the audio file (${formatClock(selectedAudio.sourceSeconds, true)}) each time · total ${audioLength(selectedAudio).toFixed(1)} s`,
-              ja: `1回分は音声ファイルの長さ（${formatClock(selectedAudio.sourceSeconds, true)}）まで・合計${audioLength(selectedAudio).toFixed(1)}秒`,
-            })
-          }}
-        </span>
-        <label class="movie-volume">
-          {{ t({ en: 'Volume', ja: '音量' }) }}
-          <span>
-            <input type="range" min="0" max="2" step="0.05" :value="selectedAudio.volume" @input="setAudioVolume" />
-            {{ Math.round(selectedAudio.volume * 100) }}%
-          </span>
-        </label>
-      </div>
-
-      <!-- タイムラインに足すもの -->
-      <div v-show="panelOpen && source !== null" ref="sourcesElement" class="movie-sources">
-        <!-- 右クリックのメニューで選んだ位置に足すとき。やめると、映像は最後・音声は再生位置に足す -->
-        <p v-if="insertPlace" class="movie-insert-at" role="status">
-          📍
-          {{
-            t({
-              en: `Adding at ${formatClock(insertPlace.at, true)} on the timeline`,
-              ja: `Timeline の ${formatClock(insertPlace.at, true)} に足します`,
-            })
-          }}
-          <!-- 挿入する映像の前後のつなぎ目（2か所）に入れる切り替え。音声には使わない -->
-          <label v-if="insertPlace.split" class="movie-insert-transition">
-            {{ t({ en: 'Transition before and after', ja: '前後の切り替え' }) }}
-            <select v-model="insertPlace.transition">
-              <option :value="undefined">{{ t({ en: 'Cut (no effect)', ja: 'カット（効果なし）' }) }}</option>
-              <template v-for="group in TRANSITION_GROUPS" :key="group.label.en">
-                <optgroup v-if="group.options.some((option) => option.value !== 'none')" :label="t(group.label)">
-                  <template v-for="option in group.options" :key="option.value">
-                    <option v-if="option.value !== 'none'" :value="option.value">{{ t(option.label) }}</option>
-                  </template>
-                </optgroup>
-              </template>
+          <!-- このクリップの前後のつなぎ目の切り替え。前（後ろ）にクリップが無ければ出さない -->
+          <label v-if="selectedVideoIndex > 0">
+            {{ t({ en: 'Transition in', ja: '入りの切り替え' }) }}
+            <select :value="selectedVideo.transition" @change="onJoinTransition(selectedVideo.key, $event)">
+              <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
+                <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+              </optgroup>
             </select>
           </label>
-          <button type="button" class="link" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
-        </p>
-        <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
-        <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
-        <button type="button" class="plain file-button" :disabled="busy" @click="fileInput?.click()">
-          {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
-        </button>
-
-        <template v-if="source === 'media'">
-          <template v-if="candidates.length > 0">
-            <h4>{{ t({ en: 'Finished videos', ja: 'できあがった動画' }) }}</h4>
-            <ul class="movie-candidates">
-              <li
-                v-for="candidate in candidates"
-                :key="candidate.jobId"
-                draggable="true"
-                @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+          <label v-if="nextVideo">
+            {{ t({ en: 'Transition out', ja: '出の切り替え' }) }}
+            <select :value="nextVideo.transition" @change="onJoinTransition(nextVideo.key, $event)">
+              <optgroup v-for="group in TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
+                <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+              </optgroup>
+            </select>
+          </label>
+        </div>
+        <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
+          <strong>🎵 {{ selectedAudio.title }}</strong>
+          <label>
+            {{ t({ en: 'Position (s)', ja: '置く位置（秒）' }) }}
+            <input type="number" min="0" step="0.1" :value="selectedAudio.at" @change="setAudioAt" />
+          </label>
+          <label>
+            {{ t({ en: 'Start in source (s)', ja: 'もとの何秒目から' }) }}
+            <input type="number" min="0" step="0.1" :value="selectedAudio.start" @change="setAudioStart" />
+          </label>
+          <label>
+            {{ t({ en: 'Length of one play (s)', ja: '1回分の長さ（秒）' }) }}
+            <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedAudio.seconds" @change="setAudioSeconds" />
+          </label>
+          <label>
+            {{ t({ en: 'Repeat', ja: '繰り返す回数' }) }}
+            <span class="movie-repeat">
+              <button
+                type="button"
+                class="plain"
+                :disabled="selectedAudio.repeat <= 1"
+                :aria-label="t({ en: 'One fewer time', ja: '1回減らす' })"
+                @click="setAudioRepeat(selectedAudio.repeat - 1)"
               >
-                <span class="movie-candidate-thumb-box">
-                  <VideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :src="candidate.video.url" />
-                </span>
-                <span class="movie-candidate-text">
-                  <span class="movie-candidate-title">{{ candidate.title }}</span>
-                  <span class="movie-candidate-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
-                </span>
-                <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+                −
+              </button>
+              <input
+                type="number"
+                min="1"
+                :max="MAX_AUDIO_REPEAT"
+                step="1"
+                :value="selectedAudio.repeat"
+                @change="setAudioRepeat(numberOf($event))"
+              />
+              <button
+                type="button"
+                class="plain"
+                :disabled="selectedAudio.repeat >= MAX_AUDIO_REPEAT"
+                :aria-label="t({ en: 'One more time', ja: '1回増やす' })"
+                @click="setAudioRepeat(selectedAudio.repeat + 1)"
+              >
+                +
+              </button>
+            </span>
+          </label>
+          <span class="hint">
+            {{
+              t({
+                en: `Plays up to the length of the audio file (${formatClock(selectedAudio.sourceSeconds, true)}) each time · total ${audioLength(selectedAudio).toFixed(1)} s`,
+                ja: `1回分は音声ファイルの長さ（${formatClock(selectedAudio.sourceSeconds, true)}）まで・合計${audioLength(selectedAudio).toFixed(1)}秒`,
+              })
+            }}
+          </span>
+          <label class="movie-volume">
+            {{ t({ en: 'Volume', ja: '音量' }) }}
+            <span>
+              <input type="range" min="0" max="2" step="0.05" :value="selectedAudio.volume" @input="setAudioVolume" />
+              {{ Math.round(selectedAudio.volume * 100) }}%
+            </span>
+          </label>
+        </div>
+
+        <!-- タイムラインに足すもの -->
+        <div v-show="panelOpen && source !== null" ref="sourcesElement" class="movie-sources">
+          <!-- 右クリックのメニューで選んだ位置に足すとき。やめると、映像は最後・音声は再生位置に足す -->
+          <p v-if="insertPlace" class="movie-insert-at" role="status">
+            📍
+            {{
+              t({
+                en: `Adding at ${formatClock(insertPlace.at, true)} on the timeline`,
+                ja: `Timeline の ${formatClock(insertPlace.at, true)} に足します`,
+              })
+            }}
+            <!-- 挿入する映像の前後のつなぎ目（2か所）に入れる切り替え。音声には使わない -->
+            <label v-if="insertPlace.split" class="movie-insert-transition">
+              {{ t({ en: 'Transition before and after', ja: '前後の切り替え' }) }}
+              <select v-model="insertPlace.transition">
+                <option :value="undefined">{{ t({ en: 'Cut (no effect)', ja: 'カット（効果なし）' }) }}</option>
+                <template v-for="group in TRANSITION_GROUPS" :key="group.label.en">
+                  <optgroup v-if="group.options.some((option) => option.value !== 'none')" :label="t(group.label)">
+                    <template v-for="option in group.options" :key="option.value">
+                      <option v-if="option.value !== 'none'" :value="option.value">{{ t(option.label) }}</option>
+                    </template>
+                  </optgroup>
+                </template>
+              </select>
+            </label>
+            <button type="button" class="link" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+          </p>
+          <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
+          <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
+          <button type="button" class="plain file-button" :disabled="busy" @click="fileInput?.click()">
+            {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
+          </button>
+
+          <template v-if="source === 'media'">
+            <template v-if="candidates.length > 0">
+              <h4>{{ t({ en: 'Finished videos', ja: 'できあがった動画' }) }}</h4>
+              <ul class="movie-candidates">
+                <li
+                  v-for="candidate in candidates"
+                  :key="candidate.jobId"
+                  draggable="true"
+                  @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+                >
+                  <span class="movie-candidate-thumb-box">
+                    <VideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+                  </span>
+                  <span class="movie-candidate-text">
+                    <span class="movie-candidate-title">{{ candidate.title }}</span>
+                    <span class="movie-candidate-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
+                  </span>
+                  <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+                </li>
+              </ul>
+            </template>
+            <h4>{{ t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
+            <AssetGrid
+              :key="`media-${uploadCount}`"
+              action="pick"
+              draggable
+              :kind="['image', 'video']"
+              @pick="addAsset($event, insertPlace ?? undefined)"
+            />
+          </template>
+
+          <template v-else>
+            <h4>{{ t({ en: 'Audio in assets', ja: '素材の音声' }) }}</h4>
+            <AssetGrid :key="`audio-${uploadCount}`" action="pick" draggable kind="audio" @pick="addAsset($event, insertPlace ?? undefined)" />
+            <h4>{{ t({ en: 'Beats', ja: 'ビート' }) }}</h4>
+            <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
+            <ul v-else class="movie-beats">
+              <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
+                <span>{{ beat.name }}</span>
+                <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
               </li>
             </ul>
           </template>
-          <h4>{{ t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
-          <AssetGrid
-            :key="`media-${uploadCount}`"
-            action="pick"
-            draggable
-            :kind="['image', 'video']"
-            @pick="addAsset($event, insertPlace ?? undefined)"
-          />
-        </template>
-
-        <template v-else>
-          <h4>{{ t({ en: 'Audio in assets', ja: '素材の音声' }) }}</h4>
-          <AssetGrid :key="`audio-${uploadCount}`" action="pick" draggable kind="audio" @pick="addAsset($event, insertPlace ?? undefined)" />
-          <h4>{{ t({ en: 'Beats', ja: 'ビート' }) }}</h4>
-          <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
-          <ul v-else class="movie-beats">
-            <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
-              <span>{{ beat.name }}</span>
-              <button type="button" class="link" :disabled="busy" @click="addBeat(beat.id, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
-            </li>
-          </ul>
-        </template>
+        </div>
       </div>
     </div>
   </section>

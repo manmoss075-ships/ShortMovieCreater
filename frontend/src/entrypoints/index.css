@@ -3947,14 +3947,14 @@ button.beat-track-name:hover,
   bottom: 0;
   left: 0;
   z-index: 5;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  /* 引っ張って高くしたとき、余った高さで行（ボタンの並びなど）を伸ばさず、下を空けておく */
-  align-content: start;
+  /* 上から操作の行・Timeline・その下の欄（.movie-panel-body）。操作の行と Timeline は上に固定し、
+     下の欄だけがスクロールする */
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
   box-sizing: border-box;
   max-height: 50vh;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 0.5rem 1rem 0.75rem;
   border-top: 1px solid #2d5275;
   background: #0a2540;
@@ -3978,14 +3978,22 @@ button.beat-track-name:hover,
   background: #4f8fc066;
 }
 
-/* パネルの中をスクロールしても、操作の行（開け閉め・再生）は上に残す */
-.movie-bottom-panel .movie-toolbar {
-  position: sticky;
-  top: -0.5rem;
-  z-index: 3;
-  margin-top: -0.5rem;
-  padding: 0.5rem 0 0.25rem;
-  background: #0a2540;
+/* 操作の行と Timeline は縮めずに上に置く */
+.movie-bottom-panel > .movie-toolbar,
+.movie-bottom-panel > .movie-timeline {
+  flex: none;
+  min-width: 0;
+}
+
+/* Timeline の下の欄（数値の欄・足すものの一覧）。残りの高さでスクロールする */
+.movie-panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* タイムラインに足すもの（できあがった動画・画像・動画・音声・ビート） */
