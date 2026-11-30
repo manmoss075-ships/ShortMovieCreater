@@ -4,8 +4,6 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
 import { SCENE_PURPOSES, totalSeconds } from '../modules/script.ts'
-import { MAX_SECONDS, MIN_SECONDS } from '../modules/video.ts'
-import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
 import SavedScriptList from './SavedScriptList.vue'
 import VideoForm from './VideoForm.vue'
 
@@ -13,7 +11,7 @@ import VideoForm from './VideoForm.vue'
 const { selectedId, selected, assets, missing, assetError, problem, select } = useAiVideo()
 const { script, saved, open } = useScriptForm()
 const { go, goCreate } = useNavigation()
-const { t, locale } = useLocale()
+const { t } = useLocale()
 
 // 選んだ台本を Script の画面で開いて直す
 function editSelected() {
@@ -41,25 +39,6 @@ function editSelected() {
       <a href="#/create/youtube" @click.prevent="goCreate('youtube')">← {{ t({ en: 'Back to editing a YouTube video', ja: 'YouTubeの動画を加工に戻る' }) }}</a>
     </p>
     <h2>{{ t({ en: 'Make an AI video', ja: 'AI動画を作る' }) }}</h2>
-
-    <div class="guide">
-      <p v-if="locale === 'ja'" class="guide-limit">
-        AIで作れる動画は<strong>{{ MIN_SECONDS }}〜{{ MAX_SECONDS }}秒</strong>です（動画生成AIが1回で作れる長さの上限）。
-        それより長い動画（{{ MAX_IMPORT_SECONDS }}秒まで）は、「YouTubeの動画を加工」で作れます（AIは使いません）。
-      </p>
-      <p v-else class="guide-limit">
-        AI videos can be <strong>{{ MIN_SECONDS }}–{{ MAX_SECONDS }} seconds</strong> long (the most the video AI can make at once).
-        Longer videos (up to {{ MAX_IMPORT_SECONDS }} seconds) can be made from a YouTube video instead, without AI.
-      </p>
-      <p class="guide-note">
-        {{
-          t({
-            en: 'Choose a script you saved on the Script page, then choose the orientation, voice and subtitles. The video is made in the background (from tens of seconds to a few minutes) with Gemini and appears in Jobs. Making videos requires GEMINI_API_KEY.',
-            ja: 'Script の画面で保存した台本を選び、向き・声・字幕を選んで作ります。動画はGeminiで裏で作られ（数十秒〜数分）、「Jobs」に並びます。動画を作るには GEMINI_API_KEY が必要です。',
-          })
-        }}
-      </p>
-    </div>
 
     <h3>{{ t({ en: 'Choose a script', ja: '台本を選ぶ' }) }}</h3>
     <SavedScriptList :selected-id="selectedId" :action-label="t({ en: 'Choose', ja: '選ぶ' })" @choose="(item) => select(item.id)" />
