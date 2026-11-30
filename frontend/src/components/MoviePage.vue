@@ -192,14 +192,6 @@ const ORIENTATION_LABELS = {
 <template>
   <section class="movie-page">
     <h2>Movie</h2>
-    <p class="hint">
-      {{
-        t({
-          en: 'Line up videos and images on the timeline, place audio where you like, and make one video. No AI is used.',
-          ja: 'タイムラインに動画・画像を並べ、音声を好きな位置に置いて、1本の動画にします。AIは使いません。',
-        })
-      }}
-    </p>
 
     <div class="movie-settings">
       <label>
