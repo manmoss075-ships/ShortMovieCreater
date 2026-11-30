@@ -3939,6 +3939,12 @@ button.beat-track-name:hover,
   padding-bottom: var(--movie-panel-height, 0px);
 }
 
+/* Timeline のパネルを開いているあいだは、ページを下にスクロールさせない。
+   プレビューはパネルの上に収まる大きさにしてあり、パネルの中の欄はパネルの中でスクロールする */
+html:has(.movie-page.panel-open) {
+  overflow: hidden;
+}
+
 /* Timeline のパネル。画面の下に貼り付け、ページをスクロールしても動かない。
    高くなりすぎたら（音声の段が増えたときなど）パネルの中でスクロールする */
 .movie-bottom-panel {
@@ -4350,6 +4356,16 @@ main.page-movie > * {
   border-left-color: #7d9bb3aa;
 }
 
+.movie-tick.half {
+  height: 0.3rem;
+  border-left-color: #7d9bb355;
+}
+
+.movie-tick.tenth {
+  height: 0.18rem;
+  border-left-color: #7d9bb340;
+}
+
 .movie-tick-label {
   position: absolute;
   top: 0.2rem;
@@ -4366,19 +4382,31 @@ main.page-movie > * {
   user-select: none;
 }
 
-.movie-video-lane {
-  height: var(--movie-video-lane-height);
+/* トラックの格子。縦の線は目盛りと同じ位置（太い線は数字の付く目盛り）、横の線は音声の段の境目 */
+.movie-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #7d9bb31f;
+  pointer-events: none;
 }
 
-.movie-lane-empty {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  transform: translateY(-50%);
-  font-size: 0.8rem;
-  opacity: 0.6;
-  white-space: nowrap;
-  pointer-events: none;
+.movie-grid-line.major {
+  border-left-color: #7d9bb347;
+}
+
+.movie-audio-lane {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--movie-audio-lane-height) - 1px),
+    #7d9bb31f calc(var(--movie-audio-lane-height) - 1px),
+    #7d9bb31f var(--movie-audio-lane-height)
+  );
+}
+
+.movie-video-lane {
+  height: var(--movie-video-lane-height);
 }
 
 .movie-clip {

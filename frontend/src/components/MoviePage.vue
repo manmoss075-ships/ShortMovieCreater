@@ -315,7 +315,10 @@ const ORIENTATION_LABELS = {
 </script>
 
 <template>
-  <section class="movie-page" :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }">
+  <section
+    :class="['movie-page', { 'panel-open': panelOpen }]"
+    :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }"
+  >
     <div class="movie-workspace">
       <!-- 左の列。名前・向き・もとの音と、作成のボタン -->
       <div class="movie-side">

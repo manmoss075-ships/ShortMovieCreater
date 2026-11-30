@@ -59,6 +59,8 @@ const MAGNET_PX = 8
 const seconds = computed(() => timelineSeconds(props.videoClips, props.audioClips))
 const width = computed(() => seconds.value * props.pxPerSecond)
 const ticks = computed(() => secondTicks(seconds.value, props.pxPerSecond))
+// 格子の縦の線は、秒の目盛りにだけ引く（0.5 秒・0.1 秒の目盛りは目盛りの行にだけ出す）
+const gridTicks = computed(() => ticks.value.filter((tick) => tick.level === 'major' || tick.level === 'second'))
 const starts = computed(() => videoStarts(props.videoClips))
 const lanes = computed(() => audioLanes(props.audioClips))
 const laneCount = computed(() => Math.max(1, ...lanes.value.map((lane) => lane + 1)))
@@ -178,11 +180,11 @@ function onScrubDown(event: PointerEvent, clearSelection: boolean) {
   element.setPointerCapture(event.pointerId)
   scrubbing = true
   if (clearSelection) emit('select', null)
-  emit('seek', snap(positionOf(event, element), 0.01))
+  emit('seek', snap(positionOf(event, element)))
 }
 
 function onScrubMove(event: PointerEvent) {
-  if (scrubbing) emit('seek', snap(positionOf(event, event.currentTarget as HTMLElement), 0.01))
+  if (scrubbing) emit('seek', snap(positionOf(event, event.currentTarget as HTMLElement)))
 }
 
 function onScrubUp() {
@@ -268,7 +270,7 @@ function videoTitle(clip: VideoClip): string {
           <span
             v-for="tick in ticks"
             :key="tick.seconds"
-            :class="['movie-tick', { major: tick.major }]"
+            :class="['movie-tick', tick.level]"
             :style="{ left: px(tick.seconds) }"
           >
             <span v-if="tick.label" class="movie-tick-label">{{ tick.label }}</span>
@@ -287,9 +289,14 @@ function videoTitle(clip: VideoClip): string {
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
         >
-          <span v-if="videoClips.length === 0" class="movie-lane-empty">
-            {{ t({ en: 'Add videos or images from below.', ja: '下から動画・画像を足してください。' }) }}
-          </span>
+          <!-- 格子。目盛りと同じ位置に縦の線を引く -->
+          <span
+            v-for="tick in gridTicks"
+            :key="`grid-${tick.seconds}`"
+            :class="['movie-grid-line', tick.level]"
+            :style="{ left: px(tick.seconds) }"
+            aria-hidden="true"
+          />
           <div
             v-for="(clip, index) in videoClips"
             :key="clip.key"
@@ -347,9 +354,14 @@ function videoTitle(clip: VideoClip): string {
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
         >
-          <span v-if="audioClips.length === 0" class="movie-lane-empty">
-            {{ t({ en: 'Audio is placed at the playhead.', ja: '音声は再生位置に置きます。' }) }}
-          </span>
+          <!-- 格子。目盛りと同じ位置に縦の線を引く -->
+          <span
+            v-for="tick in gridTicks"
+            :key="`grid-${tick.seconds}`"
+            :class="['movie-grid-line', tick.level]"
+            :style="{ left: px(tick.seconds) }"
+            aria-hidden="true"
+          />
           <div
             v-for="(clip, index) in audioClips"
             :key="clip.key"
