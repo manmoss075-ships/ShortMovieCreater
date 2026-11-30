@@ -1,6 +1,7 @@
 // Movie の画面（タイムラインで動画を組む）の、時間の計算と依頼の形。Vue も fetch も使わない。
 // 時間はすべて秒。映像のトラックはクリップを隙間なく並べ、音声のトラックはクリップを好きな位置に置く
 
+import type { ConcatTransition } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
 
 // バックエンドの schemas/movie.py と同じ上限
@@ -13,11 +14,12 @@ export const MAX_AUDIO_REPEAT = 100
 export const DEFAULT_IMAGE_SECONDS = 3
 // ドラッグで動かす・切り詰めるときにそろえる刻み（秒）
 export const SNAP_SECONDS = 0.1
-// 拡大・縮小の範囲（1秒を何 px で描くか）と既定値
-export const MIN_PX_PER_SECOND = 8
-export const MAX_PX_PER_SECOND = 240
+// 拡大・縮小。100% のときに1秒を何 px で描くかと、倍率（%）の範囲
 export const DEFAULT_PX_PER_SECOND = 48
-export const ZOOM_FACTOR = 1.25
+export const MIN_ZOOM_PERCENT = 20
+export const MAX_ZOOM_PERCENT = 500
+// − / + で順に移る倍率（%）
+export const ZOOM_STEPS = [20, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 500]
 // タイムラインの後ろに足しておく余白（秒）と、少なくとも見せる長さ（秒）
 export const TIMELINE_MARGIN_SECONDS = 10
 export const MIN_TIMELINE_SECONDS = 30
@@ -32,7 +34,8 @@ export type VideoSource =
   | { type: 'asset'; assetId: string; url: string; title: string; kind: 'image'; sourceSeconds: null }
 
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
-export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number }
+// transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない
+export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number; transition: ConcatTransition }
 
 // 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
 // 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
@@ -67,7 +70,7 @@ export function clamp(value: number, low: number, high: number): number {
 // もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は既定の長さだけ出す
 export function videoClipOf(source: VideoSource): VideoClip {
   const seconds = source.sourceSeconds === null ? DEFAULT_IMAGE_SECONDS : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
-  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds) }
+  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none' }
 }
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
@@ -163,6 +166,8 @@ export function splitVideoClip(clip: VideoClip, at: number): [VideoClip, VideoCl
   const second = {
     ...clip,
     key: newKey('video'),
+    // 分けたところは、もとは続いていた映像なので効果をかけない
+    transition: 'none' as const,
     start: clip.source.sourceSeconds === null ? clip.start : snap(clip.start + offset),
     seconds: snap(clip.seconds - offset),
   }
@@ -266,7 +271,7 @@ export type MovieRequestBody = {
   title: string
   orientation: MovieOrientation
   original_volume: number
-  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number }[]
+  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number; transition: ConcatTransition }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
 }
 
@@ -282,10 +287,12 @@ export function movieRequestBody(
     title,
     orientation,
     original_volume: originalVolume,
-    video_clips: videoClips.map((clip) => ({
+    video_clips: videoClips.map((clip, index) => ({
       ...(clip.source.type === 'video' ? { video_id: clip.source.videoId } : { asset_id: clip.source.assetId }),
       start_seconds: clip.start,
       seconds: clip.seconds,
+      // 1本目の前につなぎ目は無い
+      transition: index === 0 ? 'none' : clip.transition,
     })),
     // 全体より後ろから鳴らし始める音声は鳴らないので送らない
     audio_clips: audioClips
@@ -316,4 +323,36 @@ export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[]): 
     return { en: `Up to ${MAX_MOVIE_AUDIO_CLIPS} clips on the audio track.`, ja: `音声のトラックに置けるのは${MAX_MOVIE_AUDIO_CLIPS}個までです。` }
   }
   return null
+}
+
+// 倍率（%）を範囲に収め、整数にする。数でなければ 100%
+export function clampZoomPercent(percent: number): number {
+  if (!Number.isFinite(percent)) return 100
+  return Math.round(clamp(percent, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT))
+}
+
+// 今の倍率から、− / + で移る次の倍率。direction は 1 で拡大、-1 で縮小。
+// 途中の値（手で入れた 110% など）からは、その向きでいちばん近い段に移る
+export function nextZoomPercent(percent: number, direction: 1 | -1): number {
+  const next = direction > 0 ? ZOOM_STEPS.find((step) => step > percent) : ZOOM_STEPS.findLast((step) => step < percent)
+  return next ?? (direction > 0 ? MAX_ZOOM_PERCENT : MIN_ZOOM_PERCENT)
+}
+
+// 倍率（%）から、1秒を何 px で描くか
+export function pxPerSecondAt(percent: number): number {
+  return (DEFAULT_PX_PER_SECOND * percent) / 100
+}
+
+// ---- つなぎ目
+
+// つなぎ目を選んでいるときの selectedKey。つなぎ目は、その後ろのクリップのキーで表す
+const JOIN_PREFIX = 'join:'
+
+export function joinKey(clipKey: string): string {
+  return JOIN_PREFIX + clipKey
+}
+
+// selectedKey がつなぎ目なら、その後ろのクリップのキー。つなぎ目でなければ null
+export function joinClipKey(key: string | null): string | null {
+  return key?.startsWith(JOIN_PREFIX) ? key.slice(JOIN_PREFIX.length) : null
 }

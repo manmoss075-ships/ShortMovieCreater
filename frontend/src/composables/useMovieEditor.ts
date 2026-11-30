@@ -7,25 +7,27 @@ import {
   audioClipOf,
   audioEnd,
   clamp,
-  DEFAULT_PX_PER_SECOND,
+  clampZoomPercent,
+  joinClipKey,
+  joinKey,
+  MIN_CLIP_SECONDS,
   MAX_MOVIE_AUDIO_CLIPS,
   MAX_MOVIE_VIDEO_CLIPS,
-  MAX_PX_PER_SECOND,
-  MIN_PX_PER_SECOND,
   type MovieOrientation,
   movieProblem,
   movieRequestBody,
   moveToSlot,
   nearestSlot,
+  nextZoomPercent,
+  pxPerSecondAt,
   splitVideoClip,
   type VideoClip,
   videoAt,
   videoClipOf,
   videoStarts,
   videoTotal,
-  ZOOM_FACTOR,
 } from '../modules/movie.ts'
-import type { Asset, BeatSummary, MovieJob } from '../types/api.ts'
+import type { Asset, BeatSummary, ConcatTransition, MovieJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
@@ -48,8 +50,10 @@ const originalVolume = ref(1)
 const selectedKey = ref<string | null>(null)
 // 再生位置（タイムラインの頭からの秒）
 const playhead = ref(0)
+// Timeline の倍率（%）。100% が既定
+const zoomPercent = ref(100)
 // 1秒を何 px で描くか
-const pxPerSecond = ref(DEFAULT_PX_PER_SECOND)
+const pxPerSecond = computed(() => pxPerSecondAt(zoomPercent.value))
 // 依頼中か・素材を足している途中か
 const loading = ref(false)
 const busy = ref(false)
@@ -79,6 +83,12 @@ export function useMovieEditor() {
   const problem = computed(() => movieProblem(videoClips.value, audioClips.value))
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  // 選んでいるつなぎ目の後ろのクリップ（1本目の前はつなぎ目ではないので選べない）
+  const selectedJoin = computed(() => {
+    const key = joinClipKey(selectedKey.value)
+    const index = videoClips.value.findIndex((clip) => clip.key === key)
+    return index > 0 ? (videoClips.value[index] ?? null) : null
+  })
 
   function videoFull(): boolean {
     if (videoClips.value.length < MAX_MOVIE_VIDEO_CLIPS) return false
@@ -243,7 +253,18 @@ export function useMovieEditor() {
     videoClips.value = moveToSlot(videoClips.value, from, slot)
   }
 
+  // つなぎ目の効果を変える。key はつなぎ目の後ろのクリップのキー
+  function setTransition(key: string, transition: ConcatTransition) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transition } : clip))
+  }
+
+  // クリップを外す。つなぎ目を選んでいるなら、そのつなぎ目の効果を外す（カットに戻す）
   function remove(key: string) {
+    const join = joinClipKey(key)
+    if (join !== null) {
+      setTransition(join, 'none')
+      return
+    }
     videoClips.value = videoClips.value.filter((clip) => clip.key !== key)
     audioClips.value = audioClips.value.filter((clip) => clip.key !== key)
     if (selectedKey.value === key) selectedKey.value = null
@@ -262,12 +283,41 @@ export function useMovieEditor() {
     selectedKey.value = parts[1].key
   }
 
+  // 再生位置で映像を分け、できたつなぎ目に切り替えの効果を入れる。
+  // 再生位置がちょうどつなぎ目にあれば、分けずにそのつなぎ目に入れる。入れたつなぎ目を選んだ状態にする
+  function splitWithTransition(transition: ConcatTransition) {
+    const found = videoAt(videoClips.value, playhead.value)
+    if (!found) return
+    const clip = videoClips.value[found.index]
+    if (!clip) return
+    // つなぎ目の後ろのクリップ。再生位置がクリップの頭・終わりにあれば、そこのつなぎ目を使う
+    let after: VideoClip | undefined
+    if (found.offset < MIN_CLIP_SECONDS) after = found.index > 0 ? clip : undefined
+    else if (clip.seconds - found.offset < MIN_CLIP_SECONDS) after = videoClips.value[found.index + 1]
+    else {
+      const count = videoClips.value.length
+      splitAtPlayhead()
+      // 分けられなかったら（刻みにそろえると短すぎるなど）何もしない
+      if (videoClips.value.length === count) return
+      after = videoClips.value[found.index + 1]
+    }
+    if (!after) return
+    setTransition(after.key, transition)
+    selectedKey.value = joinKey(after.key)
+  }
+
   function seek(seconds: number) {
     playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), 0))
   }
 
-  function zoom(steps: number) {
-    pxPerSecond.value = clamp(pxPerSecond.value * ZOOM_FACTOR ** steps, MIN_PX_PER_SECOND, MAX_PX_PER_SECOND)
+  // − / + で、決まった段の次の倍率に移る
+  function zoom(direction: 1 | -1) {
+    zoomPercent.value = nextZoomPercent(zoomPercent.value, direction)
+  }
+
+  // 倍率（%）を入れて変える。範囲の外なら端に収める
+  function setZoom(percent: number) {
+    zoomPercent.value = clampZoomPercent(percent)
   }
 
   // ---- 依頼
@@ -315,8 +365,10 @@ export function useMovieEditor() {
     selectedKey,
     selectedVideo,
     selectedAudio,
+    selectedJoin,
     playhead,
     pxPerSecond,
+    zoomPercent,
     loading,
     busy,
     error,
@@ -336,9 +388,12 @@ export function useMovieEditor() {
     updateAudio,
     moveVideo,
     remove,
+    setTransition,
+    splitWithTransition,
     splitAtPlayhead,
     seek,
     zoom,
+    setZoom,
     submit,
     clearAll,
   }

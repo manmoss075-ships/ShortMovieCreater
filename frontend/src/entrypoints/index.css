@@ -4051,31 +4051,131 @@ button.beat-track-name:hover,
 }
 
 /* ---- Movie（タイムラインで動画を組む画面） */
+/* 幅は画面に固定し、ページ全体を横にスクロールさせない。
+   列を minmax(0, 1fr) にして、Timeline などの長い中身で列が広がらないようにする（Timeline は自分の中で横にスクロールする） */
 .movie-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  /* 下に貼り付けたパネルに隠れないよう、パネルの高さだけ下を空ける */
+  padding-bottom: var(--movie-panel-height, 0px);
+}
+
+/* Timeline のパネル。画面の下に貼り付け、ページをスクロールしても動かない。
+   高くなりすぎたら（音声の段が増えたときなど）パネルの中でスクロールする */
+.movie-bottom-panel {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* 引っ張って高くしたとき、余った高さで行（ボタンの並びなど）を伸ばさず、下を空けておく */
+  align-content: start;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.5rem 1rem 0.75rem;
+  border-top: 1px solid #2d5275;
+  background: #0a2540;
+  box-shadow: 0 -4px 16px #0006;
+}
+
+/* パネルの上の縁のつまみ。縁に重ねて置き、上下に引っ張って高さを変える */
+.movie-panel-resizer {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--movie-panel-height, 0px) - 4px);
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.movie-panel-resizer:hover,
+.movie-panel-resizer:active {
+  background: #4f8fc066;
+}
+
+/* パネルの中をスクロールしても、操作の行（開け閉め・再生）は上に残す */
+.movie-bottom-panel .movie-toolbar {
+  position: sticky;
+  top: -0.5rem;
+  z-index: 3;
+  margin-top: -0.5rem;
+  padding: 0.5rem 0 0.25rem;
+  background: #0a2540;
+}
+
+/* タイムラインに足すもの（できあがった動画・画像・動画・音声・ビート） */
+.movie-sources {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #2d5275;
+}
+
+.movie-sources > .file-button {
+  justify-self: start;
+}
+
+main.page-movie {
+  overflow-x: clip;
+}
+
+/* 浮かび上がる入り方は transform を使い、その間は下に貼り付けたパネルの位置がずれるので、Movie では使わない */
+main.page-movie > * {
+  animation: none;
 }
 
 .movie-page h3 {
   margin: 1rem 0 0;
 }
 
-.movie-settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem 1.5rem;
+/* 左に設定の列、右にプレビュー。狭い画面では縦に重ねる */
+.movie-workspace {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
 }
 
-.movie-settings label,
-.movie-inspector label {
+@media (max-width: 48rem) {
+  .movie-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 左の列。名前・向き・もとの音を縦に並べ、その下に作成のボタン */
+.movie-side {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.movie-side label {
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
 }
 
-.movie-settings input[type='text'] {
-  width: 18rem;
+.movie-side input[type='text'],
+.movie-side select {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.movie-side p {
+  margin: 0;
+}
+
+.movie-inspector label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
 }
 
 .movie-volume span {
@@ -4087,11 +4187,13 @@ button.beat-track-name:hover,
 
 .movie-stage {
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
 }
 
-/* プレビュー。向きに合わせた枠に、縦横比を保って収める */
+/* プレビュー。向きに合わせた枠に、縦横比を保って収め、右に寄せる。
+   ブラウザーの窓のうち、上のヘッダーと下の Timeline のパネルを除いた場所に収まるいちばん大きな大きさにする */
 .movie-preview {
+  --movie-preview-room: calc(100vh - var(--header-height) - var(--movie-panel-height, 0px) - 3.5rem);
   position: relative;
   display: grid;
   place-items: center;
@@ -4102,12 +4204,12 @@ button.beat-track-name:hover,
 }
 
 .movie-preview.horizontal {
-  width: min(40rem, 100%);
+  width: min(100%, max(20rem, var(--movie-preview-room) * 16 / 9));
   aspect-ratio: 16 / 9;
 }
 
 .movie-preview.vertical {
-  height: 24rem;
+  width: min(100%, max(9rem, var(--movie-preview-room) * 9 / 16));
   aspect-ratio: 9 / 16;
 }
 
@@ -4129,6 +4231,72 @@ button.beat-track-name:hover,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* ✂ と ▾ をくっつけて1つのボタンのように見せる */
+.movie-split {
+  display: inline-flex;
+}
+
+.movie-split > button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.movie-split-more {
+  min-width: 0;
+  padding-inline: 0.35rem;
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* 切り替えの効果の一覧。パネルの中でスクロールに切られないよう、画面に対して置く */
+.movie-transition-menu {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  min-width: 13rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 0.35rem;
+  border: 1px solid #2d5275;
+  border-radius: 8px;
+  background: #0b2540;
+  box-shadow: 0 8px 24px #0009;
+}
+
+.movie-transition-menu-title {
+  margin: 0.2rem 0.5rem 0.35rem;
+  color: #7d9bb3;
+  font-size: 0.75rem;
+}
+
+.movie-transition-menu button {
+  justify-content: flex-start;
+  border: 0;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.movie-transition-menu button.current {
+  color: #e0b84f;
+}
+
+.movie-transition-menu button.current::after {
+  content: ' ✓';
+}
+
+.movie-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.movie-zoom input {
+  width: 4rem;
+  text-align: right;
 }
 
 .movie-toolbar-gap {
@@ -4322,6 +4490,41 @@ button.beat-track-name:hover,
   background: #ffffff40;
 }
 
+/* クリップの間のつなぎ目の印。つなぎ目の線の上に、半分ずつかかるように置く */
+.movie-join {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid #2d5275;
+  border-radius: 50%;
+  background: #0a2540;
+  color: #7d9bb3;
+  font-size: 0.7rem;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.movie-join:hover {
+  border-color: #4f8fc0;
+  color: #fff;
+}
+
+.movie-join.active {
+  border-color: #e0b84f;
+  background: #3d3210;
+  color: #fff;
+}
+
+.movie-join.selected {
+  box-shadow: 0 0 0 2px #4f8fc0;
+}
+
 .movie-drop {
   position: absolute;
   top: 0;
@@ -4357,13 +4560,6 @@ button.beat-track-name:hover,
 
 .movie-inspector input[type='number'] {
   width: 6rem;
-}
-
-.movie-submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
 }
 
 .movie-beats {
