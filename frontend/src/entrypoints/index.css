@@ -4071,6 +4071,8 @@ button.beat-track-name:hover,
   z-index: 5;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* 引っ張って高くしたとき、余った高さで行（ボタンの並びなど）を伸ばさず、下を空けておく */
+  align-content: start;
   gap: 0.5rem;
   box-sizing: border-box;
   max-height: 50vh;
@@ -4111,6 +4113,7 @@ button.beat-track-name:hover,
 /* タイムラインに足すもの（できあがった動画・画像・動画・音声・ビート） */
 .movie-sources {
   display: grid;
+  align-content: start;
   gap: 0.75rem;
   padding-top: 0.5rem;
   border-top: 1px solid #2d5275;
