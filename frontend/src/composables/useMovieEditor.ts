@@ -8,6 +8,7 @@ import {
   audioEnd,
   clamp,
   clampZoomPercent,
+  joinClipKey,
   MAX_MOVIE_AUDIO_CLIPS,
   MAX_MOVIE_VIDEO_CLIPS,
   type MovieOrientation,
@@ -43,8 +44,6 @@ const title = ref('')
 const orientation = ref<MovieOrientation>('horizontal')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
-// 映像のつなぎ目の効果（Merge と同じ）。すべてのつなぎ目に同じ効果を使う
-const transition = ref<ConcatTransition>('none')
 // 選んでいるクリップ（映像か音声）の key
 const selectedKey = ref<string | null>(null)
 // 再生位置（タイムラインの頭からの秒）
@@ -82,6 +81,12 @@ export function useMovieEditor() {
   const problem = computed(() => movieProblem(videoClips.value, audioClips.value))
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  // 選んでいるつなぎ目の後ろのクリップ（1本目の前はつなぎ目ではないので選べない）
+  const selectedJoin = computed(() => {
+    const key = joinClipKey(selectedKey.value)
+    const index = videoClips.value.findIndex((clip) => clip.key === key)
+    return index > 0 ? (videoClips.value[index] ?? null) : null
+  })
 
   function videoFull(): boolean {
     if (videoClips.value.length < MAX_MOVIE_VIDEO_CLIPS) return false
@@ -246,7 +251,18 @@ export function useMovieEditor() {
     videoClips.value = moveToSlot(videoClips.value, from, slot)
   }
 
+  // つなぎ目の効果を変える。key はつなぎ目の後ろのクリップのキー
+  function setTransition(key: string, transition: ConcatTransition) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transition } : clip))
+  }
+
+  // クリップを外す。つなぎ目を選んでいるなら、そのつなぎ目の効果を外す（カットに戻す）
   function remove(key: string) {
+    const join = joinClipKey(key)
+    if (join !== null) {
+      setTransition(join, 'none')
+      return
+    }
     videoClips.value = videoClips.value.filter((clip) => clip.key !== key)
     audioClips.value = audioClips.value.filter((clip) => clip.key !== key)
     if (selectedKey.value === key) selectedKey.value = null
@@ -291,7 +307,7 @@ export function useMovieEditor() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          movieRequestBody(title.value, orientation.value, originalVolume.value, transition.value, videoClips.value, audioClips.value),
+          movieRequestBody(title.value, orientation.value, originalVolume.value, videoClips.value, audioClips.value),
         ),
       })
       const body: unknown = await res.json().catch(() => null)
@@ -321,10 +337,10 @@ export function useMovieEditor() {
     title,
     orientation,
     originalVolume,
-    transition,
     selectedKey,
     selectedVideo,
     selectedAudio,
+    selectedJoin,
     playhead,
     pxPerSecond,
     zoomPercent,
@@ -347,6 +363,7 @@ export function useMovieEditor() {
     updateAudio,
     moveVideo,
     remove,
+    setTransition,
     splitAtPlayhead,
     seek,
     zoom,

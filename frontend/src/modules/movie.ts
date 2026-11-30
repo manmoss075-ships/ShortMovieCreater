@@ -34,7 +34,8 @@ export type VideoSource =
   | { type: 'asset'; assetId: string; url: string; title: string; kind: 'image'; sourceSeconds: null }
 
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
-export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number }
+// transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない
+export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number; transition: ConcatTransition }
 
 // 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
 // 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
@@ -69,7 +70,7 @@ export function clamp(value: number, low: number, high: number): number {
 // もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は既定の長さだけ出す
 export function videoClipOf(source: VideoSource): VideoClip {
   const seconds = source.sourceSeconds === null ? DEFAULT_IMAGE_SECONDS : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
-  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds) }
+  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none' }
 }
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
@@ -165,6 +166,8 @@ export function splitVideoClip(clip: VideoClip, at: number): [VideoClip, VideoCl
   const second = {
     ...clip,
     key: newKey('video'),
+    // 分けたところは、もとは続いていた映像なので効果をかけない
+    transition: 'none' as const,
     start: clip.source.sourceSeconds === null ? clip.start : snap(clip.start + offset),
     seconds: snap(clip.seconds - offset),
   }
@@ -268,8 +271,7 @@ export type MovieRequestBody = {
   title: string
   orientation: MovieOrientation
   original_volume: number
-  transition: ConcatTransition
-  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number }[]
+  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number; transition: ConcatTransition }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
 }
 
@@ -278,7 +280,6 @@ export function movieRequestBody(
   title: string,
   orientation: MovieOrientation,
   originalVolume: number,
-  transition: ConcatTransition,
   videoClips: VideoClip[],
   audioClips: AudioClip[],
 ): MovieRequestBody {
@@ -286,11 +287,12 @@ export function movieRequestBody(
     title,
     orientation,
     original_volume: originalVolume,
-    transition,
-    video_clips: videoClips.map((clip) => ({
+    video_clips: videoClips.map((clip, index) => ({
       ...(clip.source.type === 'video' ? { video_id: clip.source.videoId } : { asset_id: clip.source.assetId }),
       start_seconds: clip.start,
       seconds: clip.seconds,
+      // 1本目の前につなぎ目は無い
+      transition: index === 0 ? 'none' : clip.transition,
     })),
     // 全体より後ろから鳴らし始める音声は鳴らないので送らない
     audio_clips: audioClips
@@ -339,4 +341,18 @@ export function nextZoomPercent(percent: number, direction: 1 | -1): number {
 // 倍率（%）から、1秒を何 px で描くか
 export function pxPerSecondAt(percent: number): number {
   return (DEFAULT_PX_PER_SECOND * percent) / 100
+}
+
+// ---- つなぎ目
+
+// つなぎ目を選んでいるときの selectedKey。つなぎ目は、その後ろのクリップのキーで表す
+const JOIN_PREFIX = 'join:'
+
+export function joinKey(clipKey: string): string {
+  return JOIN_PREFIX + clipKey
+}
+
+// selectedKey がつなぎ目なら、その後ろのクリップのキー。つなぎ目でなければ null
+export function joinClipKey(key: string | null): string | null {
+  return key?.startsWith(JOIN_PREFIX) ? key.slice(JOIN_PREFIX.length) : null
 }

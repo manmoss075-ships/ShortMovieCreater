@@ -4450,6 +4450,41 @@ main.page-movie > * {
   background: #ffffff40;
 }
 
+/* クリップの間のつなぎ目の印。つなぎ目の線の上に、半分ずつかかるように置く */
+.movie-join {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid #2d5275;
+  border-radius: 50%;
+  background: #0a2540;
+  color: #7d9bb3;
+  font-size: 0.7rem;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.movie-join:hover {
+  border-color: #4f8fc0;
+  color: #fff;
+}
+
+.movie-join.active {
+  border-color: #e0b84f;
+  background: #3d3210;
+  color: #fff;
+}
+
+.movie-join.selected {
+  box-shadow: 0 0 0 2px #4f8fc0;
+}
+
 .movie-drop {
   position: absolute;
   top: 0;

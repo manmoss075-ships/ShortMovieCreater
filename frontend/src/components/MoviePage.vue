@@ -21,6 +21,7 @@ import {
   snap,
 } from '../modules/movie.ts'
 import { formatDuration } from '../modules/video.ts'
+import type { ConcatTransition } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
 import MovieTimeline from './MovieTimeline.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
@@ -31,10 +32,10 @@ const {
   title,
   orientation,
   originalVolume,
-  transition,
   selectedKey,
   selectedVideo,
   selectedAudio,
+  selectedJoin,
   playhead,
   pxPerSecond,
   zoomPercent,
@@ -57,6 +58,7 @@ const {
   updateAudio,
   moveVideo,
   remove,
+  setTransition,
   splitAtPlayhead,
   seek,
   zoom,
@@ -193,6 +195,11 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
+// 選んでいるつなぎ目の効果を、選んだものに変える
+function onTransitionChange(event: Event) {
+  if (selectedJoin.value) setTransition(selectedJoin.value.key, (event.target as HTMLSelectElement).value as ConcatTransition)
+}
+
 // 倍率の欄に入れた % で Timeline を拡大・縮小する。範囲の外なら端に収め、欄も収めた値に戻す
 function onZoomInput(event: Event) {
   const input = event.target as HTMLInputElement
@@ -309,13 +316,22 @@ const ORIENTATION_LABELS = {
         >
           <span aria-hidden="true">🗑</span>
         </button>
-        <!-- 映像のつなぎ目の効果（Merge と同じ）。すべてのつなぎ目にかける -->
+        <!-- 選んでいるつなぎ目の効果（Merge と同じ選択肢）。Timeline のつなぎ目の印（◆）を押して選ぶ -->
         <label
-          :class="['movie-transition', { active: transition !== 'none' }]"
-          :title="t({ en: 'Transition at every join (same as Merge)', ja: 'すべてのつなぎ目の効果（Merge と同じ）' })"
+          :class="['movie-transition', { active: selectedJoin !== null && selectedJoin.transition !== 'none' }]"
+          :title="
+            selectedJoin
+              ? t({ en: 'Transition at the selected join', ja: '選んでいるつなぎ目の効果' })
+              : t({ en: 'Select a join (◆) on the timeline to choose its transition', ja: 'Timeline のつなぎ目（◆）を選ぶと、効果を選べます' })
+          "
         >
           <span aria-hidden="true">✨</span>
-          <select v-model="transition" :aria-label="t({ en: 'Transition', ja: 'つなぎ目の効果' })">
+          <select
+            :value="selectedJoin?.transition ?? 'none'"
+            :disabled="selectedJoin === null"
+            :aria-label="t({ en: 'Transition at the selected join', ja: '選んでいるつなぎ目の効果' })"
+            @change="onTransitionChange"
+          >
             <optgroup v-for="group in CONCAT_TRANSITION_GROUPS" :key="group.label.en" :label="t(group.label)">
               <option v-for="option in group.options" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
             </optgroup>

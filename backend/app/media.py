@@ -267,7 +267,7 @@ def concat_videos(
     destination: Path,
     *,
     canvas: tuple[int, int],
-    transition: Transition | None = None,
+    transition: Transition | None | list[Transition | None] = None,
     audio: BackgroundAudio | None = None,
     placed_audio: list[PlacedAudio] | None = None,
     original_volume: float = 1.0,
@@ -278,6 +278,7 @@ def concat_videos(
     どの動画・画像も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
     音声の無い動画と画像は、その長さだけ無音にする。cancel が立ったら途中で止める。
     transition を指定すると、つなぎ目ごとにその効果で切り替える（重ねた分だけ全体は短くなる）。
+    つなぎ目ごとに変えるときは、つなぎ目の数（len(clips) - 1）だけのリストにする（None のつなぎ目はカット）。
     audio を指定すると、その音声を全体の長さに合わせて重ねる（長ければ切り、終わりは消えていくようにする）。
     placed_audio の音声は、それぞれ決めた位置から鳴らす（全体より後ろにはみ出す分は切る）。
     original_volume は、もとの動画の音の音量の倍率（0 で消す）。
@@ -306,12 +307,15 @@ def concat_videos(
         source = f"[{index}:a]{_CONCAT_AUDIO}" if has_audio else "anullsrc=r=48000:cl=stereo"
         filters.append(f"{source},apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
 
-    if transition is None or len(clips) == 1:
+    joins = transition if isinstance(transition, list) else [transition] * (len(clips) - 1)
+    if len(joins) != len(clips) - 1:
+        raise ValueError("つなぎ目の効果は、つなぎ目の数だけ指定してください")
+    if all(join is None for join in joins):
         segments = "".join(f"[v{index}][a{index}]" for index in range(len(clips)))
         filters.append(f"{segments}concat=n={len(clips)}:v=1:a=1[outv][joineda]")
         total = sum(durations)
     else:
-        transition_filters, total = _transition_filters(durations, transition)
+        transition_filters, total = _transition_filters(durations, joins)
         filters += transition_filters
 
     joined = "[joineda]"
@@ -406,29 +410,39 @@ def _overlay_audio_filters(original: str, index: int, audio: BackgroundAudio, to
     return filters
 
 
-def _transition_filters(durations: list[float], transition: Transition) -> tuple[list[str], float]:
-    """[v0][a0]… を、つなぎ目ごとに transition で切り替えながら [outv][joineda] にまとめるフィルターと、全体の長さ（秒）。"""
+def _transition_filters(durations: list[float], joins: list[Transition | None]) -> tuple[list[str], float]:
+    """[v0][a0]… を、つなぎ目ごとに joins の効果で切り替えながら [outv][joineda] にまとめるフィルターと、全体の長さ（秒）。
+
+    joins[i] は i 本目と i+1 本目のつなぎ目の効果で、None ならそのつなぎ目は重ねずにそのままつなぐ（カット）。
+    """
     # 短い動画では、前後のつなぎ目が重ならないよう、切り替えの長さを動画の1/3までに縮める
-    overlap = min(transition.seconds, min(durations) / 3)
-    filters, windows = [], []
+    limit = min(durations) / 3
+    filters = []
+    # 効果（ブレや色ずれ）ごとの、切り替えている時間帯
+    windows: dict[tuple[str, ...], list[str]] = {}
     video, audio, end = "[v0]", "[a0]", durations[0]
-    for index in range(1, len(durations)):
+    for index, join in enumerate(joins, start=1):
+        if join is None:
+            filters.append(f"{video}[v{index}]concat=n=2:v=1:a=0[xv{index}]")
+            filters.append(f"{audio}[a{index}]concat=n=2:v=0:a=1[xa{index}]")
+            video, audio, end = f"[xv{index}]", f"[xa{index}]", end + durations[index]
+            continue
+        overlap = min(join.seconds, limit)
         # 切り替えは、ここまでつないだ映像の終わりの overlap 秒で行う
         offset = end - overlap
         filters.append(
-            f"{video}[v{index}]xfade=transition={transition.xfade}:duration={overlap:.3f}:offset={offset:.3f}[xv{index}]"
+            f"{video}[v{index}]xfade=transition={join.xfade}:duration={overlap:.3f}:offset={offset:.3f}[xv{index}]"
         )
         filters.append(f"{audio}[a{index}]acrossfade=d={overlap:.3f}:c1=tri:c2=tri[xa{index}]")
-        windows.append(f"between(t,{offset:.3f},{offset + overlap:.3f})")
+        if join.effects:
+            windows.setdefault(join.effects, []).append(f"between(t,{offset:.3f},{offset + overlap:.3f})")
         video, audio, end = f"[xv{index}]", f"[xa{index}]", offset + durations[index]
 
-    if transition.effects:
-        # 効果は切り替えている間だけかける
-        enable = f"enable='{'+'.join(windows)}'"
-        chain = ",".join(f"{effect}:{enable}" for effect in transition.effects)
-        filters.append(f"{video}{chain},format=yuv420p[outv]")
-    else:
-        filters.append(f"{video}format=yuv420p[outv]")
+    # 効果は切り替えている間だけかける
+    chain = [
+        f"{effect}:enable='{'+'.join(times)}'" for effects, times in windows.items() for effect in effects
+    ]
+    filters.append(f"{video}{','.join([*chain, 'format=yuv420p'])}[outv]")
     filters.append(f"{audio}anull[joineda]")
     return filters, end
 

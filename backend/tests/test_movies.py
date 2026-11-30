@@ -99,21 +99,32 @@ def test_動画は使う範囲だけを切り出し_画像は決めた長さだ�
     assert near(frame(path, 1.8).getpixel((960, 540)), GREEN)
 
 
-def test_つなぎ目の効果を選ぶと_重ねた分だけ短くなり_前後の映像は残る(storage):
+def test_つなぎ目ごとに効果を選べ_効果のつなぎ目だけ重ねた分短くなる(storage):
     red = image_asset(storage, "192x108", RED)
     blue = image_asset(storage, "192x108", BLUE)
+    green = image_asset(storage, "192x108", GREEN)
 
     job = make_and_wait(
-        {"transition": "fade", "video_clips": [{"asset_id": red, "seconds": 2}, {"asset_id": blue, "seconds": 2}]}
+        {
+            "video_clips": [
+                {"asset_id": red, "seconds": 2},
+                # 赤→青はフェード（0.5秒重ねる）、青→緑はカット、緑→赤はグリッチ（0.3秒重ねる）
+                {"asset_id": blue, "seconds": 2, "transition": "fade"},
+                {"asset_id": green, "seconds": 2},
+                {"asset_id": red, "seconds": 2, "transition": "glitch"},
+            ]
+        }
     )
 
     assert job["status"] == "done", job
-    assert job["transition"] == "fade"
+    assert job["transitions"] == ["fade", "none", "glitch"]
     path = output_path(storage, job)
-    # フェードは 0.5 秒重ねる
-    assert media.video_seconds(path) == pytest.approx(3.5, abs=0.2)
+    assert media.video_seconds(path) == pytest.approx(8 - 0.5 - 0.3, abs=0.2)
     assert near(frame(path, 0.5).getpixel((960, 540)), RED)
-    assert near(frame(path, 3.2).getpixel((960, 540)), BLUE)
+    assert near(frame(path, 2.5).getpixel((960, 540)), BLUE)
+    # カットのつなぎ目（3.5秒）の直後から緑
+    assert near(frame(path, 3.7).getpixel((960, 540)), GREEN)
+    assert near(frame(path, 7.0).getpixel((960, 540)), RED)
 
 
 def test_つなぎ目の効果を選ばなければカット(storage):
@@ -121,13 +132,14 @@ def test_つなぎ目の効果を選ばなければカット(storage):
 
     job = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1}, {"asset_id": image, "seconds": 1}]})
 
-    assert job["transition"] == "none"
+    assert job["transitions"] == ["none"]
     assert media.video_seconds(output_path(storage, job)) == pytest.approx(2, abs=0.2)
 
 
 def test_知らないつなぎ目の効果は422を返す():
     response = client.post(
-        "/api/movies", json={"transition": "spin", "video_clips": [{"asset_id": "a" * 32, "seconds": 1}]}
+        "/api/movies",
+        json={"video_clips": [{"asset_id": "a" * 32, "seconds": 1}, {"asset_id": "a" * 32, "seconds": 1, "transition": "spin"}]},
     )
 
     assert response.status_code == 422

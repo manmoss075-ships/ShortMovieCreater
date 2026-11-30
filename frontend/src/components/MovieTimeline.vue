@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
+import { transitionLabel } from '../modules/concat.ts'
 import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
   type AudioClip,
   audioLanes,
   audioLength,
   formatClock,
+  joinKey,
   moveAudio,
   nearestSlot,
   secondTicks,
@@ -24,6 +26,7 @@ import {
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
 // 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）を並べる。
 // クリップは押すと選び、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
+// クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✨ で選ぶ）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
 // 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる
 const props = defineProps<{
@@ -300,6 +303,20 @@ function videoTitle(clip: VideoClip): string {
             <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
             <span class="movie-clip-handle end" @pointerdown="startVideo($event, 'video-end', index)" />
           </div>
+          <!-- つなぎ目の印。効果をかけているつなぎ目は色を付けて ✨ を出す -->
+          <button
+            v-for="(clip, index) in videoClips.slice(1)"
+            :key="`join-${clip.key}`"
+            type="button"
+            :class="['movie-join', { active: clip.transition !== 'none', selected: joinKey(clip.key) === selectedKey }]"
+            :style="{ left: px(starts[index + 1] ?? 0) }"
+            :title="t({ en: `Transition: ${transitionLabel(clip.transition).en}`, ja: `つなぎ目の効果: ${transitionLabel(clip.transition).ja}` })"
+            :aria-label="t({ en: `Transition: ${transitionLabel(clip.transition).en}`, ja: `つなぎ目の効果: ${transitionLabel(clip.transition).ja}` })"
+            @pointerdown.stop
+            @click="emit('select', joinKey(clip.key))"
+          >
+            <span aria-hidden="true">{{ clip.transition !== 'none' ? '✨' : '◆' }}</span>
+          </button>
           <!-- 並べ替えの入れ先 -->
           <span
             v-if="dropSlot !== null"

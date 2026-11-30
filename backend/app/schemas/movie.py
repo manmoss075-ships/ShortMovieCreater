@@ -23,6 +23,7 @@ class MovieVideoClip(BaseModel):
     """映像のトラックに並べる1本。作ってある動画（video_id）か、素材の画像・動画（asset_id）のどちらか1つを指定する。
 
     動画は start_seconds 秒目から seconds 秒だけ使う。画像は seconds 秒だけ止まった絵として出す。
+    transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない。
     """
 
     video_id: Annotated[str, Field(pattern=VIDEO_ID_PATTERN)] | None = Field(
@@ -33,6 +34,10 @@ class MovieVideoClip(BaseModel):
     )
     start_seconds: float = Field(default=0, ge=0, description="動画の何秒目から使うか。画像では使わない")
     seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="使う長さ（秒）")
+    transition: ConcatTransition = Field(
+        default=ConcatTransition.NONE,
+        description="この1本の前のつなぎ目の効果（Merge と同じ選択肢）。重ねた分だけ全体は短くなる。1本目では使わない",
+    )
 
     @model_validator(mode="after")
     def _one_source(self) -> "MovieVideoClip":
@@ -74,16 +79,15 @@ class MovieRequest(BaseModel):
     original_volume: float = Field(
         default=1.0, ge=0, le=2, description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す）"
     )
-    transition: ConcatTransition = Field(
-        default=ConcatTransition.NONE,
-        description="映像のつなぎ目の効果（Merge と同じ）。すべてのつなぎ目に同じ効果を使い、重ねた分だけ全体は短くなる",
-    )
-
     @model_validator(mode="after")
     def _within_limit(self) -> "MovieRequest":
         if self.total_seconds() > MAX_MOVIE_SECONDS + 1e-6:
             raise ValueError(f"できあがる動画の長さは{MAX_MOVIE_SECONDS}秒までにしてください")
         return self
+
+    def transitions(self) -> list[ConcatTransition]:
+        """映像のつなぎ目ごとの効果（前から順に）。"""
+        return [clip.transition for clip in self.video_clips[1:]]
 
     def total_seconds(self) -> float:
         """できあがる動画の長さ（秒）。映像のトラックの長さの合計。"""
@@ -101,7 +105,7 @@ class MovieJob(BaseModel):
     title: str = Field(description="タスクの名前")
     video_clip_count: int = Field(description="映像のトラックに並べた数")
     audio_clip_count: int = Field(description="音声のトラックに置いた数")
-    transition: ConcatTransition = Field(description="映像のつなぎ目の効果")
+    transitions: list[ConcatTransition] = Field(description="映像のつなぎ目ごとの効果（前から順に。つなぎ目の数だけ）")
     created_at: datetime = Field(description="依頼を受けた日時")
     elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
     video: Video | None = Field(default=None, description="できた動画。できるまでは null")

@@ -37,7 +37,7 @@ class MovieError(Exception):
 class _MovieJob(Job[Video]):
     video_clip_count: int
     audio_clip_count: int
-    transition: ConcatTransition
+    transitions: list[ConcatTransition]
 
 
 runner: JobRunner[_MovieJob] = JobRunner(
@@ -63,8 +63,8 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         title=title,
         video_clip_count=len(clips),
         audio_clip_count=len(request.audio_clips),
-        transition=request.transition,
-        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, request.transition),
+        transitions=request.transitions(),
+        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, request.transitions()),
     )
     return runner.start(
         job,
@@ -73,7 +73,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         映像=len(clips),
         音声=len(placed),
         向き=request.orientation.value,
-        つなぎ目=request.transition.value,
+        つなぎ目=",".join(transition.value for transition in request.transitions()) or "なし",
         長さ=f"{total:.1f}秒",
     )
 
@@ -146,7 +146,7 @@ def _render(
     placed: list[media.PlacedAudio],
     orientation: VideoOrientation,
     original_volume: float,
-    transition: ConcatTransition,
+    transitions: list[ConcatTransition],
 ) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "movie.mp4"
@@ -156,7 +156,7 @@ def _render(
                     clips,
                     output,
                     canvas=(orientation.width, orientation.height),
-                    transition=media_transition(transition, orientation.width),
+                    transition=[media_transition(transition, orientation.width) for transition in transitions],
                     placed_audio=placed,
                     original_volume=original_volume,
                     cancel=job.cancelled,
@@ -180,7 +180,7 @@ def _to_schema(job: _MovieJob) -> MovieJob:
         title=job.title,
         video_clip_count=job.video_clip_count,
         audio_clip_count=job.audio_clip_count,
-        transition=job.transition,
+        transitions=job.transitions,
         created_at=job.created_at,
         elapsed_seconds=job.elapsed_seconds,
         video=job.result,
