@@ -193,7 +193,6 @@ const ORIENTATION_LABELS = {
   <section class="movie-page">
     <!-- エディターの見出しの行。設定と作成のボタンを1行にまとめ、プレビューに縦の場所を譲る -->
     <div class="movie-header">
-      <h2>Movie</h2>
       <label>
         <span>{{ t({ en: 'Name', ja: '名前' }) }}</span>
         <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />

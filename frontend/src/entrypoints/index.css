@@ -4051,9 +4051,16 @@ button.beat-track-name:hover,
 }
 
 /* ---- Movie（タイムラインで動画を組む画面） */
+/* 幅は画面に固定し、ページ全体を横にスクロールさせない。
+   列を minmax(0, 1fr) にして、Timeline などの長い中身で列が広がらないようにする（Timeline は自分の中で横にスクロールする） */
 .movie-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+main.page-movie {
+  overflow-x: clip;
 }
 
 .movie-page h3 {
@@ -4066,10 +4073,6 @@ button.beat-track-name:hover,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.25rem;
-}
-
-.movie-header h2 {
-  margin: 0 0.5rem 0 0;
 }
 
 .movie-header label {
