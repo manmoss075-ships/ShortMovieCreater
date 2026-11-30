@@ -29,7 +29,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: { en: 'Open Import', ja: '「Import」を開く' },
-        text: { en: 'Choose Import under Shorts at the top to show the URL field.', ja: '上の「Shorts」から「Import」を選ぶと、URLを入れる欄が出ます。' },
+        text: { en: 'Choose Import under Movie at the top to show the URL field.', ja: '上の「Movie」から「Import」を選ぶと、URLを入れる欄が出ます。' },
         image: 'youtube-1.png',
       },
       {
@@ -69,7 +69,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: { en: 'Open Script', ja: '「Script」を開く' },
-        text: { en: 'Choose Script under Shorts at the top.', ja: '上の「Shorts」から「Script」を選びます。' },
+        text: { en: 'Choose Script under Movie at the top.', ja: '上の「Movie」から「Script」を選びます。' },
         image: 'ai-1.png',
       },
       {
@@ -85,8 +85,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         title: { en: 'Make the video', ja: '動画を作る' },
         text: {
-          en: 'In AI Video under Shorts, choose the saved script and the orientation and voice, then click "Make video".',
-          ja: '「Shorts」の「AI Video」で保存した台本と向き・声を選び、「動画を作成」を押します。',
+          en: 'In AI Video under Movie, choose the saved script and the orientation and voice, then click "Make video".',
+          ja: '「Movie」の「AI Video」で保存した台本と向き・声を選び、「動画を作成」を押します。',
         },
         image: 'ai-4.png',
       },
@@ -104,7 +104,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: { en: 'Open Merge', ja: '「Merge」を開く' },
-        text: { en: 'Choose Merge under Shorts at the top.', ja: '上の「Shorts」から「Merge」を選びます。' },
+        text: { en: 'Choose Merge under Movie at the top.', ja: '上の「Movie」から「Merge」を選びます。' },
         image: 'concat-1.png',
       },
       {

@@ -16,11 +16,13 @@ export type Menu = { label: string; items: MenuItem[] }
 
 export const MENUS: Menu[] = [
   { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats' }] },
+  // Movie Editor はタイムラインで動画・画像・音声を並べて、1本の動画にする。
   // Import で YouTube の動画を取り込み、Vertical で縦型にし、Merge でつなげる。
   // Script で台本を作って保存し、AI Video で保存した台本を選んで動画にする
   {
-    label: 'Shorts',
+    label: 'Movie',
     items: [
+      { label: 'Movie Editor', tab: 'movie' },
       { label: 'Import', tab: 'create', createTab: 'youtube' },
       { label: 'Vertical', tab: 'vertical' },
       { label: 'Merge', tab: 'concat' },
@@ -28,8 +30,6 @@ export const MENUS: Menu[] = [
       { label: 'AI Video', tab: 'create', createTab: 'script' },
     ],
   },
-  // タイムラインで動画・画像・音声を並べて、1本の動画にする
-  { label: 'Movie', items: [{ label: 'Movie Editor', tab: 'movie' }] },
 ]
 
 // メニューの横に並べる、中の項目を持たない直接のリンク
