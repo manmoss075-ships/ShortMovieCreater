@@ -4081,6 +4081,23 @@ button.beat-track-name:hover,
   box-shadow: 0 -4px 16px #0006;
 }
 
+/* パネルの上の縁のつまみ。縁に重ねて置き、上下に引っ張って高さを変える */
+.movie-panel-resizer {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--movie-panel-height, 0px) - 4px);
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.movie-panel-resizer:hover,
+.movie-panel-resizer:active {
+  background: #4f8fc066;
+}
+
 /* パネルの中をスクロールしても、操作の行（開け閉め・再生）は上に残す */
 .movie-bottom-panel .movie-toolbar {
   position: sticky;

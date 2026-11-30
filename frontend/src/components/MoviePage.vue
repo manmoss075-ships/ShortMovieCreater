@@ -5,6 +5,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { usePanelResize } from '../composables/usePanelResize.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
@@ -70,6 +71,8 @@ const bottomPanel = ref<HTMLElement | null>(null)
 const bottomPanelHeight = useElementHeight(bottomPanel)
 // パネルを開いているか。閉じると操作のボタンの行だけを残し、Timeline と数値の欄を隠す
 const panelOpen = ref(true)
+// パネルの上の縁を上下に引っ張って変えた高さ。閉じているあいだは使わない
+const panelResize = usePanelResize(bottomPanel)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
@@ -244,7 +247,21 @@ const ORIENTATION_LABELS = {
 
     <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値、タイムラインに足すもの。
          左上のボタンで開け閉めし、閉じると操作の行だけを残す -->
-    <div ref="bottomPanel" class="movie-bottom-panel">
+    <div
+      ref="bottomPanel"
+      class="movie-bottom-panel"
+      :style="panelOpen && panelResize.height.value !== null ? { height: `${panelResize.height.value}px`, maxHeight: 'none' } : undefined"
+    >
+      <!-- 上の縁のつまみ。上に引っ張ると大きく、下に引っ張ると小さくなる。ダブルクリックで中身に合わせた高さに戻す -->
+      <div
+        v-show="panelOpen"
+        class="movie-panel-resizer"
+        role="separator"
+        aria-orientation="horizontal"
+        :title="t({ en: 'Drag to resize (double-click to reset)', ja: 'ドラッグで高さを変える（ダブルクリックで戻す）' })"
+        @pointerdown="panelResize.start"
+        @dblclick="panelResize.reset"
+      />
       <!-- 再生・編集の操作。ボタンは記号だけにして、説明は重ねたときに出す -->
       <div class="movie-toolbar" role="toolbar" :aria-label="t({ en: 'Timeline tools', ja: 'タイムラインの操作' })">
         <button
