@@ -287,6 +287,14 @@ function videoTitle(clip: VideoClip): string {
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
         >
+          <!-- 格子。目盛りと同じ位置に縦の線を引く -->
+          <span
+            v-for="tick in ticks"
+            :key="`grid-${tick.seconds}`"
+            :class="['movie-grid-line', { major: tick.major }]"
+            :style="{ left: px(tick.seconds) }"
+            aria-hidden="true"
+          />
           <div
             v-for="(clip, index) in videoClips"
             :key="clip.key"
@@ -344,6 +352,14 @@ function videoTitle(clip: VideoClip): string {
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
         >
+          <!-- 格子。目盛りと同じ位置に縦の線を引く -->
+          <span
+            v-for="tick in ticks"
+            :key="`grid-${tick.seconds}`"
+            :class="['movie-grid-line', { major: tick.major }]"
+            :style="{ left: px(tick.seconds) }"
+            aria-hidden="true"
+          />
           <div
             v-for="(clip, index) in audioClips"
             :key="clip.key"

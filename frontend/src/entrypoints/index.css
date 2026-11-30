@@ -4366,6 +4366,29 @@ main.page-movie > * {
   user-select: none;
 }
 
+/* トラックの格子。縦の線は目盛りと同じ位置（太い線は数字の付く目盛り）、横の線は音声の段の境目 */
+.movie-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #7d9bb31f;
+  pointer-events: none;
+}
+
+.movie-grid-line.major {
+  border-left-color: #7d9bb347;
+}
+
+.movie-audio-lane {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--movie-audio-lane-height) - 1px),
+    #7d9bb31f calc(var(--movie-audio-lane-height) - 1px),
+    #7d9bb31f var(--movie-audio-lane-height)
+  );
+}
+
 .movie-video-lane {
   height: var(--movie-video-lane-height);
 }
