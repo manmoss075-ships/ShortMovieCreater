@@ -472,27 +472,6 @@ function formatDate(value: string): string {
       </form>
 
       <div class="beat-transport">
-        <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
-          {{
-            loadingSounds
-              ? t({ en: 'Loading…', ja: '読み込み中…' })
-              : playing
-                ? t({ en: '■ Stop', ja: '■ 停止' })
-                : view === 'pattern'
-                  ? t({ en: '▶ Play pattern', ja: '▶ パターンを再生' })
-                  : t({ en: '▶ Play arrangement', ja: '▶ アレンジを再生' })
-          }}
-        </button>
-        <button
-          v-if="view === 'pattern'"
-          type="button"
-          :class="['beat-record', { on: recording }]"
-          :aria-pressed="recording"
-          :title="t({ en: 'Turn on and hit the pads during playback to record hits on the nearest step', ja: '点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
-          @click="recording = !recording"
-        >
-          {{ t({ en: '● Rec', ja: '● 記録' }) }}
-        </button>
         <span class="beat-status">
           {{
             beatId
@@ -640,6 +619,34 @@ function formatDate(value: string): string {
         @seek="seek"
         @select="selectRange"
       >
+        <!-- 再生・停止と記録は、Timeline の見出しの横に置く -->
+        <template #toolbar>
+          <div class="beat-transport">
+            <button type="button" :class="['beat-play', { playing }]" :disabled="loadingSounds" @click="togglePlay">
+              {{
+                loadingSounds
+                  ? t({ en: 'Loading…', ja: '読み込み中…' })
+                  : playing
+                    ? t({ en: '■ Stop', ja: '■ 停止' })
+                    : view === 'pattern'
+                      ? t({ en: '▶ Play pattern', ja: '▶ パターンを再生' })
+                      : selection
+                        ? t({ en: '▶ Play range', ja: '▶ 範囲を再生' })
+                        : t({ en: '▶ Play arrangement', ja: '▶ アレンジを再生' })
+              }}
+            </button>
+            <button
+              v-if="view === 'pattern'"
+              type="button"
+              :class="['beat-record', { on: recording }]"
+              :aria-pressed="recording"
+              :title="t({ en: 'Turn on and hit the pads during playback to record hits on the nearest step', ja: '点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
+              @click="recording = !recording"
+            >
+              {{ t({ en: '● Rec', ja: '● 記録' }) }}
+            </button>
+          </div>
+        </template>
         <template #lanes="{ pxPerBeat, gridStyle }">
           <template v-for="track in beat.tracks" :key="track.id">
             <!-- Track の見出しの行。開閉・名前・ミュート・ソロ・音量・追加・Track を消す -->

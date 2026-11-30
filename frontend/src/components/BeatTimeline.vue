@@ -20,7 +20,7 @@ import { snapRange, STEPS_PER_BAR, STEPS_PER_BEAT, type StepRange } from '../mod
 // 行は「lanes」のスロットで足す（Track のレーンを入れるところ）。スロットには、1拍の幅（pxPerBeat）と
 // 時間の部分の幅（contentWidth）を渡す。行が無いあいだは、目盛りの線だけの空の行を1つ出す。
 // headWidth は左の見出しの列の幅（px）。patternBars を渡すと、目盛りにパターンの範囲（その先は繰り返し）を示す。
-// 行の下（スクロールの外）に置くものは「after」のスロットで足す。
+// 見出しの横に置くもの（再生のボタンなど）は「toolbar」のスロットで、行の下（スクロールの外）に置くものは「after」のスロットで足す。
 // playheadStep を渡すと、その位置（Timeline の頭からのマス）に再生位置の縦線（Playhead）を引く。
 // 目盛りを押すと、その位置（拍の頭。Shift を押していればマス）を seek で知らせる。
 // selectable なら、目盛りをドラッグして範囲（小節の区切り。Shift を押していれば拍の区切り）を選べ、select で知らせる。
@@ -123,7 +123,10 @@ const gridStyle = computed(() => ({
 <template>
   <section class="beat-timeline" :aria-label="t({ en: 'Timeline', ja: 'タイムライン' })" :style="{ '--timeline-head-width': `${headWidth}px` }">
     <div class="timeline-toolbar">
-      <h3>{{ t({ en: 'Timeline', ja: 'タイムライン' }) }}</h3>
+      <div class="timeline-title">
+        <h3>{{ t({ en: 'Timeline', ja: 'タイムライン' }) }}</h3>
+        <slot name="toolbar" />
+      </div>
       <div class="timeline-zoom" role="group" :aria-label="t({ en: 'Zoom', ja: '拡大・縮小' })">
         <button
           type="button"
