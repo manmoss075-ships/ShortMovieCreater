@@ -120,7 +120,8 @@ export function trimVideoStart(clip: VideoClip, delta: number): VideoClip {
 // クリップの右端を delta 秒だけ動かす（長さを変える）。動画は、もとの終わりより後ろには伸ばせない
 export function trimVideoEnd(clip: VideoClip, delta: number): VideoClip {
   const limit = clip.source.sourceSeconds === null ? MAX_MOVIE_SECONDS : clip.source.sourceSeconds - clip.start
-  return { ...clip, seconds: snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, limit)) }
+  // 刻みにそろえても、もとの終わりを超えないよう、上限は切り捨てる
+  return { ...clip, seconds: Math.min(snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, limit)), snapDown(limit)) }
 }
 
 // 映像のトラックの並びで、at 秒目にいちばん近いクリップの境目の番号（0〜本数）。ドラッグで並べ替えるときの入れ先
@@ -185,7 +186,8 @@ export function trimAudioStart(clip: AudioClip, delta: number): AudioClip {
 
 // 音声のクリップの右端を delta 秒だけ動かす。音声の終わりより後ろには伸ばせない
 export function trimAudioEnd(clip: AudioClip, delta: number): AudioClip {
-  return { ...clip, seconds: snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, clip.sourceSeconds - clip.start)) }
+  const limit = clip.sourceSeconds - clip.start
+  return { ...clip, seconds: Math.min(snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, limit)), snapDown(limit)) }
 }
 
 // 音声のクリップを、重ならないように段に分ける。並びと同じ順で、それぞれの段の番号（0から）を返す
