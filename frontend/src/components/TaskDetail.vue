@@ -65,7 +65,7 @@ function openLayout() {
 }
 
 // できあがった動画なら、Movie の映像のトラックの最後に足して、Movie の画面を開ける
-const { addCandidate, addAsset } = useMovieEditor()
+const { addCandidate, addAsset: addAssetToMovie } = useMovieEditor()
 const movieCandidate = computed(() => movieCandidates([props.job])[0] ?? null)
 
 async function addToMovie() {
@@ -79,7 +79,7 @@ const narrationAsset = computed(() => (props.job.kind === 'narration' && props.j
 
 async function addNarrationToMovie() {
   if (!narrationAsset.value) return
-  await addAsset(narrationAsset.value)
+  await addAssetToMovie(narrationAsset.value)
   go('movie')
 }
 </script>
