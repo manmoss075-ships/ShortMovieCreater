@@ -65,7 +65,7 @@ def synthesize_speech(text: str, *, voice: str, style: str) -> Speech:
     # 読み方の指示は、読み上げる文の前に「Say ...:」の形で書く（Gemini の TTS が読み方として解釈する書き方）
     prompt = f"Say this in the following style ({style.strip() or 'natural'}):\n{text.strip()}"
     # クライアントは呼び終わるまで変数に持っておく。式の途中で捨てると、片付けで接続が閉じて呼べなくなる
-    client = _video_client()
+    client = _speech_client()
     try:
         response = client.models.generate_content(
             model=settings.gemini_tts_model,
@@ -198,13 +198,25 @@ def edit_video(source: Path, prompt: str, *, aspect_ratio: str) -> bytes:
 
 
 def _video_client() -> genai.Client:
-    """Gemini のクライアント。動画の生成と音声合成で使う。"""
+    """動画の生成・修正に使う Gemini のクライアント。"""
     return genai.Client(
         api_key=get_api_key("gemini"),
         # SDK に再試行させない。利用枠の上限（429）で断られると、SDK は応答の Retry-After の
         # 秒数だけ黙って待ってから再試行する。無料枠だとそれが約19時間になり、timeout も
         # 効かないので、生成中に見えるまま止まってしまう
         http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
+    )
+
+
+def _speech_client() -> genai.Client:
+    """音声合成に使う Gemini のクライアント。
+
+    SDK が既定で使う API の版（v1）は音声合成の設定（speechConfig）を受け付けないので、v1beta を使う。
+    再試行しない理由は _video_client と同じ。
+    """
+    return genai.Client(
+        api_key=get_api_key("gemini"),
+        http_options=types.HttpOptions(api_version="v1beta", retry_options=types.HttpRetryOptions(attempts=1)),
     )
 
 
