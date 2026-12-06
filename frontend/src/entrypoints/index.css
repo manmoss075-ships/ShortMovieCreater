@@ -1995,6 +1995,7 @@ button.link {
   white-space: nowrap;
 }
 
+.layout-fields label.checkbox,
 .overlay-audio label.checkbox {
   display: flex;
   align-items: center;

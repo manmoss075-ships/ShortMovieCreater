@@ -35,6 +35,11 @@ class LayoutRequest(BaseModel):
         le=MAX_LAYOUT_IMAGE_SECONDS,
         description="中央に画像を置くときの、できあがる動画の長さ（秒）。画像では必須で、動画では使わない",
     )
+    full_screen: bool = Field(
+        default=False,
+        description="中央の動画（画像）を画面いっぱい（1080×1920）に広げる。縦横比が違えばはみ出した分を切る。"
+        "上部・下部の文字は、背景色を付けずに動画の上へ重ねる",
+    )
     title: str = Field(max_length=200, description="上部に出すタイトル")
     artist: str = Field(default="", max_length=200, description="上部に出すアーティスト名。空なら出さない")
     bottom_text: str = Field(

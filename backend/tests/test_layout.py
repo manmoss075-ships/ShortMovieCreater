@@ -276,6 +276,37 @@ def test_16対9でない動画は縦横比を保って収め余りを塗る(tmp_
     assert near(image.getpixel((540, 800)), "#FFFFFF")
 
 
+def test_画面いっぱいなら縦の動画を全体に広げ文字は背景なしで重ねる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "360x640"))
+
+    job = compose_and_wait({
+            "asset_id": asset_id,
+            "title": "縦",
+            "full_screen": True,
+            "styles": {"title": {"highlight": RED, "color": BLUE}},
+        })
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4")
+    # 上部（赤）・中央の余り（緑）・下部（青）の背景は塗らず、どこも動画（白）が見える
+    for y in (100, 800, 1500, 1900):
+        assert near(image.getpixel((10, y)), "#FFFFFF"), y
+    # タイトルの帯（赤）は動画の上に重なる
+    assert has_color(image, RED, 0, 500)
+
+
+def test_画面いっぱいなら縦横比が違う分ははみ出して切る(tmp_path, storage):
+    asset_id = upload_image(tmp_path, (640, 360), "#FFFFFF")
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "t", "image_seconds": 1, "full_screen": True})
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    assert image.size == (1080, 1920)
+    assert near(image.getpixel((10, 1900)), "#FFFFFF")
+
+
 def test_文字が収まらなければジョブにせず400(tmp_path):
     asset_id = upload(make_video(tmp_path, "640x360"))
 
@@ -887,6 +918,16 @@ def test_画像のプレビューは画像を中央に置く(tmp_path, storage):
     shown = preview({"asset_id": asset_id, "title": "t", "image_seconds": 3, "at_seconds": 1})
 
     assert near(shown.getpixel((10, 800)), "#FFFFFF")
+
+
+def test_画面いっぱいのプレビューは本番と同じく全体に広げる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "360x640"))
+
+    shown = preview({"asset_id": asset_id, "title": "t", "full_screen": True, "at_seconds": 1})
+
+    for y in (100, 800, 1500, 1900):
+        assert near(shown.getpixel((10, y)), "#FFFFFF"), y
 
 
 def test_プレビューは本番と同じ誤りを返す(tmp_path):

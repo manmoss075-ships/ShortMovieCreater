@@ -28,6 +28,9 @@ const {
   title,
   artist,
   bottomText,
+  fullScreen,
+  applySourceSize,
+  setFullScreen,
   loading,
   error,
   layout,
@@ -90,6 +93,11 @@ const videoName = computed(
         <label>
           {{ t({ en: 'Artist name', ja: 'アーティスト名' }) }}
           <input v-model="artist" type="text" maxlength="200" />
+        </label>
+        <!-- 縦長の素材は最初から点く。点けると上部・下部の背景を付けずに、動画の上へ文字を重ねる -->
+        <label class="checkbox">
+          <input type="checkbox" :checked="fullScreen" @change="setFullScreen(($event.target as HTMLInputElement).checked)" />
+          {{ t({ en: 'Fill the whole screen (for vertical videos and images)', ja: '画面いっぱいに使う（縦の動画・画像向け）' }) }}
         </label>
         <!-- 画像は動かないので、何秒の動画にするかを決める -->
         <label v-if="isImage">
@@ -198,6 +206,7 @@ const videoName = computed(
           v-if="layout && styles"
           :src="asset.url"
           :still="isImage"
+          :full-screen="fullScreen"
           :player="player"
           :layout="layout"
           :styles="styles"
@@ -205,6 +214,7 @@ const videoName = computed(
           :artist="artist"
           :bottom-text="bottomTextDisabled ? '' : bottomText"
           :subtitles="subtitles"
+          @size="applySourceSize"
         />
         <p v-else-if="loadingStyles" class="placeholder">{{ t({ en: 'Preparing the preview…', ja: 'プレビューを準備中…' }) }}</p>
         <p v-else class="placeholder">

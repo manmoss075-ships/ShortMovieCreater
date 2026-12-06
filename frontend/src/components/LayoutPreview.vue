@@ -20,6 +20,8 @@ import type { LayoutSettings, Subtitle, TextStyles } from '../types/api.ts'
 const props = defineProps<{
   src: string
   still?: boolean
+  // 中央の動画（画像）を画面いっぱいに広げ、上部・下部は背景を付けずに重ねる
+  fullScreen?: boolean
   player: LayoutPlayer
   layout: LayoutSettings
   styles: TextStyles
@@ -29,7 +31,27 @@ const props = defineProps<{
   subtitles: Subtitle[]
 }>()
 
+const emit = defineEmits<{ size: [{ width: number; height: number }] }>()
+
 const { t } = useLocale()
+
+// 中央の素材の大きさを知らせる（縦長なら画面いっぱいにするため）
+function onImageLoad(event: Event) {
+  const image = event.target as HTMLImageElement
+  emit('size', { width: image.naturalWidth, height: image.naturalHeight })
+}
+
+function onVideoMetadata(event: Event) {
+  const video = event.target as HTMLVideoElement
+  emit('size', { width: video.videoWidth, height: video.videoHeight })
+}
+
+// 中央の枠。画面いっぱいなら全体に広げ、文字のレイヤーの下に回す
+const videoRegion = computed(() =>
+  props.fullScreen
+    ? { top: '0px', height: px(CANVAS_HEIGHT), zIndex: -1 }
+    : { top: px(regions.value.video.top), height: px(regions.value.video.height) },
+)
 
 const box = ref<HTMLElement | null>(null)
 const scale = useFitScale(box, CANVAS_WIDTH)
@@ -82,7 +104,7 @@ const bottomText = computed(() => props.bottomText.trim())
             top: 0,
             height: px(regions.top.height),
             gap: px(layout.top.gap),
-            background: layout.top.background,
+            background: fullScreen ? 'transparent' : layout.top.background,
           }"
         >
           <!-- タイトルが空のうちは、どこに入るかが分かるよう薄く仮の文字を出す -->
@@ -101,15 +123,25 @@ const bottomText = computed(() => props.bottomText.trim())
           </p>
         </div>
 
-        <div class="vp-region" :style="{ top: px(regions.video.top), height: px(regions.video.height) }">
-          <img v-if="still" class="vp-video" :src="src" alt="" @click="player.toggle" />
+        <div class="vp-region" :style="videoRegion">
+          <img
+            v-if="still"
+            class="vp-video"
+            :style="fullScreen ? { objectFit: 'cover' } : undefined"
+            :src="src"
+            alt=""
+            @load="onImageLoad"
+            @click="player.toggle"
+          />
           <video
             v-else
             :ref="(element) => (player.video.value = element as HTMLVideoElement | null)"
             class="vp-video"
+            :style="fullScreen ? { objectFit: 'cover' } : undefined"
             :src="src"
             playsinline
             preload="auto"
+            @loadedmetadata="onVideoMetadata"
             @click="player.toggle"
           />
         </div>
@@ -119,7 +151,7 @@ const bottomText = computed(() => props.bottomText.trim())
           :style="{
             top: px(regions.bottom.top),
             height: px(regions.bottom.height),
-            background: layout.bottom.background,
+            background: fullScreen ? 'transparent' : layout.bottom.background,
           }"
         >
           <p

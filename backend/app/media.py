@@ -147,9 +147,12 @@ def compose_layers(
     video_background: str,
     overlays: list[Overlay],
     audio: "BackgroundAudio | None" = None,
+    full_screen: bool = False,
     cancel: threading.Event | None = None,
 ) -> None:
     """動画を、縦横比を保って枠（video_box）に収め、画像のレイヤーを重ねた mp4 にして destination に書く。
+
+    full_screen なら、枠は使わず、動画を全体（canvas）いっぱいに広げてはみ出した分を切る。
 
     canvas は全体の (幅, 高さ)。video_box は動画を置く枠の (幅, 高さ, 上端の y)。
     overlays は重ねる画像の並びで、この順に上へ重ねる。時間を指定した画像は、その間だけ表示する。
@@ -163,11 +166,16 @@ def compose_layers(
     # 1. 動画を枠に収め、余りを塗る（16:9 なら余りは出ない）
     # 2. 全体の大きさに広げ、枠の位置に置く（枠の外は、あとで画像のレイヤーが覆う）
     # 3. 画像のレイヤーを順に重ねる
-    filters = [
-        f"[0:v]scale={box_width}:{box_height}:force_original_aspect_ratio=decrease,"
-        f"pad={box_width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={color},"
-        f"pad={width}:{height}:0:{box_y}:color={color},setsar=1[layer0]"
-    ]
+    if full_screen:
+        filters = [
+            f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1[layer0]"
+        ]
+    else:
+        filters = [
+            f"[0:v]scale={box_width}:{box_height}:force_original_aspect_ratio=decrease,"
+            f"pad={box_width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={color},"
+            f"pad={width}:{height}:0:{box_y}:color={color},setsar=1[layer0]"
+        ]
     for index, overlay in enumerate(overlays, start=1):
         # 静止画は最後のコマが出続けるので、時間を指定したものは enable で表示する間を絞る
         enable = "" if overlay.start is None else f":enable='between(t,{overlay.start:.3f},{overlay.end:.3f})'"

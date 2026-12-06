@@ -56,6 +56,8 @@ class _Prepared:
     """組み立ての材料。中央に置く動画（か画像）と、描き終えた文字のレイヤー。"""
 
     source: Path
+    # 中央の動画（画像）を画面いっぱいに広げるか
+    full_screen: bool
     # 中央に画像を置くときの、できあがる動画の長さ（秒）。動画なら None
     image_seconds: float | None
     settings: layout.LayoutSettings
@@ -90,10 +92,11 @@ def _prepare(request: LayoutRequest) -> _Prepared:
         raise LayoutError("時間指定の字幕を下部に出すときは、下部の文字は使えません。どちらかを空にしてください")
     return _Prepared(
         source=source,
+        full_screen=request.full_screen,
         image_seconds=image_seconds,
         settings=settings,
-        top=layout.render_top(settings.top, request.title.strip(), request.artist.strip()),
-        bottom=layout.render_bottom(settings, request.bottom_text),
+        top=layout.render_top(settings.top, request.title.strip(), request.artist.strip(), transparent=request.full_screen),
+        bottom=layout.render_bottom(settings, request.bottom_text, transparent=request.full_screen),
         subtitles=_render_subtitles(request, settings, source, image_seconds),
         audio=overlay_audio(request.audio) if request.audio else None,
     )
@@ -120,6 +123,7 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         字幕=f"{len(prepared.subtitles)}件（{prepared.settings.subtitle.position}）" if prepared.subtitles else "なし",
         音声="あり" if prepared.audio else "なし",
         中央="動画" if prepared.image_seconds is None else f"画像（{prepared.image_seconds:g}秒）",
+        画面いっぱい="はい" if prepared.full_screen else "いいえ",
     )
 
 
@@ -142,7 +146,9 @@ def preview_layout(request: LayoutPreviewRequest) -> bytes:
     except media.MediaError as exc:
         raise AssetError("中央に置く素材を読み込めませんでした") from exc
     shown = [(s.image, s.y) for s in prepared.subtitles if s.start <= at < s.end]
-    image = layout.compose_preview(prepared.settings, frame, prepared.top, prepared.bottom, shown)
+    image = layout.compose_preview(
+        prepared.settings, frame, prepared.top, prepared.bottom, shown, full_screen=prepared.full_screen
+    )
     output = io.BytesIO()
     image.convert("RGB").save(output, format="JPEG", quality=85)
     return output.getvalue()
@@ -230,6 +236,7 @@ def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
                     cancel=job.cancelled,
                     overlays=overlays,
                     audio=prepared.audio,
+                    full_screen=prepared.full_screen,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:

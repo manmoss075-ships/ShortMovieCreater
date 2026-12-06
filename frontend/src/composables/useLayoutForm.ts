@@ -26,6 +26,9 @@ export function useLayoutForm(
   const title = ref(initialTitle)
   const artist = ref(initialArtist)
   const bottomText = ref('')
+  // 中央の動画（画像）を画面いっぱいに広げるか。縦長の素材なら、読み込んだときに自分で点ける（手で変えたら、それに従う）
+  const fullScreen = ref(false)
+  let fullScreenTouched = false
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useJobs()
@@ -160,6 +163,16 @@ export function useLayoutForm(
     void resetStyles()
   })
 
+  // 中央の素材の大きさが分かったとき。縦長なら画面いっぱいにする
+  function applySourceSize(size: { width: number; height: number }) {
+    if (!fullScreenTouched && size.width > 0) fullScreen.value = size.height > size.width
+  }
+
+  function setFullScreen(value: boolean) {
+    fullScreenTouched = true
+    fullScreen.value = value
+  }
+
   // 字幕を1つ足す。プレビューの今の再生位置から始める
   function addSubtitle() {
     if (subtitles.value.length >= MAX_SUBTITLES) return
@@ -189,6 +202,7 @@ export function useLayoutForm(
       asset_id: assetId,
       // 画像なら、できあがる動画の長さ
       ...(imageSeconds ? { image_seconds: imageSeconds.value } : {}),
+      full_screen: fullScreen.value,
       title: title.value,
       artist: artist.value,
       bottom_text: bottomTextDisabled.value ? '' : bottomText.value,
@@ -227,6 +241,9 @@ export function useLayoutForm(
     title,
     artist,
     bottomText,
+    fullScreen,
+    applySourceSize,
+    setFullScreen,
     loading,
     error,
     layout,
