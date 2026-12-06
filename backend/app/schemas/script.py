@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.config import Provider
 from app.schemas.app_settings import ScriptLanguage
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
+from app.schemas.orientation import VideoOrientation
 
 
 # Scene と Script は、AIに渡す出力形式（JSON Schema）としても使う。
@@ -111,6 +112,9 @@ class ScriptRequest(BaseModel):
     # 上限は、動画生成モデルが1回で作れる長さ（schemas/video.py の MAX_VIDEO_SECONDS）に合わせている。
     # これより長い台本は書けても動画にできない
     duration_seconds: int = Field(default=15, ge=5, le=15, description="動画全体の長さ（秒）")
+    orientation: VideoOrientation = Field(
+        default=VideoOrientation.VERTICAL, description="動画の向き。場面の構図をこの向きの画面に合わせて書かせる"
+    )
     instructions: str = Field(default="", max_length=1000, description="台本への追加の指示（口調、入れたい内容など）")
     details: ScriptDetails = Field(default_factory=ScriptDetails, description="詳細設定（登場人物・背景・口調など）")
     provider: Provider | None = Field(default=None, description="使うAIプロバイダー。省略時は設定の既定値")

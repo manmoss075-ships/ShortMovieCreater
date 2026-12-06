@@ -122,6 +122,12 @@ function editSelected() {
       <p v-if="assetError" class="error" role="alert">{{ assetError }}</p>
     </article>
 
-    <VideoForm v-if="selected" :script="selected.script" :script-problem="problem" :assets="assets" />
+    <VideoForm
+      v-if="selected"
+      :script="selected.script"
+      :script-problem="problem"
+      :assets="assets"
+      :script-orientation="selected.orientation"
+    />
   </section>
 </template>

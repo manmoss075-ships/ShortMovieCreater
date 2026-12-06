@@ -49,6 +49,8 @@ export type SavedScriptInput = {
   script: Script
   theme: string
   duration_seconds: number
+  // 台本を作ったときの動画の向き。AI Video の画面で、動画の向きの初期値にする
+  orientation: VideoOrientation
   instructions: string
   details: ScriptDetails
   // 並び順が「参考1」「参考2」…の番号

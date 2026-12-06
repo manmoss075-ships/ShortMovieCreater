@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
 import { videoReferenceProblem } from '../modules/asset.ts'
@@ -10,10 +10,18 @@ import { useLocale } from './useLocale.ts'
 // 動画作成フォームの入力値と、台本から動画を作るタスクを依頼する処理。
 // 向き・ナレーターの声・字幕は、台本ができたあとにここで選び、台本と一緒に送る。
 // 作成は裏で進むので、依頼できたらタスクの画面へ移る。
-// getScript は、動画のもとにする台本を返す関数。getAssets は、その台本を作ったときの参考素材（番号順）を返す関数
-export function useVideoForm(getScript: () => Script, getAssets: () => Asset[]) {
+// getScript は、動画のもとにする台本を返す関数。getAssets は、その台本を作ったときの参考素材（番号順）を返す関数。
+// getScriptOrientation は、台本を作ったときの向きを返す関数。動画の向きはこれに合わせ、台本を選び替えると合わせ直す
+export function useVideoForm(
+  getScript: () => Script,
+  getAssets: () => Asset[],
+  getScriptOrientation: () => VideoOrientation,
+) {
   const { t } = useLocale()
-  const orientation = ref<VideoOrientation>('vertical')
+  const orientation = ref<VideoOrientation>(getScriptOrientation())
+  watch(getScriptOrientation, (next) => (orientation.value = next))
+  // 台本の構図と違う向きを選んでいるか
+  const orientationMismatch = computed(() => orientation.value !== getScriptOrientation())
   const narratorVoice = ref<NarratorVoice>('female')
   const subtitles = ref(true)
   const instructions = ref('')
@@ -61,6 +69,7 @@ export function useVideoForm(getScript: () => Script, getAssets: () => Asset[]) 
 
   return {
     orientation,
+    orientationMismatch,
     narratorVoice,
     subtitles,
     instructions,

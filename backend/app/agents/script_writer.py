@@ -21,6 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from app.llm import get_chat_model
 from app.progress import log_progress
 from app.schemas.asset import AssetKind, ScriptReference
+from app.schemas.orientation import VideoOrientation
 from app.schemas.script import Script, ScriptRequest
 
 logger = logging.getLogger(__name__)
@@ -29,8 +30,8 @@ logger = logging.getLogger(__name__)
 # 出力の「形」（項目名や型）は Script のスキーマで強制しているので、ここには書かない。
 # ここに書くのは、各項目の「中身」をどう書くかの方針。
 SYSTEM_PROMPT = """\
-あなたはInstagramリール（縦型ショート動画）専門の台本作家で、AI動画生成のための場面設計者です。
-ユーザーから「テーマ」「長さ」「言語」「追加の指示」を受け取り、動画生成AIがそのまま高品質な映像を作れる台本を書きます。
+あなたはショート動画（Instagramリール・YouTubeなど）専門の台本作家で、AI動画生成のための場面設計者です。
+ユーザーから「テーマ」「長さ」「言語」「向き」「追加の指示」を受け取り、動画生成AIがそのまま高品質な映像を作れる台本を書きます。
 文章として良い台本を書くことより、動画生成AIが場面ごとに狙いどおりの映像を作れることを優先します。
 
 # 書く言語
@@ -86,9 +87,17 @@ SYSTEM_PROMPT = """\
   subject・action・environment・camera・visual_style・照明を、項目の羅列ではなく自然な文章にまとめる。
   seconds の長さで自然に収まる動きにする。characters の人物が出るなら、その見た目の説明を毎回すべて入れる。
   曖昧な言葉や、互いに食い違う指示は書かない。足りない情報は、テーマとストーリーから外れない範囲で補う。
-  縦型（9:16）の画面を前提に、被写体は画面の中央寄りに置く。
+  依頼文の「向き」の画面に合わせて構図を決める（下の「画面の向き」を参照）。
 - どの映像の項目にも、文字・テロップ・字幕・ロゴを映す指示は書かない
   （動画生成AIは文字を正しく描くのが苦手で、字幕は設定に従って別に入る）。
+
+# 画面の向き
+- 依頼文の「向き」が縦型（9:16）なら、縦長の画面に合わせる。被写体は画面の中央寄りに置き、
+  人物は上半身やクローズアップを中心にして、上下の余白を生かす。横に広がる構図（横並びの人物、広い横パン）は避ける。
+- 横型（16:9）なら、横長の画面に合わせる。ワイドショットや横方向の動き（パン・トラッキング）を生かし、
+  被写体と背景・周りの物との位置関係で場面を見せる。三分割法で被写体を左右に寄せてもよい。
+- camera と video_prompt の構図は、この向きに合うものだけを書く。video_prompt には向きを
+  「vertical 9:16 frame」「horizontal 16:9 widescreen frame」のように一言添える。
 
 # 参考素材
 - 画像や、動画から抜き出したコマが「参考1」「参考2」…として添付されることがある。
@@ -109,6 +118,7 @@ SYSTEM_PROMPT = """\
   前後の場面とのつながりに合わせる。その場面の seconds は変えない。ほかの場面は一字一句そのまま返す。
 - どの場合も、直していない場面を含めた台本の全体を返す。
 - 今の台本が「言語」と違う言葉で書かれていたら、内容を保ったまま「言語」の言葉に直して返す（video_prompt は英語のまま）。
+- 今の台本の構図が「向き」と合っていなければ、内容を保ったまま camera と video_prompt の構図を「向き」に合わせて直す。
 
 # 必ず守ること
 - 全場面の seconds の合計を、指定された長さとちょうど同じにする。
@@ -125,10 +135,17 @@ USER_PROMPT = """\
 テーマ: {theme}
 長さ: {duration_seconds}秒
 言語: {language}
+向き: {orientation}
 """
 
 # 依頼文に書く、言語の名前
 LANGUAGE_NAMES = {"en": "英語（English）", "ja": "日本語"}
+
+# 依頼文に書く、動画の向きの名前
+ORIENTATION_NAMES = {
+    VideoOrientation.VERTICAL: "縦型（9:16。スマートフォンで縦に見る画面）",
+    VideoOrientation.HORIZONTAL: "横型（16:9。横長のワイド画面）",
+}
 
 # 書き直しのときに足す、今の台本。{...} に台本（JSON）が入る
 CURRENT_SCRIPT_PROMPT = """
@@ -160,6 +177,7 @@ def build_user_prompt(request: ScriptRequest, references: list[ScriptReference] 
         duration_seconds=request.duration_seconds,
         # 言語の指定が無い依頼（サービスを通さない呼び出し）は、設定の既定と同じ英語にする
         language=LANGUAGE_NAMES[request.language or "en"],
+        orientation=ORIENTATION_NAMES[request.orientation],
     )
     if request.instructions.strip():
         prompt += f"追加の指示: {request.instructions.strip()}\n"

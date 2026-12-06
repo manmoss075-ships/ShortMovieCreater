@@ -3,15 +3,17 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useVideoForm } from '../composables/useVideoForm.ts'
 import type { Localized } from '../modules/i18n.ts'
 import { MAX_SECONDS, MIN_SECONDS, NARRATOR_VOICES, ORIENTATIONS } from '../modules/video.ts'
-import type { Asset, Script } from '../types/api.ts'
+import type { Asset, Script, VideoOrientation } from '../types/api.ts'
 
 // scriptProblem は、手で直した台本をAIに渡せない理由。渡せるなら null。
-// assets は、台本を作ったときの参考素材（番号順）。動画を作るAIにも同じ番号で渡す
-const props = defineProps<{ script: Script; scriptProblem: Localized | null; assets: Asset[] }>()
+// assets は、台本を作ったときの参考素材（番号順）。動画を作るAIにも同じ番号で渡す。
+// scriptOrientation は、台本を作ったときの向き（台本の構図はこの向きの画面に合わせてある）。動画の向きの初期値にする
+const props = defineProps<{ script: Script; scriptProblem: Localized | null; assets: Asset[]; scriptOrientation: VideoOrientation }>()
 const { t } = useLocale()
 
 const {
   orientation,
+  orientationMismatch,
   narratorVoice,
   subtitles,
   instructions,
@@ -25,6 +27,7 @@ const {
 } = useVideoForm(
   () => props.script,
   () => props.assets,
+  () => props.scriptOrientation,
 )
 </script>
 
@@ -43,6 +46,14 @@ const {
           </span>
         </label>
       </fieldset>
+      <p v-if="orientationMismatch" class="note">
+        {{
+          t({
+            en: 'This script was written for the other orientation, so the shots may not fit the frame. To match, change the orientation on the Scenario page and rewrite the script.',
+            ja: 'この台本は、もう一方の向きの画面に合わせて書いてあるため、構図が画面に合わないことがあります。合わせるには、Scenario の画面で向きを変えて台本を書き直してください。',
+          })
+        }}
+      </p>
 
       <fieldset class="choices">
         <legend>{{ t({ en: 'Narrator voice', ja: 'ナレーターの声' }) }}</legend>

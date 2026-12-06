@@ -92,7 +92,7 @@ def test_システムプロンプトとユーザープロンプトの2つを渡�
     (system_role, system_prompt), (user_role, user_prompt) = fake_model.calls[0]
     assert (system_role, system_prompt) == ("system", script_writer.SYSTEM_PROMPT)
     assert user_role == "human"
-    assert user_prompt == "次の条件でショート動画の台本を書いてください。\n\nテーマ: 朝のストレッチ\n長さ: 10秒\n言語: 英語（English）\n"
+    assert user_prompt == "次の条件でショート動画の台本を書いてください。\n\nテーマ: 朝のストレッチ\n長さ: 10秒\n言語: 英語（English）\n向き: 縦型（9:16。スマートフォンで縦に見る画面）\n"
 
 
 def test_テーマに波かっこが入っていてもそのまま渡す(fake_model):
@@ -105,6 +105,18 @@ def test_出力形式はJSONSchemaで厳密に強制する(fake_model):
     client.post("/api/scripts", json={"theme": "朝のストレッチ"})
 
     assert fake_model.structured_output_options == {"method": "json_schema", "strict": True}
+
+
+def test_横型を選ぶと依頼文の向きが横型になる(fake_model):
+    client.post("/api/scripts", json={"theme": "朝のストレッチ", "orientation": "horizontal"})
+
+    assert "向き: 横型（16:9。横長のワイド画面）\n" in fake_model.calls[0][1][1]
+
+
+def test_おかしな向きは422(fake_model):
+    response = client.post("/api/scripts", json={"theme": "朝のストレッチ", "orientation": "square"})
+
+    assert response.status_code == 422
 
 
 def test_追加の指示がAIへの依頼文に入る(fake_model):
