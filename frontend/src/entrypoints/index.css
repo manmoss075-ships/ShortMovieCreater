@@ -4268,6 +4268,39 @@ main.page-movie > * {
   font-size: 0.85rem;
 }
 
+/* ▾ の一覧の、切り替えの長さ。小さなボタンを折り返して並べる */
+.movie-transition-lengths {
+  display: grid;
+  gap: 0.2rem;
+  max-width: 16rem;
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid #2d5275;
+}
+
+.movie-transition-length-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0 0.35rem;
+}
+
+.movie-transition-menu .movie-transition-length-options button {
+  justify-content: center;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid #2d5275;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.movie-transition-menu .movie-transition-length-options button.current::after {
+  content: '';
+}
+
+.movie-transition-menu .movie-transition-length-options button.current {
+  border-color: #e0b84f;
+}
+
 .movie-transition-menu button.current {
   color: #e0b84f;
 }
@@ -4602,6 +4635,52 @@ main.page-movie > * {
   padding: 0.75rem 1rem;
   border: 1px solid #2d5275;
   border-radius: 8px;
+}
+
+/* 選んでいるクリップの前後のつなぎ目。1つのつなぎ目を1行にし、「前 → 後ろ」と効果・長さを並べる */
+.movie-joins {
+  display: grid;
+  gap: 0.5rem;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid #2d5275;
+  border-radius: 6px;
+}
+
+.movie-joins legend {
+  padding: 0 0.3rem;
+  color: #7d9bb3;
+  font-size: 0.8rem;
+}
+
+.movie-join-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+
+.movie-join-route {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 24rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.movie-join-clip {
+  overflow: hidden;
+  max-width: 9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.movie-join-route small {
+  flex: none;
+  color: #7d9bb3;
 }
 
 .movie-inspector input[type='number'] {

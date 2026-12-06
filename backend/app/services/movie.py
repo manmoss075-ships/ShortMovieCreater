@@ -9,7 +9,7 @@
 import logging
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app import media
@@ -27,8 +27,19 @@ logger = logging.getLogger(__name__)
 _LENGTH_TOLERANCE_SECONDS = 0.1
 
 
-def _media_transition(transition: MovieTransition, width: int) -> media.Transition | None:
-    """つなぎ目の効果を、ffmpeg での作り方にする。width は動画の幅（ブレや色ずれの大きさをこれに合わせる）。"""
+def _media_transition(clip: MovieVideoClip, width: int) -> media.Transition | None:
+    """映像の1本の前のつなぎ目を、ffmpeg での作り方にする。width は動画の幅（ブレや色ずれの大きさをこれに合わせる）。
+
+    長さ（transition_seconds）の指定が無ければ、効果ごとの既定の長さにする。
+    """
+    join = _default_transition(clip.transition, width)
+    if join is None or clip.transition_seconds is None:
+        return join
+    return replace(join, seconds=clip.transition_seconds)
+
+
+def _default_transition(transition: MovieTransition, width: int) -> media.Transition | None:
+    """つなぎ目の効果を、既定の長さで ffmpeg での作り方にする（長さは frontend の modules/movie.ts と同じ）。"""
     match transition:
         case MovieTransition.NONE:
             return None
@@ -86,13 +97,15 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
     # 全体より後ろから鳴らし始める音声は、鳴らないので入れない
     placed = [audio for audio in placed if audio.at < total]
 
+    joins = [_media_transition(clip, request.orientation.width) for clip in request.video_clips[1:]]
+
     title = request.title.strip() or f"Movie（{len(clips)}本）"
     job = _MovieJob(
         title=title,
         video_clip_count=len(clips),
         audio_clip_count=len(request.audio_clips),
         transitions=request.transitions(),
-        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, request.transitions()),
+        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, joins),
     )
     return runner.start(
         job,
@@ -177,7 +190,7 @@ def _render(
     placed: list[media.PlacedAudio],
     orientation: VideoOrientation,
     original_volume: float,
-    transitions: list[MovieTransition],
+    joins: list[media.Transition | None],
 ) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "movie.mp4"
@@ -187,7 +200,7 @@ def _render(
                     clips,
                     output,
                     canvas=(orientation.width, orientation.height),
-                    transitions=[_media_transition(transition, orientation.width) for transition in transitions],
+                    transitions=joins,
                     placed_audio=placed,
                     original_volume=original_volume,
                     cancel=job.cancelled,

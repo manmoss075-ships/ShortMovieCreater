@@ -15,6 +15,9 @@ MAX_MOVIE_AUDIO_CLIPS = 30
 MAX_MOVIE_SECONDS = 600
 # 1つのクリップの長さの下限（秒）
 MIN_MOVIE_CLIP_SECONDS = 0.1
+# つなぎ目の切り替えの長さ（秒）の範囲
+MIN_TRANSITION_SECONDS = 0.1
+MAX_TRANSITION_SECONDS = 5
 # 音声のクリップを繰り返せる回数の上限
 MAX_MOVIE_AUDIO_REPEAT = 100
 
@@ -55,6 +58,7 @@ class MovieVideoClip(BaseModel):
 
     動画は start_seconds 秒目から seconds 秒だけ使う。画像は seconds 秒だけ止まった絵として出す。
     transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない。
+    transition_seconds は、その切り替えの長さ（秒）。None なら効果ごとの既定の長さにする。
     """
 
     video_id: Annotated[str, Field(pattern=VIDEO_ID_PATTERN)] | None = Field(
@@ -72,6 +76,13 @@ class MovieVideoClip(BaseModel):
     framing: ImageFraming | None = Field(
         default=None,
         description="画像のどこを映すか（画像だけ）。null なら、画像全体を縦横比を保って収め、余りを黒で埋める",
+    )
+    transition_seconds: float | None = Field(
+        default=None,
+        ge=MIN_TRANSITION_SECONDS,
+        le=MAX_TRANSITION_SECONDS,
+        description="この1本の前のつなぎ目の切り替えの長さ（秒）。無ければ効果ごとの既定の長さ。"
+        "前後の映像が短ければ、短いほうの半分までに縮める",
     )
 
     @model_validator(mode="after")

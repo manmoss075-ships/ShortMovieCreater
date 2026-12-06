@@ -49,7 +49,8 @@ export type VideoSource =
   | { type: 'asset'; assetId: string; url: string; title: string; kind: 'image'; sourceSeconds: null }
 
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
-// transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない
+// transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない。
+// transitionSeconds は、その切り替えの長さ（秒）。null なら効果ごとの既定の長さ（TRANSITION_DEFAULT_SECONDS）
 // framing は画像のどこを映すか（画像だけ）。null なら、画像全体を縦横比を保って収め、余りを黒で埋める
 export type VideoClip = {
   key: string
@@ -57,6 +58,7 @@ export type VideoClip = {
   start: number
   seconds: number
   transition: MovieTransition
+  transitionSeconds: number | null
   framing: ImageFraming | null
 }
 
@@ -93,7 +95,7 @@ export function clamp(value: number, low: number, high: number): number {
 // もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は既定の長さだけ出す
 export function videoClipOf(source: VideoSource): VideoClip {
   const seconds = source.sourceSeconds === null ? DEFAULT_IMAGE_SECONDS : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
-  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', framing: null }
+  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', transitionSeconds: null, framing: null }
 }
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
@@ -191,6 +193,7 @@ export function splitVideoClip(clip: VideoClip, at: number): [VideoClip, VideoCl
     key: newKey('video'),
     // 分けたところは、もとは続いていた映像なので効果をかけない
     transition: 'none' as const,
+    transitionSeconds: null,
     start: clip.source.sourceSeconds === null ? clip.start : snap(clip.start + offset),
     seconds: snap(clip.seconds - offset),
   }
@@ -319,6 +322,7 @@ export type MovieRequestBody = {
     start_seconds: number
     seconds: number
     transition: MovieTransition
+    transition_seconds?: number
     framing?: ImageFraming
   }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
@@ -342,6 +346,10 @@ export function movieRequestBody(
       seconds: clip.seconds,
       // 1本目の前につなぎ目は無い
       transition: index === 0 ? 'none' : clip.transition,
+      // 長さは選んだときだけ送る（送らなければ、効果ごとの既定の長さ）
+      ...(index > 0 && clip.transition !== 'none' && clip.transitionSeconds !== null
+        ? { transition_seconds: clip.transitionSeconds }
+        : {}),
       // 映す範囲は画像だけ
       ...(clip.framing && clip.source.sourceSeconds === null ? { framing: clip.framing } : {}),
     })),
@@ -453,6 +461,48 @@ export const TRANSITION_GROUPS: { label: Localized; options: { value: MovieTrans
     ],
   },
 ]
+
+// 効果ごとの既定の切り替えの長さ（秒）。バックエンドの services/movie.py の _default_transition() と同じ
+export const TRANSITION_DEFAULT_SECONDS: Record<MovieTransition, number> = {
+  none: 0,
+  fade: 0.5,
+  fade_black: 0.6,
+  fade_white: 0.6,
+  slide_left: 0.4,
+  slide_right: 0.4,
+  slide_up: 0.4,
+  slide_down: 0.4,
+  whip_pan: 0.3,
+  glitch: 0.3,
+}
+
+// 選べる切り替えの長さ（秒）。null は効果ごとの既定の長さ。上限はバックエンドの MAX_TRANSITION_SECONDS と同じ5秒
+export const TRANSITION_LENGTHS: (number | null)[] = [null, 0.5, 1, 1.5, 2, 3, 5]
+
+// 切り替えの長さの選択肢の表示名。効果が決まっていなければ（null）、標準の秒数は出さない
+export function transitionLengthLabel(seconds: number | null, transition: MovieTransition | null): Localized {
+  if (seconds === null) {
+    if (transition === null || transition === 'none') return { en: 'Standard', ja: '標準' }
+    const standard = TRANSITION_DEFAULT_SECONDS[transition]
+    return { en: `Standard (${standard}s)`, ja: `標準（${standard}秒）` }
+  }
+  return { en: `${seconds}s`, ja: `${seconds}秒` }
+}
+
+// next の前のつなぎ目で、実際に重ねる長さ（秒）。前後の映像の短いほうの半分までに縮める（バックエンドの media.py と同じ）。
+// カットなら 0
+export function joinSeconds(previous: VideoClip, next: VideoClip): number {
+  if (next.transition === 'none') return 0
+  const wanted = next.transitionSeconds ?? TRANSITION_DEFAULT_SECONDS[next.transition]
+  return Math.round(Math.min(wanted, previous.seconds / 2, next.seconds / 2) * 100) / 100
+}
+
+// next の前のつなぎ目で選んだ長さより、実際に重ねる長さが短くなるか
+export function joinShortened(previous: VideoClip, next: VideoClip): boolean {
+  if (next.transition === 'none') return false
+  const wanted = next.transitionSeconds ?? TRANSITION_DEFAULT_SECONDS[next.transition]
+  return joinSeconds(previous, next) < wanted - 1e-6
+}
 
 // つなぎ目の効果の表示名
 export function transitionLabel(transition: MovieTransition): Localized {
