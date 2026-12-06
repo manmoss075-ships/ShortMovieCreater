@@ -37,6 +37,11 @@ class VideoRequest(BaseModel):
         default=None, description="ナレーション（台本）の言語。省略時は設定の値（台本を作ったときの言語）"
     )
     instructions: str = Field(default="", max_length=1000, description="映像への追加の指示（雰囲気、色味など）")
+    narration_asset_id: str | None = Field(
+        default=None,
+        pattern=ASSET_ID_PATTERN,
+        description="できた動画に重ねるナレーションの音声（音声の素材のID）。あれば動画を作るAIには読み上げさせない",
+    )
     asset_ids: list[Annotated[str, Field(pattern=ASSET_ID_PATTERN)]] = Field(
         default_factory=list,
         max_length=MAX_ASSETS,
@@ -94,6 +99,9 @@ class VideoJob(BaseModel):
     elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
     source_video_id: str | None = Field(
         default=None, description="修正のジョブなら、もとにした動画のID。新しく作るジョブは null"
+    )
+    narration_asset_id: str | None = Field(
+        default=None, description="重ねたナレーションの音声の素材のID。重ねていなければ null"
     )
     video: Video | None = Field(default=None, description="完成した動画。完成するまでは null")
     error: str | None = Field(default=None, description="失敗の理由。失敗していなければ null")

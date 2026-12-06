@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     gemini_video_resolution: Literal["360p", "720p", "1080p", "4k"] = "1080p"
     # 動画の生成を待つ上限（秒）。超えたら打ち切って失敗にする
     gemini_video_timeout_seconds: int = 600
+    # ナレーションの音声を作るモデル（Gemini の音声合成）。チャット用・動画用のモデルとは分けている
+    gemini_tts_model: str = "gemini-2.5-flash-preview-tts"
     # 作った動画（mp4）の保存先。相対パスは backend/ から見た場所
     video_dir: Path = Path("data/videos")
     # 参考にする素材（アップロードされた画像・動画）の保存先

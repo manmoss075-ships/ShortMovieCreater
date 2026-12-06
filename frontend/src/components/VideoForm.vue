@@ -17,6 +17,9 @@ const {
   narratorVoice,
   subtitles,
   instructions,
+  narrationAssetId,
+  audioAssets,
+  loadAudioAssets,
   loading,
   error,
   totalSeconds,
@@ -55,7 +58,23 @@ const {
         }}
       </p>
 
-      <fieldset class="choices">
+      <label>
+        {{ t({ en: 'Narration audio', ja: 'ナレーションの音声' }) }}
+        <select v-model="narrationAssetId" @focus="loadAudioAssets">
+          <option :value="null">{{ t({ en: 'None (the video AI reads the narration)', ja: 'なし（動画を作るAIが読み上げる）' }) }}</option>
+          <option v-for="asset in audioAssets" :key="asset.id" :value="asset.id">
+            {{ asset.title || asset.filename || asset.id }}
+          </option>
+        </select>
+        <small>{{
+          t({
+            en: 'Lays an audio asset (for example one made on the Narration page) over the finished video. The video AI then does not read the narration; background music and ambient sound stay.',
+            ja: '音声の素材（Narration の画面で作ったものなど）を、できた動画に重ねます。このとき動画を作るAIはナレーションを読み上げず、BGM や環境音は残ります。',
+          })
+        }}</small>
+      </label>
+
+      <fieldset v-if="narrationAssetId === null" class="choices">
         <legend>{{ t({ en: 'Narrator voice', ja: 'ナレーターの声' }) }}</legend>
         <label v-for="option in NARRATOR_VOICES" :key="option.value" class="choice">
           <input v-model="narratorVoice" type="radio" name="narrator-voice" :value="option.value" />

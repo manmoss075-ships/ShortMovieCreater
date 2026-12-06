@@ -2,7 +2,9 @@
 
 import base64
 import logging
+import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from google import genai
@@ -34,6 +36,75 @@ def get_chat_model(provider: Provider | None = None) -> BaseChatModel:
         model_provider=langchain_provider,
         api_key=get_api_key(provider),
     )
+
+
+class SpeechGenerationError(Exception):
+    """音声合成モデルが音声を返さなかった（内容の制限に触れた、モデル側の失敗など）。文面は利用者にそのまま見せる。"""
+
+
+@dataclass(frozen=True)
+class Speech:
+    """音声合成モデルが返した音声。中身は符号付き16ビット・モノラルの PCM（rate はサンプリング周波数）。"""
+
+    pcm: bytes
+    rate: int
+
+
+# 音声合成モデルが返す PCM のサンプリング周波数の既定。応答の種類（mime_type）に書いてあればそちらを使う
+_DEFAULT_SPEECH_RATE = 24000
+
+
+def synthesize_speech(text: str, *, voice: str, style: str) -> Speech:
+    """文章を読み上げた音声を、音声合成モデル（Gemini の TTS）で作って返す。
+
+    voice は Gemini の声の名前（Kore など）。style は読み方の指示（英語。調子・速さ・感情など）。
+    断られたとき（利用枠の上限など）は、再試行せずにすぐ失敗にする。
+    """
+    settings = get_settings()
+    logger.info("使うモデル: %s（声=%s 文字数=%d）", settings.gemini_tts_model, voice, len(text))
+    # 読み方の指示は、読み上げる文の前に「Say ...:」の形で書く（Gemini の TTS が読み方として解釈する書き方）
+    prompt = f"Say this in the following style ({style.strip() or 'natural'}):\n{text.strip()}"
+    try:
+        response = _video_client().models.generate_content(
+            model=settings.gemini_tts_model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)
+                    )
+                ),
+            ),
+        )
+    except genai.errors.APIError as exc:
+        if exc.code == 429:
+            raise SpeechGenerationError(
+                "Gemini の利用枠の上限に達しているため、音声を作れませんでした。"
+                f"https://ai.dev/rate-limit で利用枠を確認してください（Gemini からの応答: {exc.message}）"
+            ) from exc
+        raise SpeechGenerationError(f"音声合成モデルの呼び出しに失敗しました（HTTP {exc.code}）: {exc.message}") from exc
+
+    blob = _speech_blob(response)
+    if blob is None or not blob.data:
+        raise SpeechGenerationError("音声合成モデルが音声を返しませんでした（内容の制限に触れた可能性があります）")
+    data = base64.b64decode(blob.data) if isinstance(blob.data, str) else bytes(blob.data)
+    return Speech(pcm=data, rate=_speech_rate(blob.mime_type or ""))
+
+
+def _speech_blob(response: types.GenerateContentResponse) -> types.Blob | None:
+    """応答の中の音声のデータ。無ければ None。"""
+    for candidate in response.candidates or []:
+        for part in (candidate.content.parts if candidate.content else None) or []:
+            if part.inline_data is not None:
+                return part.inline_data
+    return None
+
+
+def _speech_rate(mime_type: str) -> int:
+    """「audio/L16;codec=pcm;rate=24000」のような種類から、サンプリング周波数を取り出す。"""
+    match = re.search(r"rate=(\d+)", mime_type)
+    return int(match.group(1)) if match else _DEFAULT_SPEECH_RATE
 
 
 # 修正するときにアップロードした動画が、読める状態になるのを待つ上限と、確かめる間隔（秒）
@@ -125,6 +196,7 @@ def edit_video(source: Path, prompt: str, *, aspect_ratio: str) -> bytes:
 
 
 def _video_client() -> genai.Client:
+    """Gemini のクライアント。動画の生成と音声合成で使う。"""
     return genai.Client(
         api_key=get_api_key("gemini"),
         # SDK に再試行させない。利用枠の上限（429）で断られると、SDK は応答の Retry-After の

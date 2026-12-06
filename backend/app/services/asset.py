@@ -134,6 +134,27 @@ def save_video_file(source: Path, *, title: str = "", artist: str = "") -> Asset
     return _to_schema(path)
 
 
+def save_audio_file(source: Path, *, title: str) -> Asset:
+    """手元で作った音声（mp3）を素材として保存する。source は保存先へ移す。
+
+    AIで作ったナレーションなど、こちらで作ったファイルに使う。中身を確かめ、読めなければ AssetError。
+    title は、一覧で見分けられるよう、タイトルとファイル名（<タイトル>.mp3）として残す。
+    """
+    try:
+        media.audio_seconds(source)
+    except media.MediaError as exc:
+        logger.warning("素材にする音声を読めませんでした: %s", exc)
+        raise AssetError("音声を読み込めませんでした。作成に失敗した可能性があります") from exc
+
+    asset_id = uuid.uuid4().hex
+    path = get_settings().asset_dir / f"{asset_id}.mp3"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(source, path)
+    _write_info(path, {"title": title, "filename": f"{title or 'narration'}.mp3"})
+    logger.info("素材を保存: 素材ID=%s 種類=audio 大きさ=%.1fMB", asset_id, path.stat().st_size / 1e6)
+    return _to_schema(path)
+
+
 def find_asset_file(asset_id: str) -> Path | None:
     """保存してある素材ファイルの場所を返す。無ければ None。"""
     if not re.fullmatch(ASSET_ID_PATTERN, asset_id):

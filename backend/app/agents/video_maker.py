@@ -43,10 +43,12 @@ it is your complete brief: build the whole video from it.
 - Keep the main subject in the center of the frame, away from the top and bottom edges.
 
 # Audio
-- Each shot's voice-over is spoken in the language given in the settings, naturally and exactly as written,
-  by the narrator given in the settings.
-  Use that one voice for every shot.
-- Do not add any other dialogue. Soft background music is fine; keep it under the voice.
+- Follow the "Narrator" setting under "This video".
+- When it names a narrator, each shot's voice-over is spoken in the language given in the settings,
+  naturally and exactly as written, by that narrator. Use that one voice for every shot.
+- When it says "None", do not generate any voice-over, narration, speech or singing at all:
+  a separate narration track is added afterwards.
+- Do not add any other dialogue. Soft background music and ambient sound are fine; keep them under the voice.
 
 # On-screen text
 - Follow the "Subtitles" setting. Apart from what it asks for, do not render any on-screen text, captions,
@@ -74,6 +76,9 @@ SUBTITLES = {
     "edge, at most two lines at a time. Change the subtitle when the shot changes.",
     False: "Off. Do not render any subtitles or captions.",
 }
+
+# ナレーションの音声を別に重ねるときの、ナレーターの指示
+EXTERNAL_NARRATION = "None. A separate narration track is added afterwards; do not generate any speech."
 
 # ナレーションの言語の名前
 LANGUAGE_NAMES = {"en": "English", "ja": "Japanese"}
@@ -116,7 +121,10 @@ def build_user_prompt(request: VideoRequest, references: list[VideoReference] | 
     start = 0.0
     for scene in script.scenes:
         end = start + scene.seconds
-        block = f'[{start:g}-{end:g}s] Shot: {scene.video_prompt.strip()}\nVoice-over ({language}): "{scene.narration.strip()}"'
+        block = f"[{start:g}-{end:g}s] Shot: {scene.video_prompt.strip()}"
+        # ナレーションの音声を別に重ねるときは、読み上げる文を渡さない（AIが読み上げてしまわないように）
+        if request.narration_asset_id is None:
+            block += f'\nVoice-over ({language}): "{scene.narration.strip()}"'
         if request.subtitles:
             block += f'\nSubtitle: "{scene.subtitle.strip()}"'
         blocks.append(block)
@@ -134,7 +142,7 @@ def build_user_prompt(request: VideoRequest, references: list[VideoReference] | 
         framing=FRAMING[request.orientation],
         duration_seconds=request.duration_seconds,
         language=language,
-        narrator=NARRATOR[request.narrator_voice],
+        narrator=EXTERNAL_NARRATION if request.narration_asset_id else NARRATOR[request.narrator_voice],
         subtitles=SUBTITLES[request.subtitles],
         timeline="\n\n".join(blocks),
     )

@@ -438,10 +438,11 @@ export function transitionLabel(transition: MovieTransition): Localized {
 export type MovieCandidate = { jobId: string; title: string; label: Localized; video: Video }
 
 // タスクの一覧から、足せる動画（終わったタスクでできた動画）を取り出す。
-// YouTube から取り込んだだけの素材は、動画として仕上がっていないので含めない（素材の一覧から足す）
+// YouTube から取り込んだだけの素材は、動画として仕上がっていないので含めない（素材の一覧から足す）。
+// ナレーションは音声なので含めない（音声の素材として足す）
 export function movieCandidates(jobs: Job[]): MovieCandidate[] {
   return jobs.flatMap((job) =>
-    job.kind !== 'youtube_import' && job.status === 'done' && job.video
+    job.kind !== 'youtube_import' && job.kind !== 'narration' && job.status === 'done' && job.video
       ? [{ jobId: job.id, title: job.title, label: kindLabel(job), video: job.video }]
       : [],
   )

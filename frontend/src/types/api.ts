@@ -128,6 +128,8 @@ export type VideoJob = {
   elapsed_seconds: number
   // 修正のタスクなら、もとにした動画のID。新しく作ったタスクは null
   source_video_id: string | null
+  // 重ねたナレーションの音声の素材のID。重ねていなければ null
+  narration_asset_id: string | null
   video: Video | null
   error: string | null
 }
@@ -260,7 +262,40 @@ export type MovieJob = {
   error: string | null
 }
 
-export type Job = VideoJob | YoutubeImportJob | LayoutJob | MovieJob
+// ナレーションの1行。start_seconds 秒目から読み始める。バックエンドの NarrationLine と同じ形
+export type NarrationLine = {
+  start_seconds: number
+  text: string
+  // この行の読み方の指示（英語）
+  delivery: string
+}
+
+// ナレーションの台本。バックエンドの NarrationScript と同じ形
+export type NarrationScript = {
+  title: string
+  // 全体の声の調子の指示（英語）
+  voice_style: string
+  lines: NarrationLine[]
+}
+
+// ナレーションの声。バックエンドの NarrationVoice と同じ値
+export type NarrationVoice = 'kore' | 'aoede' | 'leda' | 'zephyr' | 'charon' | 'orus' | 'puck' | 'fenrir'
+
+// ナレーションの音声を作るジョブ。できた音声は音声の素材になる
+export type NarrationJob = {
+  id: string
+  kind: 'narration'
+  status: JobStatus
+  title: string
+  voice: NarrationVoice
+  line_count: number
+  created_at: string
+  elapsed_seconds: number
+  asset: Asset | null
+  error: string | null
+}
+
+export type Job = VideoJob | YoutubeImportJob | LayoutJob | MovieJob | NarrationJob
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'

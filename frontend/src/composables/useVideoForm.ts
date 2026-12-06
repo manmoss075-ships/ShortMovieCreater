@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
 import { videoReferenceProblem } from '../modules/asset.ts'
@@ -25,6 +25,10 @@ export function useVideoForm(
   const narratorVoice = ref<NarratorVoice>('female')
   const subtitles = ref(true)
   const instructions = ref('')
+  // できた動画に重ねるナレーションの音声（音声の素材のID）。選ばなければ null で、動画を作るAIが読み上げる
+  const narrationAssetId = ref<string | null>(null)
+  // 選べる音声の素材（新しい順）
+  const audioAssets = ref<Asset[]>([])
 
   const loading = ref(false)
   const error = ref('')
@@ -35,6 +39,22 @@ export function useVideoForm(
   const lengthOk = computed(() => canGenerate(totalSeconds.value))
   // 参考素材が、動画を作るAIに渡せる数を超えているときの理由。超えていなければ null。表示するときに t() で今の言語にする
   const referenceProblem = computed(() => videoReferenceProblem(assets.value, totalSeconds.value))
+
+  // 音声の素材の一覧を読む。画面を開いたときと、選ぶ欄を開いたときに読み直す（Narration で作った音声を拾うため）
+  async function loadAudioAssets() {
+    try {
+      const res = await fetch('/api/assets')
+      if (!res.ok) return
+      audioAssets.value = ((await res.json()) as Asset[]).filter((asset) => asset.kind === 'audio')
+      // 選んでいた音声が消されていたら、選んでいない状態に戻す
+      if (narrationAssetId.value && !audioAssets.value.some((asset) => asset.id === narrationAssetId.value)) {
+        narrationAssetId.value = null
+      }
+    } catch {
+      // 読めなければ、今の一覧のままにする
+    }
+  }
+  onMounted(() => void loadAudioAssets())
 
   async function submit() {
     loading.value = true
@@ -49,6 +69,7 @@ export function useVideoForm(
           narrator_voice: narratorVoice.value,
           subtitles: subtitles.value,
           instructions: instructions.value,
+          narration_asset_id: narrationAssetId.value,
           // 台本を作ったときと同じ素材を、同じ並びで渡す
           asset_ids: assets.value.map((asset) => asset.id),
         }),
@@ -73,6 +94,9 @@ export function useVideoForm(
     narratorVoice,
     subtitles,
     instructions,
+    narrationAssetId,
+    audioAssets,
+    loadAudioAssets,
     loading,
     error,
     totalSeconds,

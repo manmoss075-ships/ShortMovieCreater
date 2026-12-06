@@ -13,6 +13,7 @@ import BeatMaker from './BeatMaker.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
 import MoviePage from './MoviePage.vue'
+import NarrationPage from './NarrationPage.vue'
 import NotificationBell from './NotificationBell.vue'
 import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
@@ -98,6 +99,8 @@ onMounted(() => {
     <CreatePage v-show="tab === 'create'" />
     <!-- 書きかけの台本は、ほかの画面を見ている間も残しておく -->
     <ScriptForm v-show="tab === 'script'" />
+    <!-- 書きかけのナレーションの台本は、ほかの画面を見ている間も残しておく -->
+    <NarrationPage v-show="tab === 'narration'" />
     <!-- 縦型の編集中の入力は、タスクを見ている間も残しておく -->
     <VerticalPage v-show="tab === 'vertical'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->

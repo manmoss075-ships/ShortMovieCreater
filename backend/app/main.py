@@ -13,6 +13,7 @@ from app.routers import (
     jobs,
     layouts,
     movies,
+    narrations,
     notifications,
     saved_scripts,
     scripts,
@@ -22,6 +23,7 @@ from app.routers import (
 from app.services.asset import AssetError
 from app.services.beat import BeatError
 from app.services.movie import MovieError
+from app.services.narration import NarrationError
 from app.youtube import YoutubeError
 
 settings = get_settings()
@@ -40,6 +42,7 @@ app.include_router(scripts.router)
 app.include_router(saved_scripts.router)
 app.include_router(layouts.router)
 app.include_router(movies.router)
+app.include_router(narrations.router)
 app.include_router(videos.router)
 app.include_router(beats.router)
 app.include_router(jobs.router)
@@ -68,6 +71,11 @@ def layout_error(_: Request, exc: LayoutError) -> JSONResponse:
 
 @app.exception_handler(MovieError)
 def movie_error(_: Request, exc: MovieError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(NarrationError)
+def narration_error(_: Request, exc: NarrationError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 

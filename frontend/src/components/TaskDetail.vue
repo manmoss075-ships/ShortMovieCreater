@@ -20,9 +20,14 @@ const { removeError, removeJob } = useJobs()
 const { t, locale, intl } = useLocale()
 
 function confirmRemove() {
-  // AIを使うのは動画の作成・修正（kind が video）だけ。YouTube の取り込みと縦型の組み立てに料金はかからない
+  // AIを使うのは動画の作成・修正（kind が video）とナレーション。YouTube の取り込みと縦型の組み立てに料金はかからない
   const running =
-    props.job.kind === 'video'
+    props.job.kind === 'narration'
+      ? t({
+          en: 'Cancel and delete this task?\nLines already sent to the voice AI are charged. The remaining lines are not made.',
+          ja: 'このタスクを取り消して削除しますか？\n声を作るAIにすでに頼んだ行の分は、料金がかかります。残りの行は作りません。',
+        })
+      : props.job.kind === 'video'
       ? t({
           en: 'Cancel and delete this task?\nThe request to the video AI cannot be stopped midway, so you will still be charged (the finished video is kept as a file).',
           ja: 'このタスクを取り消して削除しますか？\n動画を作るAIへの依頼は途中で止められないため、料金はかかります（できた動画はファイルとして残ります）。',
@@ -185,6 +190,39 @@ async function addToMovie() {
       </article>
     </template>
 
+    <!-- ナレーションの音声 -->
+    <template v-else-if="job.kind === 'narration'">
+      <template v-if="job.status === 'running'">
+        <div class="progress" role="progressbar" :aria-label="t({ en: 'Making the narration', ja: 'ナレーションを作成中' })" />
+        <p class="note">
+          {{
+            t({
+              en: `The AI is reading ${job.line_count} ${job.line_count === 1 ? 'line' : 'lines'} aloud, one at a time. This takes from a few seconds to a minute or so per line.`,
+              ja: `AIが${job.line_count}行を1行ずつ読み上げています。1行あたり数秒〜1分ほどかかります。`,
+            })
+          }}
+        </p>
+      </template>
+
+      <p v-else-if="job.status === 'failed'" class="error" role="alert">{{ job.error }}</p>
+
+      <article v-else-if="job.asset" class="video">
+        <audio :src="job.asset.url" controls preload="metadata" />
+        <p class="total">
+          {{ t({ en: 'Saved as an audio asset (backend/data/assets/). ', ja: '音声の素材として保存しました（backend/data/assets/）。' })
+          }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
+        </p>
+        <p class="note">
+          {{
+            t({
+              en: 'Choose it under "Narration audio" on the AI Video page to lay it over the video. It can also be used in Movie Editor and Shorts.',
+              ja: 'AI Video の画面の「ナレーションの音声」で選ぶと、できた動画に重ねられます。Movie Editor や Shorts でも使えます。',
+            })
+          }}
+        </p>
+      </article>
+    </template>
+
     <!-- Movie（タイムラインから作る動画） -->
     <template v-else-if="job.kind === 'movie'">
       <template v-if="job.status === 'running'">
@@ -236,8 +274,8 @@ async function addToMovie() {
         <p class="total">
           {{
             t({
-              en: `${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s`,
-              ja: `${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒`,
+              en: `${job.video.aspect_ratio} · ${job.video.width}×${job.video.height} · ${job.video.duration_seconds}s${job.narration_asset_id ? ' · with narration audio' : ''}`,
+              ja: `${job.video.aspect_ratio}・${job.video.width}×${job.video.height}・${job.video.duration_seconds}秒${job.narration_asset_id ? '・ナレーションの音声あり' : ''}`,
             })
           }}
           <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
