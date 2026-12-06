@@ -1,6 +1,7 @@
 import { computed, onMounted, type Ref, ref, toRaw } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
+import { DEFAULT_FRAMING, type ImageFraming, MAX_IMAGE_ZOOM, zoomFraming } from '../modules/movie.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
 import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
@@ -29,6 +30,8 @@ export function useLayoutForm(
   // 中央の動画（画像）を画面いっぱいに広げるか。縦長の素材なら、読み込んだときに自分で点ける（手で変えたら、それに従う）
   const fullScreen = ref(false)
   let fullScreenTouched = false
+  // 中央の動画（画像）のどこを映すか（拡大率と、上下・左右の位置）。null なら枠に収める（画面いっぱいなら真ん中）
+  const framing = ref<ImageFraming | null>(null)
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useJobs()
@@ -171,6 +174,24 @@ export function useLayoutForm(
   function setFullScreen(value: boolean) {
     fullScreenTouched = true
     fullScreen.value = value
+    // 映す枠の大きさが変わるので、映し方は初めからにする
+    framing.value = null
+  }
+
+  // 拡大率（%）を変える
+  function setFramingZoom(percent: number) {
+    if (!Number.isFinite(percent)) return
+    framing.value = zoomFraming(framing.value ?? DEFAULT_FRAMING, percent / 100)
+  }
+
+  // 左右・上下の位置（はみ出した分の何 % のところを映すか。0 で左・上の端）を変える
+  function setFramingPosition(axis: 'x' | 'y', percent: number) {
+    if (!Number.isFinite(percent)) return
+    framing.value = { ...(framing.value ?? DEFAULT_FRAMING), [axis]: Math.min(Math.max(percent / 100, 0), 1) }
+  }
+
+  function resetFraming() {
+    framing.value = null
   }
 
   // 字幕を1つ足す。プレビューの今の再生位置から始める
@@ -203,6 +224,7 @@ export function useLayoutForm(
       // 画像なら、できあがる動画の長さ
       ...(imageSeconds ? { image_seconds: imageSeconds.value } : {}),
       full_screen: fullScreen.value,
+      framing: framing.value,
       title: title.value,
       artist: artist.value,
       bottom_text: bottomTextDisabled.value ? '' : bottomText.value,
@@ -244,6 +266,11 @@ export function useLayoutForm(
     fullScreen,
     applySourceSize,
     setFullScreen,
+    framing,
+    maxZoomPercent: MAX_IMAGE_ZOOM * 100,
+    setFramingZoom,
+    setFramingPosition,
+    resetFraming,
     loading,
     error,
     layout,

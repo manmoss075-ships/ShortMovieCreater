@@ -58,6 +58,8 @@ class _Prepared:
     source: Path
     # 中央の動画（画像）を画面いっぱいに広げるか
     full_screen: bool
+    # 中央の動画（画像）のどこを映すか。None なら枠に収める（画面いっぱいなら真ん中）
+    framing: media.Framing | None
     # 中央に画像を置くときの、できあがる動画の長さ（秒）。動画なら None
     image_seconds: float | None
     settings: layout.LayoutSettings
@@ -93,6 +95,7 @@ def _prepare(request: LayoutRequest) -> _Prepared:
     return _Prepared(
         source=source,
         full_screen=request.full_screen,
+        framing=media.Framing(**request.framing.model_dump()) if request.framing else None,
         image_seconds=image_seconds,
         settings=settings,
         top=layout.render_top(settings.top, request.title.strip(), request.artist.strip(), transparent=request.full_screen),
@@ -147,7 +150,13 @@ def preview_layout(request: LayoutPreviewRequest) -> bytes:
         raise AssetError("中央に置く素材を読み込めませんでした") from exc
     shown = [(s.image, s.y) for s in prepared.subtitles if s.start <= at < s.end]
     image = layout.compose_preview(
-        prepared.settings, frame, prepared.top, prepared.bottom, shown, full_screen=prepared.full_screen
+        prepared.settings,
+        frame,
+        prepared.top,
+        prepared.bottom,
+        shown,
+        full_screen=prepared.full_screen,
+        framing=prepared.framing,
     )
     output = io.BytesIO()
     image.convert("RGB").save(output, format="JPEG", quality=85)
@@ -237,6 +246,7 @@ def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
                     overlays=overlays,
                     audio=prepared.audio,
                     full_screen=prepared.full_screen,
+                    framing=prepared.framing,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:

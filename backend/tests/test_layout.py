@@ -307,6 +307,50 @@ def test_画面いっぱいなら縦横比が違う分ははみ出して切る(t
     assert near(image.getpixel((10, 1900)), "#FFFFFF")
 
 
+def upload_half_red(folder: Path) -> str:
+    """左半分が赤、右半分が白の横長の画像を素材にする。"""
+    image = Image.new("RGB", (1280, 720), "#FFFFFF")
+    image.paste(Image.new("RGB", (640, 720), RED), (0, 0))
+    path = folder / "half.png"
+    image.save(path)
+    return upload(path.read_bytes(), "half.png")
+
+
+@pytest.mark.parametrize(("x", "color"), [(0, RED), (1, "#FFFFFF")])
+def test_画面いっぱいで映す位置を左右に動かせる(tmp_path, storage, x, color):
+    asset_id = upload_half_red(tmp_path)
+    body = {
+        "asset_id": asset_id,
+        "title": "t",
+        "image_seconds": 1,
+        "full_screen": True,
+        "framing": {"zoom": 1, "x": x, "y": 0.5},
+    }
+
+    job = compose_and_wait(body)
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    assert near(image.getpixel((540, 1000)), color)
+    # プレビューも同じ
+    assert near(preview({**body, "at_seconds": 0.5}).getpixel((540, 1000)), color)
+
+
+def test_中央の枠でも拡大して映す位置を決められる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload_half_red(tmp_path)
+    # 枠（1080×608）を覆って2倍にし、左端を映すと、枠いっぱいに赤
+    body = {"asset_id": asset_id, "title": "t", "image_seconds": 1, "framing": {"zoom": 2, "x": 0, "y": 0.5}}
+
+    job = compose_and_wait(body)
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    assert near(image.getpixel((1070, 800)), RED)  # 枠の右端まで赤
+    assert near(image.getpixel((10, 1500)), BLUE)  # 下部はそのまま
+    assert near(preview({**body, "at_seconds": 0.5}).getpixel((1070, 800)), RED)
+
+
 def test_文字が収まらなければジョブにせず400(tmp_path):
     asset_id = upload(make_video(tmp_path, "640x360"))
 

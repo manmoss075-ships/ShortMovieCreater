@@ -7,6 +7,7 @@ from app.layout import LayoutSettings, TextStyles
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.audio import OverlayAudio
 from app.schemas.job import JobStatus
+from app.schemas.movie import ImageFraming
 from app.schemas.video import Video
 
 
@@ -39,6 +40,11 @@ class LayoutRequest(BaseModel):
         default=False,
         description="中央の動画（画像）を画面いっぱい（1080×1920）に広げる。縦横比が違えばはみ出した分を切る。"
         "上部・下部の文字は、背景色を付けずに動画の上へ重ねる",
+    )
+    framing: ImageFraming | None = Field(
+        default=None,
+        description="中央の動画（画像）のどこを映すか。枠（画面いっぱいなら画面全体）を余白なく覆う大きさに広げて zoom 倍にし、"
+        "はみ出した分の x・y 割のところを映す。null なら、枠に全体を収める（画面いっぱいなら真ん中を映す）",
     )
     title: str = Field(max_length=200, description="上部に出すタイトル")
     artist: str = Field(default="", max_length=200, description="上部に出すアーティスト名。空なら出さない")

@@ -31,6 +31,11 @@ const {
   fullScreen,
   applySourceSize,
   setFullScreen,
+  framing,
+  maxZoomPercent,
+  setFramingZoom,
+  setFramingPosition,
+  resetFraming,
   loading,
   error,
   layout,
@@ -99,6 +104,53 @@ const videoName = computed(
           <input type="checkbox" :checked="fullScreen" @change="setFullScreen(($event.target as HTMLInputElement).checked)" />
           {{ t({ en: 'Fill the whole screen (for vertical videos and images)', ja: '画面いっぱいに使う（縦の動画・画像向け）' }) }}
         </label>
+        <!-- 中央の動画（画像）の拡大率と、上下・左右のどこを映すか。プレビューを掴んで動かす・ホイールでも変わる -->
+        <fieldset class="layout-framing">
+          <legend>{{ t({ en: 'Zoom and position', ja: '拡大と位置' }) }}</legend>
+          <label>
+            {{ t({ en: 'Zoom', ja: '拡大' }) }}
+            <input
+              type="range"
+              min="100"
+              :max="maxZoomPercent"
+              step="5"
+              :value="Math.round((framing?.zoom ?? 1) * 100)"
+              @input="setFramingZoom(Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="layout-framing-value">{{ framing ? `${Math.round(framing.zoom * 100)}%` : t({ en: 'Fit', ja: '全体' }) }}</span>
+          </label>
+          <label>
+            {{ t({ en: 'Left – right', ja: '左右' }) }}
+            <input
+              type="range"
+              min="0"
+              max="100"
+              :value="Math.round((framing?.x ?? 0.5) * 100)"
+              @input="setFramingPosition('x', Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="layout-framing-value">{{ Math.round((framing?.x ?? 0.5) * 100) }}%</span>
+          </label>
+          <label>
+            {{ t({ en: 'Up – down', ja: '上下' }) }}
+            <input
+              type="range"
+              min="0"
+              max="100"
+              :value="Math.round((framing?.y ?? 0.5) * 100)"
+              @input="setFramingPosition('y', Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="layout-framing-value">{{ Math.round((framing?.y ?? 0.5) * 100) }}%</span>
+          </label>
+          <p class="note">
+            {{
+              t({
+                en: 'You can also drag the preview to move it and scroll to zoom. Left/right and up/down only move when part of the picture is outside the frame.',
+                ja: 'プレビューを掴んで動かす・ホイールでも変えられます。左右・上下は、枠からはみ出している分だけ動きます。',
+              })
+            }}
+            <button type="button" class="link" :disabled="!framing" @click="resetFraming">{{ t({ en: 'Reset', ja: '元に戻す' }) }}</button>
+          </p>
+        </fieldset>
         <!-- 画像は動かないので、何秒の動画にするかを決める -->
         <label v-if="isImage">
           {{ t({ en: 'Video length (seconds)', ja: '動画の長さ（秒）' }) }}
@@ -206,6 +258,7 @@ const videoName = computed(
           v-if="layout && styles"
           :src="asset.url"
           :still="isImage"
+          v-model:framing="framing"
           :full-screen="fullScreen"
           :player="player"
           :layout="layout"

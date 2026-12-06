@@ -15,6 +15,8 @@ from typing import Literal
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app.media import Framing, framed_image_box
+
 # 動画全体の大きさ。Instagram のリールに合わせた 9:16
 CANVAS_WIDTH = 1080
 CANVAS_HEIGHT = 1920
@@ -329,15 +331,22 @@ def compose_preview(
     subtitles: list[tuple[Image.Image, int]],
     *,
     full_screen: bool = False,
+    framing: Framing | None = None,
 ) -> Image.Image:
     """動画の1コマと文字のレイヤーを、本番の組み立て（media.compose_layers）と同じ位置に重ねた1枚を返す。
 
     動画は縦横比を保って中央の枠に収め、余りは center.background で塗る。subtitles は (絵, 上端の y)。
     full_screen なら、動画を画面いっぱいに広げ、はみ出した分を切る（本番の scale と crop と同じ）。
+    framing があれば、本番と同じく枠（画面いっぱいなら全体）を覆って zoom 倍にし、その位置を切り抜く。
     """
     canvas = Image.new("RGBA", (CANVAS_WIDTH, CANVAS_HEIGHT), settings.center.background)
     picture = frame.convert("RGBA")
-    if full_screen:
+    if framing is not None:
+        area = (CANVAS_WIDTH, CANVAS_HEIGHT) if full_screen else (CANVAS_WIDTH, VIDEO_HEIGHT)
+        width, height, left, top_y = framed_image_box(picture.size, area, framing)
+        picture = picture.resize((width, height)).crop((left, top_y, left + area[0], top_y + area[1]))
+        canvas.paste(picture, (0, 0 if full_screen else settings.video_y))
+    elif full_screen:
         scale = max(CANVAS_WIDTH / picture.width, CANVAS_HEIGHT / picture.height)
         size = (max(round(picture.width * scale), CANVAS_WIDTH), max(round(picture.height * scale), CANVAS_HEIGHT))
         picture = picture.resize(size)
