@@ -65,12 +65,21 @@ function openLayout() {
 }
 
 // できあがった動画なら、Movie の映像のトラックの最後に足して、Movie の画面を開ける
-const { addCandidate } = useMovieEditor()
+const { addCandidate, addAsset } = useMovieEditor()
 const movieCandidate = computed(() => movieCandidates([props.job])[0] ?? null)
 
 async function addToMovie() {
   if (!movieCandidate.value) return
   await addCandidate(movieCandidate.value)
+  go('movie')
+}
+
+// できあがったナレーションを、Movie の音声のトラックの再生位置に置いて、Movie の画面を開く
+const narrationAsset = computed(() => (props.job.kind === 'narration' && props.job.status === 'done' ? props.job.asset : null))
+
+async function addNarrationToMovie() {
+  if (!narrationAsset.value) return
+  await addAsset(narrationAsset.value)
   go('movie')
 }
 </script>
@@ -215,8 +224,8 @@ async function addToMovie() {
         <p class="note">
           {{
             t({
-              en: 'Choose it under "Narration audio" on the AI Video page to lay it over the video. It can also be used in Movie Editor and Shorts.',
-              ja: 'AI Video の画面の「ナレーションの音声」で選ぶと、できた動画に重ねられます。Movie Editor や Shorts でも使えます。',
+              en: 'Choose it under "Narration audio" on the AI Video page to lay it over the video. The button below places it at the playhead on the Movie Editor audio track. It can also be used in Shorts.',
+              ja: 'AI Video の画面の「ナレーションの音声」で選ぶと、できた動画に重ねられます。下のボタンで、Movie Editor の音声のトラックの再生位置に置けます。Shorts でも使えます。',
             })
           }}
         </p>
@@ -284,6 +293,12 @@ async function addToMovie() {
         <VideoEditForm :key="job.video.id" :video-id="job.video.id" />
       </article>
     </template>
+
+    <p v-if="narrationAsset" class="task-add-movie">
+      <button type="button" class="link" @click="addNarrationToMovie">
+        {{ t({ en: 'Add this narration to Movie Editor', ja: 'このナレーションを Movie Editor に追加する' }) }}
+      </button>
+    </p>
 
     <p v-if="movieCandidate" class="task-add-movie">
       <button type="button" class="link" @click="addToMovie">
