@@ -7,7 +7,16 @@ import AssetGrid from './AssetGrid.vue'
 import LayoutForm from './LayoutForm.vue'
 
 // 取り込み済みの動画か素材の画像から1つを選び、縦型（9:16）の動画に組み立てる画面
-const { target, clearVideo, useVideo } = useYoutubeWorkspace()
+const { target, clearVideo, useVideo, uploading, uploadError, upload } = useYoutubeWorkspace()
+const fileInput = ref<HTMLInputElement | null>(null)
+
+// 選んだファイルをアップロードして、そのまま編集画面に移る
+function onFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void upload(file)
+}
 const { tab, goCreate } = useNavigation()
 const { t } = useLocale()
 
@@ -36,6 +45,11 @@ watch(target, (next) => {
       </p>
 
       <div class="script-form">
+        <input ref="fileInput" class="visually-hidden" type="file" accept="image/*,video/*" tabindex="-1" aria-hidden="true" @change="onFile" />
+        <button type="button" class="plain file-button" :disabled="uploading" @click="fileInput?.click()">
+          {{ uploading ? t({ en: 'Uploading…', ja: 'アップロード中…' }) : t({ en: 'Upload an image or a video', ja: '画像・動画をアップロードして使う' }) }}
+        </button>
+        <p v-if="uploadError" class="error" role="alert">{{ uploadError }}</p>
         <AssetGrid :key="gridKey" class="recent-videos" action="pick" :kind="['video', 'image']" @pick="useVideo($event)">
           <template #head>
             <div class="page-head">

@@ -1970,6 +1970,7 @@ button.link {
   margin: 0;
 }
 
+.youtube-picker .file-button,
 .overlay-audio .file-button {
   justify-self: start;
 }

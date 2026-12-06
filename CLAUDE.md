@@ -92,7 +92,7 @@ docker compose exec frontend npm run lint              # lint
 - 設定のページの「使い方」のタブ（`components/GuidePage.vue`）の手順と画像は `modules/guide.ts` に書き、画像は `frontend/public/guide/` に置く。手順の文は1つにつき簡潔な一文にする。
 - 保存してある素材の一覧は `components/AssetGrid.vue` に1つだけ作り、素材のタブ・台本の参考素材（ライブラリから選択）・Import の画面（取り込み済みの動画。`limit` で直近の数件だけを軽く並べ、「すべて見る」で全件）・Shorts の画面（縦型にする動画を選ぶ）で使い回す。
 - タスク（ジョブ）を依頼したら、どの種類も「Jobs」の画面に移ってそのタスクを開く（`useJobs` の `addJob`）。依頼したあとの進み具合と結果の扱い（縦型にする、参考に足すなど）はタスクの画面が受け持ち、作成の画面はジョブを見張らない。
-- Import の画面（`components/YoutubePage.vue`）で新しく取り込んだ動画は、台本の参考には足さない。縦型にする編集は Shorts の画面（`components/VerticalPage.vue`、`#/vertical`）が受け持つ。取り込みのタスクの画面・Import の画面の「取り込み済みの動画」・Shorts の画面の一覧のどこから動画を選んでも、Shorts の画面が編集画面に切り替わる（`composables/useYoutubeWorkspace.ts`。「選び直す」で選ぶ画面に戻る）。
+- Import の画面（`components/YoutubePage.vue`）で新しく取り込んだ動画は、台本の参考には足さない。縦型にする編集は Shorts の画面（`components/VerticalPage.vue`、`#/vertical`）が受け持つ。取り込みのタスクの画面・Import の画面の「取り込み済みの動画」・Shorts の画面の一覧のどこから動画を選んでも、Shorts の画面が編集画面に切り替わる（`composables/useYoutubeWorkspace.ts`。Shorts の画面で画像・動画をアップロードしても、素材として残してそのまま編集画面に移る。「選び直す」で選ぶ画面に戻る）。
 - YouTube から取り込んだ素材は、もとの動画のタイトルとチャンネル名を `backend/data/assets/<ID>.json` に残し、素材の `title`・`artist` として返す（取り込み済みの一覧の見分けと、縦型のフォームの初期値に使う）。
 
 ## 規則
