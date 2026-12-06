@@ -59,7 +59,8 @@ export function useImageFraming(
     imageSize.value = { width: image.naturalWidth, height: image.naturalHeight }
   }
 
-  // 写真を掴む。初めて動かすときは、画面いっぱいに広げて真ん中を映すところから始める
+  // 写真を掴む（そのクリップを選ぶ）。初めて動かすときは、画面いっぱいに広げて真ん中を映すところから始める。
+  // 押しただけで動かさなければ、映し方は変えない
   function onPointerDown(event: PointerEvent) {
     const clip = imageClip.value
     const frame = (event.currentTarget as HTMLElement | null)?.parentElement
@@ -69,7 +70,6 @@ export function useImageFraming(
     select(clip.key)
     const rect = frame.getBoundingClientRect()
     drag = { key: clip.key, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height, framing: clip.framing ?? DEFAULT_FRAMING }
-    if (!clip.framing) updateVideo(clip.key, { ...clip, framing: DEFAULT_FRAMING })
   }
 
   function onPointerMove(event: PointerEvent) {

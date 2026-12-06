@@ -53,6 +53,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+// クリップの両端の掴むところに出す説明
+const HANDLE_TITLE = { en: 'Drag to change the length', ja: 'ドラッグで長さを変える' }
 
 // 左の見出しの列の幅（px）。映像の見出しに音量のフェーダーを置ける幅にする
 const HEAD_WIDTH = 104
@@ -376,10 +378,10 @@ function videoTitle(clip: VideoClip): string {
             :title="videoTitle(clip)"
             @pointerdown="startVideo($event, 'video-move', index)"
           >
-            <span class="movie-clip-handle start" @pointerdown="startVideo($event, 'video-start', index)" />
+            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-start', index)" />
             <span class="movie-clip-name">{{ clip.source.title }}</span>
             <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
-            <span class="movie-clip-handle end" @pointerdown="startVideo($event, 'video-end', index)" />
+            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-end', index)" />
           </div>
           <!-- つなぎ目の印。効果をかけているつなぎ目は色を付けて ✨ を出す -->
           <button
@@ -436,12 +438,12 @@ function videoTitle(clip: VideoClip): string {
             :title="`${clip.title}（${formatClock(clip.at, true)}〜${formatClock(clip.at + audioLength(clip), true)}${clip.repeat > 1 ? t({ en: `, ${clip.repeat} times`, ja: `・${clip.repeat}回` }) : ''}）`"
             @pointerdown="startAudio($event, 'audio-move', index)"
           >
-            <span class="movie-clip-handle start" @pointerdown="startAudio($event, 'audio-start', index)" />
+            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-start', index)" />
             <!-- 繰り返しの区切り -->
             <span v-for="n in clip.repeat - 1" :key="n" class="movie-loop-mark" :style="{ left: px(clip.seconds * n) }" aria-hidden="true" />
             <span class="movie-clip-name">{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
             <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
-            <span class="movie-clip-handle end" @pointerdown="startAudio($event, 'audio-end', index)" />
+            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-end', index)" />
           </div>
         </div>
       </div>

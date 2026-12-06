@@ -14,6 +14,7 @@ import {
   canSplitAt,
   DEFAULT_FRAMING,
   formatClock,
+  imageSecondsOf,
   joinAt,
   joinSeconds,
   joinShortened,
@@ -25,6 +26,7 @@ import {
   MIN_ZOOM_PERCENT,
   repeatAudio,
   snap,
+  SNAP_SECONDS,
   TRANSITION_GROUPS,
   TRANSITION_LENGTHS,
   transitionLengthLabel,
@@ -50,6 +52,7 @@ const {
   selectedAudio,
   selectedJoin,
   insertPlace,
+  imageSeconds,
   playhead,
   pxPerSecond,
   zoomPercent,
@@ -887,6 +890,19 @@ const ORIENTATION_LABELS = {
               </ul>
             </template>
             <h4>{{ t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
+            <!-- 画像を足すときに出す長さ。アップロード・追加・ドラッグのどれで足しても使う -->
+            <label class="movie-image-seconds">
+              {{ t({ en: 'Show images for', ja: '画像を出す長さ' }) }}
+              <input
+                type="number"
+                :min="MIN_CLIP_SECONDS"
+                :max="MAX_MOVIE_SECONDS"
+                :step="SNAP_SECONDS"
+                :value="imageSeconds"
+                @change="imageSeconds = imageSecondsOf(($event.target as HTMLInputElement).valueAsNumber)"
+              />
+              {{ t({ en: 'seconds', ja: '秒' }) }}
+            </label>
             <AssetGrid
               :key="`media-${uploadCount}`"
               action="pick"
