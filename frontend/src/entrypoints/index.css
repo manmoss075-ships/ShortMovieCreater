@@ -4561,12 +4561,37 @@ main.page-movie > * {
 }
 
 /* 両端の、使う範囲を変えるつまみ */
+/* クリップの両端の掴むところ。乗せるか選ぶと、縦の棒の印を出す */
 .movie-clip-handle {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 0.45rem;
+  z-index: 2;
+  width: 0.7rem;
   cursor: ew-resize;
+}
+
+.movie-clip-handle::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 50%;
+  width: 3px;
+  border-radius: 2px;
+  background: #ffffffcc;
+  box-shadow: 0 0 2px #000a;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+
+.movie-clip:hover .movie-clip-handle::after,
+.movie-clip.selected .movie-clip-handle::after {
+  opacity: 0.7;
+}
+
+.movie-clip .movie-clip-handle:hover::after {
+  opacity: 1;
 }
 
 .movie-clip-handle.start {
