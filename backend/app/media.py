@@ -402,6 +402,57 @@ def _overlay_audio_filters(original: str, index: int, audio: BackgroundAudio, to
     return filters
 
 
+@dataclass(frozen=True)
+class SpokenLine:
+    """ナレーションの1行の音声。path は符号付き16ビット・モノラルの PCM（rate はサンプリング周波数）で、at 秒目から鳴らす。"""
+
+    path: Path
+    rate: int
+    at: float
+
+
+def arrange_speech(lines: list[SpokenLine], destination: Path, *, cancel: threading.Event | None = None) -> None:
+    """ナレーションの行の音声を、それぞれの時刻に置いて1本の mp3（192kbps）にし、destination に書く。
+
+    行と行の間は無音になる。全体の長さは、いちばん後ろの行の終わりまで。
+    """
+    if not lines:
+        raise MediaError("並べる音声がありません")
+    inputs: list[str] = []
+    filters: list[str] = []
+    for index, line in enumerate(lines):
+        inputs += ["-f", "s16le", "-ar", str(line.rate), "-ac", "1", "-i", str(line.path)]
+        delay = round(line.at * 1000)
+        filters.append(f"[{index}:a]{_CONCAT_AUDIO},adelay={delay}:all=1[line{index}]")
+    labels = "".join(f"[line{index}]" for index in range(len(lines)))
+    # normalize=0 で、重ねても互いの音量を下げない（行は時刻をずらしてあるので、ふつうは重ならない）
+    filters.append(f"{labels}amix=inputs={len(lines)}:duration=longest:normalize=0[outa]")
+    _run(
+        ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
+        + ["-map", "[outa]", "-c:a", "libmp3lame", "-b:a", "192k", str(destination)],
+        cancel=cancel,
+    )
+
+
+def add_audio(video: Path, destination: Path, audio: BackgroundAudio, *, cancel: threading.Event | None = None) -> None:
+    """動画に音声（ナレーションなど）を重ねた mp4 を destination に書く。映像は作り直さずにそのまま使う。
+
+    音声は動画の長さに合わせる（長ければ切り、終わりは消えていくようにする。短ければ残りは無音）。
+    もとの動画に音声が無ければ、その分は無音として扱う。
+    """
+    total = video_seconds(video)
+    original = "[0:a]" if "audio" in stream_starts(video) else "anullsrc=r=48000:cl=stereo,"
+    filters = [f"{original}{_CONCAT_AUDIO},atrim=duration={total:.3f},asetpts=PTS-STARTPTS[srca]"]
+    filters += _overlay_audio_filters("[srca]", 1, audio, total)
+    _run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(video), *_audio_input(audio), "-filter_complex", ";".join(filters)]
+        + ["-map", "0:v:0", "-map", "[outa]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]
+        + ["-movflags", "+faststart", str(destination)],
+        timeout=_CONVERT_TIMEOUT_SECONDS,
+        cancel=cancel,
+    )
+
+
 def _transition_filters(durations: list[float], joins: list[Transition | None]) -> list[str]:
     """[v0][a0]… を、つなぎ目ごとに joins の効果で切り替えながら [outv][joineda] にまとめるフィルター。
 

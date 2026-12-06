@@ -6,19 +6,22 @@ import time
 import uuid
 from pathlib import Path
 
+from app import media
 from app.agents.video_editor import video_editor
 from app.agents.video_maker import video_maker
 from app.config import get_settings
 from app.llm import VideoGenerationError
+from app.progress import log_progress
+from app.schemas.audio import OverlayAudio
 from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoEditRequest, VideoOrientation, VideoRequest
-from app.services.asset import references_for_video
+from app.services.asset import AssetError, overlay_audio, references_for_video
 
 logger = logging.getLogger(__name__)
 
 def create_video(request: VideoRequest) -> Video:
     """台本から動画を作り、ファイルに保存する。"""
     logger.info(
-        "動画の作成を開始: タイトル=%r 向き=%s 声=%s 字幕=%s 長さ=%d秒 場面数=%d 追加の指示=%s 参考素材=%d点",
+        "動画の作成を開始: タイトル=%r 向き=%s 声=%s 字幕=%s 長さ=%d秒 場面数=%d 追加の指示=%s 参考素材=%d点 ナレーションの音声=%s",
         request.script.title,
         request.orientation.value,
         request.narrator_voice.value,
@@ -27,6 +30,7 @@ def create_video(request: VideoRequest) -> Video:
         len(request.script.scenes),
         "あり" if request.instructions.strip() else "なし",
         len(request.asset_ids),
+        request.narration_asset_id or "なし",
     )
     started = time.perf_counter()
 
@@ -35,10 +39,29 @@ def create_video(request: VideoRequest) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         references = references_for_video(request.asset_ids, Path(work_dir))
         result = video_maker.invoke({"request": request, "references": references})
+        content = result["video"]
+        if request.narration_asset_id is not None:
+            content = _add_narration(content, request.narration_asset_id, Path(work_dir))
 
-    video = _save(result["video"], request.orientation, request.duration_seconds)
+    video = _save(content, request.orientation, request.duration_seconds)
     logger.info("動画の作成が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
     return video
+
+
+def _add_narration(content: bytes, asset_id: str, work_dir: Path) -> bytes:
+    """AIが作った動画に、ナレーションの音声を重ねた動画の中身を返す。もとの動画の音（BGM・環境音）も残す。"""
+    narration = overlay_audio(OverlayAudio(asset_id=asset_id))
+    source = work_dir / "generated.mp4"
+    output = work_dir / "narrated.mp4"
+    source.write_bytes(content)
+    try:
+        with log_progress(logger, f"ナレーションの音声を重ねています: 素材ID={asset_id}"):
+            media.add_audio(source, output, narration)
+    except media.MediaError as exc:
+        logger.warning("ナレーションの音声を重ねるのに失敗: 素材ID=%s 理由=%s", asset_id, exc)
+        raise AssetError("できた動画に、ナレーションの音声を重ねられませんでした") from exc
+    logger.info("ナレーションの音声を重ねました: 素材ID=%s", asset_id)
+    return output.read_bytes()
 
 
 def edit_video(source: Video, request: VideoEditRequest) -> Video:

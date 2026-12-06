@@ -9,6 +9,7 @@ OpenAI の Structured Outputs（strict）は、次を満たさないスキーマ
 import pytest
 from pydantic import ValidationError
 
+from app.schemas.narration import NarrationScript
 from app.schemas.script import Script
 
 # OpenAI の strict が受け付けない、または Gemini が黙って無視するキーワード
@@ -105,3 +106,14 @@ def test_形式どおりの台本は受け取れる():
 def test_形式に合わない応答は受け取った側でも弾く(broken):
     with pytest.raises(ValidationError):
         Script.model_validate(broken)
+
+
+def test_ナレーションの台本も出力形式を強制できる書き方になっている():
+    schema = NarrationScript.model_json_schema()
+    objects = list(objects_in(schema))
+
+    assert len(objects) == 2  # NarrationScript と NarrationLine
+    for obj in objects:
+        assert obj["additionalProperties"] is False, obj["title"]
+        assert sorted(obj["required"]) == sorted(obj["properties"]), obj["title"]
+    assert keywords_in(schema) & UNENFORCEABLE == set()
