@@ -9,11 +9,12 @@ import SavedScriptList from './SavedScriptList.vue'
 
 import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
-import { MAX_SECONDS } from '../modules/video.ts'
+import { MAX_SECONDS, ORIENTATIONS } from '../modules/video.ts'
 
 const {
   theme,
   durationSeconds,
+  orientation,
   instructions,
   details,
   busy,
@@ -90,6 +91,18 @@ function openSaved(item: Parameters<typeof open>[0]) {
           required
         />
       </label>
+
+      <!-- 動画の向き。AIはこの向きの画面に合わせて場面の構図を書く -->
+      <fieldset class="choices">
+        <legend>{{ t({ en: 'Orientation', ja: '動画の向き' }) }}</legend>
+        <label v-for="option in ORIENTATIONS" :key="option.value" class="choice">
+          <input v-model="orientation" type="radio" name="script-orientation" :value="option.value" />
+          <span :class="['frame', option.value]" aria-hidden="true" />
+          <span>
+            {{ t(option.label) }}{{ t({ en: ` (${option.size})`, ja: `（${option.size}）` }) }}<small>{{ t(option.use) }}</small>
+          </span>
+        </label>
+      </fieldset>
 
       <label>
         {{ t({ en: 'Additional instructions (optional)', ja: '追加の指示（任意）' }) }}

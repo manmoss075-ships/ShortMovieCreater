@@ -21,10 +21,11 @@ def create_script(request: ScriptRequest) -> Script:
     if request.language is None:
         request = request.model_copy(update={"language": app_settings.script_language})
     logger.info(
-        "台本の作成を開始: 種類=%s テーマ=%r 長さ=%d秒 プロバイダー=%s 言語=%s 追加の指示=%s 参考素材=%d点",
+        "台本の作成を開始: 種類=%s テーマ=%r 長さ=%d秒 向き=%s プロバイダー=%s 言語=%s 追加の指示=%s 参考素材=%d点",
         _kind(request),
         request.theme,
         request.duration_seconds,
+        request.orientation.value,
         request.provider,
         request.language,
         "あり" if request.instructions.strip() else "なし",

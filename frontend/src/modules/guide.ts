@@ -74,7 +74,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: { en: 'Write the script', ja: '台本を作る' },
-        text: { en: 'Enter a theme and length, then click "Create script".', ja: 'テーマと長さを入れて「台本を作成」を押します。' },
+        text: { en: 'Enter a theme, choose the orientation, then click "Write script".', ja: 'テーマを入れて動画の向きを選び、「台本を作成」を押します。' },
         image: 'ai-2.png',
       },
       {

@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
+from app.schemas.orientation import VideoOrientation
 from app.schemas.script import Script, ScriptDetails
 
 # 保存した台本のIDの形。ファイル名に使うので、これ以外は受け付けない
@@ -16,6 +17,10 @@ class SavedScriptInput(BaseModel):
     script: Script = Field(description="台本（画面で手直しした内容を含む）")
     theme: str = Field(default="", max_length=500, description="台本を作ったときのテーマ")
     duration_seconds: int = Field(default=15, ge=5, le=15, description="台本を作ったときの長さ（秒）")
+    orientation: VideoOrientation = Field(
+        default=VideoOrientation.VERTICAL,
+        description="台本を作ったときの動画の向き。動画の向きの初期値にする。前に保存した台本では縦型",
+    )
     instructions: str = Field(default="", max_length=1000, description="台本を作ったときの追加の指示")
     details: ScriptDetails = Field(
         default_factory=ScriptDetails, description="台本を作ったときの詳細設定。前に保存した台本では空"

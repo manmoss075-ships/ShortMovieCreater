@@ -3,7 +3,7 @@ import { errorMessage } from '../modules/apiError.ts'
 import { emptyDetails } from '../modules/scenarioExample.ts'
 import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
-import type { SavedScript, SavedScriptInput, Script, ScriptDetails } from '../types/api.ts'
+import type { SavedScript, SavedScriptInput, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 import { useLocale } from './useLocale.ts'
 import { useSavedScripts } from './useSavedScripts.ts'
@@ -12,6 +12,8 @@ import { useSavedScripts } from './useSavedScripts.ts'
 const theme = ref('')
 // 初期値は、1回で動画にできる上限
 const durationSeconds = ref(MAX_SECONDS)
+// 動画の向き。AIはこの向きの画面に合わせて場面の構図を書く
+const orientation = ref<VideoOrientation>('vertical')
 const instructions = ref('')
 // 詳細設定（登場人物・背景・口調・映像の見た目・始まり・終わり方）。どれも任意
 const details = ref<ScriptDetails>(emptyDetails())
@@ -34,8 +36,8 @@ const savedId = ref<string | null>(null)
 // 最後に保存（開き直し）してから、台本を書き換えていないか
 const saved = ref(false)
 
-// 台本か参考素材を変えたら、保存していない状態にする。保存・開き直しの直後に戻せるよう、変えたその場で動かす
-watch([script, useAssets().assets], () => (saved.value = false), { deep: true, flush: 'sync' })
+// 台本・向き・参考素材を変えたら、保存していない状態にする。保存・開き直しの直後に戻せるよう、変えたその場で動かす
+watch([script, orientation, useAssets().assets], () => (saved.value = false), { deep: true, flush: 'sync' })
 
 // 台本の画面の入力値と、台本を作る・手で直す・AIに書き直してもらう・保存する処理
 export function useScriptForm() {
@@ -65,6 +67,7 @@ export function useScriptForm() {
         body: JSON.stringify({
           theme: theme.value,
           duration_seconds: durationSeconds.value,
+          orientation: orientation.value,
           instructions: instructions.value,
           details: details.value,
           current_script: current,
@@ -153,6 +156,7 @@ export function useScriptForm() {
       script: script.value,
       theme: theme.value,
       duration_seconds: durationSeconds.value,
+      orientation: orientation.value,
       instructions: instructions.value,
       details: { ...details.value },
       asset_ids: assetIds(),
@@ -200,6 +204,7 @@ export function useScriptForm() {
     }
     theme.value = item.theme
     durationSeconds.value = item.duration_seconds
+    orientation.value = item.orientation
     instructions.value = item.instructions
     // 前に保存した台本には詳細設定が無いことがあるので、空の項目で埋める
     details.value = { ...emptyDetails(), ...item.details }
@@ -227,6 +232,7 @@ export function useScriptForm() {
   return {
     theme,
     durationSeconds,
+    orientation,
     instructions,
     details,
     busy,

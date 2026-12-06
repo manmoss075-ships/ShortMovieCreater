@@ -69,6 +69,16 @@ def test_詳細設定も保存し_前に保存した台本では空にする(sto
     assert reopened["details"] == {key: "" for key in details}
 
 
+def test_向きも保存し_前に保存した台本では縦型にする():
+    created = client.post("/api/saved-scripts", json=saved(orientation="horizontal")).json()
+
+    assert client.get(f"/api/saved-scripts/{created['id']}").json()["orientation"] == "horizontal"
+    # orientation の無い前の形
+    old = saved()
+    assert "orientation" not in old
+    assert client.post("/api/saved-scripts", json=old).json()["orientation"] == "vertical"
+
+
 def test_一覧は最後に保存した順():
     first = client.post("/api/saved-scripts", json=saved("1本目")).json()
     client.post("/api/saved-scripts", json=saved("2本目"))
