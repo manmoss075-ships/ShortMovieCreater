@@ -276,6 +276,81 @@ def test_16対9でない動画は縦横比を保って収め余りを塗る(tmp_
     assert near(image.getpixel((540, 800)), "#FFFFFF")
 
 
+def test_画面いっぱいなら縦の動画を全体に広げ文字は背景なしで重ねる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "360x640"))
+
+    job = compose_and_wait({
+            "asset_id": asset_id,
+            "title": "縦",
+            "full_screen": True,
+            "styles": {"title": {"highlight": RED, "color": BLUE}},
+        })
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4")
+    # 上部（赤）・中央の余り（緑）・下部（青）の背景は塗らず、どこも動画（白）が見える
+    for y in (100, 800, 1500, 1900):
+        assert near(image.getpixel((10, y)), "#FFFFFF"), y
+    # タイトルの帯（赤）は動画の上に重なる
+    assert has_color(image, RED, 0, 500)
+
+
+def test_画面いっぱいなら縦横比が違う分ははみ出して切る(tmp_path, storage):
+    asset_id = upload_image(tmp_path, (640, 360), "#FFFFFF")
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "t", "image_seconds": 1, "full_screen": True})
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    assert image.size == (1080, 1920)
+    assert near(image.getpixel((10, 1900)), "#FFFFFF")
+
+
+def upload_half_red(folder: Path) -> str:
+    """左半分が赤、右半分が白の横長の画像を素材にする。"""
+    image = Image.new("RGB", (1280, 720), "#FFFFFF")
+    image.paste(Image.new("RGB", (640, 720), RED), (0, 0))
+    path = folder / "half.png"
+    image.save(path)
+    return upload(path.read_bytes(), "half.png")
+
+
+@pytest.mark.parametrize(("x", "color"), [(0, RED), (1, "#FFFFFF")])
+def test_画面いっぱいで映す位置を左右に動かせる(tmp_path, storage, x, color):
+    asset_id = upload_half_red(tmp_path)
+    body = {
+        "asset_id": asset_id,
+        "title": "t",
+        "image_seconds": 1,
+        "full_screen": True,
+        "framing": {"zoom": 1, "x": x, "y": 0.5},
+    }
+
+    job = compose_and_wait(body)
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    assert near(image.getpixel((540, 1000)), color)
+    # プレビューも同じ
+    assert near(preview({**body, "at_seconds": 0.5}).getpixel((540, 1000)), color)
+
+
+def test_中央の枠でも拡大して映す位置を決められる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload_half_red(tmp_path)
+    # 枠（1080×608）を覆って2倍にし、左端を映すと、枠いっぱいに赤
+    body = {"asset_id": asset_id, "title": "t", "image_seconds": 1, "framing": {"zoom": 2, "x": 0, "y": 0.5}}
+
+    job = compose_and_wait(body)
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    assert near(image.getpixel((1070, 800)), RED)  # 枠の右端まで赤
+    assert near(image.getpixel((10, 1500)), BLUE)  # 下部はそのまま
+    assert near(preview({**body, "at_seconds": 0.5}).getpixel((1070, 800)), RED)
+
+
 def test_文字が収まらなければジョブにせず400(tmp_path):
     asset_id = upload(make_video(tmp_path, "640x360"))
 
@@ -305,15 +380,90 @@ def test_素材が無ければ400():
     assert response.json() == {"detail": "中央に置く動画の素材が見つかりません"}
 
 
-def test_画像の素材は中央に置けない(tmp_path):
-    image = tmp_path / "image.png"
-    Image.new("RGB", (16, 16)).save(image)
-    asset_id = upload(image.read_bytes(), "image.png")
+def upload_image(folder: Path, size: tuple[int, int] = (640, 360), color: str = "#FFFFFF") -> str:
+    image = folder / "image.png"
+    Image.new("RGB", size, color).save(image)
+    return upload(image.read_bytes(), "image.png")
+
+
+def test_画像を指定した長さの縦型の動画にする(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload_image(tmp_path, (641, 361))  # 奇数の大きさでも作れる
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "写真",
+            "image_seconds": 3,
+            "subtitles": [{"start_seconds": 2, "end_seconds": 3, "text": "テロップ"}],
+            "styles": RED_BAND,
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    video = job["video"]
+    assert (video["width"], video["height"], video["duration_seconds"]) == (1080, 1920, 3)
+    saved = storage.video_dir / f"{video['id']}.mp4"
+    assert near(frame(saved, 1).getpixel((10, 250)), RED)  # 上部
+    assert near(frame(saved, 1).getpixel((10, 800)), "#FFFFFF")  # 中央の画像
+    # 字幕は指定した時間だけ出る
+    assert not has_color(frame(saved, 1), RED, 980, 1108)
+    assert has_color(frame(saved, 2.5), RED, 980, 1108)
+
+
+def test_画像に音声を重ねられる(tmp_path, storage):
+    asset_id = upload_image(tmp_path)
+    audio_id = upload(make_video(tmp_path, "64x64", seconds=4), "song.mp4")
+    audio_path = asset_service.find_asset_file(audio_id)
+    mp3 = tmp_path / "song.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio_path), "-vn", str(mp3)], check=True)
+    song_id = upload(mp3.read_bytes(), "song.mp3")
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "t", "image_seconds": 2, "audio": {"asset_id": song_id}})
+
+    assert job["status"] == "done", job["error"]
+    saved = storage.video_dir / f"{job['video']['id']}.mp4"
+    assert loudness(saved, 0.5, 1) > -40
+
+
+def test_画像は長さが無ければ400(tmp_path):
+    asset_id = upload_image(tmp_path)
 
     response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t"})
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "中央に置けるのは動画の素材だけです"}
+    assert response.json() == {"detail": "中央に画像を置くときは、動画の長さ（秒）を指定してください"}
+
+
+def test_画像の字幕は指定した長さを超えられない(tmp_path):
+    asset_id = upload_image(tmp_path)
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={
+            "asset_id": asset_id,
+            "title": "t",
+            "image_seconds": 2,
+            "subtitles": [{"start_seconds": 1, "end_seconds": 5, "text": "a"}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "動画の長さ（2.0秒）を超えています" in response.json()["detail"]
+
+
+def test_音声の素材は中央に置けない(tmp_path):
+    audio_id = upload(make_video(tmp_path, "64x64"), "clip.mp4")
+    mp3 = tmp_path / "a.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(asset_service.find_asset_file(audio_id)), "-vn", str(mp3)], check=True
+    )
+    asset_id = upload(mp3.read_bytes(), "a.mp3")
+
+    response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t"})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "中央に置けるのは動画か画像の素材だけです"}
 
 
 def test_タイトルが空なら422(tmp_path):
@@ -803,6 +953,25 @@ def test_プレビューは本番と同じ位置に重ねた1枚を返す(tmp_pa
     assert has_color(shown, RED, 980, 1108)  # 字幕の帯
     # 字幕の時間の外では、字幕は出ない
     assert not has_color(preview({**body, "at_seconds": 3}), RED, 500, 1108)
+
+
+def test_画像のプレビューは画像を中央に置く(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload_image(tmp_path)
+
+    shown = preview({"asset_id": asset_id, "title": "t", "image_seconds": 3, "at_seconds": 1})
+
+    assert near(shown.getpixel((10, 800)), "#FFFFFF")
+
+
+def test_画面いっぱいのプレビューは本番と同じく全体に広げる(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload(make_video(tmp_path, "360x640"))
+
+    shown = preview({"asset_id": asset_id, "title": "t", "full_screen": True, "at_seconds": 1})
+
+    for y in (100, 800, 1500, 1900):
+        assert near(shown.getpixel((10, y)), "#FFFFFF"), y
 
 
 def test_プレビューは本番と同じ誤りを返す(tmp_path):

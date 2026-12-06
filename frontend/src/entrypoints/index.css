@@ -1970,6 +1970,7 @@ button.link {
   margin: 0;
 }
 
+.youtube-picker .file-button,
 .overlay-audio .file-button {
   justify-self: start;
 }
@@ -1994,6 +1995,25 @@ button.link {
   white-space: nowrap;
 }
 
+.layout-framing {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.layout-framing label {
+  display: grid;
+  grid-template-columns: 4rem 1fr 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.layout-framing-value {
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+.layout-fields label.checkbox,
 .overlay-audio label.checkbox {
   display: flex;
   align-items: center;
@@ -3697,6 +3717,15 @@ button.beat-track-name:hover,
   object-fit: cover;
 }
 
+.layout-target-bar .layout-target-image {
+  flex: none;
+  width: 5.5rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  background: #000;
+  object-fit: cover;
+}
+
 .layout-target-bar .video-duration {
   display: none;
 }
@@ -3846,7 +3875,18 @@ button.beat-track-name:hover,
   width: 100%;
   height: 100%;
   object-fit: contain;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.vp-video:active {
+  cursor: grabbing;
+}
+
+/* 文字のレイヤーは押せるものが無いので、下の動画（画像）を掴めるよう素通しにする */
+.vertical-canvas .vp-region:not(.vp-media-region) {
+  pointer-events: none;
 }
 
 /* プレビューの下の、再生・一時停止・再生位置・時間 */

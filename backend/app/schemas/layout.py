@@ -7,11 +7,15 @@ from app.layout import LayoutSettings, TextStyles
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.audio import OverlayAudio
 from app.schemas.job import JobStatus
+from app.schemas.movie import ImageFraming
 from app.schemas.video import Video
 
 
 # 1本の動画に付けられる時間指定の字幕の数
 MAX_SUBTITLES = 100
+# 中央に画像を置くときの長さ（秒）の範囲
+MIN_LAYOUT_IMAGE_SECONDS = 1
+MAX_LAYOUT_IMAGE_SECONDS = 90
 
 
 class Subtitle(BaseModel):
@@ -25,7 +29,23 @@ class Subtitle(BaseModel):
 class LayoutRequest(BaseModel):
     """切り抜いた動画を、縦型（9:16）のレイアウトに組み立てる依頼。AIは使わない。"""
 
-    asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="中央に置く動画の素材ID")
+    asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="中央に置く動画か画像の素材ID")
+    image_seconds: float | None = Field(
+        default=None,
+        ge=MIN_LAYOUT_IMAGE_SECONDS,
+        le=MAX_LAYOUT_IMAGE_SECONDS,
+        description="中央に画像を置くときの、できあがる動画の長さ（秒）。画像では必須で、動画では使わない",
+    )
+    full_screen: bool = Field(
+        default=False,
+        description="中央の動画（画像）を画面いっぱい（1080×1920）に広げる。縦横比が違えばはみ出した分を切る。"
+        "上部・下部の文字は、背景色を付けずに動画の上へ重ねる",
+    )
+    framing: ImageFraming | None = Field(
+        default=None,
+        description="中央の動画（画像）のどこを映すか。枠（画面いっぱいなら画面全体）を余白なく覆う大きさに広げて zoom 倍にし、"
+        "はみ出した分の x・y 割のところを映す。null なら、枠に全体を収める（画面いっぱいなら真ん中を映す）",
+    )
     title: str = Field(max_length=200, description="上部に出すタイトル")
     artist: str = Field(default="", max_length=200, description="上部に出すアーティスト名。空なら出さない")
     bottom_text: str = Field(

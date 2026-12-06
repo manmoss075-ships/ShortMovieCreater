@@ -15,6 +15,8 @@ from typing import Literal
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app.media import Framing, framed_image_box
+
 # 動画全体の大きさ。Instagram のリールに合わせた 9:16
 CANVAS_WIDTH = 1080
 CANVAS_HEIGHT = 1920
@@ -283,21 +285,26 @@ def _merge(base: dict, override: dict) -> dict:
     return merged
 
 
-def render_top(settings: TopLayer, title: str, artist: str) -> Image.Image:
-    """上部のレイヤーを描く。タイトルとアーティスト名を、上下左右の中央に置く。"""
+def render_top(settings: TopLayer, title: str, artist: str, *, transparent: bool = False) -> Image.Image:
+    """上部のレイヤーを描く。タイトルとアーティスト名を、上下左右の中央に置く。
+
+    transparent なら背景色を付けない（画面いっぱいの動画の上に重ねるとき）。
+    """
     width = CANVAS_WIDTH - settings.padding_x * 2
     blocks = [
         (_wrap(title, settings.title, _text_width(width, settings.title), "タイトル"), settings.title),
         (_wrap(artist, settings.artist, _text_width(width, settings.artist), "アーティスト名"), settings.artist),
     ]
     blocks = [(lines, style) for lines, style in blocks if lines]
-    return _render(
-        CANVAS_WIDTH, settings.height, settings.background, blocks, settings.line_spacing, settings.gap, "上部"
-    )
+    background = None if transparent else settings.background
+    return _render(CANVAS_WIDTH, settings.height, background, blocks, settings.line_spacing, settings.gap, "上部")
 
 
-def render_bottom(settings: LayoutSettings, text: str) -> Image.Image:
-    """下部のレイヤーを描く。文字を左右の中央、上下は真ん中から shift_y だけずらした位置に置く。"""
+def render_bottom(settings: LayoutSettings, text: str, *, transparent: bool = False) -> Image.Image:
+    """下部のレイヤーを描く。文字を左右の中央、上下は真ん中から shift_y だけずらした位置に置く。
+
+    transparent なら背景色を付けない（画面いっぱいの動画の上に重ねるとき）。
+    """
     bottom = settings.bottom
     width = CANVAS_WIDTH - bottom.padding_x * 2
     lines = _wrap(text, bottom.text, _text_width(width, bottom.text), "下部の文字")
@@ -305,7 +312,7 @@ def render_bottom(settings: LayoutSettings, text: str) -> Image.Image:
     image = _render(
         CANVAS_WIDTH,
         settings.bottom_height,
-        bottom.background,
+        None if transparent else bottom.background,
         blocks,
         bottom.line_spacing,
         0,
@@ -322,18 +329,31 @@ def compose_preview(
     top: Image.Image,
     bottom: Image.Image,
     subtitles: list[tuple[Image.Image, int]],
+    *,
+    full_screen: bool = False,
+    framing: Framing | None = None,
 ) -> Image.Image:
     """動画の1コマと文字のレイヤーを、本番の組み立て（media.compose_layers）と同じ位置に重ねた1枚を返す。
 
     動画は縦横比を保って中央の枠に収め、余りは center.background で塗る。subtitles は (絵, 上端の y)。
+    full_screen なら、動画を画面いっぱいに広げ、はみ出した分を切る（本番の scale と crop と同じ）。
+    framing があれば、本番と同じく枠（画面いっぱいなら全体）を覆って zoom 倍にし、その位置を切り抜く。
     """
     canvas = Image.new("RGBA", (CANVAS_WIDTH, CANVAS_HEIGHT), settings.center.background)
     picture = frame.convert("RGBA")
-    picture.thumbnail((CANVAS_WIDTH, VIDEO_HEIGHT))
-    # thumbnail は縮めるだけなので、小さいコマは枠に合わせて広げる（本番の scale と同じ）
-    scale = min(CANVAS_WIDTH / picture.width, VIDEO_HEIGHT / picture.height)
-    picture = picture.resize((round(picture.width * scale), round(picture.height * scale)))
-    canvas.paste(picture, ((CANVAS_WIDTH - picture.width) // 2, settings.video_y + (VIDEO_HEIGHT - picture.height) // 2))
+    if framing is not None:
+        area = (CANVAS_WIDTH, CANVAS_HEIGHT) if full_screen else (CANVAS_WIDTH, VIDEO_HEIGHT)
+        width, height, left, top_y = framed_image_box(picture.size, area, framing)
+        picture = picture.resize((width, height)).crop((left, top_y, left + area[0], top_y + area[1]))
+        canvas.paste(picture, (0, 0 if full_screen else settings.video_y))
+    elif full_screen:
+        scale = max(CANVAS_WIDTH / picture.width, CANVAS_HEIGHT / picture.height)
+        size = (max(round(picture.width * scale), CANVAS_WIDTH), max(round(picture.height * scale), CANVAS_HEIGHT))
+        picture = picture.resize(size)
+        left, top_y = (size[0] - CANVAS_WIDTH) // 2, (size[1] - CANVAS_HEIGHT) // 2
+        canvas.paste(picture.crop((left, top_y, left + CANVAS_WIDTH, top_y + CANVAS_HEIGHT)), (0, 0))
+    else:
+        _paste_in_box(canvas, picture, settings)
     if settings.top.height > 0:
         canvas.alpha_composite(top, (0, 0))
     if settings.bottom_height > 0:
@@ -341,6 +361,15 @@ def compose_preview(
     for image, y in subtitles:
         canvas.alpha_composite(image, (0, y))
     return canvas
+
+
+def _paste_in_box(canvas: Image.Image, picture: Image.Image, settings: LayoutSettings) -> None:
+    """動画の1コマを、縦横比を保って中央の枠に収めて置く。"""
+    picture.thumbnail((CANVAS_WIDTH, VIDEO_HEIGHT))
+    # thumbnail は縮めるだけなので、小さいコマは枠に合わせて広げる（本番の scale と同じ）
+    scale = min(CANVAS_WIDTH / picture.width, VIDEO_HEIGHT / picture.height)
+    picture = picture.resize((round(picture.width * scale), round(picture.height * scale)))
+    canvas.paste(picture, ((CANVAS_WIDTH - picture.width) // 2, settings.video_y + (VIDEO_HEIGHT - picture.height) // 2))
 
 
 def render_subtitle(settings: LayoutSettings, text: str, name: str) -> tuple[Image.Image, int]:

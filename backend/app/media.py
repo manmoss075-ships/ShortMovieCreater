@@ -121,6 +121,18 @@ def to_h264_mp4(
     )
 
 
+def still_to_video(image: Path, destination: Path, *, seconds: float, cancel: threading.Event | None = None) -> None:
+    """画像を、seconds 秒のあいだ出し続ける音声なしの mp4（H.264）にして destination に書く。"""
+    # H.264 は奇数の幅・高さを受け付けないので、偶数に切り捨てる
+    _run(
+        ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(_CONCAT_FPS), "-t", f"{seconds:.3f}"]
+        + ["-i", str(image), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p"]
+        + ["-c:v", "libx264", "-preset", "fast", "-crf", "20", "-movflags", "+faststart", str(destination)],
+        timeout=_CONVERT_TIMEOUT_SECONDS,
+        cancel=cancel,
+    )
+
+
 def to_mp3(source: Path, destination: Path) -> None:
     """音声を mp3（192kbps）にして destination に書く。"""
     _run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vn", "-c:a", "libmp3lame", "-b:a", "192k", str(destination)])
@@ -135,9 +147,14 @@ def compose_layers(
     video_background: str,
     overlays: list[Overlay],
     audio: "BackgroundAudio | None" = None,
+    full_screen: bool = False,
+    framing: "Framing | None" = None,
     cancel: threading.Event | None = None,
 ) -> None:
     """動画を、縦横比を保って枠（video_box）に収め、画像のレイヤーを重ねた mp4 にして destination に書く。
+
+    full_screen なら、枠は使わず、動画を全体（canvas）いっぱいに広げてはみ出した分を切る。
+    framing があれば、枠（full_screen なら全体）を覆う大きさに広げて zoom 倍にし、その位置を切り抜く（framed_image_box）。
 
     canvas は全体の (幅, 高さ)。video_box は動画を置く枠の (幅, 高さ, 上端の y)。
     overlays は重ねる画像の並びで、この順に上へ重ねる。時間を指定した画像は、その間だけ表示する。
@@ -151,11 +168,23 @@ def compose_layers(
     # 1. 動画を枠に収め、余りを塗る（16:9 なら余りは出ない）
     # 2. 全体の大きさに広げ、枠の位置に置く（枠の外は、あとで画像のレイヤーが覆う）
     # 3. 画像のレイヤーを順に重ねる
-    filters = [
-        f"[0:v]scale={box_width}:{box_height}:force_original_aspect_ratio=decrease,"
-        f"pad={box_width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={color},"
-        f"pad={width}:{height}:0:{box_y}:color={color},setsar=1[layer0]"
-    ]
+    if framing is not None:
+        area = (width, height) if full_screen else (box_width, box_height)
+        scaled_width, scaled_height, left, top = framed_image_box(video_size(video), area, framing)
+        place = "" if full_screen else f",pad={width}:{height}:0:{box_y}:color={color}"
+        filters = [
+            f"[0:v]scale={scaled_width}:{scaled_height},crop={area[0]}:{area[1]}:{left}:{top},setsar=1{place}[layer0]"
+        ]
+    elif full_screen:
+        filters = [
+            f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1[layer0]"
+        ]
+    else:
+        filters = [
+            f"[0:v]scale={box_width}:{box_height}:force_original_aspect_ratio=decrease,"
+            f"pad={box_width}:{box_height}:(ow-iw)/2:(oh-ih)/2:color={color},"
+            f"pad={width}:{height}:0:{box_y}:color={color},setsar=1[layer0]"
+        ]
     for index, overlay in enumerate(overlays, start=1):
         # 静止画は最後のコマが出続けるので、時間を指定したものは enable で表示する間を絞る
         enable = "" if overlay.start is None else f":enable='between(t,{overlay.start:.3f},{overlay.end:.3f})'"

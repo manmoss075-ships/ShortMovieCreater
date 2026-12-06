@@ -1,5 +1,7 @@
-import { computed, onMounted, ref, toRaw } from 'vue'
+import { computed, onMounted, type Ref, ref, toRaw } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
+import { MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
+import { DEFAULT_FRAMING, type ImageFraming, MAX_IMAGE_ZOOM, zoomFraming } from '../modules/movie.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
 import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
@@ -13,11 +15,23 @@ const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエ
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
 // 組み立ては裏で進むので、依頼できたら新しいタスクを開く。
 // 初期値は、取り込んだ YouTube の動画のタイトルとチャンネル名。
-// player は、縦型のプレビューのプレーヤー。字幕の「開始」「終了」に、その再生位置を入れる
-export function useLayoutForm(assetId: string, initialTitle: string, initialArtist: string, player: LayoutPlayer) {
+// player は、縦型のプレビューのプレーヤー。字幕の「開始」「終了」に、その再生位置を入れる。
+// imageSeconds は、中央に画像を置くときの動画の長さ（秒）。動画なら null
+export function useLayoutForm(
+  assetId: string,
+  initialTitle: string,
+  initialArtist: string,
+  player: LayoutPlayer,
+  imageSeconds: Ref<number> | null = null,
+) {
   const title = ref(initialTitle)
   const artist = ref(initialArtist)
   const bottomText = ref('')
+  // 中央の動画（画像）を画面いっぱいに広げるか。縦長の素材なら、読み込んだときに自分で点ける（手で変えたら、それに従う）
+  const fullScreen = ref(false)
+  let fullScreenTouched = false
+  // 中央の動画（画像）のどこを映すか（拡大率と、上下・左右の位置）。null なら枠に収める（画面いっぱいなら真ん中）
+  const framing = ref<ImageFraming | null>(null)
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useJobs()
@@ -49,6 +63,15 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   // 作成できない理由。画面にそのまま出せるよう、今の言語の文にしておく。問題が無ければ空
   const problem = computed(() => {
     if (!title.value.trim()) return t({ en: 'Enter a title to create the video.', ja: 'タイトルを入れると作成できます。' })
+    if (imageSeconds) {
+      const seconds = imageSeconds.value
+      if (!Number.isFinite(seconds) || seconds < MIN_LAYOUT_IMAGE_SECONDS || seconds > MAX_LAYOUT_IMAGE_SECONDS) {
+        return t({
+          en: `Set the video length between ${MIN_LAYOUT_IMAGE_SECONDS} and ${MAX_LAYOUT_IMAGE_SECONDS} seconds.`,
+          ja: `動画の長さは${MIN_LAYOUT_IMAGE_SECONDS}〜${MAX_LAYOUT_IMAGE_SECONDS}秒にしてください。`,
+        })
+      }
+    }
     if (styles.value) {
       const styleProblem = stylesProblem(styles.value) ?? shiftProblem(styles.value.bottom_shift_y)
       if (styleProblem) return t(styleProblem)
@@ -143,6 +166,34 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
     void resetStyles()
   })
 
+  // 中央の素材の大きさが分かったとき。縦長なら画面いっぱいにする
+  function applySourceSize(size: { width: number; height: number }) {
+    if (!fullScreenTouched && size.width > 0) fullScreen.value = size.height > size.width
+  }
+
+  function setFullScreen(value: boolean) {
+    fullScreenTouched = true
+    fullScreen.value = value
+    // 映す枠の大きさが変わるので、映し方は初めからにする
+    framing.value = null
+  }
+
+  // 拡大率（%）を変える
+  function setFramingZoom(percent: number) {
+    if (!Number.isFinite(percent)) return
+    framing.value = zoomFraming(framing.value ?? DEFAULT_FRAMING, percent / 100)
+  }
+
+  // 左右・上下の位置（はみ出した分の何 % のところを映すか。0 で左・上の端）を変える
+  function setFramingPosition(axis: 'x' | 'y', percent: number) {
+    if (!Number.isFinite(percent)) return
+    framing.value = { ...(framing.value ?? DEFAULT_FRAMING), [axis]: Math.min(Math.max(percent / 100, 0), 1) }
+  }
+
+  function resetFraming() {
+    framing.value = null
+  }
+
   // 字幕を1つ足す。プレビューの今の再生位置から始める
   function addSubtitle() {
     if (subtitles.value.length >= MAX_SUBTITLES) return
@@ -170,6 +221,10 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   function requestBody() {
     return {
       asset_id: assetId,
+      // 画像なら、できあがる動画の長さ
+      ...(imageSeconds ? { image_seconds: imageSeconds.value } : {}),
+      full_screen: fullScreen.value,
+      framing: framing.value,
       title: title.value,
       artist: artist.value,
       bottom_text: bottomTextDisabled.value ? '' : bottomText.value,
@@ -208,6 +263,14 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
     title,
     artist,
     bottomText,
+    fullScreen,
+    applySourceSize,
+    setFullScreen,
+    framing,
+    maxZoomPercent: MAX_IMAGE_ZOOM * 100,
+    setFramingZoom,
+    setFramingPosition,
+    resetFraming,
     loading,
     error,
     layout,

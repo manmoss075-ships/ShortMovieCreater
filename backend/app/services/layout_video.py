@@ -1,4 +1,6 @@
-"""切り抜いた動画を、縦型（9:16）のレイアウトに組み立てる。AIは使わない。
+"""切り抜いた動画（か画像）を、縦型（9:16）のレイアウトに組み立てる。AIは使わない。
+
+中央に画像を置くときは、指定した長さだけ画像を出し続ける動画にしてから、動画と同じように組み立てる。
 
 上部（タイトル・アーティスト名）と下部（歌詞・字幕など）のレイヤーを絵として描き（app/layout.py）、
 中央の動画と ffmpeg で重ねる（app/media.py）。組み立ては動画の長さによって数十秒〜数分かかるので、
@@ -51,9 +53,15 @@ class _SubtitleImage:
 
 @dataclass(frozen=True)
 class _Prepared:
-    """組み立ての材料。中央に置く動画と、描き終えた文字のレイヤー。"""
+    """組み立ての材料。中央に置く動画（か画像）と、描き終えた文字のレイヤー。"""
 
     source: Path
+    # 中央の動画（画像）を画面いっぱいに広げるか
+    full_screen: bool
+    # 中央の動画（画像）のどこを映すか。None なら枠に収める（画面いっぱいなら真ん中）
+    framing: media.Framing | None
+    # 中央に画像を置くときの、できあがる動画の長さ（秒）。動画なら None
+    image_seconds: float | None
     settings: layout.LayoutSettings
     top: Image.Image
     bottom: Image.Image
@@ -71,8 +79,13 @@ def _prepare(request: LayoutRequest) -> _Prepared:
     source = find_asset_file(request.asset_id)
     if asset is None or source is None:
         raise AssetError("中央に置く動画の素材が見つかりません")
-    if asset.kind is not AssetKind.VIDEO:
-        raise AssetError("中央に置けるのは動画の素材だけです")
+    if asset.kind not in (AssetKind.VIDEO, AssetKind.IMAGE):
+        raise AssetError("中央に置けるのは動画か画像の素材だけです")
+    image_seconds = None
+    if asset.kind is AssetKind.IMAGE:
+        if request.image_seconds is None:
+            raise LayoutError("中央に画像を置くときは、動画の長さ（秒）を指定してください")
+        image_seconds = request.image_seconds
 
     # 動画ごとに細かく設定していなければ、画面で保存した見た目（無ければ layout.toml のまま）
     styles = request.styles or saved_styles()
@@ -81,10 +94,13 @@ def _prepare(request: LayoutRequest) -> _Prepared:
         raise LayoutError("時間指定の字幕を下部に出すときは、下部の文字は使えません。どちらかを空にしてください")
     return _Prepared(
         source=source,
+        full_screen=request.full_screen,
+        framing=media.Framing(**request.framing.model_dump()) if request.framing else None,
+        image_seconds=image_seconds,
         settings=settings,
-        top=layout.render_top(settings.top, request.title.strip(), request.artist.strip()),
-        bottom=layout.render_bottom(settings, request.bottom_text),
-        subtitles=_render_subtitles(request, settings, source),
+        top=layout.render_top(settings.top, request.title.strip(), request.artist.strip(), transparent=request.full_screen),
+        bottom=layout.render_bottom(settings, request.bottom_text, transparent=request.full_screen),
+        subtitles=_render_subtitles(request, settings, source, image_seconds),
         audio=overlay_audio(request.audio) if request.audio else None,
     )
 
@@ -109,38 +125,60 @@ def start_layout_job(request: LayoutRequest) -> LayoutJob:
         文字の見た目="細かく設定" if request.styles else ("保存した設定" if saved_styles() else "layout.toml"),
         字幕=f"{len(prepared.subtitles)}件（{prepared.settings.subtitle.position}）" if prepared.subtitles else "なし",
         音声="あり" if prepared.audio else "なし",
+        中央="動画" if prepared.image_seconds is None else f"画像（{prepared.image_seconds:g}秒）",
+        画面いっぱい="はい" if prepared.full_screen else "いいえ",
     )
 
 
 def preview_layout(request: LayoutPreviewRequest) -> bytes:
     """動画を作らずに、at_seconds 秒目のコマで仕上がりの1枚（9:16 の JPEG）を作って返す。
 
-    中央にはそのコマを、本番と同じ大きさ・位置で置き、その時刻に出る時間指定の字幕だけを重ねる。
+    中央にはそのコマ（画像ならその画像）を、本番と同じ大きさ・位置で置き、その時刻に出る時間指定の字幕だけを重ねる。
     """
     prepared = _prepare(request)
     try:
-        duration = media.video_seconds(prepared.source)
-        # 最後のコマより後を指定されても、最後のあたりのコマを見せる。長さぎりぎりはコマが無いことがあるので、
-        # 少し手前（フレームレートが低い動画でも1コマ以上ある 0.25 秒前）にする
-        at = min(request.at_seconds, max(duration - 0.25, 0))
-        frame = Image.open(io.BytesIO(media.to_jpeg(prepared.source, max_side=1920, at_seconds=at)))
+        if prepared.image_seconds is not None:
+            at = min(request.at_seconds, prepared.image_seconds)
+            frame = Image.open(io.BytesIO(media.to_jpeg(prepared.source, max_side=1920)))
+        else:
+            duration = media.video_seconds(prepared.source)
+            # 最後のコマより後を指定されても、最後のあたりのコマを見せる。長さぎりぎりはコマが無いことがあるので、
+            # 少し手前（フレームレートが低い動画でも1コマ以上ある 0.25 秒前）にする
+            at = min(request.at_seconds, max(duration - 0.25, 0))
+            frame = Image.open(io.BytesIO(media.to_jpeg(prepared.source, max_side=1920, at_seconds=at)))
     except media.MediaError as exc:
-        raise AssetError("中央に置く動画を読み込めませんでした") from exc
+        raise AssetError("中央に置く素材を読み込めませんでした") from exc
     shown = [(s.image, s.y) for s in prepared.subtitles if s.start <= at < s.end]
-    image = layout.compose_preview(prepared.settings, frame, prepared.top, prepared.bottom, shown)
+    image = layout.compose_preview(
+        prepared.settings,
+        frame,
+        prepared.top,
+        prepared.bottom,
+        shown,
+        full_screen=prepared.full_screen,
+        framing=prepared.framing,
+    )
     output = io.BytesIO()
     image.convert("RGB").save(output, format="JPEG", quality=85)
     return output.getvalue()
 
 
-def _render_subtitles(request: LayoutRequest, settings: layout.LayoutSettings, source: Path) -> list[_SubtitleImage]:
-    """時間指定の字幕を絵にする。動画の長さを超える字幕や、収まらない字幕は LayoutError。"""
+def _render_subtitles(
+    request: LayoutRequest, settings: layout.LayoutSettings, source: Path, image_seconds: float | None
+) -> list[_SubtitleImage]:
+    """時間指定の字幕を絵にする。動画の長さを超える字幕や、収まらない字幕は LayoutError。
+
+    中央が画像なら、動画の長さは image_seconds。
+    """
     if not request.subtitles:
         return []
-    try:
-        duration = media.video_seconds(source)
-    except media.MediaError as exc:
-        raise AssetError("中央に置く動画を読み込めませんでした") from exc
+    if image_seconds is not None:
+        duration = image_seconds
+    else:
+        try:
+            duration = media.video_seconds(source)
+        except media.MediaError as exc:
+            raise AssetError("中央に置く動画を読み込めませんでした") from exc
     images = []
     for number, subtitle in enumerate(request.subtitles, start=1):
         # 動画の長さは小数で、画面のつまみは0.1秒刻みなので、少しだけ余裕を持たせる
@@ -192,6 +230,11 @@ def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
             overlays.append(media.Overlay(image=path, y=subtitle.y, start=subtitle.start, end=subtitle.end))
         output = work / "layout.mp4"
         try:
+            # 画像は、指定した長さだけ出し続ける動画にしてから組み立てる
+            if prepared.image_seconds is not None:
+                still = work / "still.mp4"
+                media.still_to_video(source, still, seconds=prepared.image_seconds, cancel=job.cancelled)
+                source = still
             with log_progress(logger, f"縦型の動画を組み立て中: ジョブID={job.id}"):
                 media.compose_layers(
                     source,
@@ -202,6 +245,8 @@ def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
                     cancel=job.cancelled,
                     overlays=overlays,
                     audio=prepared.audio,
+                    full_screen=prepared.full_screen,
+                    framing=prepared.framing,
                 )
             seconds = media.video_seconds(output)
         except media.MediaError as exc:

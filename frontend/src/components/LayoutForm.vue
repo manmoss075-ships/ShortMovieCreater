@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useLayoutForm } from '../composables/useLayoutForm.ts'
 import { useLayoutPlayer } from '../composables/useLayoutPlayer.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useOverlayAudioPreview } from '../composables/useOverlayAudioPreview.ts'
+import { DEFAULT_LAYOUT_IMAGE_SECONDS, MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
 import { STYLE_TARGETS, SUBTITLE_POSITIONS } from '../modules/layoutStyle.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Asset } from '../types/api.ts'
@@ -19,11 +20,22 @@ const props = defineProps<{ asset: Asset; initialTitle: string; initialArtist: s
 const emit = defineEmits<{ back: [] }>()
 
 const { t } = useLocale()
-const player = useLayoutPlayer()
+// 中央が画像なら、できあがる動画の長さ（秒）を決める。プレビューはその長さの時計で再生する
+const isImage = props.asset.kind === 'image'
+const imageSeconds = ref(DEFAULT_LAYOUT_IMAGE_SECONDS)
+const player = useLayoutPlayer(isImage ? imageSeconds : null)
 const {
   title,
   artist,
   bottomText,
+  fullScreen,
+  applySourceSize,
+  setFullScreen,
+  framing,
+  maxZoomPercent,
+  setFramingZoom,
+  setFramingPosition,
+  resetFraming,
   loading,
   error,
   layout,
@@ -46,18 +58,25 @@ const {
   useCurrentTime,
   playSubtitle,
   submit,
-} = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player)
+} = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player, isImage ? imageSeconds : null)
 // プレビューを再生すると、重ねる音声も一緒に鳴らす
 useOverlayAudioPreview(player, overlayAudio)
 
 // 選んでいる動画の名前。取り込んだときのタイトルが分からなければ、入力中のタイトル
-const videoName = computed(() => props.initialTitle || props.asset.title || title.value || t({ en: 'Imported video', ja: '取り込んだ動画' }))
+const videoName = computed(
+  () =>
+    props.initialTitle ||
+    props.asset.title ||
+    title.value ||
+    (isImage ? props.asset.filename || t({ en: 'Image', ja: '画像' }) : t({ en: 'Imported video', ja: '取り込んだ動画' })),
+)
 </script>
 
 <template>
   <section class="layout-editor">
     <header class="layout-target-bar">
-      <VideoThumbnail :src="asset.url" />
+      <img v-if="isImage" class="layout-target-image" :src="asset.url" alt="" />
+      <VideoThumbnail v-else :src="asset.url" />
       <p class="layout-target-name">
         <strong>{{ videoName }}</strong>
         <small v-if="duration !== null">{{ formatTime(duration) }}</small>
@@ -79,6 +98,70 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
         <label>
           {{ t({ en: 'Artist name', ja: 'アーティスト名' }) }}
           <input v-model="artist" type="text" maxlength="200" />
+        </label>
+        <!-- 縦長の素材は最初から点く。点けると上部・下部の背景を付けずに、動画の上へ文字を重ねる -->
+        <label class="checkbox">
+          <input type="checkbox" :checked="fullScreen" @change="setFullScreen(($event.target as HTMLInputElement).checked)" />
+          {{ t({ en: 'Fill the whole screen (for vertical videos and images)', ja: '画面いっぱいに使う（縦の動画・画像向け）' }) }}
+        </label>
+        <!-- 中央の動画（画像）の拡大率と、上下・左右のどこを映すか。プレビューを掴んで動かす・ホイールでも変わる -->
+        <fieldset class="layout-framing">
+          <legend>{{ t({ en: 'Zoom and position', ja: '拡大と位置' }) }}</legend>
+          <label>
+            {{ t({ en: 'Zoom', ja: '拡大' }) }}
+            <input
+              type="range"
+              min="100"
+              :max="maxZoomPercent"
+              step="5"
+              :value="Math.round((framing?.zoom ?? 1) * 100)"
+              @input="setFramingZoom(Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="layout-framing-value">{{ framing ? `${Math.round(framing.zoom * 100)}%` : t({ en: 'Fit', ja: '全体' }) }}</span>
+          </label>
+          <label>
+            {{ t({ en: 'Left – right', ja: '左右' }) }}
+            <input
+              type="range"
+              min="0"
+              max="100"
+              :value="Math.round((framing?.x ?? 0.5) * 100)"
+              @input="setFramingPosition('x', Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="layout-framing-value">{{ Math.round((framing?.x ?? 0.5) * 100) }}%</span>
+          </label>
+          <label>
+            {{ t({ en: 'Up – down', ja: '上下' }) }}
+            <input
+              type="range"
+              min="0"
+              max="100"
+              :value="Math.round((framing?.y ?? 0.5) * 100)"
+              @input="setFramingPosition('y', Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="layout-framing-value">{{ Math.round((framing?.y ?? 0.5) * 100) }}%</span>
+          </label>
+          <p class="note">
+            {{
+              t({
+                en: 'You can also drag the preview to move it and scroll to zoom. Left/right and up/down only move when part of the picture is outside the frame.',
+                ja: 'プレビューを掴んで動かす・ホイールでも変えられます。左右・上下は、枠からはみ出している分だけ動きます。',
+              })
+            }}
+            <button type="button" class="link" :disabled="!framing" @click="resetFraming">{{ t({ en: 'Reset', ja: '元に戻す' }) }}</button>
+          </p>
+        </fieldset>
+        <!-- 画像は動かないので、何秒の動画にするかを決める -->
+        <label v-if="isImage">
+          {{ t({ en: 'Video length (seconds)', ja: '動画の長さ（秒）' }) }}
+          <input
+            v-model.number="imageSeconds"
+            class="seconds"
+            type="number"
+            :min="MIN_LAYOUT_IMAGE_SECONDS"
+            :max="MAX_LAYOUT_IMAGE_SECONDS"
+            step="0.5"
+          />
         </label>
         <label>
           {{ t({ en: 'Bottom text', ja: '下部の文字' }) }}
@@ -174,6 +257,9 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
         <LayoutPreview
           v-if="layout && styles"
           :src="asset.url"
+          :still="isImage"
+          v-model:framing="framing"
+          :full-screen="fullScreen"
           :player="player"
           :layout="layout"
           :styles="styles"
@@ -181,6 +267,7 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
           :artist="artist"
           :bottom-text="bottomTextDisabled ? '' : bottomText"
           :subtitles="subtitles"
+          @size="applySourceSize"
         />
         <p v-else-if="loadingStyles" class="placeholder">{{ t({ en: 'Preparing the preview…', ja: 'プレビューを準備中…' }) }}</p>
         <p v-else class="placeholder">

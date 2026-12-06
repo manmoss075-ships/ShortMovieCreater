@@ -8,6 +8,11 @@ export const CANVAS_WIDTH = 1080
 export const CANVAS_HEIGHT = 1920
 export const VIDEO_HEIGHT = 608
 
+// 中央に画像を置くときの、できあがる動画の長さ（秒）。範囲はバックエンドの MIN/MAX_LAYOUT_IMAGE_SECONDS と同じ
+export const DEFAULT_LAYOUT_IMAGE_SECONDS = 5
+export const MIN_LAYOUT_IMAGE_SECONDS = 1
+export const MAX_LAYOUT_IMAGE_SECONDS = 90
+
 // 書き出しに使うフォント（Noto Sans / Serif CJK JP）と同じ字形のフォントを先に並べる
 const FONT_FAMILIES = {
   gothic: "'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', sans-serif",

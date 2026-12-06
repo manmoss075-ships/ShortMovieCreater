@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useFitScale } from '../composables/useFitScale.ts'
+import { useLayoutFraming } from '../composables/useLayoutFraming.ts'
 import type { LayoutPlayer } from '../composables/useLayoutPlayer.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import {
@@ -10,14 +11,20 @@ import {
   regionsOf,
   subtitleAt,
   textCssOf,
+  VIDEO_HEIGHT,
 } from '../modules/layoutPreview.ts'
+import type { ImageFraming } from '../modules/movie.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { LayoutSettings, Subtitle, TextStyles } from '../types/api.ts'
 
 // 縦型（9:16）の仕上がりのプレビュー。プレーヤーを兼ね、再生位置に合う時間指定の字幕を重ねる。
 // 1080×1920 のまま書き出しと同じ値で文字を置き、枠の幅に合わせて縮めて見せる
+// still なら、中央は画像（src は画像の URL）
 const props = defineProps<{
   src: string
+  still?: boolean
+  // 中央の動画（画像）を画面いっぱいに広げ、上部・下部は背景を付けずに重ねる
+  fullScreen?: boolean
   player: LayoutPlayer
   layout: LayoutSettings
   styles: TextStyles
@@ -27,10 +34,51 @@ const props = defineProps<{
   subtitles: Subtitle[]
 }>()
 
+const emit = defineEmits<{ size: [{ width: number; height: number }] }>()
+// 中央の動画（画像）のどこを映すか。null なら枠に収める（画面いっぱいなら真ん中）
+const framing = defineModel<ImageFraming | null>('framing', { default: null })
+
 const { t } = useLocale()
+
+// 中央の素材のもとの大きさ。縦長なら画面いっぱいにするため、フォームにも知らせる
+const mediaSize = ref<{ width: number; height: number } | null>(null)
+
+function setSize(width: number, height: number) {
+  if (width <= 0 || height <= 0) return
+  mediaSize.value = { width, height }
+  emit('size', { width, height })
+}
+
+function onImageLoad(event: Event) {
+  const image = event.target as HTMLImageElement
+  setSize(image.naturalWidth, image.naturalHeight)
+}
+
+function onVideoMetadata(event: Event) {
+  const video = event.target as HTMLVideoElement
+  setSize(video.videoWidth, video.videoHeight)
+}
+
+// 中央の枠。画面いっぱいなら全体に広げ、文字のレイヤーの下に回す
+const videoRegion = computed(() =>
+  props.fullScreen
+    ? { top: '0px', height: px(CANVAS_HEIGHT), zIndex: -1 }
+    : { top: px(regions.value.video.top), height: px(regions.value.video.height) },
+)
 
 const box = ref<HTMLElement | null>(null)
 const scale = useFitScale(box, CANVAS_WIDTH)
+
+// 掴んで動かす・ホイールで拡大する。映す枠は、画面いっぱいなら全体、そうでなければ中央の枠
+const frameArea = computed(() => ({ width: CANVAS_WIDTH, height: props.fullScreen ? CANVAS_HEIGHT : VIDEO_HEIGHT }))
+const mover = useLayoutFraming(framing, mediaSize, frameArea, scale)
+// 中央の動画（画像）の見せ方。映し方を決めていなければ、画面いっぱいなら覆い、そうでなければ収める
+const mediaStyle = computed(() => mover.mediaStyle.value ?? (props.fullScreen ? { objectFit: 'cover' as const } : undefined))
+
+// 押して離しただけなら、再生・一時停止する（掴んで動かしたときはしない）
+function onMediaClick() {
+  if (mover.wasClick()) props.player.toggle()
+}
 
 const regions = computed(() => regionsOf(props.layout))
 const subtitle = computed(() => subtitleAt(props.subtitles, props.player.currentTime.value))
@@ -80,7 +128,7 @@ const bottomText = computed(() => props.bottomText.trim())
             top: 0,
             height: px(regions.top.height),
             gap: px(layout.top.gap),
-            background: layout.top.background,
+            background: fullScreen ? 'transparent' : layout.top.background,
           }"
         >
           <!-- タイトルが空のうちは、どこに入るかが分かるよう薄く仮の文字を出す -->
@@ -99,14 +147,40 @@ const bottomText = computed(() => props.bottomText.trim())
           </p>
         </div>
 
-        <div class="vp-region" :style="{ top: px(regions.video.top), height: px(regions.video.height) }">
+        <!-- 掴んで動かすと映す位置が、ホイールで拡大率が変わる。押して離しただけなら再生・一時停止 -->
+        <div class="vp-region vp-media-region" :style="videoRegion">
+          <img
+            v-if="still"
+            class="vp-video"
+            :style="mediaStyle"
+            :src="src"
+            alt=""
+            draggable="false"
+            :title="t({ en: 'Drag to move, scroll to zoom', ja: '掴んで動かす・ホイールで拡大' })"
+            @load="onImageLoad"
+            @pointerdown="mover.onPointerDown"
+            @pointermove="mover.onPointerMove"
+            @pointerup="mover.onPointerUp"
+            @pointercancel="mover.onPointerUp"
+            @wheel="mover.onWheel"
+            @click="onMediaClick"
+          />
           <video
+            v-else
             :ref="(element) => (player.video.value = element as HTMLVideoElement | null)"
             class="vp-video"
+            :style="mediaStyle"
             :src="src"
             playsinline
             preload="auto"
-            @click="player.toggle"
+            :title="t({ en: 'Drag to move, scroll to zoom', ja: '掴んで動かす・ホイールで拡大' })"
+            @loadedmetadata="onVideoMetadata"
+            @pointerdown="mover.onPointerDown"
+            @pointermove="mover.onPointerMove"
+            @pointerup="mover.onPointerUp"
+            @pointercancel="mover.onPointerUp"
+            @wheel="mover.onWheel"
+            @click="onMediaClick"
           />
         </div>
 
@@ -115,7 +189,7 @@ const bottomText = computed(() => props.bottomText.trim())
           :style="{
             top: px(regions.bottom.top),
             height: px(regions.bottom.height),
-            background: layout.bottom.background,
+            background: fullScreen ? 'transparent' : layout.bottom.background,
           }"
         >
           <p
