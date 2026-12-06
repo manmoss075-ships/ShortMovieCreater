@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useLayoutForm } from '../composables/useLayoutForm.ts'
 import { useLayoutPlayer } from '../composables/useLayoutPlayer.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useOverlayAudioPreview } from '../composables/useOverlayAudioPreview.ts'
+import { DEFAULT_LAYOUT_IMAGE_SECONDS, MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
 import { STYLE_TARGETS, SUBTITLE_POSITIONS } from '../modules/layoutStyle.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Asset } from '../types/api.ts'
@@ -19,7 +20,10 @@ const props = defineProps<{ asset: Asset; initialTitle: string; initialArtist: s
 const emit = defineEmits<{ back: [] }>()
 
 const { t } = useLocale()
-const player = useLayoutPlayer()
+// 中央が画像なら、できあがる動画の長さ（秒）を決める。プレビューはその長さの時計で再生する
+const isImage = props.asset.kind === 'image'
+const imageSeconds = ref(DEFAULT_LAYOUT_IMAGE_SECONDS)
+const player = useLayoutPlayer(isImage ? imageSeconds : null)
 const {
   title,
   artist,
@@ -46,18 +50,25 @@ const {
   useCurrentTime,
   playSubtitle,
   submit,
-} = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player)
+} = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player, isImage ? imageSeconds : null)
 // プレビューを再生すると、重ねる音声も一緒に鳴らす
 useOverlayAudioPreview(player, overlayAudio)
 
 // 選んでいる動画の名前。取り込んだときのタイトルが分からなければ、入力中のタイトル
-const videoName = computed(() => props.initialTitle || props.asset.title || title.value || t({ en: 'Imported video', ja: '取り込んだ動画' }))
+const videoName = computed(
+  () =>
+    props.initialTitle ||
+    props.asset.title ||
+    title.value ||
+    (isImage ? props.asset.filename || t({ en: 'Image', ja: '画像' }) : t({ en: 'Imported video', ja: '取り込んだ動画' })),
+)
 </script>
 
 <template>
   <section class="layout-editor">
     <header class="layout-target-bar">
-      <VideoThumbnail :src="asset.url" />
+      <img v-if="isImage" class="layout-target-image" :src="asset.url" alt="" />
+      <VideoThumbnail v-else :src="asset.url" />
       <p class="layout-target-name">
         <strong>{{ videoName }}</strong>
         <small v-if="duration !== null">{{ formatTime(duration) }}</small>
@@ -79,6 +90,18 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
         <label>
           {{ t({ en: 'Artist name', ja: 'アーティスト名' }) }}
           <input v-model="artist" type="text" maxlength="200" />
+        </label>
+        <!-- 画像は動かないので、何秒の動画にするかを決める -->
+        <label v-if="isImage">
+          {{ t({ en: 'Video length (seconds)', ja: '動画の長さ（秒）' }) }}
+          <input
+            v-model.number="imageSeconds"
+            class="seconds"
+            type="number"
+            :min="MIN_LAYOUT_IMAGE_SECONDS"
+            :max="MAX_LAYOUT_IMAGE_SECONDS"
+            step="0.5"
+          />
         </label>
         <label>
           {{ t({ en: 'Bottom text', ja: '下部の文字' }) }}
@@ -174,6 +197,7 @@ const videoName = computed(() => props.initialTitle || props.asset.title || titl
         <LayoutPreview
           v-if="layout && styles"
           :src="asset.url"
+          :still="isImage"
           :player="player"
           :layout="layout"
           :styles="styles"

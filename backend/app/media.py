@@ -121,6 +121,18 @@ def to_h264_mp4(
     )
 
 
+def still_to_video(image: Path, destination: Path, *, seconds: float, cancel: threading.Event | None = None) -> None:
+    """画像を、seconds 秒のあいだ出し続ける音声なしの mp4（H.264）にして destination に書く。"""
+    # H.264 は奇数の幅・高さを受け付けないので、偶数に切り捨てる
+    _run(
+        ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(_CONCAT_FPS), "-t", f"{seconds:.3f}"]
+        + ["-i", str(image), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p"]
+        + ["-c:v", "libx264", "-preset", "fast", "-crf", "20", "-movflags", "+faststart", str(destination)],
+        timeout=_CONVERT_TIMEOUT_SECONDS,
+        cancel=cancel,
+    )
+
+
 def to_mp3(source: Path, destination: Path) -> None:
     """音声を mp3（192kbps）にして destination に書く。"""
     _run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vn", "-c:a", "libmp3lame", "-b:a", "192k", str(destination)])

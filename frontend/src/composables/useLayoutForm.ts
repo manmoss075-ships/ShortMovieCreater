@@ -1,5 +1,6 @@
-import { computed, onMounted, ref, toRaw } from 'vue'
+import { computed, onMounted, type Ref, ref, toRaw } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
+import { MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
 import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
@@ -13,8 +14,15 @@ const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエ
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
 // 組み立ては裏で進むので、依頼できたら新しいタスクを開く。
 // 初期値は、取り込んだ YouTube の動画のタイトルとチャンネル名。
-// player は、縦型のプレビューのプレーヤー。字幕の「開始」「終了」に、その再生位置を入れる
-export function useLayoutForm(assetId: string, initialTitle: string, initialArtist: string, player: LayoutPlayer) {
+// player は、縦型のプレビューのプレーヤー。字幕の「開始」「終了」に、その再生位置を入れる。
+// imageSeconds は、中央に画像を置くときの動画の長さ（秒）。動画なら null
+export function useLayoutForm(
+  assetId: string,
+  initialTitle: string,
+  initialArtist: string,
+  player: LayoutPlayer,
+  imageSeconds: Ref<number> | null = null,
+) {
   const title = ref(initialTitle)
   const artist = ref(initialArtist)
   const bottomText = ref('')
@@ -49,6 +57,15 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   // 作成できない理由。画面にそのまま出せるよう、今の言語の文にしておく。問題が無ければ空
   const problem = computed(() => {
     if (!title.value.trim()) return t({ en: 'Enter a title to create the video.', ja: 'タイトルを入れると作成できます。' })
+    if (imageSeconds) {
+      const seconds = imageSeconds.value
+      if (!Number.isFinite(seconds) || seconds < MIN_LAYOUT_IMAGE_SECONDS || seconds > MAX_LAYOUT_IMAGE_SECONDS) {
+        return t({
+          en: `Set the video length between ${MIN_LAYOUT_IMAGE_SECONDS} and ${MAX_LAYOUT_IMAGE_SECONDS} seconds.`,
+          ja: `動画の長さは${MIN_LAYOUT_IMAGE_SECONDS}〜${MAX_LAYOUT_IMAGE_SECONDS}秒にしてください。`,
+        })
+      }
+    }
     if (styles.value) {
       const styleProblem = stylesProblem(styles.value) ?? shiftProblem(styles.value.bottom_shift_y)
       if (styleProblem) return t(styleProblem)
@@ -170,6 +187,8 @@ export function useLayoutForm(assetId: string, initialTitle: string, initialArti
   function requestBody() {
     return {
       asset_id: assetId,
+      // 画像なら、できあがる動画の長さ
+      ...(imageSeconds ? { image_seconds: imageSeconds.value } : {}),
       title: title.value,
       artist: artist.value,
       bottom_text: bottomTextDisabled.value ? '' : bottomText.value,

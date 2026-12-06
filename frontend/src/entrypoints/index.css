@@ -3697,6 +3697,15 @@ button.beat-track-name:hover,
   object-fit: cover;
 }
 
+.layout-target-bar .layout-target-image {
+  flex: none;
+  width: 5.5rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  background: #000;
+  object-fit: cover;
+}
+
 .layout-target-bar .video-duration {
   display: none;
 }

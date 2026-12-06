@@ -12,6 +12,9 @@ from app.schemas.video import Video
 
 # 1本の動画に付けられる時間指定の字幕の数
 MAX_SUBTITLES = 100
+# 中央に画像を置くときの長さ（秒）の範囲
+MIN_LAYOUT_IMAGE_SECONDS = 1
+MAX_LAYOUT_IMAGE_SECONDS = 90
 
 
 class Subtitle(BaseModel):
@@ -25,7 +28,13 @@ class Subtitle(BaseModel):
 class LayoutRequest(BaseModel):
     """切り抜いた動画を、縦型（9:16）のレイアウトに組み立てる依頼。AIは使わない。"""
 
-    asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="中央に置く動画の素材ID")
+    asset_id: str = Field(pattern=ASSET_ID_PATTERN, description="中央に置く動画か画像の素材ID")
+    image_seconds: float | None = Field(
+        default=None,
+        ge=MIN_LAYOUT_IMAGE_SECONDS,
+        le=MAX_LAYOUT_IMAGE_SECONDS,
+        description="中央に画像を置くときの、できあがる動画の長さ（秒）。画像では必須で、動画では使わない",
+    )
     title: str = Field(max_length=200, description="上部に出すタイトル")
     artist: str = Field(default="", max_length=200, description="上部に出すアーティスト名。空なら出さない")
     bottom_text: str = Field(

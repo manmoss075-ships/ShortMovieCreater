@@ -305,15 +305,90 @@ def test_素材が無ければ400():
     assert response.json() == {"detail": "中央に置く動画の素材が見つかりません"}
 
 
-def test_画像の素材は中央に置けない(tmp_path):
-    image = tmp_path / "image.png"
-    Image.new("RGB", (16, 16)).save(image)
-    asset_id = upload(image.read_bytes(), "image.png")
+def upload_image(folder: Path, size: tuple[int, int] = (640, 360), color: str = "#FFFFFF") -> str:
+    image = folder / "image.png"
+    Image.new("RGB", size, color).save(image)
+    return upload(image.read_bytes(), "image.png")
+
+
+def test_画像を指定した長さの縦型の動画にする(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload_image(tmp_path, (641, 361))  # 奇数の大きさでも作れる
+
+    job = compose_and_wait(
+        {
+            "asset_id": asset_id,
+            "title": "写真",
+            "image_seconds": 3,
+            "subtitles": [{"start_seconds": 2, "end_seconds": 3, "text": "テロップ"}],
+            "styles": RED_BAND,
+        }
+    )
+
+    assert job["status"] == "done", job["error"]
+    video = job["video"]
+    assert (video["width"], video["height"], video["duration_seconds"]) == (1080, 1920, 3)
+    saved = storage.video_dir / f"{video['id']}.mp4"
+    assert near(frame(saved, 1).getpixel((10, 250)), RED)  # 上部
+    assert near(frame(saved, 1).getpixel((10, 800)), "#FFFFFF")  # 中央の画像
+    # 字幕は指定した時間だけ出る
+    assert not has_color(frame(saved, 1), RED, 980, 1108)
+    assert has_color(frame(saved, 2.5), RED, 980, 1108)
+
+
+def test_画像に音声を重ねられる(tmp_path, storage):
+    asset_id = upload_image(tmp_path)
+    audio_id = upload(make_video(tmp_path, "64x64", seconds=4), "song.mp4")
+    audio_path = asset_service.find_asset_file(audio_id)
+    mp3 = tmp_path / "song.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio_path), "-vn", str(mp3)], check=True)
+    song_id = upload(mp3.read_bytes(), "song.mp3")
+
+    job = compose_and_wait({"asset_id": asset_id, "title": "t", "image_seconds": 2, "audio": {"asset_id": song_id}})
+
+    assert job["status"] == "done", job["error"]
+    saved = storage.video_dir / f"{job['video']['id']}.mp4"
+    assert loudness(saved, 0.5, 1) > -40
+
+
+def test_画像は長さが無ければ400(tmp_path):
+    asset_id = upload_image(tmp_path)
 
     response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t"})
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "中央に置けるのは動画の素材だけです"}
+    assert response.json() == {"detail": "中央に画像を置くときは、動画の長さ（秒）を指定してください"}
+
+
+def test_画像の字幕は指定した長さを超えられない(tmp_path):
+    asset_id = upload_image(tmp_path)
+
+    response = client.post(
+        "/api/videos/layouts",
+        json={
+            "asset_id": asset_id,
+            "title": "t",
+            "image_seconds": 2,
+            "subtitles": [{"start_seconds": 1, "end_seconds": 5, "text": "a"}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "動画の長さ（2.0秒）を超えています" in response.json()["detail"]
+
+
+def test_音声の素材は中央に置けない(tmp_path):
+    audio_id = upload(make_video(tmp_path, "64x64"), "clip.mp4")
+    mp3 = tmp_path / "a.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(asset_service.find_asset_file(audio_id)), "-vn", str(mp3)], check=True
+    )
+    asset_id = upload(mp3.read_bytes(), "a.mp3")
+
+    response = client.post("/api/videos/layouts", json={"asset_id": asset_id, "title": "t"})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "中央に置けるのは動画か画像の素材だけです"}
 
 
 def test_タイトルが空なら422(tmp_path):
@@ -803,6 +878,15 @@ def test_プレビューは本番と同じ位置に重ねた1枚を返す(tmp_pa
     assert has_color(shown, RED, 980, 1108)  # 字幕の帯
     # 字幕の時間の外では、字幕は出ない
     assert not has_color(preview({**body, "at_seconds": 3}), RED, 500, 1108)
+
+
+def test_画像のプレビューは画像を中央に置く(tmp_path, storage):
+    write_settings(storage.layout_file, COLORED)
+    asset_id = upload_image(tmp_path)
+
+    shown = preview({"asset_id": asset_id, "title": "t", "image_seconds": 3, "at_seconds": 1})
+
+    assert near(shown.getpixel((10, 800)), "#FFFFFF")
 
 
 def test_プレビューは本番と同じ誤りを返す(tmp_path):

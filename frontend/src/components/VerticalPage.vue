@@ -6,7 +6,7 @@ import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import AssetGrid from './AssetGrid.vue'
 import LayoutForm from './LayoutForm.vue'
 
-// 取り込み済みの動画から1本を選び、縦型（9:16）の動画に組み立てる画面
+// 取り込み済みの動画か素材の画像から1つを選び、縦型（9:16）の動画に組み立てる画面
 const { target, clearVideo, useVideo } = useYoutubeWorkspace()
 const { tab, goCreate } = useNavigation()
 const { t } = useLocale()
@@ -29,17 +29,17 @@ watch(target, (next) => {
       <p class="note">
         {{
           t({
-            en: 'Add text to an imported video and turn it into a vertical (9:16) video. No AI is used, so it\'s free.',
-            ja: '取り込んだ動画に文字を入れて、縦型（9:16）の動画にします。AIを使わないので料金はかかりません',
+            en: 'Add text and subtitles to a video or an image and turn it into a vertical (9:16) video. No AI is used, so it\'s free.',
+            ja: '動画か画像に文字や字幕を入れて、縦型（9:16）の動画にします。AIを使わないので料金はかかりません',
           })
         }}
       </p>
 
       <div class="script-form">
-        <AssetGrid :key="gridKey" class="recent-videos" action="pick" kind="video" @pick="useVideo($event)">
+        <AssetGrid :key="gridKey" class="recent-videos" action="pick" :kind="['video', 'image']" @pick="useVideo($event)">
           <template #head>
             <div class="page-head">
-              <h3>{{ t({ en: 'Choose a video to make vertical', ja: '縦型にする動画を選ぶ' }) }}</h3>
+              <h3>{{ t({ en: 'Choose a video or an image to make vertical', ja: '縦型にする動画・画像を選ぶ' }) }}</h3>
             </div>
           </template>
         </AssetGrid>

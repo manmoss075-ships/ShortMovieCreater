@@ -16,8 +16,10 @@ import type { LayoutSettings, Subtitle, TextStyles } from '../types/api.ts'
 
 // 縦型（9:16）の仕上がりのプレビュー。プレーヤーを兼ね、再生位置に合う時間指定の字幕を重ねる。
 // 1080×1920 のまま書き出しと同じ値で文字を置き、枠の幅に合わせて縮めて見せる
+// still なら、中央は画像（src は画像の URL）
 const props = defineProps<{
   src: string
+  still?: boolean
   player: LayoutPlayer
   layout: LayoutSettings
   styles: TextStyles
@@ -100,7 +102,9 @@ const bottomText = computed(() => props.bottomText.trim())
         </div>
 
         <div class="vp-region" :style="{ top: px(regions.video.top), height: px(regions.video.height) }">
+          <img v-if="still" class="vp-video" :src="src" alt="" @click="player.toggle" />
           <video
+            v-else
             :ref="(element) => (player.video.value = element as HTMLVideoElement | null)"
             class="vp-video"
             :src="src"
