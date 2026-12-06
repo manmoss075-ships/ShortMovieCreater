@@ -4222,6 +4222,18 @@ main.page-movie > * {
   margin-left: auto;
 }
 
+/* 素材の一覧の、画像を足すときに出す長さ */
+.movie-image-seconds {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.movie-image-seconds input {
+  width: 5rem;
+}
+
 /* ✂ と ▾ をくっつけて1つのボタンのように見せる */
 .movie-split {
   display: inline-flex;

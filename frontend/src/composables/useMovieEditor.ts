@@ -7,6 +7,7 @@ import {
   audioEnd,
   clamp,
   clampZoomPercent,
+  DEFAULT_IMAGE_SECONDS,
   joinClipKey,
   joinKey,
   MAX_MOVIE_AUDIO_CLIPS,
@@ -59,6 +60,8 @@ const zoomPercent = ref(100)
 const pxPerSecond = computed(() => pxPerSecondAt(zoomPercent.value))
 // 右クリックのメニューで選んだ、足すものを入れる位置。null なら、映像は最後・音声は再生位置に足す
 const insertPlace = ref<Place | null>(null)
+// 画像を足すときに出す長さ（秒）。足すものの一覧で決める
+const imageSeconds = ref(DEFAULT_IMAGE_SECONDS)
 // 依頼中か・素材を足している途中か
 const loading = ref(false)
 const busy = ref(false)
@@ -136,7 +139,10 @@ export function useMovieEditor() {
     const name = t(assetName(asset))
     if (asset.kind === 'image') {
       if (videoFull()) return
-      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }), place)
+      pushVideo(
+        videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value),
+        place,
+      )
       return
     }
     const seconds = await measure(asset.url, asset.kind)
@@ -392,6 +398,7 @@ export function useMovieEditor() {
     selectedAudio,
     selectedJoin,
     insertPlace,
+    imageSeconds,
     playhead,
     pxPerSecond,
     zoomPercent,

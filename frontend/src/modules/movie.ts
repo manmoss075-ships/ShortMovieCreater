@@ -92,15 +92,21 @@ export function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high)
 }
 
-// もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は既定の長さだけ出す
-export function videoClipOf(source: VideoSource): VideoClip {
-  const seconds = source.sourceSeconds === null ? DEFAULT_IMAGE_SECONDS : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
+// もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は imageSeconds 秒だけ出す
+export function videoClipOf(source: VideoSource, imageSeconds = DEFAULT_IMAGE_SECONDS): VideoClip {
+  const seconds = source.sourceSeconds === null ? imageSecondsOf(imageSeconds) : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
   return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', transitionSeconds: null, framing: null }
 }
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
 export function audioClipOf(asset: { assetId: string; url: string; title: string; sourceSeconds: number }, at: number): AudioClip {
   return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1 }
+}
+
+// 画像を出す長さ（秒）を、置ける範囲と刻みにそろえる。数でなければ既定の長さ
+export function imageSecondsOf(seconds: number): number {
+  if (!Number.isFinite(seconds)) return DEFAULT_IMAGE_SECONDS
+  return snap(clamp(seconds, MIN_CLIP_SECONDS, MAX_MOVIE_SECONDS))
 }
 
 // 刻みに切り捨てる（もとの長さを超えないように）
