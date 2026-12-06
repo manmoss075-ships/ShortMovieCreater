@@ -111,7 +111,7 @@ def wait(job: dict) -> dict:
 
 
 def asset_path(settings: Settings, asset_id: str) -> Path:
-    return next(settings.asset_dir.glob(f"{asset_id}.*"))
+    return settings.asset_dir / f"{asset_id}.mp3"
 
 
 # --- ナレーションの台本 ---
