@@ -64,8 +64,10 @@ def synthesize_speech(text: str, *, voice: str, style: str) -> Speech:
     logger.info("使うモデル: %s（声=%s 文字数=%d）", settings.gemini_tts_model, voice, len(text))
     # 読み方の指示は、読み上げる文の前に「Say ...:」の形で書く（Gemini の TTS が読み方として解釈する書き方）
     prompt = f"Say this in the following style ({style.strip() or 'natural'}):\n{text.strip()}"
+    # クライアントは呼び終わるまで変数に持っておく。式の途中で捨てると、片付けで接続が閉じて呼べなくなる
+    client = _video_client()
     try:
-        response = _video_client().models.generate_content(
+        response = client.models.generate_content(
             model=settings.gemini_tts_model,
             contents=prompt,
             config=types.GenerateContentConfig(
