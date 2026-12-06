@@ -390,3 +390,71 @@ def test_タスクの一覧に出て_消せる(storage):
 
     assert client.delete(f"/api/jobs/{job['id']}").status_code == 204
     assert movie.list_movie_jobs() == []
+
+
+def red_blue_image(settings: Settings) -> str:
+    """左半分が赤・右半分が青の、横に長い画像（400×100）の素材。"""
+    graph = "color=c=red:size=200x100[l];color=c=blue:size=200x100[r];[l][r]hstack"
+    return saved_asset(settings, "x.png", "-i", graph, "-frames:v", "1")
+
+
+def test_画像の映す範囲を決めると_画面いっぱいに広げて決めたところを映す(storage):
+    image = red_blue_image(storage)
+
+    left = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1, "framing": {"zoom": 1, "x": 0, "y": 0.5}}]})
+    right = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1, "framing": {"zoom": 1, "x": 1, "y": 0.5}}]})
+
+    assert left["status"] == right["status"] == "done"
+    # 400×100 を 1920×1080 を覆うよう 4320×1080 に広げる。左端なら赤だけ、右端なら青だけが映り、黒い余白は無い
+    left_frame = frame(output_path(storage, left), 0.5)
+    right_frame = frame(output_path(storage, right), 0.5)
+    for point in ((10, 10), (960, 540), (1900, 1070)):
+        assert near(left_frame.getpixel(point), RED), point
+        assert near(right_frame.getpixel(point), BLUE), point
+
+
+def test_画像の映す範囲を決めなければ_全体を収めて余りを黒で埋める(storage):
+    image = red_blue_image(storage)
+
+    job = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1}]})
+
+    picture = frame(output_path(storage, job), 0.5)
+    # 1920×480 に収まり、上下は黒
+    assert near(picture.getpixel((960, 100)), "#000000")
+    assert near(picture.getpixel((400, 540)), RED)
+    assert near(picture.getpixel((1500, 540)), BLUE)
+
+
+def test_動画に映す範囲を付けると400を返す(storage):
+    video = saved_video(storage, "192x108", RED)
+
+    response = client.post(
+        "/api/movies", json={"video_clips": [{"video_id": video, "seconds": 1, "framing": {"zoom": 1, "x": 0.5, "y": 0.5}}]}
+    )
+
+    assert response.status_code == 400
+    assert "画像だけ" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("framing", [{"zoom": 0.5}, {"zoom": 5}, {"x": -0.1}, {"y": 1.1}])
+def test_映す範囲の値がおかしければ422を返す(storage, framing):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post("/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 1, "framing": framing}]})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("image", "canvas", "framing", "expected"),
+    [
+        # 横に長い画像を横の画面に。高さで合わせ、はみ出した横の真ん中を映す
+        ((400, 100), (1920, 1080), media.Framing(), (4320, 1080, 1200, 0)),
+        # 2倍にして、右下を映す
+        ((400, 100), (1920, 1080), media.Framing(2, 1, 1), (8640, 2160, 6720, 1080)),
+        # 縦に長い画像を縦の画面に。幅で合わせ、上端を映す
+        ((1000, 3000), (1080, 1920), media.Framing(1, 0.5, 0), (1080, 3240, 0, 0)),
+    ],
+)
+def test_画像を広げる大きさと切り抜く位置(image, canvas, framing, expected):
+    assert media.framed_image_box(image, canvas, framing) == expected

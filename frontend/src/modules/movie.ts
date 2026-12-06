@@ -27,6 +27,20 @@ export const MIN_TIMELINE_SECONDS = 30
 
 export type MovieOrientation = 'horizontal' | 'vertical'
 
+// できあがる動画の (幅, 高さ)。バックエンドの VideoOrientation と同じ
+export const MOVIE_CANVAS: Record<MovieOrientation, { width: number; height: number }> = {
+  horizontal: { width: 1920, height: 1080 },
+  vertical: { width: 1080, height: 1920 },
+}
+
+// 画像のどこを映すか。画像を画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
+// 左・上から x・y 割のところを映す（0.5 で真ん中）。バックエンドの ImageFraming と同じ形
+export type ImageFraming = { zoom: number; x: number; y: number }
+// 拡大の上限。バックエンドの MAX_IMAGE_ZOOM と同じ値
+export const MAX_IMAGE_ZOOM = 4
+// 初めて動かしたときの映し方（画面いっぱいに広げて真ん中）
+export const DEFAULT_FRAMING: ImageFraming = { zoom: 1, x: 0.5, y: 0.5 }
+
 // 映像のクリップのもと。作ってある動画か、素材の画像・動画。
 // sourceSeconds は、もとの動画の長さ（秒）。画像は長さが無いので null
 export type VideoSource =
@@ -36,7 +50,15 @@ export type VideoSource =
 
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
 // transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない
-export type VideoClip = { key: string; source: VideoSource; start: number; seconds: number; transition: MovieTransition }
+// framing は画像のどこを映すか（画像だけ）。null なら、画像全体を縦横比を保って収め、余りを黒で埋める
+export type VideoClip = {
+  key: string
+  source: VideoSource
+  start: number
+  seconds: number
+  transition: MovieTransition
+  framing: ImageFraming | null
+}
 
 // 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
 // 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
@@ -71,7 +93,7 @@ export function clamp(value: number, low: number, high: number): number {
 // もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は既定の長さだけ出す
 export function videoClipOf(source: VideoSource): VideoClip {
   const seconds = source.sourceSeconds === null ? DEFAULT_IMAGE_SECONDS : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
-  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none' }
+  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', framing: null }
 }
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
@@ -291,7 +313,14 @@ export type MovieRequestBody = {
   title: string
   orientation: MovieOrientation
   original_volume: number
-  video_clips: { video_id?: string; asset_id?: string; start_seconds: number; seconds: number; transition: MovieTransition }[]
+  video_clips: {
+    video_id?: string
+    asset_id?: string
+    start_seconds: number
+    seconds: number
+    transition: MovieTransition
+    framing?: ImageFraming
+  }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
 }
 
@@ -313,6 +342,8 @@ export function movieRequestBody(
       seconds: clip.seconds,
       // 1本目の前につなぎ目は無い
       transition: index === 0 ? 'none' : clip.transition,
+      // 映す範囲は画像だけ
+      ...(clip.framing && clip.source.sourceSeconds === null ? { framing: clip.framing } : {}),
     })),
     // 全体より後ろから鳴らし始める音声は鳴らないので送らない
     audio_clips: audioClips
@@ -445,4 +476,50 @@ export function movieCandidates(jobs: Job[]): MovieCandidate[] {
       ? [{ jobId: job.id, title: job.title, label: kindLabel(job), video: job.video }]
       : [],
   )
+}
+
+// ---- 画像の映す範囲
+
+// framing で画像を置くときの、広げた画像の大きさと、そこから切り抜く左上の位置（どれも画面の px）。
+// 画像を、画面（canvas）を余白なく覆う大きさにし、さらに zoom 倍にする。はみ出した幅・高さのうち、
+// framing.x・y 割のところから画面の大きさだけ切り抜く。バックエンドの media.framed_image_box と同じ計算（変えるときは両方を直す）
+export function framedImageBox(
+  image: { width: number; height: number },
+  canvas: { width: number; height: number },
+  framing: ImageFraming,
+): { width: number; height: number; left: number; top: number } {
+  const scale = Math.max(canvas.width / image.width, canvas.height / image.height) * framing.zoom
+  // 丸めで画面より小さくならないようにする
+  const width = Math.max(canvas.width, Math.round(image.width * scale))
+  const height = Math.max(canvas.height, Math.round(image.height * scale))
+  return {
+    width,
+    height,
+    left: Math.round(framing.x * (width - canvas.width)),
+    top: Math.round(framing.y * (height - canvas.height)),
+  }
+}
+
+// 画像を掴んで動かしたあとの framing。dx・dy は、動かした量をプレビューの幅・高さに対する割合で表したもの
+// （右・下へ動かすと、画像が右・下へずれて、左・上の部分が見えてくる）
+export function dragFraming(
+  framing: ImageFraming,
+  image: { width: number; height: number },
+  canvas: { width: number; height: number },
+  dx: number,
+  dy: number,
+): ImageFraming {
+  const box = framedImageBox(image, canvas, framing)
+  const overflowX = box.width - canvas.width
+  const overflowY = box.height - canvas.height
+  return {
+    zoom: framing.zoom,
+    x: overflowX > 0 ? clamp(framing.x - (dx * canvas.width) / overflowX, 0, 1) : framing.x,
+    y: overflowY > 0 ? clamp(framing.y - (dy * canvas.height) / overflowY, 0, 1) : framing.y,
+  }
+}
+
+// 拡大率を変えた framing（1〜MAX_IMAGE_ZOOM 倍に収める）
+export function zoomFraming(framing: ImageFraming, zoom: number): ImageFraming {
+  return { ...framing, zoom: Math.round(clamp(zoom, 1, MAX_IMAGE_ZOOM) * 100) / 100 }
 }

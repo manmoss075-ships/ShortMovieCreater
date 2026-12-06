@@ -34,6 +34,22 @@ class MovieTransition(StrEnum):
     GLITCH = "glitch"  # 色ずれとノイズで乱れさせて切り替える
 
 
+# 画像を拡大できる上限（画面いっぱいに広げた大きさの何倍まで）
+MAX_IMAGE_ZOOM = 4
+
+
+class ImageFraming(BaseModel):
+    """画像のどこを映すか。画像を画面いっぱいに（余白なく）広げ、さらに zoom 倍にして、はみ出した分のどこを映すかを決める。
+
+    x・y は、はみ出した幅・高さのうち、左・上から何割のところを映すか（0 で左端・上端、0.5 で真ん中、1 で右端・下端）。
+    計算は media.framed_image_box と、画面の modules/movie.ts の framedImageBox の両方にある（変えるときは両方を直す）。
+    """
+
+    zoom: float = Field(default=1, ge=1, le=MAX_IMAGE_ZOOM, description="画面いっぱいに広げた大きさの何倍にするか")
+    x: float = Field(default=0.5, ge=0, le=1, description="横にはみ出した分のどこを映すか。0 で左端、1 で右端")
+    y: float = Field(default=0.5, ge=0, le=1, description="縦にはみ出した分のどこを映すか。0 で上端、1 で下端")
+
+
 class MovieVideoClip(BaseModel):
     """映像のトラックに並べる1本。作ってある動画（video_id）か、素材の画像・動画（asset_id）のどちらか1つを指定する。
 
@@ -52,6 +68,10 @@ class MovieVideoClip(BaseModel):
     transition: MovieTransition = Field(
         default=MovieTransition.NONE,
         description="この1本の前のつなぎ目の効果。重ねた分だけ全体は短くなる。1本目では使わない",
+    )
+    framing: ImageFraming | None = Field(
+        default=None,
+        description="画像のどこを映すか（画像だけ）。null なら、画像全体を縦横比を保って収め、余りを黒で埋める",
     )
 
     @model_validator(mode="after")
