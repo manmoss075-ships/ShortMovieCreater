@@ -183,7 +183,7 @@ def compose_layers(
 
 
 def video_size(path: Path) -> tuple[int, int]:
-    """動画の (幅, 高さ)。動画として読めなければ MediaError。"""
+    """動画・画像の (幅, 高さ)。読めなければ MediaError。"""
     output = _run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)]
     )
@@ -213,16 +213,45 @@ class Transition:
 
 
 @dataclass(frozen=True)
+class Framing:
+    """画像のどこを映すか。画像を画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
+    左・上から x・y 割のところを映す（0.5 で真ん中）。"""
+
+    zoom: float = 1
+    x: float = 0.5
+    y: float = 0.5
+
+
+@dataclass(frozen=True)
 class Clip:
     """つなげる1本。動画か画像。画像は still_seconds 秒だけ止まった絵として出す。
 
     動画は start 秒目から seconds 秒だけ使う（seconds が None なら終わりまで）。画像では使わない。
+    framing は画像のどこを映すか。None なら、縦横比を保って全体を収め、余りを黒で埋める（動画は常にこちら）。
     """
 
     path: Path
     still_seconds: float | None = None
     start: float = 0
     seconds: float | None = None
+    framing: Framing | None = None
+
+
+def framed_image_box(image: tuple[int, int], canvas: tuple[int, int], framing: Framing) -> tuple[int, int, int, int]:
+    """framing で画像を置くときの、広げた画像の (幅, 高さ) と、そこから切り抜く左上の (x, y)。
+
+    画像を、画面（canvas）を余白なく覆う大きさにし、さらに zoom 倍にする。はみ出した幅・高さのうち、
+    framing.x・y 割のところから画面の大きさだけ切り抜く。画面の modules/movie.ts の framedImageBox と同じ計算。
+    """
+    image_width, image_height = image
+    width, height = canvas
+    scale = max(width / image_width, height / image_height) * framing.zoom
+    # 丸めで画面より小さくならないようにする
+    scaled_width = max(width, round(image_width * scale))
+    scaled_height = max(height, round(image_height * scale))
+    left = round(framing.x * (scaled_width - width))
+    top = round(framing.y * (scaled_height - height))
+    return scaled_width, scaled_height, left, top
 
 
 @dataclass(frozen=True)
@@ -295,8 +324,7 @@ def concat_videos(
         # 映像も音声も、ちょうど seconds 秒にそろえる（映像が先に終わる動画は最後のコマで埋める）。
         # つなぎ目の位置を長さから計算するので、ずれないように
         filters.append(
-            f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
-            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p,"
+            f"[{index}:v]{_fit_filter(clip, canvas)},setsar=1,format=yuv420p,"
             f"tpad=stop_mode=clone:stop_duration=1,trim=duration={seconds:.3f},setpts=PTS-STARTPTS,"
             # xfade はフレームレートが決まっていないと動かないので、fps は trim のあとに置く
             f"fps={_CONCAT_FPS}[v{index}]"
@@ -332,6 +360,18 @@ def concat_videos(
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
     )
+
+
+def _fit_filter(clip: Clip, canvas: tuple[int, int]) -> str:
+    """1本を画面の大きさにするフィルター。framing があれば広げて切り抜き、無ければ全体を収めて余りを黒で埋める。"""
+    width, height = canvas
+    if clip.framing is None:
+        return (
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black"
+        )
+    scaled_width, scaled_height, left, top = framed_image_box(video_size(clip.path), canvas, clip.framing)
+    return f"scale={scaled_width}:{scaled_height},crop={width}:{height}:{left}:{top}"
 
 
 def _clip_seconds(clip: Clip) -> float:
