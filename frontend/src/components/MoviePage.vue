@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
 import { useImageFraming } from '../composables/useImageFraming.ts'
 import { useLocale } from '../composables/useLocale.ts'
@@ -21,12 +22,14 @@ import {
   MAX_AUDIO_REPEAT,
   MAX_IMAGE_ZOOM,
   MAX_MOVIE_SECONDS,
+  MAX_SUBTITLE_LENGTH,
   MAX_ZOOM_PERCENT,
   MIN_CLIP_SECONDS,
   MIN_ZOOM_PERCENT,
   repeatAudio,
   snap,
   SNAP_SECONDS,
+  subtitleAt,
   TRANSITION_GROUPS,
   TRANSITION_LENGTHS,
   transitionLengthLabel,
@@ -44,12 +47,14 @@ import VideoThumbnail from './VideoThumbnail.vue'
 const {
   videoClips,
   audioClips,
+  subtitles,
   title,
   orientation,
   originalVolume,
   selectedKey,
   selectedVideo,
   selectedAudio,
+  selectedSubtitle,
   selectedJoin,
   insertPlace,
   imageSeconds,
@@ -70,9 +75,11 @@ const {
   uploadFiles,
   loadBeats,
   addBeat,
+  addSubtitle,
   select,
   updateVideo,
   updateAudio,
+  updateSubtitle,
   moveVideo,
   remove,
   setTransition,
@@ -104,6 +111,52 @@ const framing = useImageFraming(preview.current, orientation, updateVideo, selec
 function onSeek(seconds: number) {
   seek(seconds)
   preview.restartFrom(playhead.value)
+}
+
+// ---- 字幕
+
+// プレビューに重ねる、再生位置の字幕。文字の無い字幕は出さない。掴んで動かすと、置く場所が変わる
+const caption = computed(() => {
+  const clip = subtitleAt(subtitles.value, playhead.value)
+  return clip && clip.text.trim() ? clip : null
+})
+const captionDrag = useCaptionDrag(caption, orientation, updateSubtitle, select)
+
+// 選んでいる字幕を、下寄りの真ん中（既定の場所）に戻す
+function resetSubtitlePosition() {
+  const clip = selectedSubtitle.value
+  if (clip) updateSubtitle(clip.key, { ...clip, position: null })
+}
+
+// 選んでいる字幕の置く場所を、ほかのすべての字幕にも使う
+function applySubtitlePositionToAll() {
+  const position = selectedSubtitle.value?.position ?? null
+  for (const clip of subtitles.value) updateSubtitle(clip.key, { ...clip, position })
+}
+const subtitleText = ref<HTMLTextAreaElement | null>(null)
+
+// 再生位置に字幕を入れて、文字の欄に移る
+async function onAddSubtitle(at?: number) {
+  if (!addSubtitle(at)) return
+  panelOpen.value = true
+  await nextTick()
+  subtitleText.value?.focus()
+}
+
+function setSubtitleText(event: Event) {
+  const clip = selectedSubtitle.value
+  if (clip) updateSubtitle(clip.key, { ...clip, text: (event.target as HTMLTextAreaElement).value })
+}
+
+function setSubtitleAt(event: Event) {
+  const clip = selectedSubtitle.value
+  if (clip) updateSubtitle(clip.key, { ...clip, at: snap(Math.min(Math.max(numberOf(event), 0), MAX_MOVIE_SECONDS - clip.seconds)) })
+}
+
+function setSubtitleSeconds(event: Event) {
+  const clip = selectedSubtitle.value
+  if (!clip) return
+  updateSubtitle(clip.key, { ...clip, seconds: snap(Math.min(Math.max(numberOf(event), MIN_CLIP_SECONDS), MAX_MOVIE_SECONDS - clip.at)) })
 }
 
 // ほかの画面に移ったら止める
@@ -303,6 +356,9 @@ function onKey(event: KeyboardEvent) {
     remove(selectedKey.value)
   } else if (event.key.toLowerCase() === 's') {
     splitAtPlayhead()
+  } else if (event.key.toLowerCase() === 't') {
+    event.preventDefault()
+    void onAddSubtitle()
   } else if (event.key === 'Escape') {
     if (transitionMenu.value) transitionMenu.value = null
     else if (moreMenu.value) moreMenu.value = null
@@ -431,6 +487,19 @@ const ORIENTATION_LABELS = {
             @pointercancel="framing.onPointerUp"
             @wheel="framing.onWheel"
           />
+          <!-- 字幕。できあがる動画と同じ位置・大きさになるよう、プレビューの大きさに対する割合で置く -->
+          <p
+            v-if="caption"
+            :class="['movie-caption', { selected: caption.key === selectedKey }]"
+            :style="captionDrag.captionStyle.value"
+            :title="t({ en: 'Drag to move the subtitle', ja: '掴んで動かすと、字幕の場所を変えられます' })"
+            @pointerdown="captionDrag.onPointerDown"
+            @pointermove="captionDrag.onPointerMove"
+            @pointerup="captionDrag.onPointerUp"
+            @pointercancel="captionDrag.onPointerUp"
+          >
+            <span>{{ caption.text.trim() }}</span>
+          </p>
           <span v-if="!preview.current.value" class="movie-preview-empty">
             {{ videoClips.length === 0 ? t({ en: 'No clips yet', ja: 'まだクリップがありません' }) : t({ en: 'End', ja: '終わり' }) }}
           </span>
@@ -577,6 +646,16 @@ const ORIENTATION_LABELS = {
             </template>
           </template>
         </div>
+        <!-- ✎ は再生位置に字幕を入れる -->
+        <button
+          type="button"
+          class="plain"
+          :title="t({ en: 'Add a subtitle at the playhead (T)', ja: '再生位置に字幕を入れる（T）' })"
+          :aria-label="t({ en: 'Add a subtitle', ja: '字幕を入れる' })"
+          @click="onAddSubtitle()"
+        >
+          <span aria-hidden="true">✎</span>
+        </button>
         <button
           type="button"
           class="plain"
@@ -656,6 +735,7 @@ const ORIENTATION_LABELS = {
         v-show="panelOpen"
         :video-clips="videoClips"
         :audio-clips="audioClips"
+        :subtitles="subtitles"
         :px-per-second="pxPerSecond"
         :playhead="playhead"
         v-model:original-volume="originalVolume"
@@ -664,6 +744,7 @@ const ORIENTATION_LABELS = {
         @select="select"
         @update-video="updateVideo"
         @update-audio="updateAudio"
+        @update-subtitle="updateSubtitle"
         @move-video="moveVideo"
         @drop="onDrop"
         @context="onContext"
@@ -682,6 +763,7 @@ const ORIENTATION_LABELS = {
           @play="onContextPlay"
           @insert-video="onContextInsertVideo"
           @place-audio="onContextPlaceAudio"
+          @add-subtitle="onAddSubtitle(contextMenu.seconds)"
           @split="splitAtPlayhead"
           @transition="onContextTransition"
           @remove="onContextRemove"
@@ -772,6 +854,51 @@ const ORIENTATION_LABELS = {
               </div>
             </template>
           </fieldset>
+        </div>
+        <div v-else-if="panelOpen && selectedSubtitle" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected subtitle', ja: '選んでいる字幕' })">
+          <strong>✎ {{ t({ en: 'Subtitle', ja: '字幕' }) }}</strong>
+          <label class="movie-subtitle-text">
+            {{ t({ en: 'Text', ja: '文字' }) }}
+            <textarea
+              ref="subtitleText"
+              rows="2"
+              :maxlength="MAX_SUBTITLE_LENGTH"
+              :value="selectedSubtitle.text"
+              :placeholder="t({ en: 'Type the subtitle (Enter for a new line)', ja: '字幕の文字を入力（Enter で改行）' })"
+              @input="setSubtitleText"
+            />
+          </label>
+          <label>
+            {{ t({ en: 'Position (s)', ja: '出す位置（秒）' }) }}
+            <input type="number" min="0" step="0.1" :value="selectedSubtitle.at" @change="setSubtitleAt" />
+          </label>
+          <label>
+            {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
+            <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedSubtitle.seconds" @change="setSubtitleSeconds" />
+          </label>
+          <span class="movie-subtitle-place">
+            {{ t({ en: 'Place:', ja: '場所:' }) }}
+            {{
+              selectedSubtitle.position
+                ? t({
+                    en: `${Math.round(selectedSubtitle.position.x * 100)}% across, ${Math.round(selectedSubtitle.position.y * 100)}% down`,
+                    ja: `横 ${Math.round(selectedSubtitle.position.x * 100)}%・縦 ${Math.round(selectedSubtitle.position.y * 100)}%`,
+                  })
+                : t({ en: 'bottom (default)', ja: '下寄り（既定）' })
+            }}
+            <button type="button" class="plain" :disabled="!selectedSubtitle.position" @click="resetSubtitlePosition">
+              {{ t({ en: 'Back to the bottom', ja: '下寄りに戻す' }) }}
+            </button>
+            <button type="button" class="plain" :disabled="subtitles.length < 2" @click="applySubtitlePositionToAll">
+              {{ t({ en: 'Use this place for all subtitles', ja: 'この場所をすべての字幕に使う' }) }}
+            </button>
+          </span>
+          <span class="hint">{{
+            t({
+              en: 'Drag the subtitle in the preview to move it. Drag the clip on the timeline to change when it shows.',
+              ja: 'プレビューの字幕を掴んで動かすと、場所を変えられます。Timeline のクリップをドラッグすると、出す時間を変えられます。',
+            })
+          }}</span>
         </div>
         <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
           <strong>🎵 {{ selectedAudio.title }}</strong>

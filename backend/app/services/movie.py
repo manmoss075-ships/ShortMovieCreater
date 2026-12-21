@@ -2,6 +2,7 @@
 
 映像のトラックの動画・画像を並びの順に隙間なくつなげ（動画は使う範囲だけを切り出す）、
 音声のトラックの音声を、それぞれ決めた位置から重ねる。つなげる仕組みは media.concat_videos。
+字幕は、字幕1つごとに透明な絵に描き（layout.render_caption）、決めた時間だけ映像の上に重ねる。
 
 時間がかかるので、ジョブにして裏のスレッドで進める。できた動画は新しい動画として backend/data/videos/ に置く。
 """
@@ -10,12 +11,22 @@ import logging
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from itertools import accumulate
 from pathlib import Path
 
-from app import media
+from PIL import Image
+
+from app import layout, media
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
-from app.schemas.movie import MovieAudioClip, MovieJob, MovieRequest, MovieTransition, MovieVideoClip
+from app.schemas.movie import (
+    MovieAudioClip,
+    MovieJob,
+    MovieRequest,
+    MovieSubtitle,
+    MovieTransition,
+    MovieVideoClip,
+)
 from app.schemas.video import Video, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
 from app.services.job_runner import Job, JobRunner
@@ -25,6 +36,22 @@ logger = logging.getLogger(__name__)
 
 # 使う範囲が、もとの長さを少しはみ出すのは許す（秒）。長さの丸めのずれのため
 _LENGTH_TOLERANCE_SECONDS = 0.1
+
+# 字幕の見た目と置き場所（向きごと）。縦は Instagram の画面の下の文字やボタンに隠れないよう、高めに置く。
+# 画面のプレビュー（frontend の modules/movie.ts の MOVIE_CAPTION）と同じ値にする
+CAPTIONS = {
+    VideoOrientation.HORIZONTAL: layout.Caption(size=60, margin_bottom=80, padding_x=120),
+    VideoOrientation.VERTICAL: layout.Caption(size=56, margin_bottom=380, padding_x=80),
+}
+
+
+@dataclass(frozen=True)
+class _Caption:
+    """描いた字幕1つと、できあがる動画で出す時間（秒）。"""
+
+    image: Image.Image
+    start: float
+    end: float
 
 
 def _media_transition(clip: MovieVideoClip, width: int) -> media.Transition | None:
@@ -98,6 +125,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
     placed = [audio for audio in placed if audio.at < total]
 
     joins = [_media_transition(clip, request.orientation.width) for clip in request.video_clips[1:]]
+    captions = _captions(request, joins)
 
     title = request.title.strip() or f"Movie（{len(clips)}本）"
     job = _MovieJob(
@@ -105,7 +133,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         video_clip_count=len(clips),
         audio_clip_count=len(request.audio_clips),
         transitions=request.transitions(),
-        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, joins),
+        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, joins, captions),
     )
     return runner.start(
         job,
@@ -113,6 +141,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         タイトル=title,
         映像=len(clips),
         音声=len(placed),
+        字幕=len(captions),
         向き=request.orientation.value,
         つなぎ目=",".join(transition.value for transition in request.transitions()) or "なし",
         長さ=f"{total:.1f}秒",
@@ -174,6 +203,45 @@ def _check_range(start: float, seconds: float, length: float, name: str) -> None
         )
 
 
+def _captions(request: MovieRequest, joins: list[media.Transition | None]) -> list[_Caption]:
+    """字幕を絵にし、出す時間を、できあがる動画の時間にする。収まらない字幕は MovieError。
+
+    つなぎ目を重ねて切り替えると、その分だけ後ろの映像が前にずれるので、字幕も同じだけ前にずらす。
+    全体より後ろから出す字幕は、出ないので入れない。
+    """
+    durations = [clip.seconds for clip in request.video_clips]
+    overlaps = media.transition_overlaps(durations, joins)
+    # つなぎ目の位置（タイムラインの時間）
+    boundaries = list(accumulate(durations))[:-1]
+    total = request.total_seconds()
+    canvas = (request.orientation.width, request.orientation.height)
+    caption = CAPTIONS[request.orientation]
+
+    def output_time(at: float) -> float:
+        return at - sum(overlap for boundary, overlap in zip(boundaries, overlaps, strict=True) if boundary <= at + 1e-6)
+
+    captions = []
+    for number, subtitle in enumerate(request.subtitles, start=1):
+        if subtitle.at_seconds >= total:
+            continue
+        start = output_time(subtitle.at_seconds)
+        end = output_time(min(subtitle.at_seconds + subtitle.seconds, total))
+        if end <= start:
+            continue
+        captions.append(_Caption(image=_caption_image(canvas, caption, subtitle, number), start=start, end=end))
+    return captions
+
+
+def _caption_image(canvas: tuple[int, int], caption: layout.Caption, subtitle: MovieSubtitle, number: int) -> Image.Image:
+    try:
+        center = None if subtitle.position is None else (subtitle.position.x, subtitle.position.y)
+        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center)
+    except layout.LayoutError as exc:
+        raise MovieError(
+            f"字幕の{number}つ目が長すぎます。折り返して{caption.max_lines}行に収まるよう、文字を減らしてください"
+        ) from exc
+
+
 def get_movie_job(job_id: str) -> MovieJob | None:
     """ジョブを返す。無ければ None。"""
     return runner.get(job_id, _to_schema)
@@ -191,9 +259,15 @@ def _render(
     orientation: VideoOrientation,
     original_volume: float,
     joins: list[media.Transition | None],
+    captions: list[_Caption],
 ) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "movie.mp4"
+        overlays = []
+        for number, caption in enumerate(captions, start=1):
+            path = Path(work_dir) / f"caption{number}.png"
+            caption.image.save(path)
+            overlays.append(media.Overlay(image=path, y=0, start=caption.start, end=caption.end))
         try:
             with log_progress(logger, f"タイムラインから動画を作成中: ジョブID={job.id} 映像={len(clips)} 音声={len(placed)}"):
                 media.concat_videos(
@@ -203,6 +277,7 @@ def _render(
                     transitions=joins,
                     placed_audio=placed,
                     original_volume=original_volume,
+                    overlays=overlays,
                     cancel=job.cancelled,
                 )
             seconds = media.video_seconds(output)

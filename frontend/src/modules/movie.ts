@@ -11,6 +11,10 @@ export const MAX_MOVIE_AUDIO_CLIPS = 30
 export const MAX_MOVIE_SECONDS = 600
 export const MIN_CLIP_SECONDS = 0.1
 export const MAX_AUDIO_REPEAT = 100
+export const MAX_MOVIE_SUBTITLES = 100
+export const MAX_SUBTITLE_LENGTH = 200
+// 字幕を入れたときの長さ（秒）
+export const DEFAULT_SUBTITLE_SECONDS = 2
 // 画像を足したときの長さ（秒）
 export const DEFAULT_IMAGE_SECONDS = 3
 // ドラッグで動かす・切り詰めるときにそろえる刻み（秒）
@@ -31,6 +35,14 @@ export type MovieOrientation = 'horizontal' | 'vertical'
 export const MOVIE_CANVAS: Record<MovieOrientation, { width: number; height: number }> = {
   horizontal: { width: 1920, height: 1080 },
   vertical: { width: 1080, height: 1920 },
+}
+
+// 字幕の見た目と置き場所（できあがる動画のピクセル）。バックエンドの services/movie.py の CAPTIONS と同じ値。
+// size は文字の大きさ、marginBottom は画面の下端からいちばん下の行の下端まで、paddingX は左右の余白。
+// 行の高さは文字の大きさの1.3倍で、白い太字の後ろに黒の 70% の帯を敷く（バックエンドの layout.render_caption）
+export const MOVIE_CAPTION: Record<MovieOrientation, { size: number; marginBottom: number; paddingX: number }> = {
+  horizontal: { size: 60, marginBottom: 80, paddingX: 120 },
+  vertical: { size: 56, marginBottom: 380, paddingX: 80 },
 }
 
 // 画像のどこを映すか。画像を画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
@@ -75,6 +87,19 @@ export type AudioClip = {
   seconds: number
   volume: number
   repeat: number
+}
+
+// 字幕を置く場所。文字のかたまりの真ん中を、画面の幅・高さの x・y 割のところに置く。バックエンドの CaptionPosition と同じ形
+export type CaptionPosition = { x: number; y: number }
+
+// 字幕のトラックに置く字幕。タイムラインの at 秒目から seconds 秒だけ text を出す。
+// position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）に出す
+export type SubtitleClip = {
+  key: string
+  text: string
+  at: number
+  seconds: number
+  position: CaptionPosition | null
 }
 
 let counter = 0
@@ -265,6 +290,84 @@ export function audioLanes(clips: AudioClip[]): number[] {
   return lanes
 }
 
+// ---- 字幕のトラック
+
+// 字幕の終わりの位置（タイムラインの頭からの秒）
+export function subtitleEnd(clip: SubtitleClip): number {
+  return clip.at + clip.seconds
+}
+
+// at 秒目に入れる、空の字幕。at がほかの字幕の中なら、その字幕の後ろに置く。
+// 長さは既定の長さにし、後ろの字幕にぶつかるなら、その手前までに縮める（縮めると短すぎるなら既定の長さのまま）。
+// 置く場所は、すぐ前の字幕と同じにする（続けて入れる字幕が同じところに出るように）
+export function newSubtitleAt(subtitles: SubtitleClip[], at: number): SubtitleClip {
+  let start = snap(Math.max(0, at))
+  const covering = subtitles.find((clip) => clip.at <= start + 1e-6 && start < subtitleEnd(clip) - 1e-6)
+  if (covering) start = subtitleEnd(covering)
+  const next = Math.min(...subtitles.filter((clip) => clip.at >= start - 1e-6).map((clip) => clip.at), Infinity)
+  const room = snap(next - start)
+  const seconds = room >= MIN_CLIP_SECONDS && room < DEFAULT_SUBTITLE_SECONDS ? room : DEFAULT_SUBTITLE_SECONDS
+  const previous = subtitles.filter((clip) => clip.at < start).sort((a, b) => b.at - a.at)[0]
+  return {
+    key: newKey('subtitle'),
+    text: '',
+    at: snap(clamp(start, 0, MAX_MOVIE_SECONDS - seconds)),
+    seconds,
+    position: previous?.position ?? null,
+  }
+}
+
+// 字幕の真ん中を置く場所を、文字のかたまりが画面からはみ出さないよう内側に寄せる。
+// half は、かたまりの幅・高さの半分（画面の幅・高さに対する割合）。左右の真ん中の近くなら、真ん中に吸い付ける
+const CAPTION_CENTER_MAGNET = 0.02
+export function clampCaptionPosition(position: CaptionPosition, half: { x: number; y: number }): CaptionPosition {
+  const x = Math.abs(position.x - 0.5) < CAPTION_CENTER_MAGNET ? 0.5 : position.x
+  const round = (value: number) => Math.round(value * 1000) / 1000
+  return {
+    x: round(clamp(x, Math.min(half.x, 0.5), Math.max(1 - half.x, 0.5))),
+    y: round(clamp(position.y, Math.min(half.y, 0.5), Math.max(1 - half.y, 0.5))),
+  }
+}
+
+// 字幕を at 秒目に動かす
+export function moveSubtitle(clip: SubtitleClip, at: number): SubtitleClip {
+  return { ...clip, at: snap(clamp(at, 0, Math.max(0, MAX_MOVIE_SECONDS - clip.seconds))) }
+}
+
+// 字幕の左端を delta 秒だけ動かす。右端（出し終わりの位置）は動かさない
+export function trimSubtitleStart(clip: SubtitleClip, delta: number): SubtitleClip {
+  const shift = clamp(delta, -clip.at, clip.seconds - MIN_CLIP_SECONDS)
+  return { ...clip, at: snap(clip.at + shift), seconds: snap(clip.seconds - shift) }
+}
+
+// 字幕の右端を delta 秒だけ動かす
+export function trimSubtitleEnd(clip: SubtitleClip, delta: number): SubtitleClip {
+  return { ...clip, seconds: snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, MAX_MOVIE_SECONDS - clip.at)) }
+}
+
+// at 秒目に出す字幕。無ければ null（重なっていれば、後ろから始まるほう）
+export function subtitleAt(subtitles: SubtitleClip[], at: number): SubtitleClip | null {
+  let found: SubtitleClip | null = null
+  for (const clip of subtitles) {
+    if (clip.at <= at && at < subtitleEnd(clip) && (!found || clip.at > found.at)) found = clip
+  }
+  return found
+}
+
+// ほかの字幕と時間が重なっている字幕の key（同じ場所に出すので、重なると読めない）
+export function overlappingSubtitleKeys(subtitles: SubtitleClip[]): Set<string> {
+  const ordered = [...subtitles].sort((a, b) => a.at - b.at)
+  const keys = new Set<string>()
+  ordered.forEach((clip, index) => {
+    const next = ordered[index + 1]
+    if (next && next.at < subtitleEnd(clip) - 1e-6) {
+      keys.add(clip.key)
+      keys.add(next.key)
+    }
+  })
+  return keys
+}
+
 // ---- 時間の目盛り
 
 // 目盛りの段。major はラベル付きの秒、second は秒、half は 0.5 秒、tenth は 0.1 秒
@@ -311,8 +414,8 @@ export function formatClock(seconds: number, decimals = false): string {
 }
 
 // タイムラインに出す長さ（秒）。中身の後ろに余白を足す
-export function timelineSeconds(videoClips: VideoClip[], audioClips: AudioClip[]): number {
-  const end = Math.max(videoTotal(videoClips), ...audioClips.map(audioEnd), 0)
+export function timelineSeconds(videoClips: VideoClip[], audioClips: AudioClip[], subtitles: SubtitleClip[] = []): number {
+  const end = Math.max(videoTotal(videoClips), ...audioClips.map(audioEnd), ...subtitles.map(subtitleEnd), 0)
   return Math.max(MIN_TIMELINE_SECONDS, Math.ceil(end + TIMELINE_MARGIN_SECONDS))
 }
 
@@ -332,6 +435,7 @@ export type MovieRequestBody = {
     framing?: ImageFraming
   }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
+  subtitles: { text: string; at_seconds: number; seconds: number; position?: CaptionPosition }[]
 }
 
 // 画面の状態を、POST /api/movies の依頼の形にする
@@ -341,6 +445,7 @@ export function movieRequestBody(
   originalVolume: number,
   videoClips: VideoClip[],
   audioClips: AudioClip[],
+  subtitles: SubtitleClip[] = [],
 ): MovieRequestBody {
   return {
     title,
@@ -370,11 +475,20 @@ export function movieRequestBody(
         volume: clip.volume,
         repeat: clip.repeat,
       })),
+    // 文字の無い字幕と、全体より後ろから出す字幕は出ないので送らない
+    subtitles: subtitles
+      .filter((clip) => clip.text.trim() !== '' && clip.at < videoTotal(videoClips))
+      .map((clip) => ({
+        text: clip.text,
+        at_seconds: clip.at,
+        seconds: clip.seconds,
+        ...(clip.position ? { position: clip.position } : {}),
+      })),
   }
 }
 
 // 依頼できない理由。問題が無ければ null
-export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[]): Localized | null {
+export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[], subtitles: SubtitleClip[] = []): Localized | null {
   if (videoClips.length === 0) {
     return { en: 'Add at least one video or image to the video track.', ja: '映像のトラックに、動画か画像を1つ以上置いてください。' }
   }
@@ -386,6 +500,15 @@ export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[]): 
   }
   if (audioClips.length > MAX_MOVIE_AUDIO_CLIPS) {
     return { en: `Up to ${MAX_MOVIE_AUDIO_CLIPS} clips on the audio track.`, ja: `音声のトラックに置けるのは${MAX_MOVIE_AUDIO_CLIPS}個までです。` }
+  }
+  if (subtitles.length > MAX_MOVIE_SUBTITLES) {
+    return { en: `Up to ${MAX_MOVIE_SUBTITLES} subtitles.`, ja: `字幕は${MAX_MOVIE_SUBTITLES}個までです。` }
+  }
+  if (overlappingSubtitleKeys(subtitles).size > 0) {
+    return {
+      en: 'Some subtitles overlap in time (shown in red). Move them apart.',
+      ja: '時間の重なっている字幕があります（赤い枠）。重ならないように動かしてください。',
+    }
   }
   return null
 }

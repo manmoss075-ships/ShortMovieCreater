@@ -4147,6 +4147,8 @@ main.page-movie > * {
    ブラウザーの窓のうち、上のヘッダーと下の Timeline のパネルを除いた場所に収まるいちばん大きな大きさにする */
 .movie-preview {
   --movie-preview-room: calc(100vh - var(--header-height) - var(--movie-panel-height, 0px) - 3.5rem);
+  /* 字幕の文字の大きさを、プレビューの幅に対する割合（cqw）で決める */
+  container-type: inline-size;
   position: relative;
   display: grid;
   place-items: center;
@@ -4182,6 +4184,44 @@ main.page-movie > * {
 
 .movie-preview .movie-preview-image:active {
   cursor: grabbing;
+}
+
+/* 字幕。できあがる動画（layout.render_caption）と同じく、下からそろえた白い太字の後ろに、行ごとに黒の 70% の帯を敷く。
+   位置と大きさは、画面の MOVIE_CAPTION から style で決める */
+.movie-caption {
+  position: absolute;
+  margin: 0;
+  color: #fff;
+  font-weight: bold;
+  line-height: 1.3;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+/* 選んでいる字幕は、点線で囲んで動かせることを見せる */
+.movie-caption.selected {
+  outline: 1px dashed #38e1f0;
+  outline-offset: 0.2em;
+}
+
+.movie-subtitle-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.movie-caption span {
+  padding: 0.15em 0.35em;
+  border-radius: 0.2em;
+  background: #000000b3;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .movie-preview-empty {
@@ -4587,6 +4627,26 @@ main.page-movie > * {
   background: #4a3c0e;
 }
 
+.movie-subtitle-lane {
+  height: var(--movie-audio-lane-height);
+}
+
+.movie-clip.subtitle {
+  top: 0.2rem;
+  bottom: 0.2rem;
+  border-color: #4ade80aa;
+  background: #14532d;
+}
+
+.movie-clip.subtitle.empty .movie-clip-name {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+.movie-clip.subtitle.overlapping {
+  border: 2px solid #f87171;
+}
+
 .movie-clip.selected {
   border: 2px solid #fff;
   box-shadow: 0 0 8px #38e1f0;
@@ -4712,6 +4772,16 @@ main.page-movie > * {
   background: #ff5c5c;
   box-shadow: 0 0 6px #ff5c5c;
   pointer-events: none;
+}
+
+.movie-inspector .movie-subtitle-text {
+  flex: 1 1 20rem;
+}
+
+.movie-inspector textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
 }
 
 .movie-inspector {

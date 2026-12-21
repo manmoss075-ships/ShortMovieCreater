@@ -397,6 +397,64 @@ def render_subtitle(settings: LayoutSettings, text: str, name: str) -> tuple[Ima
     return image, settings.bottom_y
 
 
+class Caption(BaseModel):
+    """Movie の字幕の見た目と置き場所。画面の下寄りの左右の中央に、半透明の帯を敷いた白い文字で出す。
+
+    画面のプレビュー（frontend の modules/movie.ts の MOVIE_CAPTION）も同じ値で文字を重ねる（変えるときは両方を直す）。
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    size: int = Field(description="文字の大きさ（ピクセル）")
+    margin_bottom: int = Field(description="画面の下端から、字幕のいちばん下の行の下端までの間（ピクセル）")
+    padding_x: int = Field(description="左右の余白（ピクセル）")
+    line_spacing: float = Field(default=1.3, description="行の高さ（文字の大きさの何倍か）")
+    max_lines: int = Field(default=3, description="折り返したときの最大の行数")
+
+
+# 字幕の文字の色と、後ろに敷く帯の色（黒の 70%）
+CAPTION_COLOR = "#FFFFFF"
+CAPTION_BAND = "#000000B3"
+
+
+def render_caption(
+    canvas: tuple[int, int],
+    caption: Caption,
+    text: str,
+    name: str,
+    center: tuple[float, float] | None = None,
+) -> Image.Image:
+    """Movie の字幕1つを、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
+
+    center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
+    center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
+    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
+    折り返して max_lines を超えれば LayoutError。
+    """
+    width, height = canvas
+    style = TextStyle(
+        size=caption.size, color=CAPTION_COLOR, bold=True, highlight=CAPTION_BAND, max_lines=caption.max_lines
+    )
+    lines = _wrap(text, style, _text_width(width - caption.padding_x * 2, style), name)
+    blocks = [(lines, style)] if lines else []
+    if center is None or not lines:
+        return _render(
+            width, height, None, blocks, caption.line_spacing, 0, name, padding_y=caption.margin_bottom, align="bottom"
+        )
+    # かたまりだけを描き（帯が行の上下に少しはみ出す分だけ余白を取る）、帯の左右の端で切り出す
+    total = round(style.size * caption.line_spacing) * len(lines)
+    pad = _band_padding(style)[1] * 2
+    block = _render(width, total + pad * 2, None, blocks, caption.line_spacing, 0, name)
+    left, _, right, _ = block.getbbox() or (0, 0, width, 0)
+    block = block.crop((left, 0, right, block.height))
+    x = min(max(round(center[0] * width - block.width / 2), 0), width - block.width)
+    y = min(max(round(center[1] * height - total / 2), 0), height - total)
+    image = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    # 透明な絵の上に1つだけ置くので、重ね合わせずにそのまま写す（帯の半透明を保つ）
+    image.paste(block, (x, y - pad))
+    return image
+
+
 def _render(
     width: int,
     height: int,

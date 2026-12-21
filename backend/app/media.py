@@ -328,6 +328,7 @@ def concat_videos(
     transitions: list[Transition | None] | None = None,
     placed_audio: list[PlacedAudio] | None = None,
     original_volume: float = 1.0,
+    overlays: list[Overlay] | None = None,
     cancel: threading.Event | None = None,
 ) -> None:
     """動画・画像を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
@@ -338,6 +339,8 @@ def concat_videos(
     効果のつなぎ目は前後を重ねて切り替えるので、重ねた分だけ全体は短くなる。省けばすべてカット。
     placed_audio の音声は、それぞれ決めた位置から鳴らす（全体より後ろにはみ出す分は切る）。
     original_volume は、もとの動画の音の音量の倍率（0 で消す）。
+    overlays は、つなげた映像の上に重ねる画像（字幕など）。左端をそろえ、時間を指定したものはその間だけ出す。
+    時間は、できあがる動画の頭からの秒（つなぎ目を重ねて短くなった分は、呼ぶ側で引いておく）。
     """
     width, height = canvas
     durations = [_clip_seconds(clip) for clip in clips]
@@ -382,9 +385,21 @@ def concat_videos(
 
     filters.append(f"{joined}anull[outa]")
 
+    video = "[outv]"
+    if overlays:
+        first = len(clips) + len(placed_audio or [])
+        for number, overlay in enumerate(overlays):
+            inputs += ["-i", str(overlay.image)]
+            # 静止画は最後のコマが出続けるので、時間を指定したものは enable で表示する間を絞る
+            enable = "" if overlay.start is None else f":enable='between(t,{overlay.start:.3f},{overlay.end:.3f})'"
+            filters.append(f"{video}[{first + number}:v]overlay=0:{overlay.y}{enable}[over{number}]")
+            video = f"[over{number}]"
+        filters.append(f"{video}format=yuv420p[subv]")
+        video = "[subv]"
+
     _run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters)]
-        + ["-map", "[outv]", "-map", "[outa]", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
+        + ["-map", video, "-map", "[outa]", "-c:v", "libx264", "-preset", "fast", "-crf", "20"]
         + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(destination)],
         timeout=_CONVERT_TIMEOUT_SECONDS,
         cancel=cancel,
@@ -522,12 +537,24 @@ def add_audio(video: Path, destination: Path, audio: BackgroundAudio, *, cancel:
     )
 
 
+def transition_overlaps(durations: list[float], joins: list[Transition | None]) -> list[float]:
+    """つなぎ目ごとに、前後を重ねる長さ（秒）。カットのつなぎ目は 0。
+
+    前後のつなぎ目の切り替えが重ならないよう、前後の動画の短いほうの半分までに縮める。
+    """
+    return [
+        0.0 if join is None else min(join.seconds, durations[index] / 2, durations[index + 1] / 2)
+        for index, join in enumerate(joins)
+    ]
+
+
 def _transition_filters(durations: list[float], joins: list[Transition | None]) -> list[str]:
     """[v0][a0]… を、つなぎ目ごとに joins の効果で切り替えながら [outv][joineda] にまとめるフィルター。
 
     joins[i] は i 本目と i+1 本目のつなぎ目の効果で、None ならそのつなぎ目は重ねずにそのままつなぐ（カット）。
     """
     filters = []
+    overlaps = transition_overlaps(durations, joins)
     # 効果（ブレや色ずれ）ごとの、切り替えている時間帯
     windows: dict[tuple[str, ...], list[str]] = {}
     video, audio, end = "[v0]", "[a0]", durations[0]
@@ -538,8 +565,7 @@ def _transition_filters(durations: list[float], joins: list[Transition | None]) 
             filters.append(f"{audio}[a{index}]concat=n=2:v=0:a=1[xa{index}]")
             video, audio, end = f"[xv{index}]", f"[xa{index}]", end + durations[index]
             continue
-        # 前後のつなぎ目の切り替えが重ならないよう、前後の動画の短いほうの半分までに縮める
-        overlap = min(join.seconds, durations[index - 1] / 2, durations[index] / 2)
+        overlap = overlaps[index - 1]
         # 切り替えは、ここまでつないだ映像の終わりの overlap 秒で行う
         offset = end - overlap
         filters.append(
