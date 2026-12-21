@@ -633,3 +633,52 @@ def test_字幕が長すぎて収まらなければ_ジョブにせず400を返�
     assert response.status_code == 400
     assert "字幕の1つ目が長すぎます" in response.json()["detail"]
     assert movie.list_movie_jobs() == []
+
+
+def test_字幕の場所を決めると_そこを真ん中にして出す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "上", "at_seconds": 0, "seconds": 1, "position": {"x": 0.5, "y": 0.2}}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    assert not near(picture.getpixel((960, 216)), GREEN)
+    # 決めなければ出す下寄りのところには出さない
+    assert near(picture.getpixel(CAPTION_POINT), GREEN)
+
+
+def test_字幕を画面の端に寄せても_はみ出さずに内側に収める(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "右下の字幕", "at_seconds": 0, "seconds": 1, "position": {"x": 1, "y": 1}}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    # 右下の隅のすぐ内側に帯がかかる
+    assert not near(picture.getpixel((1900, 1060)), GREEN)
+    assert near(picture.getpixel((960, 540)), GREEN)
+
+
+@pytest.mark.parametrize("position", [{"x": -0.1, "y": 0.5}, {"x": 0.5, "y": 1.5}])
+def test_字幕の場所が範囲の外なら422を返す(storage, position):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 1, "position": position}],
+        },
+    )
+
+    assert response.status_code == 422

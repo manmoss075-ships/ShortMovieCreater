@@ -109,8 +109,15 @@ class MovieAudioClip(BaseModel):
     repeat: int = Field(default=1, ge=1, le=MAX_MOVIE_AUDIO_REPEAT, description="1回分を続けて鳴らす回数")
 
 
+class CaptionPosition(BaseModel):
+    """字幕を置く場所。文字のかたまりの真ん中を、画面の幅・高さの x・y 割のところに置く（0.5 で真ん中）。"""
+
+    x: float = Field(ge=0, le=1, description="横の位置。0 で左端、1 で右端")
+    y: float = Field(ge=0, le=1, description="縦の位置。0 で上端、1 で下端")
+
+
 class MovieSubtitle(BaseModel):
-    """字幕のトラックに置く1つ。できあがる動画の at_seconds 秒目から seconds 秒だけ、text を画面の下寄りに出す。
+    """字幕のトラックに置く1つ。できあがる動画の at_seconds 秒目から seconds 秒だけ、text を出す。
 
     時間はタイムラインの時間（つなぎ目を重ねて短くなる前）。重ねて短くなった分は、作るときにずらす。
     """
@@ -118,6 +125,9 @@ class MovieSubtitle(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_SUBTITLE_LENGTH, description="出す文字。改行で行を分けられる")
     at_seconds: float = Field(ge=0, le=MAX_MOVIE_SECONDS, description="タイムラインの何秒目から出すか")
     seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="出す長さ（秒）")
+    position: CaptionPosition | None = Field(
+        default=None, description="置く場所。null なら画面の下寄りの真ん中。画面からはみ出す分は内側に寄せる"
+    )
 
     @model_validator(mode="after")
     def _has_text(self) -> "MovieSubtitle":

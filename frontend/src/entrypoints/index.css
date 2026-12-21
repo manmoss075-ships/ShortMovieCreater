@@ -4197,7 +4197,23 @@ main.page-movie > * {
   text-align: center;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  pointer-events: none;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+/* 選んでいる字幕は、点線で囲んで動かせることを見せる */
+.movie-caption.selected {
+  outline: 1px dashed #38e1f0;
+  outline-offset: 0.2em;
+}
+
+.movie-subtitle-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
 }
 
 .movie-caption span {

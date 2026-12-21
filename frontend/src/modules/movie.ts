@@ -89,12 +89,17 @@ export type AudioClip = {
   repeat: number
 }
 
-// 字幕のトラックに置く字幕。タイムラインの at 秒目から seconds 秒だけ text を出す
+// 字幕を置く場所。文字のかたまりの真ん中を、画面の幅・高さの x・y 割のところに置く。バックエンドの CaptionPosition と同じ形
+export type CaptionPosition = { x: number; y: number }
+
+// 字幕のトラックに置く字幕。タイムラインの at 秒目から seconds 秒だけ text を出す。
+// position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）に出す
 export type SubtitleClip = {
   key: string
   text: string
   at: number
   seconds: number
+  position: CaptionPosition | null
 }
 
 let counter = 0
@@ -293,7 +298,8 @@ export function subtitleEnd(clip: SubtitleClip): number {
 }
 
 // at 秒目に入れる、空の字幕。at がほかの字幕の中なら、その字幕の後ろに置く。
-// 長さは既定の長さにし、後ろの字幕にぶつかるなら、その手前までに縮める（縮めると短すぎるなら既定の長さのまま）
+// 長さは既定の長さにし、後ろの字幕にぶつかるなら、その手前までに縮める（縮めると短すぎるなら既定の長さのまま）。
+// 置く場所は、すぐ前の字幕と同じにする（続けて入れる字幕が同じところに出るように）
 export function newSubtitleAt(subtitles: SubtitleClip[], at: number): SubtitleClip {
   let start = snap(Math.max(0, at))
   const covering = subtitles.find((clip) => clip.at <= start + 1e-6 && start < subtitleEnd(clip) - 1e-6)
@@ -301,7 +307,26 @@ export function newSubtitleAt(subtitles: SubtitleClip[], at: number): SubtitleCl
   const next = Math.min(...subtitles.filter((clip) => clip.at >= start - 1e-6).map((clip) => clip.at), Infinity)
   const room = snap(next - start)
   const seconds = room >= MIN_CLIP_SECONDS && room < DEFAULT_SUBTITLE_SECONDS ? room : DEFAULT_SUBTITLE_SECONDS
-  return { key: newKey('subtitle'), text: '', at: snap(clamp(start, 0, MAX_MOVIE_SECONDS - seconds)), seconds }
+  const previous = subtitles.filter((clip) => clip.at < start).sort((a, b) => b.at - a.at)[0]
+  return {
+    key: newKey('subtitle'),
+    text: '',
+    at: snap(clamp(start, 0, MAX_MOVIE_SECONDS - seconds)),
+    seconds,
+    position: previous?.position ?? null,
+  }
+}
+
+// 字幕の真ん中を置く場所を、文字のかたまりが画面からはみ出さないよう内側に寄せる。
+// half は、かたまりの幅・高さの半分（画面の幅・高さに対する割合）。左右の真ん中の近くなら、真ん中に吸い付ける
+const CAPTION_CENTER_MAGNET = 0.02
+export function clampCaptionPosition(position: CaptionPosition, half: { x: number; y: number }): CaptionPosition {
+  const x = Math.abs(position.x - 0.5) < CAPTION_CENTER_MAGNET ? 0.5 : position.x
+  const round = (value: number) => Math.round(value * 1000) / 1000
+  return {
+    x: round(clamp(x, Math.min(half.x, 0.5), Math.max(1 - half.x, 0.5))),
+    y: round(clamp(position.y, Math.min(half.y, 0.5), Math.max(1 - half.y, 0.5))),
+  }
 }
 
 // 字幕を at 秒目に動かす
@@ -410,7 +435,7 @@ export type MovieRequestBody = {
     framing?: ImageFraming
   }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
-  subtitles: { text: string; at_seconds: number; seconds: number }[]
+  subtitles: { text: string; at_seconds: number; seconds: number; position?: CaptionPosition }[]
 }
 
 // 画面の状態を、POST /api/movies の依頼の形にする
@@ -453,7 +478,12 @@ export function movieRequestBody(
     // 文字の無い字幕と、全体より後ろから出す字幕は出ないので送らない
     subtitles: subtitles
       .filter((clip) => clip.text.trim() !== '' && clip.at < videoTotal(videoClips))
-      .map((clip) => ({ text: clip.text, at_seconds: clip.at, seconds: clip.seconds })),
+      .map((clip) => ({
+        text: clip.text,
+        at_seconds: clip.at,
+        seconds: clip.seconds,
+        ...(clip.position ? { position: clip.position } : {}),
+      })),
   }
 }
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
 import { useImageFraming } from '../composables/useImageFraming.ts'
 import { useLocale } from '../composables/useLocale.ts'
@@ -25,8 +26,6 @@ import {
   MAX_ZOOM_PERCENT,
   MIN_CLIP_SECONDS,
   MIN_ZOOM_PERCENT,
-  MOVIE_CANVAS,
-  MOVIE_CAPTION,
   repeatAudio,
   snap,
   SNAP_SECONDS,
@@ -116,19 +115,24 @@ function onSeek(seconds: number) {
 
 // ---- 字幕
 
-// プレビューに重ねる、再生位置の字幕の文字。無ければ null
-const caption = computed(() => subtitleAt(subtitles.value, playhead.value)?.text.trim() || null)
-// プレビューの字幕の位置と大きさ。できあがる動画のピクセルを、プレビューの幅・高さに対する割合にする
-const captionStyle = computed(() => {
-  const canvas = MOVIE_CANVAS[orientation.value]
-  const layout = MOVIE_CAPTION[orientation.value]
-  return {
-    fontSize: `${(layout.size / canvas.width) * 100}cqw`,
-    bottom: `${(layout.marginBottom / canvas.height) * 100}%`,
-    left: `${(layout.paddingX / canvas.width) * 100}%`,
-    right: `${(layout.paddingX / canvas.width) * 100}%`,
-  }
+// プレビューに重ねる、再生位置の字幕。文字の無い字幕は出さない。掴んで動かすと、置く場所が変わる
+const caption = computed(() => {
+  const clip = subtitleAt(subtitles.value, playhead.value)
+  return clip && clip.text.trim() ? clip : null
 })
+const captionDrag = useCaptionDrag(caption, orientation, updateSubtitle, select)
+
+// 選んでいる字幕を、下寄りの真ん中（既定の場所）に戻す
+function resetSubtitlePosition() {
+  const clip = selectedSubtitle.value
+  if (clip) updateSubtitle(clip.key, { ...clip, position: null })
+}
+
+// 選んでいる字幕の置く場所を、ほかのすべての字幕にも使う
+function applySubtitlePositionToAll() {
+  const position = selectedSubtitle.value?.position ?? null
+  for (const clip of subtitles.value) updateSubtitle(clip.key, { ...clip, position })
+}
 const subtitleText = ref<HTMLTextAreaElement | null>(null)
 
 // 再生位置に字幕を入れて、文字の欄に移る
@@ -484,8 +488,17 @@ const ORIENTATION_LABELS = {
             @wheel="framing.onWheel"
           />
           <!-- 字幕。できあがる動画と同じ位置・大きさになるよう、プレビューの大きさに対する割合で置く -->
-          <p v-if="caption" class="movie-caption" :style="captionStyle">
-            <span>{{ caption }}</span>
+          <p
+            v-if="caption"
+            :class="['movie-caption', { selected: caption.key === selectedKey }]"
+            :style="captionDrag.captionStyle.value"
+            :title="t({ en: 'Drag to move the subtitle', ja: '掴んで動かすと、字幕の場所を変えられます' })"
+            @pointerdown="captionDrag.onPointerDown"
+            @pointermove="captionDrag.onPointerMove"
+            @pointerup="captionDrag.onPointerUp"
+            @pointercancel="captionDrag.onPointerUp"
+          >
+            <span>{{ caption.text.trim() }}</span>
           </p>
           <span v-if="!preview.current.value" class="movie-preview-empty">
             {{ videoClips.length === 0 ? t({ en: 'No clips yet', ja: 'まだクリップがありません' }) : t({ en: 'End', ja: '終わり' }) }}
@@ -863,10 +876,27 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedSubtitle.seconds" @change="setSubtitleSeconds" />
           </label>
+          <span class="movie-subtitle-place">
+            {{ t({ en: 'Place:', ja: '場所:' }) }}
+            {{
+              selectedSubtitle.position
+                ? t({
+                    en: `${Math.round(selectedSubtitle.position.x * 100)}% across, ${Math.round(selectedSubtitle.position.y * 100)}% down`,
+                    ja: `横 ${Math.round(selectedSubtitle.position.x * 100)}%・縦 ${Math.round(selectedSubtitle.position.y * 100)}%`,
+                  })
+                : t({ en: 'bottom (default)', ja: '下寄り（既定）' })
+            }}
+            <button type="button" class="plain" :disabled="!selectedSubtitle.position" @click="resetSubtitlePosition">
+              {{ t({ en: 'Back to the bottom', ja: '下寄りに戻す' }) }}
+            </button>
+            <button type="button" class="plain" :disabled="subtitles.length < 2" @click="applySubtitlePositionToAll">
+              {{ t({ en: 'Use this place for all subtitles', ja: 'この場所をすべての字幕に使う' }) }}
+            </button>
+          </span>
           <span class="hint">{{
             t({
-              en: 'Shown at the bottom of the video in white on a dark band. Drag the clip on the timeline to move it.',
-              ja: '動画の下寄りに、暗い帯の上の白い文字で出します。Timeline のクリップをドラッグすると動かせます。',
+              en: 'Drag the subtitle in the preview to move it. Drag the clip on the timeline to change when it shows.',
+              ja: 'プレビューの字幕を掴んで動かすと、場所を変えられます。Timeline のクリップをドラッグすると、出す時間を変えられます。',
             })
           }}</span>
         </div>

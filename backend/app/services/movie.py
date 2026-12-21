@@ -234,7 +234,8 @@ def _captions(request: MovieRequest, joins: list[media.Transition | None]) -> li
 
 def _caption_image(canvas: tuple[int, int], caption: layout.Caption, subtitle: MovieSubtitle, number: int) -> Image.Image:
     try:
-        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目")
+        center = None if subtitle.position is None else (subtitle.position.x, subtitle.position.y)
+        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center)
     except layout.LayoutError as exc:
         raise MovieError(
             f"字幕の{number}つ目が長すぎます。折り返して{caption.max_lines}行に収まるよう、文字を減らしてください"
