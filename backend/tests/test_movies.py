@@ -511,3 +511,125 @@ def test_映す範囲の値がおかしければ422を返す(storage, framing):
 )
 def test_画像を広げる大きさと切り抜く位置(image, canvas, framing, expected):
     assert media.framed_image_box(image, canvas, framing) == expected
+
+
+# 横の字幕の帯の真ん中あたり（1行のとき）。画面の下端から margin_bottom 上に、1行の高さの半分だけ上
+CAPTION_POINT = (960, 1080 - 80 - 39)
+
+
+def test_字幕は決めた時間だけ画面の下寄りに出る(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 3}],
+            "subtitles": [{"text": "こんにちは", "at_seconds": 1, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert near(frame(path, 0.5).getpixel(CAPTION_POINT), GREEN)
+    assert not near(frame(path, 1.5).getpixel(CAPTION_POINT), GREEN)
+    assert near(frame(path, 2.5).getpixel(CAPTION_POINT), GREEN)
+    # 字幕の外は映像のまま
+    assert near(frame(path, 1.5).getpixel((960, 300)), GREEN)
+
+
+def test_つなぎ目を重ねて短くなった分だけ_字幕も前にずらす(storage):
+    green = image_asset(storage, "192x108", GREEN)
+    blue = image_asset(storage, "192x108", BLUE)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": green, "seconds": 2},
+                {"asset_id": blue, "seconds": 2, "transition": "fade", "transition_seconds": 1},
+            ],
+            # 青の映像の頭から1.5秒。重ねた1秒だけ前にずれ、できあがる動画では1〜2.5秒目に出る
+            "subtitles": [{"text": "青", "at_seconds": 2, "seconds": 1.5}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(3, abs=0.2)
+    assert not near(frame(path, 2.2).getpixel(CAPTION_POINT), BLUE)
+    # ずらさなければ 3.5 秒目まで出ている
+    assert near(frame(path, 2.7).getpixel(CAPTION_POINT), BLUE)
+
+
+def test_縦の字幕は縦の画面に合わせて出す(storage):
+    image = image_asset(storage, "108x192", GREEN)
+
+    job = make_and_wait(
+        {
+            "orientation": "vertical",
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "縦の字幕", "at_seconds": 0, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert not near(frame(path, 0.5).getpixel((540, 1920 - 380 - 36)), GREEN)
+    assert near(frame(path, 0.5).getpixel((540, 960)), GREEN)
+
+
+def test_全体より後ろの字幕は出さずに作る(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "後ろ", "at_seconds": 5, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+
+
+def test_字幕の時間が重なると422を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 3}],
+            "subtitles": [
+                {"text": "1つ目", "at_seconds": 0, "seconds": 2},
+                {"text": "2つ目", "at_seconds": 1.5, "seconds": 1},
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert "重なっています" in response.text
+
+
+@pytest.mark.parametrize("text", ["", "   "])
+def test_字幕の文字が空なら422を返す(storage, text):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={"video_clips": [{"asset_id": image, "seconds": 1}], "subtitles": [{"text": text, "at_seconds": 0, "seconds": 1}]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_字幕が長すぎて収まらなければ_ジョブにせず400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "あ" * 150, "at_seconds": 0, "seconds": 1}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "字幕の1つ目が長すぎます" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []

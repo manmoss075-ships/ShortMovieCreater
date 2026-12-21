@@ -25,6 +25,7 @@ const emit = defineEmits<{
   play: []
   insertVideo: []
   placeAudio: []
+  addSubtitle: []
   split: []
   transition: [transition: MovieTransition]
   remove: []
@@ -94,6 +95,9 @@ onBeforeUnmount(() => {
     </button>
     <button type="button" role="menuitem" class="plain" @click="choose(() => emit('placeAudio'))">
       🎵 {{ t({ en: 'Place audio here…', ja: 'ここに音声を置く…' }) }}
+    </button>
+    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('addSubtitle'))">
+      ✎ {{ t({ en: 'Add a subtitle here (T)', ja: 'ここに字幕を入れる（T）' }) }}
     </button>
     <hr />
     <button type="button" role="menuitem" class="plain" :disabled="!canSplit" @click="choose(() => emit('split'))">

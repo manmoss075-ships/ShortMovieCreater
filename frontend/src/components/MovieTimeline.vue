@@ -10,13 +10,18 @@ import {
   joinKey,
   joinSeconds,
   moveAudio,
+  moveSubtitle,
   nearestSlot,
+  overlappingSubtitleKeys,
   secondTicks,
   snap,
+  type SubtitleClip,
   timelineSeconds,
   transitionLabel,
   trimAudioEnd,
   trimAudioStart,
+  trimSubtitleEnd,
+  trimSubtitleStart,
   trimVideoEnd,
   trimVideoStart,
   type VideoClip,
@@ -25,7 +30,8 @@ import {
 } from '../modules/movie.ts'
 
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
-// 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）を並べる。
+// 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）と、字幕のトラック（字幕を好きな位置に置く。
+// 時間の重なる字幕は赤い枠で知らせる）を並べる。
 // クリップは押すと選び、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
@@ -38,6 +44,7 @@ const originalVolume = defineModel<number>('originalVolume', { required: true })
 const props = defineProps<{
   videoClips: VideoClip[]
   audioClips: AudioClip[]
+  subtitles: SubtitleClip[]
   pxPerSecond: number
   playhead: number
   selectedKey: string | null
@@ -47,6 +54,7 @@ const emit = defineEmits<{
   select: [key: string | null]
   updateVideo: [key: string, clip: VideoClip]
   updateAudio: [key: string, clip: AudioClip]
+  updateSubtitle: [key: string, clip: SubtitleClip]
   moveVideo: [from: number, slot: number]
   drop: [seconds: number, item: DragItem | null, files: File[]]
   context: [seconds: number, clipKey: string | null, x: number, y: number]
@@ -63,7 +71,7 @@ const DRAG_THRESHOLD_PX = 3
 // 音声を動かすとき、映像の境目や再生位置にこの距離（px）まで近づいたら吸い付ける
 const MAGNET_PX = 8
 
-const seconds = computed(() => timelineSeconds(props.videoClips, props.audioClips))
+const seconds = computed(() => timelineSeconds(props.videoClips, props.audioClips, props.subtitles))
 const width = computed(() => seconds.value * props.pxPerSecond)
 const ticks = computed(() => secondTicks(seconds.value, props.pxPerSecond))
 // 格子の縦の線は、秒の目盛りにだけ引く（0.5 秒・0.1 秒の目盛りは目盛りの行にだけ出す）
@@ -71,6 +79,7 @@ const gridTicks = computed(() => ticks.value.filter((tick) => tick.level === 'ma
 const starts = computed(() => videoStarts(props.videoClips))
 const lanes = computed(() => audioLanes(props.audioClips))
 const laneCount = computed(() => Math.max(1, ...lanes.value.map((lane) => lane + 1)))
+const overlapping = computed(() => overlappingSubtitleKeys(props.subtitles))
 
 // ---- 映像のもとの音
 
@@ -107,8 +116,25 @@ function px(value: number): string {
 
 // ---- ドラッグ
 
-type DragKind = 'video-move' | 'video-start' | 'video-end' | 'audio-move' | 'audio-start' | 'audio-end'
-type Drag = { kind: DragKind; index: number; x: number; moved: boolean; video?: VideoClip; audio?: AudioClip }
+type DragKind =
+  | 'video-move'
+  | 'video-start'
+  | 'video-end'
+  | 'audio-move'
+  | 'audio-start'
+  | 'audio-end'
+  | 'subtitle-move'
+  | 'subtitle-start'
+  | 'subtitle-end'
+type Drag = {
+  kind: DragKind
+  index: number
+  x: number
+  moved: boolean
+  video?: VideoClip
+  audio?: AudioClip
+  subtitle?: SubtitleClip
+}
 
 let drag: Drag | null = null
 // 並べ替えのドラッグ中の、映像のクリップの横のずれ（px）と、入れ先の境目
@@ -132,6 +158,14 @@ function startAudio(event: PointerEvent, kind: DragKind, index: number) {
   begin({ kind, index, x: event.clientX, moved: false, audio: clip })
 }
 
+function startSubtitle(event: PointerEvent, kind: DragKind, index: number) {
+  const clip = props.subtitles[index]
+  if (!clip || event.button !== 0) return
+  event.stopPropagation()
+  emit('select', clip.key)
+  begin({ kind, index, x: event.clientX, moved: false, subtitle: clip })
+}
+
 function begin(next: Drag) {
   drag = next
   window.addEventListener('pointermove', onMove)
@@ -145,7 +179,7 @@ function onMove(event: PointerEvent) {
   if (!drag.moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return
   drag.moved = true
   const delta = dx / props.pxPerSecond
-  const { video, audio } = drag
+  const { video, audio, subtitle } = drag
   switch (drag.kind) {
     case 'video-start':
       if (video) emit('updateVideo', video.key, trimVideoStart(video, delta))
@@ -169,6 +203,15 @@ function onMove(event: PointerEvent) {
     case 'audio-end':
       if (audio) emit('updateAudio', audio.key, trimAudioEnd(audio, delta))
       break
+    case 'subtitle-move':
+      if (subtitle) emit('updateSubtitle', subtitle.key, moveSubtitle(subtitle, magnet(subtitle.at + delta, subtitle.seconds)))
+      break
+    case 'subtitle-start':
+      if (subtitle) emit('updateSubtitle', subtitle.key, trimSubtitleStart(subtitle, delta))
+      break
+    case 'subtitle-end':
+      if (subtitle) emit('updateSubtitle', subtitle.key, trimSubtitleEnd(subtitle, delta))
+      break
   }
 }
 
@@ -176,7 +219,8 @@ function onUp(event?: Event) {
   if (drag?.kind === 'video-move' && drag.moved && dropSlot.value !== null) emit('moveVideo', drag.index, dropSlot.value)
   // 動かさずに押して離したら、そのクリップのその位置のメニューを出す
   if (drag && !drag.moved && event instanceof PointerEvent && event.type === 'pointerup') {
-    emit('context', secondsAt(event.clientX), drag.video?.key ?? drag.audio?.key ?? null, event.clientX, event.clientY)
+    const key = drag.video?.key ?? drag.audio?.key ?? drag.subtitle?.key ?? null
+    emit('context', secondsAt(event.clientX), key, event.clientX, event.clientY)
   }
   drag = null
   movingKey.value = null
@@ -194,7 +238,7 @@ function videoCenter(index: number, clip: VideoClip, delta: number): number {
   return (starts.value[index] ?? 0) + clip.seconds / 2 + delta
 }
 
-// 音声の頭か終わりが、映像の境目・再生位置の近くなら、そこにそろえた頭の位置を返す
+// 音声・字幕の頭か終わりが、映像の境目・再生位置の近くなら、そこにそろえた頭の位置を返す
 function magnet(at: number, length: number): number {
   const targets = [...starts.value, videoTotal(props.videoClips), props.playhead]
   const reach = MAGNET_PX / props.pxPerSecond
@@ -444,6 +488,40 @@ function videoTitle(clip: VideoClip): string {
             <span class="movie-clip-name">{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
             <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
             <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-end', index)" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 字幕のトラック。時間の重なる字幕は赤い枠にする -->
+      <div class="movie-row movie-subtitle-row">
+        <span class="movie-head">✎ {{ t({ en: 'Subtitles', ja: '字幕' }) }}</span>
+        <div
+          class="movie-lane movie-subtitle-lane"
+          :style="{ width: `${width}px` }"
+          @pointerdown="onScrubDown($event, true)"
+          @pointermove="onScrubMove"
+          @pointerup="onScrubUp($event, true)"
+          @pointercancel="onScrubUp($event, true)"
+        >
+          <span
+            v-for="tick in gridTicks"
+            :key="`grid-${tick.seconds}`"
+            :class="['movie-grid-line', tick.level]"
+            :style="{ left: px(tick.seconds) }"
+            aria-hidden="true"
+          />
+          <div
+            v-for="(clip, index) in subtitles"
+            :key="clip.key"
+            :data-clip-key="clip.key"
+            :class="['movie-clip', 'subtitle', { selected: clip.key === selectedKey, overlapping: overlapping.has(clip.key), empty: !clip.text.trim() }]"
+            :style="{ left: px(clip.at), width: px(clip.seconds) }"
+            :title="`${clip.text.trim() || t({ en: '(no text yet)', ja: '（まだ文字がありません）' })}（${formatClock(clip.at, true)}〜${formatClock(clip.at + clip.seconds, true)}）`"
+            @pointerdown="startSubtitle($event, 'subtitle-move', index)"
+          >
+            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-start', index)" />
+            <span class="movie-clip-name">{{ clip.text.trim() || t({ en: '(no text)', ja: '（文字なし）' }) }}</span>
+            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-end', index)" />
           </div>
         </div>
       </div>

@@ -11,6 +11,9 @@ from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoOrientation
 # 映像のトラックに並べられる数と、音声のトラックに置ける数
 MAX_MOVIE_VIDEO_CLIPS = 50
 MAX_MOVIE_AUDIO_CLIPS = 30
+# 字幕のトラックに置ける数と、字幕1つの文字数の上限
+MAX_MOVIE_SUBTITLES = 100
+MAX_SUBTITLE_LENGTH = 200
 # できあがる動画の長さの上限（秒）
 MAX_MOVIE_SECONDS = 600
 # 1つのクリップの長さの下限（秒）
@@ -106,6 +109,23 @@ class MovieAudioClip(BaseModel):
     repeat: int = Field(default=1, ge=1, le=MAX_MOVIE_AUDIO_REPEAT, description="1回分を続けて鳴らす回数")
 
 
+class MovieSubtitle(BaseModel):
+    """字幕のトラックに置く1つ。できあがる動画の at_seconds 秒目から seconds 秒だけ、text を画面の下寄りに出す。
+
+    時間はタイムラインの時間（つなぎ目を重ねて短くなる前）。重ねて短くなった分は、作るときにずらす。
+    """
+
+    text: str = Field(min_length=1, max_length=MAX_SUBTITLE_LENGTH, description="出す文字。改行で行を分けられる")
+    at_seconds: float = Field(ge=0, le=MAX_MOVIE_SECONDS, description="タイムラインの何秒目から出すか")
+    seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="出す長さ（秒）")
+
+    @model_validator(mode="after")
+    def _has_text(self) -> "MovieSubtitle":
+        if not self.text.strip():
+            raise ValueError("字幕の文字が空です")
+        return self
+
+
 class MovieRequest(BaseModel):
     """タイムラインで組んだ動画を、1本の動画にする依頼。AIは使わない。
 
@@ -125,10 +145,23 @@ class MovieRequest(BaseModel):
     original_volume: float = Field(
         default=1.0, ge=0, le=1, description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す、1 でそのまま）"
     )
+    subtitles: list[MovieSubtitle] = Field(
+        default=[], max_length=MAX_MOVIE_SUBTITLES, description="字幕のトラックに置いた字幕。時間が重なってはいけない"
+    )
+
     @model_validator(mode="after")
     def _within_limit(self) -> "MovieRequest":
         if self.total_seconds() > MAX_MOVIE_SECONDS + 1e-6:
             raise ValueError(f"できあがる動画の長さは{MAX_MOVIE_SECONDS}秒までにしてください")
+        return self
+
+    @model_validator(mode="after")
+    def _subtitles_apart(self) -> "MovieRequest":
+        # 同じ場所に出すので、時間が重なると文字が重なって読めない
+        ordered = sorted(enumerate(self.subtitles, start=1), key=lambda item: item[1].at_seconds)
+        for (before_number, before), (after_number, after) in zip(ordered, ordered[1:]):
+            if after.at_seconds < before.at_seconds + before.seconds - 1e-6:
+                raise ValueError(f"字幕の{before_number}つ目と{after_number}つ目の時間が重なっています")
         return self
 
     def transitions(self) -> list[MovieTransition]:

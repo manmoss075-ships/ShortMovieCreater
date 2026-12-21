@@ -11,6 +11,7 @@ import {
   joinClipKey,
   joinKey,
   MAX_MOVIE_AUDIO_CLIPS,
+  MAX_MOVIE_SUBTITLES,
   MAX_MOVIE_VIDEO_CLIPS,
   MIN_CLIP_SECONDS,
   moveToSlot,
@@ -20,9 +21,12 @@ import {
   movieProblem,
   movieRequestBody,
   nearestSlot,
+  newSubtitleAt,
   nextZoomPercent,
   pxPerSecondAt,
   splitVideoClip,
+  type SubtitleClip,
+  subtitleEnd,
   videoAt,
   type VideoClip,
   videoClipOf,
@@ -46,11 +50,12 @@ export type Place = { at: number; split?: boolean; transition?: MovieTransition 
 // Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
 const videoClips = ref<VideoClip[]>([])
 const audioClips = ref<AudioClip[]>([])
+const subtitles = ref<SubtitleClip[]>([])
 const title = ref('')
 const orientation = ref<MovieOrientation>('horizontal')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
-// 選んでいるクリップ（映像か音声）の key
+// 選んでいるクリップ（映像・音声・字幕）の key
 const selectedKey = ref<string | null>(null)
 // 再生位置（タイムラインの頭からの秒）
 const playhead = ref(0)
@@ -88,9 +93,10 @@ export function useMovieEditor() {
 
   const total = computed(() => videoTotal(videoClips.value))
   const candidates = computed(() => movieCandidates(jobs.value))
-  const problem = computed(() => movieProblem(videoClips.value, audioClips.value))
+  const problem = computed(() => movieProblem(videoClips.value, audioClips.value, subtitles.value))
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  const selectedSubtitle = computed(() => subtitles.value.find((clip) => clip.key === selectedKey.value) ?? null)
   // 選んでいるつなぎ目の後ろのクリップ（1本目の前はつなぎ目ではないので選べない）
   const selectedJoin = computed(() => {
     const key = joinClipKey(selectedKey.value)
@@ -181,6 +187,19 @@ export function useMovieEditor() {
     if (place) place.at = (videoStarts(next)[slot] ?? 0) + clip.seconds
   }
 
+  // 字幕のトラックの at 秒目（無ければ再生位置）に空の字幕を入れて選ぶ。入れられなければ null
+  function addSubtitle(at = playhead.value): SubtitleClip | null {
+    error.value = ''
+    if (subtitles.value.length >= MAX_MOVIE_SUBTITLES) {
+      error.value = t({ en: `Up to ${MAX_MOVIE_SUBTITLES} subtitles.`, ja: `字幕は${MAX_MOVIE_SUBTITLES}個までです。` })
+      return null
+    }
+    const clip = newSubtitleAt(subtitles.value, at)
+    subtitles.value = [...subtitles.value, clip]
+    selectedKey.value = clip.key
+    return clip
+  }
+
   // ファイルを素材として保存する。できなければ error に理由を出して null
   async function saveFile(file: File): Promise<Asset | null> {
     const form = new FormData()
@@ -266,6 +285,10 @@ export function useMovieEditor() {
     audioClips.value = audioClips.value.map((clip) => (clip.key === key ? next : clip))
   }
 
+  function updateSubtitle(key: string, next: SubtitleClip) {
+    subtitles.value = subtitles.value.map((clip) => (clip.key === key ? next : clip))
+  }
+
   // 映像のトラックの from 番目を、境目 slot へ動かす
   function moveVideo(from: number, slot: number) {
     videoClips.value = moveToSlot(videoClips.value, from, slot)
@@ -290,6 +313,7 @@ export function useMovieEditor() {
     }
     videoClips.value = videoClips.value.filter((clip) => clip.key !== key)
     audioClips.value = audioClips.value.filter((clip) => clip.key !== key)
+    subtitles.value = subtitles.value.filter((clip) => clip.key !== key)
     if (selectedKey.value === key) selectedKey.value = null
   }
 
@@ -337,7 +361,7 @@ export function useMovieEditor() {
   }
 
   function seek(seconds: number) {
-    playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), 0))
+    playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), ...subtitles.value.map(subtitleEnd), 0))
   }
 
   // − / + で、決まった段の次の倍率に移る
@@ -362,7 +386,7 @@ export function useMovieEditor() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          movieRequestBody(title.value, orientation.value, originalVolume.value, videoClips.value, audioClips.value),
+          movieRequestBody(title.value, orientation.value, originalVolume.value, videoClips.value, audioClips.value, subtitles.value),
         ),
       })
       const body: unknown = await res.json().catch(() => null)
@@ -382,6 +406,7 @@ export function useMovieEditor() {
   function clearAll() {
     videoClips.value = []
     audioClips.value = []
+    subtitles.value = []
     selectedKey.value = null
     playhead.value = 0
     insertPlace.value = null
@@ -390,12 +415,14 @@ export function useMovieEditor() {
   return {
     videoClips,
     audioClips,
+    subtitles,
     title,
     orientation,
     originalVolume,
     selectedKey,
     selectedVideo,
     selectedAudio,
+    selectedSubtitle,
     selectedJoin,
     insertPlace,
     imageSeconds,
@@ -416,9 +443,11 @@ export function useMovieEditor() {
     uploadFiles,
     loadBeats,
     addBeat,
+    addSubtitle,
     select,
     updateVideo,
     updateAudio,
+    updateSubtitle,
     moveVideo,
     remove,
     setTransition,

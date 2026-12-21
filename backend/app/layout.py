@@ -397,6 +397,41 @@ def render_subtitle(settings: LayoutSettings, text: str, name: str) -> tuple[Ima
     return image, settings.bottom_y
 
 
+class Caption(BaseModel):
+    """Movie の字幕の見た目と置き場所。画面の下寄りの左右の中央に、半透明の帯を敷いた白い文字で出す。
+
+    画面のプレビュー（frontend の modules/movie.ts の MOVIE_CAPTION）も同じ値で文字を重ねる（変えるときは両方を直す）。
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    size: int = Field(description="文字の大きさ（ピクセル）")
+    margin_bottom: int = Field(description="画面の下端から、字幕のいちばん下の行の下端までの間（ピクセル）")
+    padding_x: int = Field(description="左右の余白（ピクセル）")
+    line_spacing: float = Field(default=1.3, description="行の高さ（文字の大きさの何倍か）")
+    max_lines: int = Field(default=3, description="折り返したときの最大の行数")
+
+
+# 字幕の文字の色と、後ろに敷く帯の色（黒の 70%）
+CAPTION_COLOR = "#FFFFFF"
+CAPTION_BAND = "#000000B3"
+
+
+def render_caption(canvas: tuple[int, int], caption: Caption, text: str, name: str) -> Image.Image:
+    """Movie の字幕1つを、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
+
+    行は下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
+    折り返して max_lines を超えれば LayoutError。
+    """
+    width, height = canvas
+    style = TextStyle(
+        size=caption.size, color=CAPTION_COLOR, bold=True, highlight=CAPTION_BAND, max_lines=caption.max_lines
+    )
+    lines = _wrap(text, style, _text_width(width - caption.padding_x * 2, style), name)
+    blocks = [(lines, style)] if lines else []
+    return _render(width, height, None, blocks, caption.line_spacing, 0, name, padding_y=caption.margin_bottom, align="bottom")
+
+
 def _render(
     width: int,
     height: int,
