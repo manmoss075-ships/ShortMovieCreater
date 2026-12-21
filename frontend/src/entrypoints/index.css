@@ -4094,8 +4094,18 @@ main.page-movie > * {
   gap: 1.5rem;
 }
 
+/* 縦（9:16）のときは、右にも左の列と同じ幅の空きを取り、プレビューを画面の中央に置く */
+.movie-workspace.vertical {
+  grid-template-columns: 16rem minmax(0, 1fr) 16rem;
+}
+
+.movie-workspace.vertical .movie-stage {
+  justify-content: center;
+}
+
 @media (max-width: 48rem) {
-  .movie-workspace {
+  .movie-workspace,
+  .movie-workspace.vertical {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -4133,7 +4143,7 @@ main.page-movie > * {
   justify-content: flex-end;
 }
 
-/* プレビュー。向きに合わせた枠に、縦横比を保って収め、右に寄せる。
+/* プレビュー。向きに合わせた枠に、縦横比を保って収め、右に寄せる（縦のときは画面の中央に置く）。
    ブラウザーの窓のうち、上のヘッダーと下の Timeline のパネルを除いた場所に収まるいちばん大きな大きさにする */
 .movie-preview {
   --movie-preview-room: calc(100vh - var(--header-height) - var(--movie-panel-height, 0px) - 3.5rem);

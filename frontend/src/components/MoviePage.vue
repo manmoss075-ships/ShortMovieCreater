@@ -391,7 +391,7 @@ const ORIENTATION_LABELS = {
     :class="['movie-page', { 'panel-open': panelOpen }]"
     :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }"
   >
-    <div class="movie-workspace">
+    <div :class="['movie-workspace', orientation]">
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
         <label>
