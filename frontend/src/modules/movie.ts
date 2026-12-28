@@ -1,8 +1,10 @@
 // Movie の画面（タイムラインで動画を組む）の、時間の計算と依頼の形。Vue も fetch も使わない。
 // 時間はすべて秒。映像のトラックはクリップを隙間なく並べ、音声のトラックはクリップを好きな位置に置く
 
-import type { MovieTransition, Video } from '../types/api.ts'
+import type { LayoutStylesInfo, MovieTransition, TextStyle, TextStyles, Video } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
+import { regionsOf } from './layoutPreview.ts'
+import type { MovieEdit } from './movieEdit.ts'
 import { VIDEO_KIND_LABELS, videoName } from './video.ts'
 
 // バックエンドの schemas/movie.py と同じ上限
@@ -13,6 +15,9 @@ export const MIN_CLIP_SECONDS = 0.1
 export const MAX_AUDIO_REPEAT = 100
 export const MAX_MOVIE_SUBTITLES = 100
 export const MAX_SUBTITLE_LENGTH = 200
+// ずっと出す文字の文字数。タイトル・アーティスト名と、下の文字
+export const MAX_HEADING_LENGTH = 200
+export const MAX_BOTTOM_TEXT_LENGTH = 2000
 // 字幕を入れたときの長さ（秒）
 export const DEFAULT_SUBTITLE_SECONDS = 2
 // 画像を足したときの長さ（秒）
@@ -45,7 +50,12 @@ export const MOVIE_CAPTION: Record<MovieOrientation, { size: number; marginBotto
   vertical: { size: 56, marginBottom: 380, paddingX: 80 },
 }
 
-// 字幕の見た目。動画全体で1つ。size は文字の大きさ（できあがる動画のピクセル）で、null なら向きごとの既定（MOVIE_CAPTION）。
+// 横の画面の、ずっと出す文字の決まった場所（できあがる動画のピクセル）。縦は Shorts と同じ場所（layout.toml）。
+// headingTop は画面の上端からタイトルの上端まで、bottomMargin は画面の下端から下の文字のいちばん下の行の下端まで。
+// バックエンドの services/movie.py の HORIZONTAL_HEADING_TOP・HORIZONTAL_BOTTOM_MARGIN と同じ値
+export const HORIZONTAL_FIXED_TEXT = { headingTop: 86, bottomMargin: 260 }
+
+// 字幕の見た目。動画全体で1つ（字幕ごとに変えるなら SubtitleClip の style）。size は文字の大きさ（できあがる動画のピクセル）で、null なら向きごとの既定（MOVIE_CAPTION）。
 // color は文字の色、band は文字の後ろに敷く帯の色（どちらも #rrggbb）。band が null なら帯なし。バックエンドの CaptionStyle と同じ形
 export type CaptionStyle = { size: number | null; color: string; band: string | null }
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = { size: null, color: '#ffffff', band: '#000000' }
@@ -87,7 +97,8 @@ export type VideoClip = {
 }
 
 // 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
-// 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す
+// 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す。
+// fadeOut なら、鳴り終わり（動画より長ければ動画の終わり）の1秒で消していく
 export type AudioClip = {
   key: string
   assetId: string
@@ -99,20 +110,28 @@ export type AudioClip = {
   seconds: number
   volume: number
   repeat: number
+  fadeOut: boolean
 }
 
 // 字幕を置く場所。文字のかたまりの真ん中を、画面の幅・高さの x・y 割のところに置く。バックエンドの CaptionPosition と同じ形
 export type CaptionPosition = { x: number; y: number }
 
 // 字幕のトラックに置く字幕。タイムラインの at 秒目から seconds 秒だけ text を出す。
-// position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）に出す
+// position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）に出す。
+// style は、この字幕だけの見た目。null なら、すべての字幕の見た目（CaptionStyle）
 export type SubtitleClip = {
   key: string
   text: string
   at: number
   seconds: number
   position: CaptionPosition | null
+  style: TextStyle | null
 }
+
+// 動画の間ずっと出す文字。1つの役割につき1つまで。position が null なら役割ごとの決まった場所、
+// style が null なら決まった見た目（Shorts と同じく、保存した見た目か layout.toml）。バックエンドの MovieFixedText と同じ形
+export type FixedTextRole = 'title' | 'artist' | 'bottom'
+export type FixedText = { role: FixedTextRole; text: string; position: CaptionPosition | null; style: TextStyle | null }
 
 let counter = 0
 export function newKey(prefix: string): string {
@@ -142,7 +161,7 @@ export function rangedClip(clip: VideoClip, range: { start: number; end: number 
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
 export function audioClipOf(asset: { assetId: string; url: string; title: string; sourceSeconds: number }, at: number): AudioClip {
-  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1 }
+  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1, fadeOut: false }
 }
 
 // 画像を出す長さ（秒）を、置ける範囲と刻みにそろえる。数でなければ既定の長さ
@@ -331,6 +350,7 @@ export function newSubtitleAt(subtitles: SubtitleClip[], at: number): SubtitleCl
     at: snap(clamp(start, 0, MAX_MOVIE_SECONDS - seconds)),
     seconds,
     position: previous?.position ?? null,
+    style: null,
   }
 }
 
@@ -365,6 +385,20 @@ export function captionBandColor(style: CaptionStyle): string | null {
 export function isDefaultCaptionStyle(style: CaptionStyle): boolean {
   return (
     style.size === DEFAULT_CAPTION_STYLE.size && style.color === DEFAULT_CAPTION_STYLE.color && style.band === DEFAULT_CAPTION_STYLE.band
+  )
+}
+
+// 字幕1つの見た目を、ほかの文字と同じ形（TextStyle）にする。その字幕の style が無ければ、すべての字幕の見た目。
+// バックエンドの layout.caption_text_style と同じ値にする（変えるときは両方を直す）
+export function subtitleTextStyle(clip: SubtitleClip, style: CaptionStyle, orientation: MovieOrientation): TextStyle {
+  return (
+    clip.style ?? {
+      size: captionSize(style, orientation),
+      color: style.color,
+      family: 'gothic',
+      bold: true,
+      highlight: captionBandColor(style) ?? '',
+    }
   )
 }
 
@@ -405,6 +439,66 @@ export function overlappingSubtitleKeys(subtitles: SubtitleClip[]): Set<string> 
     }
   })
   return keys
+}
+
+// ---- 文字の場所
+
+// 文字のかたまりを置く場所（できあがる動画のピクセル）。top から height の範囲の中で、上端・真ん中・下端に
+// そろえて、shiftY だけ下へずらす。左右は画面の真ん中。gap は、範囲の中に縦に並べる文字どうしの間
+export type TextPlace = {
+  top: number
+  height: number
+  align: 'start' | 'center' | 'end'
+  shiftY: number
+  gap: number
+  paddingX: number
+  lineSpacing: number
+}
+
+// 場所を決めていない、ずっと出す文字の置き場所。info は GET /api/videos/layouts/styles の返事。
+// タイトルとアーティスト名は、同じ範囲にこの順に縦に並べて、まとめてそろえる（片方だけ場所を決めても、もう片方が
+// 動かないよう、その分の高さは空けておく）。文字の大きさは fixedTextStyle、折り返す幅は layoutPreview.ts の textWidthOf。
+// バックエンドの layout.render_heading・render_bottom と services/movie.py と同じ計算（変えるときは両方を直す）
+export function fixedTextPlace(role: FixedTextRole, orientation: MovieOrientation, info: LayoutStylesInfo): TextPlace {
+  const { top, bottom } = info.layout
+  const { height } = MOVIE_CANVAS[orientation]
+  if (role === 'bottom') {
+    const base = { gap: 0, paddingX: bottom.padding_x, lineSpacing: bottom.line_spacing }
+    return orientation === 'vertical'
+      ? { ...regionsOf(info.layout).bottom, align: 'center', shiftY: info.styles.bottom_shift_y, ...base }
+      : { top: 0, height: height - HORIZONTAL_FIXED_TEXT.bottomMargin, align: 'end', shiftY: 0, ...base }
+  }
+  const base = { shiftY: 0, gap: top.gap, paddingX: top.padding_x, lineSpacing: top.line_spacing }
+  const { headingTop } = HORIZONTAL_FIXED_TEXT
+  return orientation === 'vertical'
+    ? { ...regionsOf(info.layout).top, align: 'center', ...base }
+    : { top: headingTop, height: height - headingTop, align: 'start', ...base }
+}
+
+// 高さ blockHeight の文字のかたまりを place に置くときの、上端の y。バックエンドの layout._render と同じ計算
+export function textBlockTop(place: TextPlace, blockHeight: number): number {
+  const room = place.height - blockHeight
+  const offset = place.align === 'start' ? 0 : place.align === 'center' ? room / 2 : room
+  return place.top + offset + place.shiftY
+}
+
+// 場所を決めた文字のかたまり（字幕・ずっと出す文字）の左上の位置。真ん中を position に置き、画面からはみ出すなら
+// 内側に寄せる。バックエンドの layout.render_caption と同じ計算（変えるときは両方を直す）
+export function captionBox(
+  position: CaptionPosition,
+  block: { width: number; height: number },
+  orientation: MovieOrientation,
+): { left: number; top: number } {
+  const canvas = MOVIE_CANVAS[orientation]
+  return {
+    left: clamp(Math.round(position.x * canvas.width - block.width / 2), 0, Math.max(canvas.width - block.width, 0)),
+    top: clamp(Math.round(position.y * canvas.height - block.height / 2), 0, Math.max(canvas.height - block.height, 0)),
+  }
+}
+
+// ずっと出す文字の見た目。決めていなければ、役割ごとの決まった見た目（styles は LayoutStylesInfo の styles）
+export function fixedTextStyle(text: FixedText, styles: TextStyles): TextStyle {
+  return text.style ?? styles[text.role]
 }
 
 // ---- 時間の目盛り
@@ -490,25 +584,27 @@ export type MovieRequestBody = {
     transition_seconds?: number
     framing?: ImageFraming
   }[]
-  audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
-  subtitles: { text: string; at_seconds: number; seconds: number; position?: CaptionPosition }[]
+  audio_clips: {
+    asset_id: string
+    at_seconds: number
+    start_seconds: number
+    seconds: number
+    volume: number
+    repeat: number
+    fade_out: boolean
+  }[]
+  subtitles: { text: string; at_seconds: number; seconds: number; position?: CaptionPosition; style?: TextStyle }[]
   caption_style: CaptionStyle
+  fixed_texts: { role: FixedTextRole; text: string; position?: CaptionPosition; style?: TextStyle }[]
 }
 
-// 画面の状態を、POST /api/movies の依頼の形にする
-export function movieRequestBody(
-  title: string,
-  orientation: MovieOrientation,
-  originalVolume: number,
-  videoClips: VideoClip[],
-  audioClips: AudioClip[],
-  subtitles: SubtitleClip[] = [],
-  captionStyle: CaptionStyle = DEFAULT_CAPTION_STYLE,
-): MovieRequestBody {
+// 編集の状態を、POST /api/movies の依頼の形にする
+export function movieRequestBody(edit: MovieEdit): MovieRequestBody {
+  const { videoClips, audioClips, subtitles } = edit
   return {
-    title,
-    orientation,
-    original_volume: originalVolume,
+    title: edit.title,
+    orientation: edit.orientation,
+    original_volume: edit.originalVolume,
     video_clips: videoClips.map((clip, index) => ({
       ...(clip.source.type === 'video' ? { video_id: clip.source.videoId } : { asset_id: clip.source.assetId }),
       start_seconds: clip.start,
@@ -532,6 +628,7 @@ export function movieRequestBody(
         seconds: clip.seconds,
         volume: clip.volume,
         repeat: clip.repeat,
+        fade_out: clip.fadeOut,
       })),
     // 文字の無い字幕と、全体より後ろから出す字幕は出ないので送らない
     subtitles: subtitles
@@ -540,10 +637,19 @@ export function movieRequestBody(
         text: clip.text,
         at_seconds: clip.at,
         seconds: clip.seconds,
-        ...(clip.position ? { position: clip.position } : {}),
+        ...placeAndStyle(clip),
       })),
-    caption_style: captionStyle,
+    caption_style: edit.captionStyle,
+    // 文字の無いものは出ないので送らない
+    fixed_texts: edit.fixedTexts
+      .filter((fixed) => fixed.text.trim() !== '')
+      .map((fixed) => ({ role: fixed.role, text: fixed.text, ...placeAndStyle(fixed) })),
   }
+}
+
+// 文字の場所と見た目は、決めたときだけ送る（送らなければ、決まった場所と見た目）
+function placeAndStyle(text: { position: CaptionPosition | null; style: TextStyle | null }): { position?: CaptionPosition; style?: TextStyle } {
+  return { ...(text.position ? { position: text.position } : {}), ...(text.style ? { style: text.style } : {}) }
 }
 
 // 依頼できない理由。問題が無ければ null
