@@ -11,6 +11,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
+import { useFrameRest } from '../composables/useVideoFrames.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
@@ -130,6 +131,8 @@ const panelOpen = ref(true)
 // パネルの上の縁を上下に引っ張って変えた高さ。閉じているあいだは使わない
 const panelResize = usePanelResize(bottomPanel)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
+// 再生している間は、Timeline に並べるコマをゆっくり取る（再生が途切れないように）
+useFrameRest(() => preview.playing.value)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
 const framing = useClipFraming(preview.current, orientation, updateVideo, select)
 

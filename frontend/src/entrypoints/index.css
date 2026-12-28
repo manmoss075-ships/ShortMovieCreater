@@ -4812,9 +4812,11 @@ main.page-movie {
   border-color: color-mix(in srgb, var(--track-image-line) 67%, transparent);
 }
 
-/* 背景に絵（画像か、動画のコマ）が出ているクリップ。名前と長さが読めるようにする */
-.movie-clip.pictured .movie-clip-name,
-.movie-clip.pictured .movie-clip-length {
+/* 映像のクリップの背景には絵（画像か、動画のコマ）が出るので、名前と長さをその上に出し、読めるようにする */
+.movie-clip.video .movie-clip-name,
+.movie-clip.video .movie-clip-length {
+  position: relative;
+  z-index: 1;
   text-shadow: 0 0 3px var(--shadow), 0 0 3px var(--shadow);
 }
 
@@ -5616,4 +5618,20 @@ main.page-videos {
   border-color: var(--line);
   color: var(--muted);
   cursor: not-allowed;
+}
+
+/* ---- 動画のコマを時間に沿って並べた帯（FilmStrip） */
+.film-strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.film-strip span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-position: center;
+  background-size: cover;
 }
