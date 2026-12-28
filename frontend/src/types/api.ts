@@ -91,8 +91,9 @@ export type Asset = {
   url: string
   // 保存した日時（YouTube の動画なら取り込んだ日時）。ISO 8601
   created_at: string
-  // もとの動画のタイトルとチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空
+  // 素材の名前。もとの動画のタイトルか、利用者が付けた名前。無ければ空
   title: string
+  // もとの動画のチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空
   artist: string
   // アップロードしたときのファイル名。無ければ空
   filename: string

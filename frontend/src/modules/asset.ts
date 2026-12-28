@@ -3,6 +3,8 @@ import type { Localized } from './i18n.ts'
 
 // 1回の依頼に付けられる素材の数。バックエンドの schemas/asset.py と同じ値
 export const MAX_ASSETS = 9
+// 素材に付けられる名前の長さ。バックエンドの schemas/asset.py と同じ値
+export const MAX_ASSET_TITLE_LENGTH = 200
 
 // ファイルを選ぶ画面で選べる種類（画像・動画）。バックエンドの services/asset.py が受け付けるものと同じ
 export const ACCEPT = 'image/jpeg,image/png,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.mp4,.mov,.webm'
@@ -16,7 +18,7 @@ export const ASSET_KIND_LABELS: Record<AssetKind, Localized> = {
   audio: { en: 'Audio', ja: '音声' },
 }
 
-// 一覧で見分けるための素材の名前。もとの動画のタイトル、アップロードしたファイル名、種類の呼び名の順に使う
+// 一覧で見分けるための素材の名前。付けた名前（もとの動画のタイトル）、アップロードしたファイル名、種類の呼び名の順に使う
 export function assetName(asset: Asset): Localized {
   const name = asset.title || asset.filename
   return name ? { en: name, ja: name } : ASSET_KIND_LABELS[asset.kind]
