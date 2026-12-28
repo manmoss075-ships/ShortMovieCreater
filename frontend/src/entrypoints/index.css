@@ -4470,6 +4470,7 @@ main.page-movie {
 /* 切り替えの効果の一覧。パネルの中でスクロールに切られないよう、画面に対して置く */
 .movie-transition-menu {
   position: fixed;
+  box-sizing: border-box;
   z-index: 20;
   display: grid;
   min-width: 13rem;
