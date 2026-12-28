@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.layout import CaptionStyle
+from app.layout import CaptionStyle, TextStyleOverride
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.job import JobStatus
 from app.schemas.project import PROJECT_ID_PATTERN
@@ -16,6 +16,9 @@ MAX_MOVIE_AUDIO_CLIPS = 30
 # 字幕のトラックに置ける数と、字幕1つの文字数の上限
 MAX_MOVIE_SUBTITLES = 100
 MAX_SUBTITLE_LENGTH = 200
+# ずっと出す文字の、文字数の上限（Shorts のタイトル・アーティスト名と、下部の文字と同じ）
+MAX_HEADING_LENGTH = 200
+MAX_BOTTOM_TEXT_LENGTH = 2000
 # できあがる動画の長さの上限（秒）
 MAX_MOVIE_SECONDS = 600
 # 1つのクリップの長さの下限（秒）
@@ -138,6 +141,36 @@ class MovieSubtitle(BaseModel):
         return self
 
 
+class FixedTextRole(StrEnum):
+    """ずっと出す文字の役割。決まった場所と見た目は、役割ごとに違う。"""
+
+    TITLE = "title"  # タイトル
+    ARTIST = "artist"  # アーティスト名。タイトルのすぐ下に置く
+    BOTTOM = "bottom"  # 下の文字
+
+
+class MovieFixedText(BaseModel):
+    """動画の間ずっと出す文字1つ。1つの役割につき1つまで。"""
+
+    role: FixedTextRole = Field(description="役割: title（タイトル）・artist（アーティスト名）・bottom（下の文字）")
+    text: str = Field(min_length=1, max_length=MAX_BOTTOM_TEXT_LENGTH, description="出す文字。改行で行を分けられる")
+    position: CaptionPosition | None = Field(
+        default=None, description="置く場所。null なら役割ごとの決まった場所。画面からはみ出す分は内側に寄せる"
+    )
+    style: TextStyleOverride | None = Field(
+        default=None,
+        description="文字の見た目。null の項目は、画面で保存した見た目（無ければ layout.toml）のまま",
+    )
+
+    @model_validator(mode="after")
+    def _check_text(self) -> "MovieFixedText":
+        if not self.text.strip():
+            raise ValueError("ずっと出す文字が空です")
+        if self.role != FixedTextRole.BOTTOM and len(self.text) > MAX_HEADING_LENGTH:
+            raise ValueError(f"タイトルとアーティスト名は{MAX_HEADING_LENGTH}文字までにしてください")
+        return self
+
+
 class MovieRequest(BaseModel):
     """タイムラインで組んだ動画を、1本の動画にする依頼。AIは使わない。
 
@@ -163,6 +196,9 @@ class MovieRequest(BaseModel):
     caption_style: CaptionStyle | None = Field(
         default=None, description="字幕の見た目（大きさ・色・帯）。すべての字幕に使う。null なら既定の見た目"
     )
+    fixed_texts: list[MovieFixedText] = Field(
+        default=[], description="動画の間ずっと出す文字（タイトル・アーティスト名・下の文字）。字幕の下に重ねる"
+    )
     project_id: Annotated[str, Field(pattern=PROJECT_ID_PATTERN)] | None = Field(
         default=None, description="書き出す作品のID。できた動画に残し、作品の書き出しの状態に使う。作品でなければ null"
     )
@@ -180,6 +216,13 @@ class MovieRequest(BaseModel):
         for (before_number, before), (after_number, after) in zip(ordered, ordered[1:]):
             if after.at_seconds < before.at_seconds + before.seconds - 1e-6:
                 raise ValueError(f"字幕の{before_number}つ目と{after_number}つ目の時間が重なっています")
+        return self
+
+    @model_validator(mode="after")
+    def _one_text_per_role(self) -> "MovieRequest":
+        roles = [fixed.role for fixed in self.fixed_texts]
+        if len(set(roles)) != len(roles):
+            raise ValueError("タイトル・アーティスト名・下の文字は、それぞれ1つまでにしてください")
         return self
 
     def transitions(self) -> list[MovieTransition]:

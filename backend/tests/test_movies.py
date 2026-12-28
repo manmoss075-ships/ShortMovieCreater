@@ -10,15 +10,17 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageChops
 
 from app import layout, media
 from app.config import Settings
 from app.main import app
+from app.schemas.layout import LayoutRequest
+from app.schemas.movie import MovieRequest
 from app.services import asset as asset_service
-from app.services import movie
+from app.services import layout_styles, layout_video, movie
 from app.services import video as video_service
-from tests.test_layout import frame, loudness, near, rotated_video
+from tests.test_layout import compose_and_wait, frame, loudness, near, rotated_video
 
 client = TestClient(app)
 
@@ -31,12 +33,21 @@ SOUNDING_DB = -40
 @pytest.fixture(autouse=True)
 def storage(monkeypatch, tmp_path):
     """動画と素材の置き場を一時フォルダーにし、ジョブの記録を空にする。"""
-    settings = Settings(_env_file=None, asset_dir=tmp_path / "assets", video_dir=tmp_path / "videos")
-    monkeypatch.setattr(video_service, "get_settings", lambda: settings)
-    monkeypatch.setattr(asset_service, "get_settings", lambda: settings)
+    settings = Settings(
+        _env_file=None,
+        asset_dir=tmp_path / "assets",
+        video_dir=tmp_path / "videos",
+        # ずっと出す文字は、配っている layout.toml の見た目で確かめる
+        layout_file=Path(layout.__file__).parents[1] / "layout.toml",
+        layout_styles_file=tmp_path / "layout_styles.json",
+    )
+    for module in (asset_service, video_service, layout_styles, layout_video):
+        monkeypatch.setattr(module, "get_settings", lambda: settings)
     movie.runner.clear()
+    layout_video.runner.clear()
     yield settings
     movie.runner.clear()
+    layout_video.runner.clear()
 
 
 def saved_video(settings: Settings, size: str, color: str, seconds: float = 1, *, audio: bool = True) -> str:
@@ -960,3 +971,225 @@ def test_画面の高さに収まらない文字は_切らずにLayoutErrorに�
     # 1行が390px なので、3行（1170px）は横の画面に入らない
     with pytest.raises(layout.LayoutError, match="収まりません"):
         layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "一\n二\n三", "字幕", (0.5, 0.5), look)
+
+
+# --- ずっと出す文字 ---
+
+LONG_TITLE = "長いタイトルは、画面の幅で折り返して2行になります"
+
+
+def fixed_images(orientation: str, *texts: dict) -> list:
+    """ずっと出す文字を描いたもの（絵と、重ねる位置の y）。"""
+    clip = {"asset_id": "0" * 32, "seconds": 1}
+    return movie._fixed_texts(MovieRequest(orientation=orientation, video_clips=[clip], fixed_texts=list(texts)))
+
+
+def text_box(orientation: str, *texts: dict) -> tuple[int, int, int, int]:
+    """ずっと出す文字の、いちばん上に描いた絵の、描いてあるところ（画面の左上からのピクセル）。"""
+    fixed = fixed_images(orientation, *texts)[-1]
+    left, top, right, bottom = fixed.image.getbbox()
+    return left, top + fixed.y, right, bottom + fixed.y
+
+
+# 保存した見た目が無いときと、あるとき
+SAVED_STYLES = layout.TextStyles(
+    title=layout.TextStyleOverride(size=80, color="#FFFFFF", family="mincho", highlight="#0000FF"),
+    artist=layout.TextStyleOverride(size=50, bold=True),
+    bottom=layout.TextStyleOverride(size=60, highlight="#000000"),
+    bottom_shift_y=-100,
+)
+
+
+@pytest.mark.parametrize("saved", [None, SAVED_STYLES])
+@pytest.mark.parametrize("artist", ["", "アーティスト"])
+@pytest.mark.parametrize("title", ["短いタイトル", LONG_TITLE])
+def test_縦のずっと出す文字は_Shortsと同じ絵を同じ場所に重ねる(storage, saved, artist, title):
+    if saved:
+        layout_styles.save_styles(saved)
+    source = saved_asset(storage, "x.mp4", "-i", f"color=c={GREEN}:size=108x192:rate=10", "-t", "1")
+    shorts = layout_video._prepare(
+        LayoutRequest(asset_id=source, title=title, artist=artist, bottom_text="曲名\n歌詞", full_screen=True)
+    )
+
+    texts = [{"role": "title", "text": title}, {"role": "bottom", "text": "曲名\n歌詞"}]
+    heading, bottom = fixed_images("vertical", *texts, *([{"role": "artist", "text": artist}] if artist else []))
+
+    assert (heading.y, heading.image.size, heading.image.tobytes()) == (0, shorts.top.size, shorts.top.tobytes())
+    assert (bottom.y, bottom.image.size) == (shorts.settings.bottom_y, shorts.bottom.size)
+    assert bottom.image.tobytes() == shorts.bottom.tobytes()
+
+
+def test_縦の動画の1コマが_Shortsで作ったものとそろう(storage, tmp_path):
+    """見比べる画像（左が Shorts、右が Movie）を tmp_path の shorts-and-movie.png に残す。"""
+    source = saved_asset(storage, "x.mp4", "-i", f"color=c={GREEN}:size=1080x1920:rate=10", "-t", "1", "-pix_fmt", "yuv420p")
+    shorts_job = compose_and_wait(
+        {"asset_id": source, "title": LONG_TITLE, "artist": "アーティスト", "bottom_text": "曲名", "full_screen": True}
+    )
+    movie_job = make_and_wait(
+        {
+            "orientation": "vertical",
+            "video_clips": [{"asset_id": source, "seconds": 1}],
+            "fixed_texts": [
+                {"role": "title", "text": LONG_TITLE},
+                {"role": "artist", "text": "アーティスト"},
+                {"role": "bottom", "text": "曲名"},
+            ],
+        }
+    )
+
+    assert shorts_job["status"] == movie_job["status"] == "done", (shorts_job, movie_job)
+    shorts, made = (frame(output_path(storage, job), 0.5) for job in (shorts_job, movie_job))
+    pair = Image.new("RGB", (shorts.width + made.width + 40, shorts.height), "white")
+    pair.paste(shorts, (0, 0))
+    pair.paste(made, (shorts.width + 40, 0))
+    pair.save(tmp_path / "shorts-and-movie.png")
+
+    def text_mask(picture: Image.Image) -> Image.Image:
+        """緑の映像の上の、文字と帯のところ。"""
+        apart = ImageChops.difference(picture, Image.new("RGB", picture.size, picture.getpixel((5, 5)))).convert("L")
+        return apart.point(lambda value: 255 if value > 60 else 0)
+
+    assert shorts.size == made.size == (1080, 1920)
+    assert text_mask(made).getbbox() == pytest.approx(text_mask(shorts).getbbox(), abs=2)
+    # 圧縮のにじみを除いて、色の違うところが無い
+    differing = ImageChops.difference(shorts, made).convert("L").point(lambda value: 1 if value > 60 else 0)
+    assert sum(differing.getdata()) < 200
+
+
+def test_横のずっと出す文字は_タイトルを上から8パーセント_下の文字を字幕の上に置く():
+    title_left, title_top, title_right, _ = text_box("horizontal", {"role": "title", "text": "タイトル"})
+    _, bottom_top, _, bottom_end = text_box("horizontal", {"role": "bottom", "text": "下の文字"})
+
+    # 行の高さの中で字形が上下にずれる分と、帯のはみ出しは許す
+    assert title_top == pytest.approx(1080 * 0.08, abs=20)
+    assert (title_left + title_right) / 2 == pytest.approx(960, abs=8)
+    # 既定の大きさの字幕が2行になっても重ならない
+    subtitle = layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "一行目\n二行目", "字幕")
+    assert bottom_end <= subtitle.getbbox()[1]
+    assert bottom_top > 540
+
+
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+def test_タイトルが2行になっても_アーティスト名と重ならない(orientation):
+    def rows(title: str) -> tuple[int, int]:
+        """タイトルの下端と、アーティスト名の上端（どちらも動かしていない）。"""
+        settings = layout_styles.default_layout().top
+        canvas, top = ((1080, 1920), None) if orientation == "vertical" else (HORIZONTAL, movie.HORIZONTAL_HEADING_TOP)
+        only_title = layout.render_heading(canvas, settings, title, "アーティスト", top=top, show_artist=False)
+        only_artist = layout.render_heading(canvas, settings, title, "アーティスト", top=top, show_title=False)
+        return only_title.getbbox()[3], only_artist.getbbox()[1]
+
+    one_line, two_lines = rows("タイトル"), rows("タイトル\n2行目")
+
+    assert one_line[0] < one_line[1]
+    assert two_lines[0] < two_lines[1]
+    assert two_lines[1] > one_line[1]
+
+
+def test_ずっと出す文字は_最後まで出て_字幕はその上に重なる(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    middle = {"x": 0.5, "y": 0.5}
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 2}],
+            "fixed_texts": [
+                {"role": "title", "text": "■■■■", "position": middle, "style": {"color": RED, "highlight": RED}}
+            ],
+            "subtitles": [{"text": "■■", "at_seconds": 1, "seconds": 0.5, "position": middle}],
+            "caption_style": {"color": BLUE, "band": None},
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    # ■ は字形の中がすべて塗られる。画面の真ん中は2文字の間なので、左の文字の真ん中を見る
+    point = (930, 540)
+    for at, color in ((0.1, RED), (1.2, BLUE), (1.9, RED)):
+        assert near(frame(path, at).getpixel(point), color), at
+
+
+def test_場所を決めた文字だけが動き_残った文字は動かない():
+    title, artist = {"role": "title", "text": "タイトル"}, {"role": "artist", "text": "アーティスト"}
+    settings = layout_styles.default_layout()
+    kept = layout.render_heading((1080, 1920), settings.top, "タイトル", "アーティスト", show_title=False)
+
+    heading, moved = fixed_images("vertical", {**title, "position": {"x": 0.5, "y": 0.75}}, artist)
+
+    assert heading.image.tobytes() == kept.tobytes()
+    _, top, _, bottom = moved.image.getbbox()
+    assert (top + bottom) / 2 == pytest.approx(1920 * 0.75, abs=15)
+
+
+def test_ずっと出す文字ごとに_見た目の一部だけを変えられる():
+    text = {"role": "title", "text": "タイトル"}
+    (default,), (red,) = fixed_images("vertical", text), fixed_images("vertical", {**text, "style": {"color": RED}})
+
+    # 書いていない項目（大きさ・帯）は決まった見た目のまま
+    assert red.image.getbbox() == default.image.getbbox()
+    assert (255, 0, 0, 255) in set(red.image.getdata())
+    assert (255, 0, 0, 255) not in set(default.image.getdata())
+
+
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ({"role": "title", "text": "あ" * 200}, "タイトル"),
+        ({"role": "artist", "text": "あ" * 200}, "アーティスト名"),
+        ({"role": "bottom", "text": "行\n" * 13}, "下の文字"),
+        ({"role": "title", "text": "一\n二\n三", "style": {"size": 300}}, "タイトル"),
+    ],
+)
+def test_ずっと出す文字が収まらなければ_ジョブにせず400を返す(storage, orientation, text, name):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={"orientation": orientation, "video_clips": [{"asset_id": image, "seconds": 1}], "fixed_texts": [text]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"].startswith(f"{name}が収まりません")
+    assert movie.list_movie_jobs() == []
+
+
+@pytest.mark.parametrize(
+    "texts",
+    [
+        [{"role": "title", "text": "  "}],
+        [{"role": "title", "text": "あ" * 201}],
+        [{"role": "title", "text": "1"}, {"role": "title", "text": "2"}],
+        [{"role": "footer", "text": "1"}],
+        [{"role": "title", "text": "1", "style": {"color": "あか"}}],
+        [{"role": "title", "text": "1", "position": {"x": 2, "y": 0}}],
+    ],
+)
+def test_ずっと出す文字の形がおかしければ422を返す(texts):
+    body = {"video_clips": [{"asset_id": "0" * 32, "seconds": 1}], "fixed_texts": texts}
+
+    assert client.post("/api/movies", json=body).status_code == 422
+
+
+def test_新しい項目の無い依頼では_重ねるものも音も今までと同じ(storage, monkeypatch):
+    image, sound = image_asset(storage, "192x108", GREEN), audio_asset(storage, 1)
+    calls = []
+    concat = media.concat_videos
+
+    def record(*args, **kwargs):
+        calls.append(kwargs)
+        return concat(*args, **kwargs)
+
+    monkeypatch.setattr(media, "concat_videos", record)
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 0, "seconds": 0.5}],
+            "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 0.5}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    (call,) = calls
+    # 重ねるのは字幕だけで、時間を指定してある
+    assert [(overlay.y, overlay.start, overlay.end) for overlay in call["overlays"]] == [(0, 0, 0.5)]

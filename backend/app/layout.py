@@ -295,14 +295,55 @@ def render_top(settings: TopLayer, title: str, artist: str, *, transparent: bool
 
     transparent なら背景色を付けない（画面いっぱいの動画の上に重ねるとき）。
     """
-    width = CANVAS_WIDTH - settings.padding_x * 2
-    blocks = [
-        (_wrap(title, settings.title, _text_width(width, settings.title), "タイトル"), settings.title),
-        (_wrap(artist, settings.artist, _text_width(width, settings.artist), "アーティスト名"), settings.artist),
-    ]
-    blocks = [(lines, style) for lines, style in blocks if lines]
+    blocks = [(lines, style) for lines, style in _heading_blocks(settings, title, artist, CANVAS_WIDTH) if lines]
     background = None if transparent else settings.background
     return _render(CANVAS_WIDTH, settings.height, background, blocks, settings.line_spacing, settings.gap, "上部")
+
+
+def _heading_blocks(settings: TopLayer, title: str, artist: str, width: int) -> list[tuple[list[str], TextStyle]]:
+    """タイトルとアーティスト名を、幅 width の画面で折り返した行にする。"""
+    area = width - settings.padding_x * 2
+    return [
+        (_wrap(title, settings.title, _text_width(area, settings.title), "タイトル"), settings.title),
+        (_wrap(artist, settings.artist, _text_width(area, settings.artist), "アーティスト名"), settings.artist),
+    ]
+
+
+def render_heading(
+    canvas: tuple[int, int],
+    settings: TopLayer,
+    title: str,
+    artist: str,
+    *,
+    top: int | None = None,
+    show_title: bool = True,
+    show_artist: bool = True,
+) -> Image.Image:
+    """Movie のタイトルとアーティスト名を、透明な背景に描く。左上をそろえて重ねる。
+
+    アーティスト名はタイトルのいちばん下の行から gap だけ下に置くので、タイトルの行が増えても重ならない。
+    top が無ければ、render_top と同じく上部（height）の上下の真ん中に、あれば画面の上端から top のところに上端をそろえる。
+    show_title・show_artist が False なら、その分の場所を空けたまま描かない（片方だけを別のところに置いても、
+    残ったほうが動かないように）。
+    画面の modules/movie.ts の fixedTextPlace と同じ場所にする（変えるときは両方を直す）。
+    """
+    width, height = canvas
+    blocks = [
+        # 空の行は、高さだけを取って何も描かない
+        (lines if shown else [""] * len(lines), style)
+        for (lines, style), shown in zip(
+            _heading_blocks(settings, title, artist, width), (show_title, show_artist), strict=True
+        )
+        if lines
+    ]
+    name = "タイトルとアーティスト名"
+    if top is None:
+        return _render(width, settings.height, None, blocks, settings.line_spacing, settings.gap, name)
+    total = sum(round(style.size * settings.line_spacing) * len(lines) for lines, style in blocks)
+    total += settings.gap * max(len(blocks) - 1, 0)
+    # _render は上下の真ん中に置くので、上端が top になるようずらす
+    shift = top - (height - total) / 2
+    return _render(width, height, None, blocks, settings.line_spacing, settings.gap, name, shift_y=shift)
 
 
 def render_bottom(settings: LayoutSettings, text: str, *, transparent: bool = False) -> Image.Image:
@@ -531,7 +572,7 @@ def _render(
     *,
     padding_y: int = 0,
     align: Literal["center", "bottom"] = "center",
-    shift_y: int = 0,
+    shift_y: float = 0,
 ) -> Image.Image:
     """背景を塗り（None なら透明のまま）、文字のかたまりを上から順に描く。収まらなければ LayoutError。
 
