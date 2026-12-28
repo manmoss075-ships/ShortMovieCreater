@@ -19,7 +19,7 @@ const requestError = ref<string | Localized | null>(null)
 const finishedId = ref<string | null>(null)
 
 const { jobs, trackJob, removeJob } = useJobs()
-const { videos } = useVideoLibrary()
+const { videos, reload: reloadVideos } = useVideoLibrary()
 const { submit, problem, error: editorError } = useMovieEditor()
 const { openId, saveState, saveNow } = useProjectEditor()
 
@@ -34,12 +34,14 @@ const justFinished = computed(() => job.value?.status === 'done' && job.value.id
 // 別の作品を開いたら、前の作品の状態を持ち越さない
 watch(
   openId,
-  () => {
+  (id) => {
     panelOpen.value = false
     requesting.value = false
     requestError.value = null
+    // 一覧を通らずに URL から開いたときも、この作品から作った動画を出せるようにする
+    if (id !== null) void reloadVideos()
   },
-  { flush: 'sync' },
+  { flush: 'sync', immediate: true },
 )
 
 // 終わったことに気づけるよう、欄を開いて知らせる

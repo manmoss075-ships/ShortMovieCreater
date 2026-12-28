@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectEditor } from '../composables/useProjectEditor.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useProjectStart } from '../composables/useProjectStart.ts'
@@ -11,15 +12,18 @@ import type { Video } from '../types/api.ts'
 const props = defineProps<{ video: Video }>()
 
 const { projects } = useProjects()
-const { openProject } = useProjectEditor()
+const { openId, openProject } = useProjectEditor()
+const { tab } = useNavigation()
 const { creating, startError, startFromVideo } = useProjectStart()
 const { t } = useLocale()
 
 const project = computed(() => projects.value.find((item) => item.id === props.video.project_id) ?? null)
+// その作品を直している画面から見ているときは、開くボタンを出さない
+const here = computed(() => tab.value === 'project' && project.value?.id === openId.value)
 </script>
 
 <template>
-  <div class="new-project">
+  <div v-if="!here" class="new-project">
     <button v-if="project" type="button" class="quiet-button" @click="openProject(project.id)">
       {{ t({ en: 'Open the project of this video', ja: 'この動画の作品を開く' }) }}
     </button>
