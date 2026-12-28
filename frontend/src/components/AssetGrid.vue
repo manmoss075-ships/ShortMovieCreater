@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
 import { ASSET_KIND_LABELS, MAX_ASSET_TITLE_LENGTH, assetName, formatSavedAt } from '../modules/asset.ts'
 import { writeDragItem } from '../modules/dragItem.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
@@ -10,14 +11,17 @@ import VideoThumbnail from './VideoThumbnail.vue'
 // 保存してある素材（backend/data/assets/）の一覧。
 // action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
 // 'pick' なら、カードを押すと pick を出す。カード全体が押せることは見た目で分かるので「選択」のタグは出さない。
-// どちらも、見分けやすいよう、カードの下に名前と保存した日時を出す。名前は鉛筆のボタンで変えられる（limit を付けた一覧を除く）。
-// limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）。
+// どちらも、見分けやすいよう、カードの下に名前と保存した日時を出す。
+// manage を付けると、種類の文字と、ダウンロード・名前の変更・削除のボタンも出す（素材の画面だけ）。
+// 付けない一覧は選ぶためのものなので、代わりに素材の画面へのリンクを上に出す。
+// limit を付けると、新しいものからその件数だけを、件数・リンクなどを省いて軽く並べる（0件なら何も出さない）。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
 // 音声は AI の参考にできないので、'reference' では押せないカードにして、再生の欄を出す。
 // marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（並びの番号など）。
 // draggable を付けると、カードをドラッグしてほかの場所（Movie のタイムラインなど）に落とせる
 const props = defineProps<{
   action: 'reference' | 'pick'
+  manage?: boolean
   kind?: AssetKind | AssetKind[]
   limit?: number
   marks?: Record<string, string>
@@ -26,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
 const { library, loading, error, reload, referenceNumber, select, unselect, rename, remove } = useAssetLibrary()
+const { go } = useNavigation()
 const { t } = useLocale()
 
 // 一覧は新しい順なので、先頭から limit 件が直近のもの
@@ -145,9 +150,10 @@ function onRenameKey(event: KeyboardEvent, asset: Asset) {
   }
 }
 
-// ドラッグできるか。名前の入力中は、文字を選ぶ動きがカードのドラッグにならないよう止める
-function canDrag(asset: Asset): boolean {
-  return props.draggable === true && renamingId.value !== asset.id
+// 素材の画面へ移る。ダイアログの中の一覧なら、開いたままだと移った先を押せないので閉じる
+function openAssets(event: MouseEvent) {
+  ;(event.currentTarget as HTMLElement).closest('dialog')?.close()
+  go('assets')
 }
 
 function confirmRemove(asset: Asset) {
@@ -174,9 +180,12 @@ function confirmRemove(asset: Asset) {
           ? t({ en: 'Loading…', ja: '読み込み中…' })
           : t({ en: `${shown.length} ${shown.length === 1 ? 'item' : 'items'}`, ja: `${shown.length}点` })
       }}</small>
-      <button type="button" class="link" :disabled="loading" @click="reload">
-        {{ t({ en: 'Reload', ja: '再読み込み' }) }}
-      </button>
+      <span class="grid-links">
+        <a v-if="!manage" href="#/assets" @click.prevent="openAssets">{{ t({ en: 'Manage assets', ja: '素材を整理する' }) }}</a>
+        <button type="button" class="link" :disabled="loading" @click="reload">
+          {{ t({ en: 'Reload', ja: '再読み込み' }) }}
+        </button>
+      </span>
     </div>
 
     <p v-if="error && !compact" class="error" role="alert">{{ error }}</p>
@@ -194,8 +203,8 @@ function confirmRemove(asset: Asset) {
       <li
         v-for="asset in shown"
         :key="asset.id"
-        :draggable="canDrag(asset) ? 'true' : undefined"
-        @dragstart="canDrag(asset) && $event.dataTransfer && writeDragItem($event.dataTransfer, { type: 'asset', asset })"
+        :draggable="draggable ? 'true' : undefined"
+        @dragstart="draggable && $event.dataTransfer && writeDragItem($event.dataTransfer, { type: 'asset', asset })"
       >
         <!-- 参考にできない音声は、押せないカードにする -->
         <span v-if="!selectable(asset)" class="asset-select audio-card">
@@ -241,8 +250,8 @@ function confirmRemove(asset: Asset) {
           </template>
         </span>
         <audio v-if="!compact && asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
-        <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
-        <span v-if="!compact" class="library-actions">
+        <span v-if="manage" class="library-meta">{{ kindLabel(asset) }}</span>
+        <span v-if="manage" class="library-actions">
           <a
             :href="asset.url"
             download

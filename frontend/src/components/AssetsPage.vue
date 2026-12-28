@@ -16,6 +16,6 @@ const { t } = useLocale()
         })
       }}
     </p>
-    <AssetGrid action="reference" />
+    <AssetGrid action="reference" manage />
   </section>
 </template>

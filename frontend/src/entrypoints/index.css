@@ -909,8 +909,17 @@ main.page-movie {
 
 .grid-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* 一覧の上の「素材を整理する」と「再読み込み」。右に寄せる */
+.grid-links {
+  display: flex;
+  gap: 1rem;
+  margin-left: auto;
+  font-size: 0.9rem;
 }
 
 /* 選ぶ画面のカード。押すと選び、選んだものは枠とチップで示す（フォームの中でも、フォームのボタンの見た目にしない） */
@@ -4047,7 +4056,6 @@ html:has(main.page-movie .movie-page.panel-open) {
 }
 
 .movie-sources .grid-head {
-  gap: 1rem;
   margin-left: auto;
 }
 
