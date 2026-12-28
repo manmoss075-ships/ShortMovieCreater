@@ -1028,6 +1028,10 @@ main.page-movie {
 
 /* 説明文と、その下の入力の間をあける */
 .youtube-picker > .note,
+.movie-misfit button.link + button.link {
+  margin-left: 0.75rem;
+}
+
 .assets-page > .note {
   margin-bottom: 1rem;
 }
@@ -5659,6 +5663,8 @@ main.page-videos {
   border: 0;
   background: var(--inset);
   color: var(--text);
+  /* 開いたときに画面全体がフォーカスの枠で囲まれないようにする */
+  outline: none;
 }
 
 .range-picker[open] {
@@ -5915,6 +5921,15 @@ main.page-videos {
   border-radius: 2px;
   background: var(--on-accent);
   content: '';
+}
+
+/* 指では、見えている幅より広く掴めるようにする */
+@media (pointer: coarse) {
+  .range-edge::before {
+    position: absolute;
+    inset: 0 -12px;
+    content: '';
+  }
 }
 
 /* いま動かしている範囲は、隣の範囲の端より手前に出す */

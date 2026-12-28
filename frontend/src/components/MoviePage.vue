@@ -645,7 +645,7 @@ const ORIENTATION_LABELS = {
           </select>
         </label>
         <!-- 足した動画・画像の向きが合わないときの知らせ。向きは勝手に変えない -->
-        <p v-if="misfitMedia" class="note" role="status">
+        <p v-if="misfitMedia" class="note movie-misfit" role="status">
           {{
             misfitMedia === 'horizontal'
               ? t({ en: 'This is horizontal. In a vertical frame, the top and bottom stay empty.', ja: '横の映像です。縦の画面では上下が空きます。' })
