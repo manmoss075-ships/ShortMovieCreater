@@ -4870,7 +4870,45 @@ main.page-project {
 }
 
 .movie-subtitle-lane {
-  height: var(--movie-audio-lane-height);
+  height: 2.1rem;
+}
+
+/* 字幕の段の見出し。押すとその段の設定を出す。いちばん下の段には、段を足す ＋ を並べる */
+.movie-subtitle-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem 0.25rem;
+}
+
+.movie-subtitle-head button {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.2rem 0.25rem;
+  border: 1px solid transparent;
+  background: none;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.movie-subtitle-head button.selected {
+  border-color: var(--accent);
+}
+
+.movie-subtitle-head select {
+  flex: none;
+  appearance: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
 }
 
 .movie-clip.subtitle {
@@ -5059,7 +5097,7 @@ main.page-project {
   font-size: 0.8rem;
 }
 
-/* すべての字幕の見た目（大きさ・色・帯）の欄。1行に並べ、狭ければ折り返す */
+/* 字幕の段の設定（名前・大きさ・色・帯・場所）の欄。1行に並べ、狭ければ折り返す */
 .movie-caption-style {
   display: flex;
   flex-wrap: wrap;

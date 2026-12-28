@@ -10,6 +10,7 @@ import {
   formatClock,
   joinKey,
   joinSeconds,
+  MAX_SUBTITLE_TRACKS,
   moveAudio,
   moveSubtitle,
   nearestSlot,
@@ -17,9 +18,13 @@ import {
   scrollToShow,
   secondTicks,
   snap,
+  SUBTITLE_TRACK_KINDS,
   type SubtitleClip,
   subtitleEnd,
+  type SubtitleTrack,
+  type SubtitleTrackKind,
   timelineSeconds,
+  trackKey,
   transitionLabel,
   trimAudioEnd,
   trimAudioStart,
@@ -34,8 +39,9 @@ import {
 import FilmStrip from './FilmStrip.vue'
 
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
-// 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）と、字幕のトラック（字幕を好きな位置に置く。
-// 時間の重なる字幕は赤い枠で知らせる）を並べる。
+// 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）と、字幕の段（タイトル・会話・ツッコミなど。
+// 字幕を好きな位置に置き、上下のドラッグで別の段に移す。同じ段で時間の重なる字幕は赤い枠で知らせる）を並べる。
+// 字幕の段の空いたところをダブルクリックすると、そこに字幕を入れ、字幕をダブルクリックすると、文字の欄に移る。
 // クリップは押すと選んで、押した位置に再生位置を置き、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
 // 映像のクリップの背景には、画像ならその画像を、動画ならその時刻のコマを時間に沿って並べる（FilmStrip）。
@@ -50,6 +56,8 @@ const props = defineProps<{
   videoClips: VideoClip[]
   audioClips: AudioClip[]
   subtitles: SubtitleClip[]
+  // 字幕の段（上から順に）
+  subtitleTracks: SubtitleTrack[]
   pxPerSecond: number
   playhead: number
   selectedKey: string | null
@@ -66,7 +74,11 @@ const emit = defineEmits<{
   updateSubtitle: [key: string, clip: SubtitleClip]
   moveVideo: [from: number, slot: number]
   drop: [seconds: number, item: DragItem | null, files: File[]]
-  context: [seconds: number, clipKey: string | null, x: number, y: number]
+  // trackId は、押したのが字幕の段の中なら、その段の id
+  context: [seconds: number, clipKey: string | null, x: number, y: number, trackId: string | null]
+  addSubtitle: [seconds: number, trackId: string]
+  editSubtitle: [key: string]
+  addTrack: [kind: SubtitleTrackKind]
 }>()
 
 const { t } = useLocale()
@@ -88,6 +100,10 @@ const gridTicks = computed(() => ticks.value.filter((tick) => tick.level === 'ma
 const starts = computed(() => videoStarts(props.videoClips))
 const lanes = computed(() => audioLanes(props.audioClips))
 const laneCount = computed(() => Math.max(1, ...lanes.value.map((lane) => lane + 1)))
+// 段に置いてある字幕
+function subtitlesOf(trackId: string): SubtitleClip[] {
+  return props.subtitles.filter((clip) => clip.track === trackId)
+}
 const overlapping = computed(() => overlappingSubtitleKeys(props.subtitles))
 
 // ---- 映像のもとの音
@@ -171,12 +187,12 @@ function startAudio(event: PointerEvent, kind: DragKind, index: number) {
   begin({ kind, index, x: event.clientX, moved: false, audio: clip })
 }
 
-function startSubtitle(event: PointerEvent, kind: DragKind, index: number) {
-  const clip = props.subtitles[index]
-  if (!clip || event.button !== 0) return
+function startSubtitle(event: PointerEvent, kind: DragKind, clip: SubtitleClip) {
+  if (event.button !== 0) return
   event.stopPropagation()
+  onSecondPress(event, () => emit('editSubtitle', clip.key))
   emit('select', clip.key)
-  begin({ kind, index, x: event.clientX, moved: false, subtitle: clip })
+  begin({ kind, index: 0, x: event.clientX, moved: false, subtitle: clip })
 }
 
 function begin(next: Drag) {
@@ -190,7 +206,10 @@ function begin(next: Drag) {
 function onMove(event: PointerEvent) {
   if (!drag) return
   const dx = event.clientX - drag.x
-  if (!drag.moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return
+  // 字幕は、上下に別の段まで動かしたときも、動かし始めたことにする
+  const track = drag.kind === 'subtitle-move' ? trackAt(event.clientY) : null
+  const crossed = track !== null && track !== drag.subtitle?.track
+  if (!drag.moved && Math.abs(dx) < DRAG_THRESHOLD_PX && !crossed) return
   drag.moved = true
   const delta = dx / props.pxPerSecond
   const { video, audio, subtitle } = drag
@@ -218,7 +237,10 @@ function onMove(event: PointerEvent) {
       if (audio) emit('updateAudio', audio.key, trimAudioEnd(audio, delta))
       break
     case 'subtitle-move':
-      if (subtitle) emit('updateSubtitle', subtitle.key, moveSubtitle(subtitle, magnet(subtitle.at + delta, subtitle.seconds)))
+      if (subtitle) {
+        const moved = moveSubtitle(subtitle, magnet(subtitle.at + delta, subtitle.seconds))
+        emit('updateSubtitle', subtitle.key, { ...moved, track: track ?? subtitle.track })
+      }
       break
     case 'subtitle-start':
       if (subtitle) emit('updateSubtitle', subtitle.key, trimSubtitleStart(subtitle, delta))
@@ -244,6 +266,74 @@ function onUp(event?: Event) {
 }
 
 onBeforeUnmount(() => onUp())
+
+// 画面の縦の位置にある字幕の段の id。段の外なら null
+function trackAt(clientY: number): string | null {
+  for (const row of scroller.value?.querySelectorAll<HTMLElement>('[data-track-id]') ?? []) {
+    const { top, bottom } = row.getBoundingClientRect()
+    if (clientY >= top && clientY < bottom) return row.dataset.trackId ?? null
+  }
+  return null
+}
+
+// ---- 字幕の段のダブルクリック
+
+// 1回目に押すと下の欄が開閉して Timeline が上下に動き、2回目は別のものの上になることがある。
+// そのためブラウザーの dblclick は使わず、同じ位置を続けて押したかを画面の位置で見分け、1回目に押したものに対して action を行う
+const DOUBLE_PRESS_MS = 400
+const DOUBLE_PRESS_PX = 6
+let forgetPress = () => {}
+
+function onSecondPress(first: PointerEvent, action: () => void) {
+  forgetPress()
+  let accepted = false
+  const onPress = (event: PointerEvent) => {
+    const near = Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) <= DOUBLE_PRESS_PX
+    if (accepted || event.button !== 0 || !near || event.timeStamp - first.timeStamp > DOUBLE_PRESS_MS) {
+      forgetPress()
+      return
+    }
+    // 2回目に押したところにあるものは動かさない
+    event.preventDefault()
+    event.stopPropagation()
+    accepted = true
+  }
+  // 押し終わってから行う（押している途中に文字の欄へ移ると、離したときに外れるため）
+  const onClick = (event: MouseEvent) => {
+    if (!accepted) return
+    event.preventDefault()
+    event.stopPropagation()
+    forgetPress()
+    action()
+  }
+  forgetPress = () => {
+    window.removeEventListener('pointerdown', onPress, true)
+    window.removeEventListener('click', onClick, true)
+    forgetPress = () => {}
+  }
+  window.addEventListener('pointerdown', onPress, true)
+  window.addEventListener('click', onClick, true)
+}
+onBeforeUnmount(() => forgetPress())
+
+// 字幕の段の空いたところを押したとき。続けてもう一度押したら、そこに字幕を入れる
+function onSubtitleLaneDown(event: PointerEvent, trackId: string) {
+  if (event.button !== 0) return
+  const seconds = secondsAt(event.clientX)
+  onSecondPress(event, () => emit('addSubtitle', seconds, trackId))
+  onScrubDown(event, true)
+}
+
+// 段の種類を選んで足す。続けて同じものを選べるよう、選択は戻しておく
+function onAddTrack(event: Event) {
+  const select = event.target as HTMLSelectElement
+  emit('addTrack', select.value as SubtitleTrackKind)
+  select.value = ''
+}
+
+function trackName(track: SubtitleTrack): string {
+  return track.name.trim() || t(SUBTITLE_TRACK_KINDS.text.label)
+}
 
 // 動かしている映像のクリップの真ん中の位置（秒）
 function videoCenter(index: number, clip: VideoClip, delta: number): number {
@@ -380,7 +470,8 @@ function secondsAt(clientX: number): number {
 // 右クリックした位置と、押したクリップを知らせる（つなぎ目の印やクリップの端の上でも、その位置にする）
 function onContextMenu(event: MouseEvent) {
   const clip = (event.target as HTMLElement).closest<HTMLElement>('[data-clip-key]')
-  emit('context', secondsAt(event.clientX), clip?.dataset.clipKey ?? null, event.clientX, event.clientY)
+  const track = (event.target as HTMLElement).closest<HTMLElement>('[data-track-id]')
+  emit('context', secondsAt(event.clientX), clip?.dataset.clipKey ?? null, event.clientX, event.clientY, track?.dataset.trackId ?? null)
 }
 
 function onDragOver(event: DragEvent) {
@@ -590,13 +681,36 @@ function videoTitle(clip: VideoClip): string {
         </div>
       </div>
 
-      <!-- 字幕のトラック。時間の重なる字幕は赤い枠にする -->
-      <div class="movie-row movie-subtitle-row">
-        <span class="movie-head">✎ {{ t({ en: 'Subtitles', ja: '字幕' }) }}</span>
+      <!-- 字幕の段。同じ段で時間の重なる字幕は赤い枠にする -->
+      <div v-for="(track, order) in subtitleTracks" :key="track.id" class="movie-row movie-subtitle-row" :data-track-id="track.id">
+        <div class="movie-head movie-subtitle-head">
+          <button
+            type="button"
+            :class="['plain', { selected: trackKey(track.id) === selectedKey }]"
+            :aria-pressed="trackKey(track.id) === selectedKey"
+            :title="t({ en: `${trackName(track)}: name, look and place of this track`, ja: `${trackName(track)}: この段の名前・見た目・場所を変える` })"
+            @click="emit('select', trackKey(track.id))"
+          >
+            ✎ {{ trackName(track) }}
+          </button>
+          <!-- 段を足す。いちばん下の段の見出しにだけ出す -->
+          <select
+            v-if="order === subtitleTracks.length - 1 && subtitleTracks.length < MAX_SUBTITLE_TRACKS"
+            :title="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
+            :aria-label="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
+            @change="onAddTrack"
+          >
+            <option value="" selected hidden>＋</option>
+            <option v-for="(kind, value) in SUBTITLE_TRACK_KINDS" :key="value" :value="value">
+              {{ value === 'text' ? t({ en: 'Other', ja: 'そのほか' }) : t(kind.label) }}
+            </option>
+          </select>
+        </div>
         <div
           class="movie-lane movie-subtitle-lane"
           :style="{ width: `${width}px` }"
-          @pointerdown="onScrubDown($event, true)"
+          :title="t({ en: 'Double-click to add a subtitle', ja: 'ダブルクリックで字幕を入れる' })"
+          @pointerdown="onSubtitleLaneDown($event, track.id)"
           @pointermove="onScrubMove"
           @pointerup="onScrubUp"
           @pointercancel="onScrubUp"
@@ -609,17 +723,17 @@ function videoTitle(clip: VideoClip): string {
             aria-hidden="true"
           />
           <div
-            v-for="(clip, index) in subtitles"
+            v-for="clip in subtitlesOf(track.id)"
             :key="clip.key"
             :data-clip-key="clip.key"
             :class="['movie-clip', 'subtitle', { selected: clip.key === selectedKey, overlapping: overlapping.has(clip.key), empty: !clip.text.trim() }]"
             :style="{ left: px(clip.at), width: px(clip.seconds) }"
             :title="`${clip.text.trim() || t({ en: '(no text yet)', ja: '（まだ文字がありません）' })}（${formatClock(clip.at, true)}〜${formatClock(clip.at + clip.seconds, true)}）`"
-            @pointerdown="startSubtitle($event, 'subtitle-move', index)"
+            @pointerdown="startSubtitle($event, 'subtitle-move', clip)"
           >
-            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-start', index)" />
+            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-start', clip)" />
             <span class="movie-clip-name">{{ clip.text.trim() || t({ en: '(no text)', ja: '（文字なし）' }) }}</span>
-            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-end', index)" />
+            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-end', clip)" />
           </div>
         </div>
       </div>
