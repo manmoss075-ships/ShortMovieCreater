@@ -150,8 +150,7 @@ onMounted(load)
         </fieldset>
 
         <button type="submit" :disabled="loading || saving || !changed" :aria-busy="loading || saving">
-          <!-- 表示言語を選ぶボタンなので、どちらの言語の人にも分かるよう英語で固定する -->
-          {{ saving ? 'Saving…' : 'Save' }}
+          {{ saving ? t({ en: 'Saving…', ja: '保存中…' }) : t({ en: 'Save', ja: '保存' }) }}
         </button>
       </form>
 

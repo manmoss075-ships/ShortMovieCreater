@@ -589,7 +589,7 @@ const ORIENTATION_LABELS = {
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
         <label>
-          Title
+          {{ t({ en: 'Title', ja: '名前' }) }}
           <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
         </label>
         <label>
