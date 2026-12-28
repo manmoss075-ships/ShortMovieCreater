@@ -51,6 +51,8 @@ watch(
 // ---- 足す
 
 const place = computed(() => insertPlace.value ?? undefined)
+// 右クリックで決めた位置は、一覧を閉じたら忘れる。次に開いた一覧で、前の位置に足してしまわないように
+onBeforeUnmount(() => (insertPlace.value = null))
 
 // 音楽は1つ選べば終わりなので、足せたら中身に戻る。場面と音声は、続けて足せるよう開いたままにする
 async function chooseAudio(asset: Asset) {
