@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import shutil
+import threading
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,8 +13,12 @@ from app import media
 from app.config import get_settings
 from app.schemas.asset import ASSET_ID_PATTERN, Asset, AssetKind, ScriptReference, VideoReference
 from app.schemas.audio import OverlayAudio
+from app.services.trash import AlreadyExistsError, move_to_trash, restore_from_trash
 
 logger = logging.getLogger(__name__)
+
+# 素材をごみ箱へ移す・ごみ箱から戻す間は、同じ素材の別の依頼に割り込ませない
+_trash_lock = threading.Lock()
 
 # 受け付けるファイルの拡張子と、その種類
 _TYPES = {
@@ -157,9 +162,14 @@ def save_audio_file(source: Path, *, title: str) -> Asset:
 
 def find_asset_file(asset_id: str) -> Path | None:
     """保存してある素材ファイルの場所を返す。無ければ None。"""
+    return _find_file(get_settings().asset_dir, asset_id)
+
+
+def _find_file(folder: Path, asset_id: str) -> Path | None:
+    """folder から素材ファイルを探す。拡張子は素材ごとに違うので、IDで探して、横の情報のファイル（.json）は除く。"""
     if not re.fullmatch(ASSET_ID_PATTERN, asset_id):
         return None
-    return next((path for path in get_settings().asset_dir.glob(f"{asset_id}.*") if path.suffix in _TYPES), None)
+    return next((path for path in folder.glob(f"{asset_id}.*") if path.suffix in _TYPES), None)
 
 
 def list_assets() -> list[Asset]:
@@ -194,19 +204,33 @@ def rename_asset(asset_id: str, title: str) -> Asset | None:
 def delete_asset(asset_id: str) -> bool:
     """素材を画面から見えなくする。無ければ False。
 
-    ファイルは消さず、trash_dir の assets/ へ移す（戻したいときは asset_dir へ戻せば、また一覧に出る）。
+    ファイルは消さず、trash_dir の assets/ へ移す（restore_asset() で戻せる）。
     """
-    path = find_asset_file(asset_id)
-    if path is None:
-        return False
-    trash = get_settings().trash_dir / "assets"
-    trash.mkdir(parents=True, exist_ok=True)
-    shutil.move(path, trash / path.name)
-    info = _info_file(path)
-    if info.is_file():
-        shutil.move(info, trash / info.name)
+    trash = _trash_dir()
+    with _trash_lock:
+        path = find_asset_file(asset_id)
+        if path is None:
+            return False
+        move_to_trash(path, trash)
     logger.info("素材を削除（%s へ移動）: 素材ID=%s", trash, asset_id)
     return True
+
+
+def restore_asset(asset_id: str) -> Asset | None:
+    """削除した素材を、名前などの情報と一緒に戻す。ごみ箱に無ければ None、もう戻っていれば AlreadyExistsError。"""
+    with _trash_lock:
+        if find_asset_file(asset_id) is not None:
+            raise AlreadyExistsError("この素材は、もう一覧にあります。画面を再読み込みしてください")
+        trashed = _find_file(_trash_dir(), asset_id)
+        if trashed is None:
+            return None
+        asset = _to_schema(restore_from_trash(trashed, get_settings().asset_dir))
+    logger.info("削除した素材を戻しました: 素材ID=%s", asset_id)
+    return asset
+
+
+def _trash_dir() -> Path:
+    return get_settings().trash_dir / "assets"
 
 
 def get_asset(asset_id: str) -> Asset | None:
