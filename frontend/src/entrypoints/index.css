@@ -5849,7 +5849,7 @@ main.page-projects {
   margin: 1rem 0 0;
 }
 
-/* 新しく作る。左にファイルを置くところ、右に YouTube と AI。狭ければ縦に並べる */
+/* 新しい動画を作る。左にファイルを置くところ、右に YouTube と AI。狭ければ縦に並べる */
 .project-starts {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
