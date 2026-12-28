@@ -295,6 +295,8 @@ export type MovieJob = {
   audio_clip_count: number
   // 映像のつなぎ目ごとの効果（前から順に）
   transitions: MovieTransition[]
+  // どの作品の書き出しか。作品から書き出したものでなければ null
+  project_id: string | null
   created_at: string
   elapsed_seconds: number
   video: Video | null

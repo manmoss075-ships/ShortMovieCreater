@@ -328,6 +328,7 @@ def _to_schema(job: _MovieJob) -> MovieJob:
         video_clip_count=job.video_clip_count,
         audio_clip_count=job.audio_clip_count,
         transitions=job.transitions,
+        project_id=job.project_id,
         created_at=job.created_at,
         elapsed_seconds=job.elapsed_seconds,
         video=job.result,

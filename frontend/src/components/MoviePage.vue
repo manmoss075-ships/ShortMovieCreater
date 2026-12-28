@@ -4,13 +4,12 @@ import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useClipFraming } from '../composables/useClipFraming.ts'
 import { isTextField, useEditCuts } from '../composables/useEditHistory.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
-import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
-import { useProjectEditor } from '../composables/useProjectEditor.ts'
+import { useProjectExport } from '../composables/useProjectExport.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
@@ -60,6 +59,7 @@ import AssetGrid from './AssetGrid.vue'
 import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
+import ExportPanel from './ExportPanel.vue'
 import MovieTimeline from './MovieTimeline.vue'
 import ProjectSaveState from './ProjectSaveState.vue'
 import RangePicker from './RangePicker.vue'
@@ -86,7 +86,6 @@ const {
   playhead,
   pxPerSecond,
   zoomPercent,
-  loading,
   busy,
   error,
   beats,
@@ -116,7 +115,6 @@ const {
   seek,
   zoom,
   setZoom,
-  submit,
   clearAll,
   canUndo,
   canRedo,
@@ -127,10 +125,9 @@ const {
   checkSources,
 } = useMovieEditor()
 const { tab, go } = useNavigation()
-const { reload: reloadVideos } = useVideoLibrary()
+const { selected: playingVideo, reload: reloadVideos } = useVideoLibrary()
 const { show: showUndo } = useUndoNotice()
-const { openId, saveNow } = useProjectEditor()
-const { addJob } = useJobs()
+const { panelOpen: exportOpen, exporting, exported, start: startExport } = useProjectExport()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -147,18 +144,10 @@ useFrameRest(() => preview.playing.value)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
 const framing = useClipFraming(preview.current, orientation, updateVideo, select)
 
-// 「使うところを選ぶ」画面を開いたら、後ろのプレビューは止める
-watch(picking, (pick) => {
-  if (pick) preview.pause()
+// 「使うところを選ぶ」画面や、作った動画を大きく再生する画面を開いたら、後ろのプレビューは止める
+watch([picking, playingVideo], ([pick, video]) => {
+  if (pick || video) preview.pause()
 })
-
-// 今の内容を保存してから、1本の動画にするのを依頼する
-async function onMake() {
-  const id = openId.value
-  if (id === null || !(await saveNow()) || openId.value !== id) return
-  const job = await submit(id)
-  if (job) addJob(job)
-}
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
 function onSeek(seconds: number) {
@@ -614,6 +603,8 @@ function onZoomInput(event: Event) {
 
 // 中身の終わりまでが一度に見える倍率にして、頭から見せる。パネルを閉じていれば、幅を測れるよう先に開く
 const timeline = ref<InstanceType<typeof MovieTimeline> | null>(null)
+// いまの内容で書き出せるか
+const canMake = computed(() => !exporting.value && !busy.value && problem.value === null)
 const contentEnd = computed(() => timelineEnd(videoClips.value, audioClips.value, subtitles.value))
 
 async function showAll() {
@@ -645,7 +636,7 @@ const ORIENTATION_LABELS = {
     :class="['movie-page', { 'panel-open': panelOpen }]"
     :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }"
   >
-    <div :class="['movie-workspace', orientation]">
+    <div :class="['movie-workspace', orientation, { exporting: exportOpen }]">
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
         <div class="project-head">
@@ -674,9 +665,18 @@ const ORIENTATION_LABELS = {
           </button>
           <button type="button" class="link" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </p>
-        <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="onMake">
-          {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
+        <button type="button" :disabled="!canMake" :aria-busy="exporting" @click="startExport">
+          {{ exporting ? t({ en: 'Exporting…', ja: '書き出し中…' }) : t({ en: 'Export', ja: '書き出す' }) }}
         </button>
+        <p v-if="!exportOpen && (exporting || exported.length > 0)">
+          <button type="button" class="link" @click="exportOpen = true">
+            {{
+              exporting
+                ? t({ en: 'See progress', ja: '進み具合を見る' })
+                : t({ en: `Exported videos (${exported.length})`, ja: `作った動画（${exported.length}本）` })
+            }}
+          </button>
+        </p>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <!-- 作品を開いたとき、無くなっていた素材・動画 -->
@@ -747,6 +747,9 @@ const ORIENTATION_LABELS = {
           </div>
         </div>
       </div>
+
+      <!-- 書き出しの欄。開いたまま編集を続けられる -->
+      <ExportPanel v-if="exportOpen" :can-make="canMake" />
     </div>
 
     <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値、タイムラインに足すもの。
@@ -1038,7 +1041,7 @@ const ORIENTATION_LABELS = {
           :can-split="canSplitAt(videoClips, contextMenu.seconds)"
           :join-transition="contextJoin?.transition ?? null"
           :on-clip="contextMenu.clipKey !== null"
-          :can-make="!loading && !busy && problem === null"
+          :can-make="canMake"
           @play="onContextPlay"
           @insert-video="onContextInsertVideo"
           @place-audio="onContextPlaceAudio"
@@ -1046,7 +1049,7 @@ const ORIENTATION_LABELS = {
           @split="splitAtPlayhead"
           @transition="onContextTransition"
           @remove="onContextRemove"
-          @make="onMake"
+          @make="startExport"
           @close="contextMenu = null"
         />
       </Teleport>

@@ -203,6 +203,7 @@ class MovieJob(BaseModel):
     video_clip_count: int = Field(description="映像のトラックに並べた数")
     audio_clip_count: int = Field(description="音声のトラックに置いた数")
     transitions: list[MovieTransition] = Field(description="映像のつなぎ目ごとの効果（前から順に。つなぎ目の数だけ）")
+    project_id: str | None = Field(default=None, description="どの作品の書き出しか。作品から書き出したものでなければ null")
     created_at: datetime = Field(description="依頼を受けた日時")
     elapsed_seconds: int = Field(description="依頼からの経過秒数。終わったジョブは、かかった秒数")
     video: Video | None = Field(default=None, description="できた動画。できるまでは null")

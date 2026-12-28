@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
-import { useMovieEditor } from '../composables/useMovieEditor.ts'
-import { useNavigation } from '../composables/useNavigation.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
+import { removeVideo } from '../composables/useVideoRemoval.ts'
 import { formatSavedAt } from '../modules/asset.ts'
 import { canEditWithAi, formatDuration, MAX_VIDEO_TITLE_LENGTH, VIDEO_KIND_LABELS, videoName } from '../modules/video.ts'
 import type { Video } from '../types/api.ts'
@@ -14,9 +13,7 @@ import VideoEditForm from './VideoEditForm.vue'
 const props = defineProps<{ video: Video }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { error, rename, remove } = useVideoLibrary()
-const { videoClips, checkAgain, checkSources } = useMovieEditor()
-const { tab } = useNavigation()
+const { error, rename } = useVideoLibrary()
 const { t } = useLocale()
 
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -91,18 +88,9 @@ function onBackdrop() {
 const removing = ref(false)
 
 // 消せたら一覧から無くなるので、このダイアログも閉じる
-async function removeVideo() {
-  const { url } = props.video
-  const used = videoClips.value.some((clip) => clip.source.url === url)
+async function onRemove() {
   removing.value = true
-  await remove(props.video, {
-    note: used ? { en: 'Its clips in the open project will be removed too', ja: '開いている作品で使っているクリップも外れます' } : undefined,
-    // すぐ元に戻したときにクリップが残っているよう、戻せる間は外さず、知らせが消えてから確かめる
-    onGone: () => {
-      checkAgain(url)
-      if (tab.value === 'project') void checkSources()
-    },
-  })
+  await removeVideo(props.video)
   removing.value = false
 }
 </script>
@@ -134,7 +122,7 @@ async function removeVideo() {
           <button ref="renameButton" type="button" class="quiet-button" :disabled="renaming" @click="startRename">
             {{ t({ en: 'Rename', ja: '名前を変える' }) }}
           </button>
-          <button type="button" class="quiet-button danger" :disabled="removing" @click="removeVideo">
+          <button type="button" class="quiet-button danger" :disabled="removing" @click="onRemove">
             {{ t({ en: 'Delete', ja: '削除' }) }}
           </button>
         </div>

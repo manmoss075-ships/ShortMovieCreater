@@ -340,6 +340,16 @@ def test_書き出すと_動画に作品と依頼の時点の日時が残る(sou
     assert export_state(saved["id"]) == ([video["id"]], False)
 
 
+def test_書き出しのジョブから_どの作品のものか分かる(source):
+    saved = create()
+    export(source, saved["id"])
+    export(source, None)
+
+    jobs = [job for job in client.get("/api/jobs").json() if job["kind"] == "movie"]
+
+    assert [job["project_id"] for job in jobs[:2]] == [None, saved["id"]]
+
+
 def test_書き出したあとに_中身を直すと変更あり_名前だけなら変更なし(source):
     saved = create()
     first = export(source, saved["id"])
