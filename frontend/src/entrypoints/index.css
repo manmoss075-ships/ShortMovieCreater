@@ -4278,6 +4278,8 @@ main.page-movie {
   container-type: inline-size;
   position: relative;
   display: grid;
+  /* 縦長の映像の高さに合わせて行が伸び、横の画面で上下が切れるのを防ぐ */
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--line);
