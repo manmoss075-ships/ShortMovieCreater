@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 # 使う範囲が、もとの長さを少しはみ出すのは許す（秒）。長さの丸めのずれのため
 _LENGTH_TOLERANCE_SECONDS = 0.1
 
-# 字幕の見た目と置き場所（向きごと）。縦は Instagram の画面の下の文字やボタンに隠れないよう、高めに置く。
+# 字幕の既定の大きさと置き場所（向きごと）。縦は Instagram の画面の下の文字やボタンに隠れないよう、高めに置く。
 # 画面のプレビュー（frontend の modules/movie.ts の MOVIE_CAPTION）と同じ値にする
 CAPTIONS = {
     VideoOrientation.HORIZONTAL: layout.Caption(size=60, margin_bottom=80, padding_x=120),
@@ -214,6 +214,7 @@ def _captions(request: MovieRequest, joins: list[media.Transition | None]) -> li
     total = request.total_seconds()
     canvas = (request.orientation.width, request.orientation.height)
     caption = CAPTIONS[request.orientation]
+    look = request.caption_style or layout.CaptionStyle()
 
     def output_time(at: float) -> float:
         return at - sum(overlap for boundary, overlap in zip(boundaries, overlaps, strict=True) if boundary <= at + 1e-6)
@@ -226,17 +227,20 @@ def _captions(request: MovieRequest, joins: list[media.Transition | None]) -> li
         end = output_time(min(subtitle.at_seconds + subtitle.seconds, total))
         if end <= start:
             continue
-        captions.append(_Caption(image=_caption_image(canvas, caption, subtitle, number), start=start, end=end))
+        captions.append(_Caption(image=_caption_image(canvas, caption, look, subtitle, number), start=start, end=end))
     return captions
 
 
-def _caption_image(canvas: tuple[int, int], caption: layout.Caption, subtitle: MovieSubtitle, number: int) -> Image.Image:
+def _caption_image(
+    canvas: tuple[int, int], caption: layout.Caption, look: layout.CaptionStyle, subtitle: MovieSubtitle, number: int
+) -> Image.Image:
     try:
         center = None if subtitle.position is None else (subtitle.position.x, subtitle.position.y)
-        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center)
+        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center, look)
     except layout.LayoutError as exc:
         raise MovieError(
-            f"字幕の{number}つ目が長すぎます。折り返して{caption.max_lines}行に収まるよう、文字を減らしてください"
+            f"字幕の{number}つ目が長すぎます。折り返して{caption.max_lines}行に収まるよう、"
+            "文字を減らすか、文字の大きさを小さくしてください"
         ) from exc
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import media
+from app import layout, media
 from app.config import Settings
 from app.main import app
 from app.services import asset as asset_service
@@ -773,6 +773,122 @@ def test_字幕の場所が範囲の外なら422を返す(storage, position):
         json={
             "video_clips": [{"asset_id": image, "seconds": 1}],
             "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 1, "position": position}],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+# --- 字幕の見た目 ---
+
+HORIZONTAL, HORIZONTAL_CAPTION = (1920, 1080), movie.CAPTIONS[movie.VideoOrientation.HORIZONTAL]
+
+
+def caption_image(text: str, center: tuple[float, float] | None = None, **look):
+    """横の画面の字幕1つを描く。look は字幕の見た目（CaptionStyle）の項目。"""
+    return layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, text, "字幕", center, layout.CaptionStyle(**look))
+
+
+def test_字幕の見た目を指定しなければ_白い文字に黒の半透明の帯にする():
+    image = caption_image("こんにちは")
+
+    assert image.tobytes() == layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "こんにちは", "字幕").tobytes()
+    left, *_ = image.getbbox()
+    # 帯の左の余白（文字の無いところ）
+    assert image.getpixel((left + 5, CAPTION_POINT[1])) == (0, 0, 0, 0xB3)
+    assert (255, 255, 255, 255) in set(image.getdata())
+
+
+def test_字幕の大きさを変えると_帯ごと同じ割合で大きくなる():
+    left, _, right, _ = caption_image("こんにちは").getbbox()
+    big_left, _, big_right, _ = caption_image("こんにちは", size=120).getbbox()
+
+    assert big_right - big_left == pytest.approx((right - left) * 2, abs=6)
+
+
+def test_字幕の帯をなしにすると_文字だけを描く():
+    image = caption_image("こんにちは", color=RED, band=None)
+
+    banded_left, *_ = caption_image("こんにちは").getbbox()
+    assert image.getbbox()[0] > banded_left
+    assert (255, 0, 0, 255) in set(image.getdata())
+    assert not any(alpha == 0xB3 and red == 0 for red, _, _, alpha in image.getdata())
+
+
+def test_帯のない字幕は_場所を決めても行の真ん中がずれない():
+    # 「。」は右側が余白なので、描いたところの端だけで真ん中を決めると右にずれる
+    default = caption_image("です。", band=None).getbbox()
+    placed = caption_image("です。", (0.5, 0.5), band=None).getbbox()
+
+    assert (placed[0], placed[2]) == (default[0], default[2])
+
+
+def test_字幕の見た目を指定して動画を作る(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "こんにちは", "at_seconds": 0, "seconds": 1}],
+            "caption_style": {"size": 120, "color": RED, "band": BLUE},
+        }
+    )
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    # 帯の左の余白。既定の大きさなら帯がかからない高さで見る。緑の映像に青を 70% で重ねた色になる
+    assert near(picture.getpixel((633, 892)), "#004CB2")
+    assert any(near(pixel, RED) for pixel in picture.crop((660, 860, 1260, 980)).getdata())
+
+
+def test_文字を大きくして字幕が収まらなくなったら_小さくするよう伝えて400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    body = {
+        "video_clips": [{"asset_id": image, "seconds": 1}],
+        # 既定の大きさなら2行、いちばん大きくすると4行になる
+        "subtitles": [{"text": "あ" * 45, "at_seconds": 0, "seconds": 1}],
+        "caption_style": {"size": layout.MAX_CAPTION_SIZE},
+    }
+
+    response = client.post("/api/movies", json=body)
+
+    assert response.status_code == 400
+    assert "文字の大きさを小さくしてください" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+@pytest.mark.parametrize("orientation", list(movie.CAPTIONS))
+@pytest.mark.parametrize("center", [None, (0.5, 0.5), (1, 1)])
+def test_いちばん大きい字幕も_3行まで描ける(orientation, center):
+    look = layout.CaptionStyle(size=layout.MAX_CAPTION_SIZE)
+    canvas = (orientation.width, orientation.height)
+
+    image = layout.render_caption(canvas, movie.CAPTIONS[orientation], "一行目\n二行目\n三行目", "字幕", center, look)
+
+    assert image.size == canvas
+    assert image.getbbox() is not None
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        {"color": "あか"},
+        {"color": "#GGGGGG"},
+        {"band": "#12"},
+        {"band": ""},
+        {"size": layout.MIN_CAPTION_SIZE - 1},
+        {"size": layout.MAX_CAPTION_SIZE + 1},
+    ],
+)
+def test_字幕の見た目がおかしければ422を返す(storage, style):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 1}],
+            "caption_style": style,
         },
     )
 

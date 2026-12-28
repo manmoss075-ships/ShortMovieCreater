@@ -398,7 +398,7 @@ def render_subtitle(settings: LayoutSettings, text: str, name: str) -> tuple[Ima
 
 
 class Caption(BaseModel):
-    """Movie の字幕の見た目と置き場所。画面の下寄りの左右の中央に、半透明の帯を敷いた白い文字で出す。
+    """Movie の字幕の、向きごとの大きさと置き場所。画面の下寄りの左右の中央に出す。色と帯は CaptionStyle で決める。
 
     画面のプレビュー（frontend の modules/movie.ts の MOVIE_CAPTION）も同じ値で文字を重ねる（変えるときは両方を直す）。
     """
@@ -412,9 +412,48 @@ class Caption(BaseModel):
     max_lines: int = Field(default=3, description="折り返したときの最大の行数")
 
 
-# 字幕の文字の色と、後ろに敷く帯の色（黒の 70%）
+# 字幕の文字の色と、後ろに敷く帯の色の既定。帯の濃さ（不透明度 70%）は、色を変えても同じにする
 CAPTION_COLOR = "#FFFFFF"
-CAPTION_BAND = "#000000B3"
+CAPTION_BAND = "#000000"
+_CAPTION_BAND_ALPHA = 0xB3
+# 字幕の文字の大きさの範囲（ピクセル）。画面の modules/movie.ts と同じ値。
+# 上限は、縦の画面で行の末尾に句読点を2つぶら下げても文字が画面の外に切れず、3行が縦に収まる大きさ
+MIN_CAPTION_SIZE = 20
+MAX_CAPTION_SIZE = 120
+
+
+class CaptionStyle(BaseModel):
+    """Movie の字幕の見た目。動画全体で1つ。書いていない項目は既定（白い文字に黒の半透明の帯）にする。"""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    size: int | None = Field(
+        default=None,
+        ge=MIN_CAPTION_SIZE,
+        le=MAX_CAPTION_SIZE,
+        description="文字の大きさ（ピクセル）。null なら動画の向きごとの既定",
+    )
+    color: str = Field(default=CAPTION_COLOR, description="文字の色。#RRGGBB")
+    band: str | None = Field(
+        default=CAPTION_BAND, description="文字の後ろに敷く帯の色。#RRGGBB。濃さは決まっている。null なら帯なし"
+    )
+
+    @field_validator("color")
+    @classmethod
+    def check_color(cls, value: str) -> str:
+        return _check_color(value)
+
+    @field_validator("band")
+    @classmethod
+    def check_band(cls, value: str | None) -> str | None:
+        return None if value is None else _check_color(value)
+
+    def highlight(self) -> str:
+        """帯の色に、決まった濃さを付けたもの（TextStyle の highlight の形）。帯なしなら空文字。"""
+        if self.band is None:
+            return ""
+        red, green, blue = ImageColor.getrgb(self.band)[:3]
+        return f"#{red:02X}{green:02X}{blue:02X}{_CAPTION_BAND_ALPHA:02X}"
 
 
 def render_caption(
@@ -423,17 +462,23 @@ def render_caption(
     text: str,
     name: str,
     center: tuple[float, float] | None = None,
+    look: CaptionStyle = CaptionStyle(),
 ) -> Image.Image:
     """Movie の字幕1つを、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
 
     center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
     center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
     ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
+    look は文字の大きさ・色・帯。大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
     折り返して max_lines を超えれば LayoutError。
     """
     width, height = canvas
     style = TextStyle(
-        size=caption.size, color=CAPTION_COLOR, bold=True, highlight=CAPTION_BAND, max_lines=caption.max_lines
+        size=look.size or caption.size,
+        color=look.color,
+        bold=True,
+        highlight=look.highlight(),
+        max_lines=caption.max_lines,
     )
     lines = _wrap(text, style, _text_width(width - caption.padding_x * 2, style), name)
     blocks = [(lines, style)] if lines else []
@@ -446,6 +491,10 @@ def render_caption(
     pad = _band_padding(style)[1] * 2
     block = _render(width, total + pad * 2, None, blocks, caption.line_spacing, 0, name)
     left, _, right, _ = block.getbbox() or (0, 0, width, 0)
+    if not style.highlight:
+        # 帯が無いと、描いた文字の端は句読点の余白などで左右にかたよる。行の真ん中がずれないよう、左右を同じ幅で切り出す
+        half = max(width // 2 - left, right - width // 2)
+        left, right = max(width // 2 - half, 0), min(width // 2 + half, width)
     block = block.crop((left, 0, right, block.height))
     x = min(max(round(center[0] * width - block.width / 2), 0), width - block.width)
     y = min(max(round(center[1] * height - total / 2), 0), height - total)
