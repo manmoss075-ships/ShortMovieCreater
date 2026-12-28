@@ -171,13 +171,20 @@ function measureImage(url: string): Promise<MovieOrientation | null> {
   })
 }
 
-// 「使うところを選ぶ」画面を開き、選んだ範囲を返す。やめたら null
-function pickRanges(pick: Omit<RangePick, 'id' | 'done'>): Promise<ClipRange[] | null> {
+// 「使うところを選ぶ」画面を開き、選んだ範囲を返す。やめたら null。
+// maxRanges は、前のものを選び終わって開くときに数える（前のものでクリップが増えるため）。1つも選べなければ開かずに null
+function pickRanges(pick: Omit<RangePick, 'id' | 'done' | 'maxRanges'>, maxRanges: () => number): Promise<ClipRange[] | null> {
   const chosen = lastPick.then(
     () =>
       new Promise<ClipRange[] | null>((resolve) => {
+        const max = maxRanges()
+        if (max < 1) {
+          resolve(null)
+          return
+        }
         picking.value = {
           ...pick,
+          maxRanges: max,
           id: newKey('pick'),
           done: (ranges) => {
             picking.value = null
@@ -297,8 +304,9 @@ export function useMovieEditor() {
         pushVideos([whole], media, place)
         return
       }
-      const maxRanges = MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length
-      const ranges = await pickRanges({ url: asset.url, title: name, seconds, initial: null, maxRanges })
+      const ranges = await pickRanges({ url: asset.url, title: name, seconds, initial: null }, () =>
+        videoFull() ? 0 : MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length,
+      )
       if (ranges) pushVideos(ranges.map((range) => ({ ...rangedClip(whole, range), key: newKey('video') })), media, place)
       return
     }
@@ -317,7 +325,7 @@ export function useMovieEditor() {
     const { url, title: name, sourceSeconds } = clip.source
     if (sourceSeconds === null) return
     const initial = { start: clip.start, end: clip.start + clip.seconds }
-    const [range] = (await pickRanges({ url, title: name, seconds: sourceSeconds, initial, maxRanges: 1 })) ?? []
+    const [range] = (await pickRanges({ url, title: name, seconds: sourceSeconds, initial }, () => 1)) ?? []
     // 選んでいる間に変わっていてもよいよう、今のクリップを直す
     const current = videoClips.value.find((item) => item.key === clip.key)
     if (!range || !current) return
