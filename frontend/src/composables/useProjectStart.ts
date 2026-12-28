@@ -111,9 +111,9 @@ async function startFromFiles(files: File[]) {
 
 // ---- YouTube から
 
-// 取り込み終わったら作品にするタスク。画面を閉じると忘れるが、取り込んだ動画は素材に残る
+// 取り込み終わったら作品にするジョブ。画面を閉じると忘れるが、取り込んだ動画は素材に残る
 const importIds = ref<string[]>([])
-// 一覧に「取り込み中」のカードで出すタスク。失敗したものは、理由を見て閉じるまで残す
+// 一覧に「取り込み中」のカードで出すジョブ。失敗したものは、理由を見て閉じるまで残す
 const imports = computed(() => jobs.value.filter((job): job is YoutubeImportJob => job.kind === 'youtube_import' && importIds.value.includes(job.id)))
 
 function startFromImport(job: YoutubeImportJob) {

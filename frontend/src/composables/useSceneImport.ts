@@ -12,7 +12,7 @@ const { jobs, trackJob, removeJob } = useJobs()
 const { session, addAsset } = useMovieEditor()
 const { openId } = useProjectEditor()
 
-// 待っているタスクと、頼んだときの作品の番号・足す位置
+// 待っているジョブと、頼んだときの作品の番号・足す位置
 const waiting = ref<{ id: string; session: number; place?: Place }[]>([])
 const waitingJobs = computed(() => jobs.value.filter((job): job is YoutubeImportJob => job.kind === 'youtube_import' && waiting.value.some(({ id }) => id === job.id)))
 // 今の作品のために取り込んでいる（失敗した）もの

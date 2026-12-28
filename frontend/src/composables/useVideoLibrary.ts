@@ -10,7 +10,7 @@ import { useLocale } from './useLocale.ts'
 import { useUndoNotice } from './useUndoNotice.ts'
 
 // 作った動画の一覧。新しい順。
-// 作品の一覧・編集の画面の「できあがった動画」・タスクの画面が同じ一覧を見るので、関数の外に1つだけ持つ
+// 作品の一覧と、編集の画面の「できあがった動画」が同じ一覧を見るので、関数の外に1つだけ持つ
 const videos = ref<Video[]>([])
 // 一覧を一度でも読めたか
 const loaded = ref(false)
@@ -57,7 +57,7 @@ async function reload() {
   }
 }
 
-// タスクの一覧に、まだ一覧に無い動画ができていたら読み直す（作り終わったとき、画面を開いてタスクの一覧を読んだとき）
+// ジョブの一覧に、まだここに無い動画ができていたら読み直す（作り終わったとき、画面を開いてジョブの一覧を読んだとき）
 watch(
   () => finishedVideoIds(jobs.value).join(','),
   () => {

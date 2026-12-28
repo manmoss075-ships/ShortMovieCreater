@@ -1,4 +1,4 @@
-// Scenario の画面の詳細設定（任意）の項目。欄の名前と、欄に薄く出す例の文。文を直すときは、ここだけを書き換える
+// 台本を作るときの詳細設定（任意）の項目。欄の名前と、欄に薄く出す例の文。文を直すときは、ここだけを書き換える
 
 import type { ScriptDetails } from '../types/api.ts'
 import type { Localized } from './i18n.ts'

@@ -55,7 +55,7 @@ export const MOVIE_CAPTION: Record<MovieOrientation, { size: number; marginBotto
   vertical: { size: 56, marginBottom: 380, paddingX: 80 },
 }
 
-// 横の画面の、ずっと出す文字の決まった場所（できあがる動画のピクセル）。縦は Shorts と同じ場所（layout.toml）。
+// 横の画面の、ずっと出す文字の決まった場所（できあがる動画のピクセル）。縦は layout.toml の場所。
 // headingTop は画面の上端からタイトルの上端まで、bottomMargin は画面の下端から下の文字のいちばん下の行の下端まで。
 // バックエンドの services/movie.py の HORIZONTAL_HEADING_TOP・HORIZONTAL_BOTTOM_MARGIN と同じ値
 export const HORIZONTAL_FIXED_TEXT = { headingTop: 86, bottomMargin: 260 }
@@ -150,7 +150,7 @@ export type Spoken = { id: string; text: string; start: number; end: number }
 export type SubtitleTrack = { id: string; name: string; position: CaptionPosition | null; look: CaptionStyle }
 
 // 動画の間ずっと出す文字。1つの役割につき1つまで。position が null なら役割ごとの決まった場所、
-// style が null なら決まった見た目（Shorts と同じく、保存した見た目か layout.toml）。バックエンドの MovieFixedText と同じ形
+// style が null なら決まった見た目（前に保存した見た目か layout.toml）。バックエンドの MovieFixedText と同じ形
 export type FixedTextRole = 'title' | 'artist' | 'bottom'
 export const FIXED_TEXT_ROLES: FixedTextRole[] = ['title', 'artist', 'bottom']
 export type FixedText = { role: FixedTextRole; text: string; position: CaptionPosition | null; style: TextStyle | null }

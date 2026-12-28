@@ -3,7 +3,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { emptyCharacter, FIELD_HELP } from '../modules/script.ts'
 import type { Script } from '../types/api.ts'
 
-// 台本の、動画全体で共有する設定（テーマ・映像のスタイル・登場人物）の欄。Scenario の画面と、作品の中の台本で使う
+// 台本の、動画全体で共有する設定（テーマ・映像のスタイル・登場人物）の欄。作品の中の台本で使う
 const script = defineModel<Script>({ required: true })
 
 const { t } = useLocale()

@@ -2,7 +2,7 @@
 
 import type { Localized } from './i18n.ts'
 
-// YouTube から取り込む欄を出すか。false にすると、作品の一覧と Import の画面の URL の欄と、メニューの Import を出さない
+// YouTube から取り込む欄を出すか。false にすると、作品の一覧と、編集画面の足すものの一覧の URL の欄を出さない
 export const SHOW_YOUTUBE_IMPORT: boolean = true
 
 // 1回で取り込める長さ（秒）。バックエンドの schemas/youtube.py と同じ値

@@ -83,7 +83,7 @@ async function moveLayout(text: string): Promise<Moved | null> {
   return movedLayout(draft, await measured(draft.asset, library), await measured(draft.form?.audio?.asset, library), info, t)
 }
 
-// 前の Movie Editor の編集は、作品と同じ形なので、そのまま移す。知らせは出さない
+// 作品ができる前の編集画面の書きかけは、作品と同じ形なので、そのまま移す。知らせは出さない
 function movieContent(text: string): ProjectInput | null {
   const edit = parseMovieEdit(text)
   return edit && hasClips(edit) ? projectInputOf(edit) : null

@@ -1055,7 +1055,7 @@ export function useMovieEditor() {
 
   // ---- 依頼
 
-  // 作品（projectId）を1本の動画にするのを依頼し、始まったタスクを返す。依頼できなければ、error に理由を出して null
+  // 作品（projectId）を1本の動画にするのを依頼し、始まったジョブを返す。依頼できなければ、error に理由を出して null
   async function submit(projectId: string): Promise<MovieJob | null> {
     if (problem.value) return null
     const opened = session.value
