@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 import { errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
 import {
@@ -33,7 +33,9 @@ import {
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
+import { type MovieEdit, sameMovieEdit } from '../modules/movieEdit.ts'
 import type { Asset, BeatSummary, MovieJob, MovieTransition } from '../types/api.ts'
+import { createEditHistory } from './useEditHistory.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
@@ -76,6 +78,32 @@ const error = ref('')
 // 保存したビートの一覧と、素材の一覧を作り直すための数（アップロードするたびに増やす）
 const beats = ref<BeatSummary[]>([])
 const uploadCount = ref(0)
+
+// ---- 編集の状態（元に戻す・やり直すの対象）
+
+// 今の編集の状態をまとめる
+function readEdit(): MovieEdit {
+  return {
+    title: title.value,
+    orientation: orientation.value,
+    originalVolume: originalVolume.value,
+    videoClips: toRaw(videoClips.value),
+    audioClips: toRaw(audioClips.value),
+    subtitles: toRaw(subtitles.value),
+  }
+}
+
+// 編集の状態を画面に戻す
+function writeEdit(edit: MovieEdit) {
+  title.value = edit.title
+  orientation.value = edit.orientation
+  originalVolume.value = edit.originalVolume
+  videoClips.value = edit.videoClips
+  audioClips.value = edit.audioClips
+  subtitles.value = edit.subtitles
+}
+
+const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
 
 // 動画・音声のファイルの長さ（秒）を、読み込んで確かめる。読めなければ null
 function measure(url: string, kind: 'video' | 'audio'): Promise<number | null> {
@@ -164,6 +192,7 @@ export function useMovieEditor() {
       return
     }
     if (audioFull()) return
+    history.cut()
     const clip = audioClipOf({ assetId: asset.id, url: asset.url, title: name, sourceSeconds: seconds }, place?.at ?? playhead.value)
     audioClips.value = [...audioClips.value, clip]
     selectedKey.value = clip.key
@@ -174,6 +203,8 @@ export function useMovieEditor() {
 
   // 映像のクリップを足す。place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
   function pushVideo(clip: VideoClip, place?: Place) {
+    // 長さを読み終えてから足すので、そのあいだにした別の操作とまとめない
+    history.cut()
     if (place?.split) splitAt(place.at)
     const slot = place ? nearestSlot(videoClips.value, place.at) : videoClips.value.length
     const next = [...videoClips.value]
@@ -198,6 +229,7 @@ export function useMovieEditor() {
       error.value = t({ en: `Up to ${MAX_MOVIE_SUBTITLES} subtitles.`, ja: `字幕は${MAX_MOVIE_SUBTITLES}個までです。` })
       return null
     }
+    history.cut()
     const clip = newSubtitleAt(subtitles.value, at)
     subtitles.value = [...subtitles.value, clip]
     selectedKey.value = clip.key
@@ -369,6 +401,22 @@ export function useMovieEditor() {
     playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), ...subtitles.value.map(subtitleEnd), 0))
   }
 
+  // ---- 元に戻す・やり直す
+
+  function undo() {
+    if (history.undo()) settleView()
+  }
+
+  function redo() {
+    if (history.redo()) settleView()
+  }
+
+  // クリップが入れ替わったあと、選んでいたもの（クリップかつなぎ目）が無ければ選択を外し、再生位置を範囲に収める
+  function settleView() {
+    if (!selectedVideo.value && !selectedAudio.value && !selectedSubtitle.value && !selectedJoin.value) selectedKey.value = null
+    seek(playhead.value)
+  }
+
   // − / + で、決まった段の次の倍率に移る
   function zoom(direction: 1 | -1) {
     zoomPercent.value = nextZoomPercent(zoomPercent.value, direction)
@@ -465,5 +513,10 @@ export function useMovieEditor() {
     setZoom,
     submit,
     clearAll,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    undo,
+    redo,
+    cutHistory: history.cut,
   }
 }

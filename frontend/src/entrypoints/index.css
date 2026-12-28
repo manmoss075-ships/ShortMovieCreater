@@ -4524,7 +4524,7 @@ main.page-movie > * {
   text-align: right;
 }
 
-/* ⋯ のメニュー。中の取り消せない操作は赤い文字にする */
+/* ⋯ のメニュー。中のまとめて消す操作は赤い文字にする */
 .movie-more-menu {
   min-width: 0;
 }

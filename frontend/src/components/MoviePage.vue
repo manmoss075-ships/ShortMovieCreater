@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useClipFraming } from '../composables/useClipFraming.ts'
+import { isTextField, useEditCuts } from '../composables/useEditHistory.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
 import { useLeaveWarning } from '../composables/useLeaveWarning.ts'
 import { useLocale } from '../composables/useLocale.ts'
@@ -95,6 +96,11 @@ const {
   setZoom,
   submit,
   clearAll,
+  canUndo,
+  canRedo,
+  undo,
+  redo,
+  cutHistory,
 } = useMovieEditor()
 const { tab } = useNavigation()
 const { t } = useLocale()
@@ -118,6 +124,42 @@ useLeaveWarning(computed(() => videoClips.value.length > 0 || audioClips.value.l
 function onSeek(seconds: number) {
   seek(seconds)
   preview.restartFrom(playhead.value)
+}
+
+// ---- 元に戻す・やり直す
+
+const { onEditWheel } = useEditCuts(cutHistory)
+
+// 戻すと再生位置が範囲に収まるので、鳴っていれば、そこから鳴らし直す
+function onUndo() {
+  undo()
+  preview.restartFrom(playhead.value)
+}
+
+function onRedo() {
+  redo()
+  preview.restartFrom(playhead.value)
+}
+
+function onPreviewWheel(event: WheelEvent) {
+  onEditWheel()
+  framing.onWheel(event)
+}
+
+// ⌘Z・Ctrl+Z で元に戻し、⇧⌘Z・Ctrl+Shift+Z・Ctrl+Y でやり直す。ほかの組み合わせはブラウザーに任せる。
+// 文字を打つ欄では、欄の中の「元に戻す」（ブラウザーの標準の動き）に任せる
+function onHistoryKey(event: KeyboardEvent) {
+  if (event.altKey || contextMenu.value || isTextField(event.target)) return
+  if (event.target instanceof HTMLElement && event.target.closest('dialog')) return
+  const key = event.key.toLowerCase()
+  if (key === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) onRedo()
+    else onUndo()
+  } else if (key === 'y' && event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    event.preventDefault()
+    onRedo()
+  }
 }
 
 // ---- 字幕
@@ -364,10 +406,15 @@ const ARROW_SECONDS = SNAP_SECONDS
 const ARROW_SHIFT_SECONDS = 1
 
 // キー。←→ で再生位置を動かす（押しっぱなしでも動く）、スペースで再生・停止、Delete/Backspace で選んだクリップを外す、
-// S で再生位置で分ける、T で字幕を入れる、Esc で選ぶのをやめる。
+// S で再生位置で分ける、T で字幕を入れる、Esc で選ぶのをやめる。⌘・Ctrl との組み合わせは、元に戻す・やり直すだけに使う。
 // 入力欄・つまみ・選択欄にいるときは効かせない。ボタンにいるときは、←→ だけを効かせる
 function onKey(event: KeyboardEvent) {
-  if (tab.value !== 'movie' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+  if (tab.value !== 'movie' || event.defaultPrevented) return
+  if (event.ctrlKey || event.metaKey) {
+    onHistoryKey(event)
+    return
+  }
+  if (event.altKey) return
   const target = event.target as HTMLElement | null
   if (target?.closest('input, select, textarea, audio, [contenteditable="true"], dialog')) return
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -527,7 +574,7 @@ const ORIENTATION_LABELS = {
             @pointermove="framing.onPointerMove"
             @pointerup="framing.onPointerUp"
             @pointercancel="framing.onPointerUp"
-            @wheel="framing.onWheel"
+            @wheel="onPreviewWheel"
           />
           <img
             v-if="preview.imageUrl.value"
@@ -542,7 +589,7 @@ const ORIENTATION_LABELS = {
             @pointermove="framing.onPointerMove"
             @pointerup="framing.onPointerUp"
             @pointercancel="framing.onPointerUp"
-            @wheel="framing.onWheel"
+            @wheel="onPreviewWheel"
           />
           <!-- 字幕。できあがる動画と同じ位置・大きさになるよう、プレビューの大きさに対する割合で置く -->
           <p
@@ -624,6 +671,26 @@ const ORIENTATION_LABELS = {
           <span aria-hidden="true">{{ preview.playing.value ? '■' : '▶' }}</span>
         </button>
         <span class="movie-time">{{ formatClock(playhead, true) }} / {{ formatClock(total, true) }}</span>
+        <button
+          type="button"
+          class="plain"
+          :title="t({ en: 'Undo (⌘Z / Ctrl+Z)', ja: '元に戻す（⌘Z / Ctrl+Z）' })"
+          :aria-label="t({ en: 'Undo', ja: '元に戻す' })"
+          :disabled="!canUndo"
+          @click="onUndo"
+        >
+          <span aria-hidden="true">↶</span>
+        </button>
+        <button
+          type="button"
+          class="plain"
+          :title="t({ en: 'Redo (⇧⌘Z / Ctrl+Y)', ja: 'やり直す（⇧⌘Z / Ctrl+Y）' })"
+          :aria-label="t({ en: 'Redo', ja: 'やり直す' })"
+          :disabled="!canRedo"
+          @click="onRedo"
+        >
+          <span aria-hidden="true">↷</span>
+        </button>
         <!-- ✂ は再生位置で分ける。▾ は切り替えの効果の一覧を開く（分けて入れる。つなぎ目を選んでいればその効果を変える） -->
         <span class="movie-split">
           <button
@@ -766,7 +833,7 @@ const ORIENTATION_LABELS = {
         >
           +
         </button>
-        <!-- ⋯ のメニュー。取り消せない「全体をクリア」は、押し間違えないようここにしまう -->
+        <!-- ⋯ のメニュー。まとめて消す「全体をクリア」は、押し間違えないようここにしまう -->
         <button
           ref="moreButton"
           type="button"
