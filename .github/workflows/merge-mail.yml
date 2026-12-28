@@ -1,0 +1,71 @@
+name: main へのマージをメールで知らせる
+
+# main への PR がマージされたら、Gmail から通知のメールを送る。
+# Settings → Secrets and variables → Actions に、次の3つを登録しておく
+#   MAIL_USERNAME      送信に使う Gmail のアドレス
+#   MAIL_APP_PASSWORD  そのアカウントのアプリパスワード（ふだんのパスワードではない）
+#   MAIL_TO            届け先のアドレス（複数ならカンマ区切り）
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  mail:
+    name: メールを送る
+    # closed は、マージせずに閉じたときにも届くので、マージされたときだけ動かす
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # PR の題名などは利用者が書ける文字列なので、スクリプトに直接埋め込まず環境変数で渡す
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+    steps:
+      - name: 入ったコミットの一覧を取る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # マージコミット（親が2つ以上）は除く
+        run: |
+          gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" \
+            --jq '.[] | select(.parents | length < 2) | "- " + (.commit.message | split("\n")[0])' > commits.txt
+      - name: 送る
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        # アプリパスワードを外部のアクションに渡さないよう、Python の標準ライブラリだけで送る
+        run: |
+          python3 - <<'PY'
+          import os
+          import smtplib
+          import sys
+          from email.message import EmailMessage
+          from pathlib import Path
+
+          env = os.environ
+          missing = [k for k in ("MAIL_USERNAME", "MAIL_APP_PASSWORD", "MAIL_TO") if not env.get(k)]
+          if missing:
+              sys.exit(f"::error::Secrets に登録されていません: {', '.join(missing)}")
+
+          message = EmailMessage()
+          message["Subject"] = f"[{env['REPO']}] main にマージされました: {env['PR_TITLE']} (#{env['PR_NUMBER']})"
+          message["From"] = env["MAIL_USERNAME"]
+          message["To"] = env["MAIL_TO"]
+          message.set_content(
+              f"{env['PR_TITLE']} (#{env['PR_NUMBER']})\n"
+              f"マージした人: {env['MERGED_BY']}\n"
+              f"{env['PR_URL']}\n\n"
+              f"入ったコミット:\n{Path('commits.txt').read_text(encoding='utf-8')}"
+          )
+          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:
+              smtp.login(env["MAIL_USERNAME"], env["MAIL_APP_PASSWORD"])
+              smtp.send_message(message)
+          PY
