@@ -20,6 +20,7 @@ import NotificationBell from './NotificationBell.vue'
 import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
+import UndoNotice from './UndoNotice.vue'
 import VerticalPage from './VerticalPage.vue'
 import VideosPage from './VideosPage.vue'
 
@@ -116,4 +117,6 @@ onMounted(() => {
   </main>
 
   <AppFooter />
+  <!-- 削除したあとの「元に戻す」。どの画面でも同じ場所に出す -->
+  <UndoNotice />
 </template>
