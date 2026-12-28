@@ -8,22 +8,16 @@ import { useMovieDraft } from '../composables/useMovieDraft.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
-import { isSettingsTab } from '../modules/navigation.ts'
+import { currentLink } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
-import CreatePage from './CreatePage.vue'
 import HeaderLinks from './HeaderLinks.vue'
-import HeaderMenu from './HeaderMenu.vue'
-import NarrationPage from './NarrationPage.vue'
 import NotificationBell from './NotificationBell.vue'
 import ProjectPage from './ProjectPage.vue'
 import ProjectsPage from './ProjectsPage.vue'
-import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
-import TasksPage from './TasksPage.vue'
 import UndoNotice from './UndoNotice.vue'
-import VerticalPage from './VerticalPage.vue'
 import VideoDialog from './VideoDialog.vue'
 
 const { api, check } = useApiHealth()
@@ -41,7 +35,7 @@ watch([tab, projectId], closeVideo)
 const header = ref<HTMLElement | null>(null)
 useHeaderHeight(header)
 
-// 画面を開いたら、バックエンドへの接続を確かめ、残っているタスクを一覧に出す
+// 画面を開いたら、バックエンドへの接続を確かめ、まだ進んでいるものを調べる
 onMounted(() => {
   void loadPreference()
   void check()
@@ -61,10 +55,9 @@ onMounted(() => {
           ShortMovieCreater
         </a>
       </h1>
-      <!-- 題字・おもな画面・道具のメニュー・通知を1段に並べる -->
+      <!-- 題字・おもな画面・通知を1段に並べる -->
       <HeaderLinks :disconnected="api === 'error'" />
-      <HeaderMenu />
-      <!-- タスクが終わったなどの知らせ -->
+        <!-- いま進んでいるものと、終わった知らせ -->
       <NotificationBell />
     </div>
   </header>
@@ -72,22 +65,13 @@ onMounted(() => {
   <main :class="`page-${tab}`">
     <!-- 取り込みの入力（読み込んだ動画と範囲）は、ほかの画面を見ている間も残しておく -->
     <ProjectsPage v-show="tab === 'projects'" />
-    <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
-    <CreatePage v-show="tab === 'create'" />
-    <!-- 書きかけの台本は、ほかの画面を見ている間も残しておく -->
-    <ScriptForm v-show="tab === 'script'" />
-    <!-- 書きかけのナレーションの台本は、ほかの画面を見ている間も残しておく -->
-    <NarrationPage v-show="tab === 'narration'" />
-    <!-- 縦型の編集中の入力は、タスクを見ている間も残しておく -->
-    <VerticalPage v-show="tab === 'vertical'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />
     <!-- 開いている作品のタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
     <ProjectPage v-show="tab === 'project'" />
-    <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->
-    <SettingsPage v-if="isSettingsTab(tab)" />
+    <SettingsPage v-if="currentLink(tab) === 'settings'" />
   </main>
 
   <AppFooter />

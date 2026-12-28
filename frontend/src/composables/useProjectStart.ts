@@ -8,6 +8,7 @@ import { emptyDetails } from '../modules/scenarioExample.ts'
 import { newProjectScript, type ProjectScript, savedAi } from '../modules/projectAi.ts'
 import { videoName } from '../modules/video.ts'
 import type { Asset, SavedScript, Video, YoutubeImportJob } from '../types/api.ts'
+import { setJobPlace } from './useJobPlaces.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { measure, uploadAsset, useMovieEditor } from './useMovieEditor.ts'
@@ -25,7 +26,7 @@ const creating = ref(false)
 const startError = ref<string | Localized | null>(null)
 
 const { t } = useLocale()
-const { openId, phase, openProject } = useProjectEditor()
+const { openId, openProject } = useProjectEditor()
 const { addAsset, error: editorError } = useMovieEditor()
 const { jobs, trackJob, removeJob } = useJobs()
 const { tab } = useNavigation()
@@ -133,7 +134,8 @@ watch(imports, async (list) => {
     if (!asset) continue
     // 2回作らないよう、作る前に外す
     importIds.value = importIds.value.filter((item) => item !== id)
-    await create(await withAsset(emptyEdit(t(assetName(asset))), asset))
+    const projectId = await create(await withAsset(emptyEdit(t(assetName(asset))), asset))
+    if (projectId !== null) setJobPlace(id, { projectId, ticket: null })
   }
 })
 
@@ -232,23 +234,6 @@ async function startFromVideo(video: Video) {
   }
 }
 
-// 音声の素材（ナレーション）を、開いている作品の再生位置に置く。開いている作品が無ければ、新しい作品にする
-async function useAudio(asset: Asset) {
-  if (creating.value) return
-  creating.value = true
-  startError.value = null
-  try {
-    if (openId.value !== null && phase.value === 'ready') {
-      if (await openProject(openId.value)) await addAsset(asset)
-      return
-    }
-    const id = await create(await withAsset(emptyEdit(t(assetName(asset))), asset))
-    if (id !== null) void openProject(id)
-  } finally {
-    creating.value = false
-  }
-}
-
 export function useProjectStart() {
-  return { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startWithScript, startFromAsset, startFromVideo, useAudio }
+  return { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startWithScript, startFromAsset, startFromVideo }
 }

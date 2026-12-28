@@ -138,12 +138,3 @@ export function keepDraft<T>(format: DraftFormat<T>, read: () => T | null, write
     finish,
   }
 }
-
-// url のもの（保存した台本など）が、もう無いか。バックエンドに届かないなど、分からなければ false
-export async function isGone(url: string): Promise<boolean> {
-  try {
-    return (await fetch(url)).status === 404
-  } catch {
-    return false
-  }
-}

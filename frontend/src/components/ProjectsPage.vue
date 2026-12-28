@@ -111,7 +111,7 @@ function onDismissImport(job: YoutubeImportJob) {
   if (job.status !== 'running' || window.confirm(question)) void dismissImport(job.id)
 }
 
-// YouTube の動画の範囲を決めている間は、ほかの入口を隠す（Import の画面と同じ）
+// YouTube の動画の範囲を決めている間は、ほかの入口を隠す
 const choosingRange = ref(false)
 const idea = ref('')
 // 保存した台本の一覧を開いているか
@@ -142,7 +142,7 @@ async function onAi() {
         <div v-if="SHOW_YOUTUBE_IMPORT" class="project-start">
           <h3>{{ t({ en: 'From a YouTube video', ja: 'YouTubeの動画から' }) }}</h3>
           <div class="script-form">
-            <YoutubeImport to-project @editing="choosingRange = $event" @started="startFromImport" />
+            <YoutubeImport use="project" @editing="choosingRange = $event" @started="startFromImport" />
           </div>
         </div>
         <form v-show="!choosingRange" class="project-start" @submit.prevent="onAi">
@@ -158,7 +158,7 @@ async function onAi() {
             <button type="button" class="link" :aria-expanded="scriptsOpen" @click="scriptsOpen = !scriptsOpen">
               {{ t({ en: `Use a saved script (${scripts.length})`, ja: `保存した台本を使う（${scripts.length}）` }) }}
             </button>
-            <SavedScriptList v-if="scriptsOpen" :action-label="t({ en: 'Use', ja: '使う' })" deletable :disabled="creating" @choose="startWithScript" />
+            <SavedScriptList v-if="scriptsOpen" :disabled="creating" @choose="startWithScript" />
           </template>
         </form>
       </div>

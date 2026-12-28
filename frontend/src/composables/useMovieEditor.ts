@@ -64,7 +64,7 @@ import type { Asset, BeatSummary, MovieJob, MovieTransition, SpeechLine, TextSty
 import { createEditHistory } from './useEditHistory.ts'
 import { useLastLook } from './useLastLook.ts'
 import { useLocale } from './useLocale.ts'
-import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
+import { BeatLoadError, renderSavedBeat } from './useSavedBeat.ts'
 import { forgetFailedFrames } from './useVideoFrames.ts'
 import { useVideoLibrary } from './useVideoLibrary.ts'
 

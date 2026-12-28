@@ -231,6 +231,36 @@ html {
   text-align: center;
 }
 
+/* 進んでいるものがある間、ベルの下に出す小さな帯 */
+.running-ring {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.1rem;
+  left: 0.35rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.running-jobs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.running-jobs li > .link {
+  margin-right: 0.9rem;
+}
+
+.running-jobs .progress {
+  grid-column: 1 / -1;
+  margin: 0 0.9rem 0.7rem 1.1rem;
+}
+
+.notification-panel ul + ul {
+  border-top: 1px solid var(--line-strong);
+}
+
 /* ベルの位置を基準に、通知の一覧を右寄せで下に開く */
 .notification-bell {
   position: relative;
@@ -330,7 +360,7 @@ html {
   color: var(--muted);
 }
 
-.notification time {
+.notification-time {
   grid-row: 1;
   grid-column: 2;
   font-size: 0.75rem;

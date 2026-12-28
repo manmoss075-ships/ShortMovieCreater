@@ -8,6 +8,7 @@ import { speechScript, voiceOverrun, type VoiceTone } from '../modules/voice.ts'
 import type { AiResult, Asset, NarrationVoice, NarrationJob, Video, VideoJob } from '../types/api.ts'
 import type { AiReason } from './useAiConfirm.ts'
 import { useEditorPanels } from './useEditorPanels.ts'
+import { setJobPlace } from './useJobPlaces.ts'
 import { useJobs } from './useJobs.ts'
 import { measure, useMovieEditor } from './useMovieEditor.ts'
 import { useProjectAiState } from './useProjectAiState.ts'
@@ -25,7 +26,7 @@ const LOST_MS = 60_000
 
 const { session, picking, orientation, subtitles, audioClips, receiveScene, receiveMovie, receiveVoice, extendSubtitles, addCandidate, addAsset, undo } =
   useMovieEditor()
-const { phase, saveState, saveNow, receive } = useProjectEditor()
+const { openId, phase, saveState, saveNow, receive } = useProjectEditor()
 const { waits, asking, setAsking, addWait, removeWait } = useProjectAiState()
 const { aiPanel } = useEditorPanels()
 const { trackJob } = useJobs()
@@ -69,6 +70,7 @@ async function resultOf(ticket: string): Promise<AiResult | null> {
 // wait を作品に残してから、path に頼む。頼めなければ、その理由を返す
 async function ask(wait: AiWait, path: string, body: Record<string, unknown>, what: Localized): Promise<AiReason | null> {
   const { ticket } = wait
+  const projectId = openId.value
   addWait(wait)
   setAsking(ticket, true)
   try {
@@ -84,7 +86,9 @@ async function ask(wait: AiWait, path: string, body: Record<string, unknown>, wh
     }).catch(() => null)
     const answer: unknown = await res?.json().catch(() => null)
     if (res?.ok && answer) {
-      trackJob(answer as VideoJob | NarrationJob)
+      const job = answer as VideoJob | NarrationJob
+      if (projectId !== null) setJobPlace(job.id, { projectId, ticket })
+      trackJob(job)
       return null
     }
     // 返事を受け取れなかった。届いていたら、もう一度頼むと2回分の料金がかかるので、確かめる
@@ -174,8 +178,8 @@ const WHAT: Record<AiWait['kind'], Localized> = {
   voice: { en: 'The voice could not be made.', ja: '読み上げの声を作れませんでした。' },
 }
 const LOST: Localized = {
-  en: 'Its record is gone (the app was restarted, or the task was deleted). If you still need it, ask again.',
-  ja: '頼んだ記録が無くなっています（アプリを起動し直した、タスクを消したなど）。まだ要るなら、もう一度頼んでください。',
+  en: 'Its record is gone (the app was restarted, or it was stopped). If you still need it, ask again.',
+  ja: '頼んだ記録が無くなっています（アプリを起動し直した、途中でやめたなど）。まだ要るなら、もう一度頼んでください。',
 }
 
 function has(ticket: string): boolean {

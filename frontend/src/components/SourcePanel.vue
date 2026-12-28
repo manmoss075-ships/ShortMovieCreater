@@ -5,7 +5,7 @@ import { useEditorPanels } from '../composables/useEditorPanels.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { renderSavedBeat } from '../composables/useOverlayAudio.ts'
+import { renderSavedBeat } from '../composables/useSavedBeat.ts'
 import { useSceneImport } from '../composables/useSceneImport.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
@@ -183,7 +183,7 @@ onBeforeUnmount(stopListening)
       <input ref="fileInput" class="visually-hidden" type="file" :multiple="!music" tabindex="-1" aria-hidden="true" :accept="isAudio ? ACCEPT_AUDIO : ACCEPT" @change="onFiles" />
     </div>
     <div v-if="youtubeOpen && !isAudio" class="source-youtube script-form">
-      <YoutubeImport to-scene @started="onImportStarted" />
+      <YoutubeImport use="scene" @started="onImportStarted" />
     </div>
     <ul v-if="!isAudio && imports.length > 0" class="source-imports">
       <li v-for="job in imports" :key="job.id">

@@ -13,8 +13,8 @@ export const MAX_VIDEO_TITLE_LENGTH = 200
 export const VIDEO_KIND_LABELS: Record<VideoKind, Localized> = {
   ai: { en: 'AI video', ja: 'AI動画' },
   ai_edit: { en: 'AI video (edited)', ja: 'AI動画（修正）' },
-  layout: { en: 'Shorts', ja: 'Shorts' },
-  movie: { en: 'Movie Editor', ja: 'Movie Editor' },
+  layout: { en: 'Vertical video', ja: '縦型の動画' },
+  movie: { en: 'Exported video', ja: '書き出した動画' },
   unknown: { en: 'Unknown type', ja: '種類不明' },
 }
 

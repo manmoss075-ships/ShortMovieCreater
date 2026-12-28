@@ -13,7 +13,7 @@ import GuidePage from './GuidePage.vue'
 
 const { scriptProvider, scriptLanguage, uiLocale, changed, loading, saving, error, notice, load, save } = useAppSettings()
 const { api, check } = useApiHealth()
-const { tab, createTab, go } = useNavigation()
+const { tab, go } = useNavigation()
 const { t } = useLocale()
 
 const PROVIDERS: { id: Provider; label: string; key: string }[] = [
@@ -38,7 +38,7 @@ onMounted(load)
       <a
         v-for="item in SETTINGS_TABS"
         :key="item.id"
-        :href="hashOf({ tab: item.id, createTab })"
+        :href="hashOf({ tab: item.id })"
         :class="['tab', { selected: tab === item.id }]"
         :aria-current="tab === item.id ? 'page' : undefined"
         @click.prevent="go(item.id)"

@@ -1,21 +1,15 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { useSavedScripts } from '../composables/useSavedScripts.ts'
 import { totalSeconds } from '../modules/script.ts'
 import type { SavedScript } from '../types/api.ts'
 
-// 保存してある台本の一覧。台本の画面（開き直す・削除）と AI Video の画面（動画にする台本を選ぶ）で使う。
-// selectedId は、いま開いている（選んでいる）台本。actionLabel は、各行のボタンの文言。
-// deletable なら削除のボタンも出す。消したら removed、知らせから元に戻したら restored を出す
-const props = defineProps<{ selectedId?: string | null; actionLabel: string; deletable?: boolean; disabled?: boolean }>()
-const emit = defineEmits<{ choose: [item: SavedScript]; removed: [id: string]; restored: [item: SavedScript] }>()
+// 保存してある台本の一覧。選んだものを choose で渡す
+defineProps<{ disabled: boolean }>()
+const emit = defineEmits<{ choose: [item: SavedScript] }>()
 
-const { scripts, loading, error, reload, remove } = useSavedScripts()
+const { scripts, loading, error, remove } = useSavedScripts()
 const { t, intl } = useLocale()
-
-// 画面を開くたびに取り直す（もう一方の画面で保存・削除したものも出す）
-onMounted(() => void reload())
 
 function meta(item: SavedScript): string {
   const scenes = item.script.scenes.length
@@ -33,10 +27,6 @@ function meta(item: SavedScript): string {
 function titleOf(item: SavedScript): string {
   return item.script.title || t({ en: '(Untitled)', ja: '（タイトルなし）' })
 }
-
-async function removeItem(item: SavedScript) {
-  if (await remove(item, (restored) => emit('restored', restored))) emit('removed', item.id)
-}
 </script>
 
 <template>
@@ -50,13 +40,13 @@ async function removeItem(item: SavedScript) {
       }}
     </p>
     <ul v-else class="saved-script-list">
-      <li v-for="item in scripts" :key="item.id" :class="{ selected: item.id === props.selectedId }">
+      <li v-for="item in scripts" :key="item.id">
         <span class="saved-script-text">
           <span class="saved-script-name">{{ titleOf(item) }}</span>
           <span class="saved-script-meta">{{ meta(item) }}</span>
         </span>
-        <button type="button" class="link" :disabled="disabled" @click="emit('choose', item)">{{ actionLabel }}</button>
-        <button v-if="deletable" type="button" class="link danger" @click="removeItem(item)">
+        <button type="button" class="link" :disabled="disabled" @click="emit('choose', item)">{{ t({ en: 'Use', ja: '使う' }) }}</button>
+        <button type="button" class="link danger" @click="remove(item)">
           {{ t({ en: 'Delete', ja: '削除' }) }}
         </button>
       </li>

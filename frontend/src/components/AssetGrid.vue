@@ -20,16 +20,14 @@ import VideoThumbnail from './VideoThumbnail.vue'
 // ふつうは選ぶための一覧で、カードを押すと pick を出し、素材の画面へのリンクを上に出す。
 // manage を付けると、整理するための一覧（素材の画面）になる。カードは押せず、代わりに、種類の文字と、
 // 「この素材で作品を作る」（pick を出す。busy の間は押せない）・ダウンロード・名前の変更・削除のボタンを出す。
-// limit を付けると、新しいものからその件数だけを、件数・リンクなどを省いて軽く並べる（0件なら何も出さない）。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
-// 並ぶ素材の種類が2つ以上あれば、種類の切り替えを上に出す。searchable を付けると、名前で絞る欄も出す（どちらも limit を付けた一覧を除く）。
+// 並ぶ素材の種類が2つ以上あれば、種類の切り替えを上に出す。searchable を付けると、名前で絞る欄も出す。
 // marks を付けると、そこにある素材を選んでいる印（枠と「✓ 参考1」のようなタグ）で示す。絞り込んで見えなくなっても、選んだまま。
 // draggable を付けると、カードをドラッグしてほかの場所（タイムラインなど）に落とせる
 const props = defineProps<{
   manage?: boolean
   busy?: boolean
   kind?: AssetKind | AssetKind[]
-  limit?: number
   searchable?: boolean
   marks?: Record<string, string>
   draggable?: boolean
@@ -40,14 +38,12 @@ const { library, loading, error, reload, rename, remove } = useAssetLibrary()
 const { go } = useNavigation()
 const { t } = useLocale()
 
-// 一覧は新しい順なので、先頭から limit 件が直近のもの
 const kinds = computed(() => (props.kind === undefined ? null : [props.kind].flat()))
 const matched = computed(() =>
   kinds.value ? library.value.filter((asset) => kinds.value?.includes(asset.kind)) : library.value,
 )
 // 音声だけを並べているか（空のときの文面に使う）
 const audioOnly = computed(() => kinds.value?.length === 1 && kinds.value[0] === 'audio')
-const compact = computed(() => props.limit !== undefined)
 
 // 種類の切り替え（null ならすべて）と、名前で絞る欄
 const availableKinds = computed(() => assetKindsIn(matched.value))
@@ -59,11 +55,7 @@ const kindFilter = computed(() =>
   chosenKind.value && availableKinds.value.length > 1 && availableKinds.value.includes(chosenKind.value) ? chosenKind.value : null,
 )
 const filtered = computed(() => kindFilter.value !== null || searchKey(query.value) !== '')
-const shown = computed(() =>
-  props.limit === undefined
-    ? filterAssets(matched.value, kindFilter.value, query.value, displayName)
-    : matched.value.slice(0, props.limit),
-)
+const shown = computed(() => filterAssets(matched.value, kindFilter.value, query.value, displayName))
 
 function clearFilter() {
   chosenKind.value = null
@@ -184,10 +176,8 @@ function openAssets(event: MouseEvent) {
 </script>
 
 <template>
-  <div v-if="!compact || shown.length > 0" :class="['asset-grid', { compact }]">
-    <!-- 使う側の見出し（「すべて見る」など） -->
-    <slot name="head" />
-    <div v-if="!compact" class="grid-head">
+  <div class="asset-grid">
+    <div class="grid-head">
       <!-- フォームの中に置くこともあるので、Enter で送信しない -->
       <input
         v-if="searchable && matched.length > 0"
@@ -223,12 +213,12 @@ function openAssets(event: MouseEvent) {
       </span>
     </div>
 
-    <p v-if="error && !compact" class="error" role="alert">{{ error }}</p>
-    <p v-if="!compact && matched.length > 0 && shown.length === 0" class="placeholder">
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="matched.length > 0 && shown.length === 0" class="placeholder">
       {{ noMatchLabel() }}
       <button type="button" class="link" @click="clearFilter">{{ t({ en: 'Clear the filter', ja: '絞り込みをやめる' }) }}</button>
     </p>
-    <p v-if="!compact && !loading && matched.length === 0 && !error" class="placeholder">
+    <p v-if="!loading && matched.length === 0 && !error" class="placeholder">
       {{
         kind === 'video'
           ? t({ en: 'No video assets yet.', ja: 'まだ動画の素材がありません。' })
@@ -281,7 +271,7 @@ function openAssets(event: MouseEvent) {
             <small>{{ formatSavedAt(asset.created_at) }}</small>
           </template>
         </span>
-        <audio v-if="!compact && asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
+        <audio v-if="asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
         <span v-if="manage" class="library-meta">{{ t(ASSET_KIND_LABELS[asset.kind]) }}</span>
         <button v-if="manage" type="button" class="quiet-button" :disabled="busy" @click="emit('pick', asset)">
           {{ t({ en: 'New project with this', ja: 'この素材で作品を作る' }) }}
