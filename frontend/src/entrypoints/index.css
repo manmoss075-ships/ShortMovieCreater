@@ -1491,19 +1491,7 @@ button.link:disabled,
 
 /* 使い方のページ。番号付きの手順を、上から順に読めるように並べる */
 
-.guide-toc {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.guide-section {
-  margin-bottom: 2.5rem;
-  scroll-margin-top: 1rem;
-}
-
-.guide-section h3 {
+.guide-page h3 {
   margin: 0;
   padding-bottom: 0.4rem;
   border-bottom: 1px solid var(--line);
