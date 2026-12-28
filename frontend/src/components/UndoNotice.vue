@@ -4,7 +4,7 @@ import { useBottomBarHeight } from '../composables/useBottomBarHeight.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
 
-// 「〇〇を削除しました　元に戻す」の知らせ。App.vue に1つだけ置き、どの画面で消してもここに出す。
+// 「〇〇を削除しました」と「元に戻す」の知らせ。App.vue に1つだけ置き、どの画面で消してもここに出す。
 // 画面の下に貼り付いた帯があれば、その上に出す
 const { notice, undo, hold } = useUndoNotice()
 const { t } = useLocale()

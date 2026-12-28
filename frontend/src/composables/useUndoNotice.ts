@@ -34,7 +34,7 @@ type UndoNotice = Options & {
   byKeyboard: boolean
 }
 
-// 画面の下に出す「〇〇を削除しました　元に戻す」の知らせ。
+// 画面の下に出す「〇〇を削除しました」と「元に戻す」の知らせ。
 // どの画面で消しても同じ場所に最後の1件だけを出すので、関数の外に1つだけ持つ
 const notice = shallowRef<UndoNotice | null>(null)
 let lastId = 0
