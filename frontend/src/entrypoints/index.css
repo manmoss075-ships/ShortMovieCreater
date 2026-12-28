@@ -1853,23 +1853,11 @@ button.link:disabled,
   }
 }
 
-/* Movie の、足すもの（できあがった動画）の一覧。何本あっても下の素材が遠くならないよう、横1列に並べて横にスクロールする */
-.movie-candidates-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.movie-candidates-row h4 {
-  flex: none;
-}
-
+/* Movie の、足すもの（できあがった動画）の一覧。低いカードを段に並べ、素材の一覧と同じく欄の中で下へスクロールする */
 .movie-candidates {
-  display: flex;
-  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: 0.5rem;
-  min-width: 0;
-  overflow-x: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1877,11 +1865,10 @@ button.link:disabled,
 
 .movie-candidates li {
   display: flex;
-  flex: none;
   align-items: center;
   gap: 0.5rem;
   box-sizing: border-box;
-  width: 17rem;
+  min-width: 0;
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -5372,4 +5359,32 @@ main.page-videos {
     justify-self: center;
     height: 55vh;
   }
+}
+
+/* Movie Editor の「動画・画像」の欄。素材とできあがった動画の切り替えを、一覧の見出しの行に入れる */
+.movie-media-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.movie-media-switch button.plain.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.movie-media-switch button.plain:not(.selected) {
+  background: transparent;
+  color: var(--muted);
+}
+
+.movie-videos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.movie-videos-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
