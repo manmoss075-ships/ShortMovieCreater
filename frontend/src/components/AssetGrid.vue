@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { ASSET_KIND_LABELS, MAX_ASSET_TITLE_LENGTH, assetName, formatSavedAt } from '../modules/asset.ts'
+import {
+  ASSET_KIND_LABELS,
+  MAX_ASSET_TITLE_LENGTH,
+  assetKindsIn,
+  assetName,
+  filterAssets,
+  formatSavedAt,
+  searchKey,
+} from '../modules/asset.ts'
 import { writeDragItem } from '../modules/dragItem.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
@@ -16,6 +24,8 @@ import VideoThumbnail from './VideoThumbnail.vue'
 // 付けない一覧は選ぶためのものなので、代わりに素材の画面へのリンクを上に出す。
 // limit を付けると、新しいものからその件数だけを、件数・リンクなどを省いて軽く並べる（0件なら何も出さない）。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
+// 並ぶ素材の種類が2つ以上あれば、種類の切り替えを上に出す。searchable を付けると、名前で絞る欄も出す（どちらも limit を付けた一覧を除く）。
+// 絞り込みは見せるものを減らすだけで、参考に選んである素材は、見えなくなっても選んだまま。
 // 音声は AI の参考にできないので、'reference' では押せないカードにして、再生の欄を出す。
 // marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（並びの番号など）。
 // draggable を付けると、カードをドラッグしてほかの場所（Movie のタイムラインなど）に落とせる
@@ -24,6 +34,7 @@ const props = defineProps<{
   manage?: boolean
   kind?: AssetKind | AssetKind[]
   limit?: number
+  searchable?: boolean
   marks?: Record<string, string>
   draggable?: boolean
 }>()
@@ -40,8 +51,55 @@ const matched = computed(() =>
 )
 // 音声だけを並べているか（空のときの文面に使う）
 const audioOnly = computed(() => kinds.value?.length === 1 && kinds.value[0] === 'audio')
-const shown = computed(() => (props.limit === undefined ? matched.value : matched.value.slice(0, props.limit)))
 const compact = computed(() => props.limit !== undefined)
+
+// 種類の切り替え（null ならすべて）と、名前で絞る欄
+const availableKinds = computed(() => assetKindsIn(matched.value))
+const chosenKind = ref<AssetKind | null>(null)
+const query = ref('')
+const searchInput = ref<HTMLInputElement | null>(null)
+// 選んでいた種類の素材が無くなったら（削除したときなど）、すべてに戻す
+const kindFilter = computed(() =>
+  chosenKind.value && availableKinds.value.length > 1 && availableKinds.value.includes(chosenKind.value) ? chosenKind.value : null,
+)
+const filtered = computed(() => kindFilter.value !== null || searchKey(query.value) !== '')
+const shown = computed(() =>
+  props.limit === undefined
+    ? filterAssets(matched.value, kindFilter.value, query.value, displayName)
+    : matched.value.slice(0, props.limit),
+)
+
+function clearFilter() {
+  chosenKind.value = null
+  query.value = ''
+  // 押したボタンは消えるので、続けて打てるよう名前の欄に移る
+  searchInput.value?.focus()
+}
+
+// 一覧の件数。絞っているときは、全部で何点あるかも出す
+function countLabel(): string {
+  const total = matched.value.length
+  const items = total === 1 ? 'item' : 'items'
+  return filtered.value
+    ? t({ en: `${shown.value.length} of ${total} ${items}`, ja: `${total}点中${shown.value.length}点` })
+    : t({ en: `${total} ${items}`, ja: `${total}点` })
+}
+
+// 絞り込んで0点のときの文。何で絞っているかと、何を変えればよいかを伝える
+function noMatchLabel(): string {
+  const text = query.value.trim()
+  if (kindFilter.value === null) {
+    return t({
+      en: `No assets have "${text}" in their name. Try a shorter or different word.`,
+      ja: `名前に「${text}」が入った素材はありません。短い言葉か、別の言葉で試してください。`,
+    })
+  }
+  const kind = t(ASSET_KIND_LABELS[kindFilter.value])
+  return t({
+    en: `No assets of type "${kind}" have "${text}" in their name. Switch the type to All, or try a different word.`,
+    ja: `名前に「${text}」が入った${kind}はありません。種類を「すべて」にするか、別の言葉で試してください。`,
+  })
+}
 
 // 開くたびに最新の一覧を取る（取り込み・アップロードしたばかりの素材も出す）
 onMounted(reload)
@@ -97,6 +155,13 @@ const newTitle = ref('')
 const savingTitle = ref(false)
 // 押した鉛筆のボタン。入力欄を閉じたら、キーボードの位置をここに戻す
 let renameButton: HTMLElement | null = null
+
+// 名前を変えている素材が絞り込みで見えなくなったら、変えるのをやめる（また見えたときに、入力欄がキーボードの位置を奪わないように）
+watch(shown, (assets) => {
+  if (renamingId.value === null || savingTitle.value || assets.some((asset) => asset.id === renamingId.value)) return
+  renamingId.value = null
+  renameButton = null
+})
 
 // 入力欄を出したら、すぐ打てるようにする
 const vFocusSelect = {
@@ -175,11 +240,33 @@ function confirmRemove(asset: Asset) {
     <!-- 使う側の見出し（「すべて見る」など） -->
     <slot name="head" />
     <div v-if="!compact" class="grid-head">
-      <small>{{
-        loading
-          ? t({ en: 'Loading…', ja: '読み込み中…' })
-          : t({ en: `${shown.length} ${shown.length === 1 ? 'item' : 'items'}`, ja: `${shown.length}点` })
-      }}</small>
+      <!-- フォームの中に置くこともあるので、Enter で送信しない -->
+      <input
+        v-if="searchable && matched.length > 0"
+        ref="searchInput"
+        v-model="query"
+        class="asset-search"
+        type="search"
+        :placeholder="t({ en: 'Filter by name', ja: '名前で絞り込む' })"
+        :aria-label="t({ en: 'Filter by name', ja: '名前で絞り込む' })"
+        @keydown.enter.prevent
+      />
+      <span v-if="availableKinds.length > 1" class="asset-kinds" role="group" :aria-label="t({ en: 'Type', ja: '種類' })">
+        <button type="button" :class="['plain', { selected: kindFilter === null }]" :aria-pressed="kindFilter === null" @click="chosenKind = null">
+          {{ t({ en: 'All', ja: 'すべて' }) }}
+        </button>
+        <button
+          v-for="option in availableKinds"
+          :key="option"
+          type="button"
+          :class="['plain', { selected: kindFilter === option }]"
+          :aria-pressed="kindFilter === option"
+          @click="chosenKind = option"
+        >
+          {{ t(ASSET_KIND_LABELS[option]) }}
+        </button>
+      </span>
+      <small aria-live="polite">{{ loading ? t({ en: 'Loading…', ja: '読み込み中…' }) : countLabel() }}</small>
       <span class="grid-links">
         <a v-if="!manage" href="#/assets" @click.prevent="openAssets">{{ t({ en: 'Manage assets', ja: '素材を整理する' }) }}</a>
         <button type="button" class="link" :disabled="loading" @click="reload">
@@ -189,7 +276,11 @@ function confirmRemove(asset: Asset) {
     </div>
 
     <p v-if="error && !compact" class="error" role="alert">{{ error }}</p>
-    <p v-if="!compact && !loading && shown.length === 0 && !error" class="placeholder">
+    <p v-if="!compact && matched.length > 0 && shown.length === 0" class="placeholder">
+      {{ noMatchLabel() }}
+      <button type="button" class="link" @click="clearFilter">{{ t({ en: 'Clear the filter', ja: '絞り込みをやめる' }) }}</button>
+    </p>
+    <p v-if="!compact && !loading && matched.length === 0 && !error" class="placeholder">
       {{
         kind === 'video'
           ? t({ en: 'No video assets yet.', ja: 'まだ動画の素材がありません。' })
