@@ -75,10 +75,10 @@ export function useClipFraming(
   function onPointerDown(event: PointerEvent) {
     const clip = currentClip.value
     const frame = (event.currentTarget as HTMLElement | null)?.parentElement
-    if (!clip || !size.value || !frame || event.button !== 0) return
-    event.preventDefault()
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    if (!clip || event.button !== 0) return
     select(clip.key)
+    if (!size.value || !frame) return
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     const rect = frame.getBoundingClientRect()
     drag = { key: clip.key, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height, framing: clip.framing ?? DEFAULT_FRAMING }
   }

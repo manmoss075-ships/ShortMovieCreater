@@ -212,6 +212,8 @@ export type TextStyle = {
   bold: boolean
   // 文字の後ろに敷く帯の色。空文字なら帯なし
   highlight: string
+  // 文字の周りに黒い影を付けるか。無ければ付けない
+  shadow?: boolean
 }
 
 // 時間指定の字幕を出す場所。center_lower は中央の動画の下寄り、center_middle は中央の動画の真ん中、bottom は下部

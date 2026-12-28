@@ -17,6 +17,7 @@
 #   family     書体。"gothic"（ゴシック体）か "mincho"（明朝体）
 #   bold       太字にするか
 #   highlight  文字の後ろに敷く帯の色。"" なら帯なし
+#   shadow     文字の周りに黒い影を付けるか。書かなければ付けない
 #   max_lines  折り返したときの最大の行数。超えたらエラーにする
 # 画面の「字幕を細かく設定」で、size・color・family・bold・highlight と字幕を出す場所は、動画ごとに上書きできる。
 # そこで「この設定を保存」すると backend/data/layout_styles.json に保存され、こちらの文字の見た目より優先する
@@ -35,6 +36,7 @@ color = "#000000"
 family = "gothic"
 bold = true
 highlight = "#FFF837"
+shadow = false
 max_lines = 3
 
 [top.artist]
@@ -43,6 +45,7 @@ color = "#BBBBBB"
 family = "gothic"
 bold = false
 highlight = ""
+shadow = false
 max_lines = 1
 
 [center]
@@ -61,6 +64,7 @@ color = "#FFFFFF"
 family = "gothic"
 bold = false
 highlight = ""
+shadow = false
 max_lines = 12
 
 # 時間指定の字幕（「n秒〜n秒にこの文字」を画面で入れたもの）
@@ -78,4 +82,5 @@ color = "#FFFFFF"
 family = "gothic"
 bold = true
 highlight = ""
+shadow = false
 max_lines = 2

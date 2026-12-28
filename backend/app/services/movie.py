@@ -213,7 +213,7 @@ def _video_clip(number: int, clip: MovieVideoClip) -> media.Clip:
                 pass
     length = _length(path, media.video_seconds, f"映像の{number}本目の動画")
     _check_range(clip.start_seconds, clip.seconds, length, f"映像の{number}本目の動画")
-    return media.Clip(path, start=clip.start_seconds, seconds=clip.seconds, framing=framing)
+    return media.Clip(path, start=clip.start_seconds, seconds=clip.seconds, framing=framing, volume=clip.volume)
 
 
 def _audio_clip(number: int, clip: MovieAudioClip) -> media.PlacedAudio:

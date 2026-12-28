@@ -8,7 +8,7 @@ import {
   clamp,
   DEFAULT_CAPTION_STYLE,
   type FixedText,
-  type FixedTextRole,
+  FIXED_TEXT_ROLES,
   type ImageFraming,
   MAX_AUDIO_REPEAT,
   MAX_BOTTOM_TEXT_LENGTH,
@@ -31,7 +31,7 @@ import {
   type VideoClip,
   type VideoSource,
 } from './movie.ts'
-import { isFileOf, isRecord, parseList, parseTextStyle, type Saved, textOf, within } from './savedDraft.ts'
+import { isFileId, isFileOf, isRecord, parseList, parseTextStyle, type Saved, textOf, within } from './savedDraft.ts'
 
 // 選択・再生位置・倍率などの、画面の見え方だけのものは含めない。
 // 項目を足すときは、ここと、下の parseMovieEdit() と、useMovieEditor の readEdit()・writeEdit() に足す
@@ -150,6 +150,7 @@ function parseVideoClip(value: Saved): VideoClip | null {
     transition: isTransition(value.transition) ? value.transition : 'none',
     transitionSeconds: within(value.transitionSeconds, MIN_TRANSITION_SECONDS, MAX_TRANSITION_SECONDS) ? value.transitionSeconds : null,
     framing: parseFraming(value.framing),
+    volume: within(value.volume, 0, 1) ? value.volume : null,
   }
 }
 
@@ -178,6 +179,7 @@ function parseAudioClip(value: Saved): AudioClip | null {
     volume,
     repeat,
     fadeOut: value.fadeOut === true,
+    beatId: isFileId(value.beatId) ? value.beatId : null,
   }
 }
 
@@ -203,7 +205,8 @@ function parseSubtitleTrack(value: Saved): SubtitleTrack | null {
 function parseSubtitle(value: Saved, tracks: SubtitleTrack[]): SubtitleClip | null {
   const { text, at, seconds } = value
   if (typeof text !== 'string' || text.length > MAX_SUBTITLE_LENGTH) return null
-  if (!within(at, 0, MAX_MOVIE_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
+  // 場面が増えて上限を超えている間も、字幕は場面と一緒に後ろへ動くので、位置は上限の外でも残す
+  if (!within(at, 0, MAX_SAVED_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
   const track = (tracks.find(({ id }) => id === value.track) ?? tracks[0])?.id ?? ''
   return { key: newKey('subtitle'), track, text, at, seconds, position: parsePosition(value.position), style: parseSubtitleStyle(value.style) }
 }
@@ -214,7 +217,6 @@ function parseSubtitleStyle(value: unknown): TextStyle | null {
   return style && { ...style, size: clamp(style.size, MIN_CAPTION_SIZE, MAX_CAPTION_SIZE) }
 }
 
-const FIXED_TEXT_ROLES: readonly FixedTextRole[] = ['title', 'artist', 'bottom']
 
 // ずっと出す文字。1つの役割につき、はじめの1つだけを読む
 function parseFixedTexts(value: unknown): FixedText[] {

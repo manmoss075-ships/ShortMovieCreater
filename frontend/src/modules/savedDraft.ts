@@ -78,7 +78,15 @@ export function parseTextStyle(value: unknown): TextStyle | null {
   const { color, highlight } = value
   const size = wholeNumber(value.size, MIN_TEXT_SIZE, MAX_TEXT_SIZE)
   if (size === null || !isColor(color) || !(highlight === '' || isColor(highlight))) return null
-  return { size, color, family: choiceOr(value.family, ['gothic', 'mincho'], 'gothic'), bold: value.bold === true, highlight }
+  return {
+    size,
+    color,
+    family: choiceOr(value.family, ['gothic', 'mincho'], 'gothic'),
+    bold: value.bold === true,
+    highlight,
+    // 前に残したものには無い。付けていないときは項目を足さない
+    ...(value.shadow === true ? { shadow: true } : {}),
+  }
 }
 
 // 数なら、範囲の中の整数にそろえる（入力の途中の「0」や「1000」のために、ほかの見た目まで捨てないように）

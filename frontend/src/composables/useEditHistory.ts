@@ -39,6 +39,15 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     open = false
   }
 
+  // 足したものを、使わずに消したとき（空の字幕など）に呼ぶ。1つ前と同じ状態に戻っていれば、足した・消したの2回分を控えから除く
+  function forgetRoundTrip() {
+    note()
+    const before = past.value.at(-2)
+    if (before === undefined || !same(before, settled)) return
+    past.value = past.value.slice(0, -2)
+    open = false
+  }
+
   // ここで区切り、このあと何もしていないかを返す関数を渡す。
   // 別の編集をしたり、元に戻したりすると false になる
   function markLatest(): () => boolean {
@@ -75,6 +84,7 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     canUndo: computed(() => past.value.length > 0),
     canRedo: computed(() => future.value.length > 0),
     cut,
+    forgetRoundTrip,
     markLatest,
     undo: () => step(past, future),
     redo: () => step(future, past),
@@ -107,7 +117,7 @@ export function useEditCuts(cut: () => void) {
 
   // ボタンから欄へ移るときは区切らない（字幕を入れて、続けて文字を打つのを1回分にする）
   function onFocusout(event: FocusEvent) {
-    if (event.target instanceof HTMLElement && event.target.matches('input, select, textarea')) cut()
+    if (event.target instanceof HTMLElement && (event.target.matches('input, select, textarea') || event.target.isContentEditable)) cut()
   }
 
   // ホイールには始まりと終わりが無いので、間が空いたら区切る。編集に使うホイールの処理の前に呼ぶ
