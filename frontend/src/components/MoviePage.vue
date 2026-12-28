@@ -784,7 +784,12 @@ const ORIENTATION_LABELS = {
           ref="transitionMenuElement"
           class="movie-transition-menu"
           role="menu"
-          :style="{ left: `${transitionMenu.left}px`, bottom: `${transitionMenu.bottom}px` }"
+          :style="{
+            left: `${transitionMenu.left}px`,
+            bottom: `${transitionMenu.bottom}px`,
+            // ヘッダーの下に隠れない高さまでにし、入りきらない分は中でスクロールする
+            maxHeight: `calc(100vh - ${transitionMenu.bottom}px - var(--header-height) - 0.5rem)`,
+          }"
         >
           <p class="movie-transition-menu-title">
             {{
