@@ -130,8 +130,9 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <!-- Esc でも閉じる（何も足さない） -->
-  <dialog ref="dialog" class="range-picker" aria-labelledby="range-picker-title" @close="emit('close', result)" @keydown="onKey">
+  <!-- Esc でも閉じる（何も足さない）。何もないところを押してもフォーカスが外れないよう、dialog 自体にもフォーカスできるようにする
+       （外れると、スペースや Delete が後ろの Movie Editor に効く） -->
+  <dialog ref="dialog" class="range-picker" tabindex="-1" aria-labelledby="range-picker-title" @close="emit('close', result)" @keydown="onKey">
     <header class="range-picker-head">
       <button type="button" class="link" @click="dialog?.close()">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
       <h2 id="range-picker-title">{{ t({ en: 'Choose the parts to use', ja: '使うところを選ぶ' }) }}</h2>
