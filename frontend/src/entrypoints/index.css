@@ -1212,6 +1212,13 @@ button.link:disabled,
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* チェックボックスやつまみには枠が無いので、外側の線でフォーカスを見せる */
+.script-form input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 .script-form textarea {
   resize: vertical;
 }
@@ -1232,7 +1239,7 @@ button.link:disabled,
     transform 0.1s;
 }
 
-.script-form button:not(.plain, .link, .icon-button, .asset-select):hover:not(:disabled) {
+.script-form button:not(.plain, .link, .icon-button, .asset-select, .vp-play):hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 85%, var(--bg));
 }
 
@@ -1246,7 +1253,7 @@ button.link:disabled,
 }
 
 /* 押せないときは面を消し、枠だけにする */
-.script-form button:not(.plain, .link, .icon-button, .asset-select):disabled {
+.script-form button:not(.plain, .link, .icon-button, .asset-select, .vp-play):disabled {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -1549,6 +1556,12 @@ button.link:disabled,
 .frame.horizontal {
   width: 32px;
   height: 18px;
+}
+
+/* 入力欄に薄く出す例 */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 /* 説明の文。目立たせず、本文より暗くする */
@@ -1994,6 +2007,11 @@ button.link:disabled,
   align-items: center;
   gap: 0.5rem;
   font-weight: 400;
+}
+
+/* 入力欄の幅いっぱいの指定を戻し、箱と文字を並べる */
+.layout-fields label.checkbox input {
+  width: auto;
 }
 
 .overlay-audio-start input {
@@ -2890,7 +2908,7 @@ button.beat-track-name:hover,
 }
 
 .beat-track-row.muted .beat-track-lane {
-  opacity: 0.5;
+  opacity: 0.7;
 }
 
 .beat-track-toggle {
@@ -3817,6 +3835,13 @@ button.beat-track-name:hover,
   height: 2.25rem;
   padding: 0;
   border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.script-form .vp-controls button.vp-play:hover {
+  border-color: var(--accent);
 }
 
 .vp-play svg {
@@ -4037,19 +4062,6 @@ html:has(main.page-movie .movie-page.panel-open) {
   margin: 0;
 }
 
-/* 操作の行の、足すものの一覧を開くボタン。開いているほうは、明るい枠と面にする */
-.movie-source-button {
-  display: inline-grid;
-  place-items: center;
-}
-
-.movie-source-button.selected {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
 main.page-movie {
   overflow-x: clip;
 }
@@ -4098,6 +4110,42 @@ main.page-movie {
 .movie-side select {
   box-sizing: border-box;
   width: 100%;
+}
+
+/* Movie Editor の入力欄・選択欄。ほかの画面（.script-form）と同じ枠と面にし、狭い場所に並べるので余白だけ詰める */
+.movie-side input[type='text'],
+.movie-side select,
+.movie-inspector input:is([type='number'], [type='color']),
+.movie-inspector select,
+.movie-inspector textarea,
+.movie-zoom input,
+.movie-image-seconds input,
+.movie-insert-transition select {
+  box-sizing: border-box;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.movie-side input[type='text']:focus,
+.movie-side select:focus,
+.movie-inspector input:is([type='number'], [type='color']):focus,
+.movie-inspector select:focus,
+.movie-inspector textarea:focus,
+.movie-zoom input:focus,
+.movie-image-seconds input:focus,
+.movie-insert-transition select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.movie-inspector select:disabled {
+  border-color: var(--line);
+  color: var(--muted);
 }
 
 .movie-side p {
@@ -4245,6 +4293,79 @@ main.page-movie {
   gap: 0.5rem;
 }
 
+/* Movie Editor のボタン（操作の行・数値の欄・足すものの一覧）。ほかの画面のボタンと同じ枠と面にする */
+.movie-toolbar button.plain,
+.movie-inspector button.plain,
+.movie-sources button.plain {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.movie-toolbar button.plain:hover:not(:disabled),
+.movie-inspector button.plain:hover:not(:disabled),
+.movie-sources button.plain:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.movie-toolbar button.plain:disabled,
+.movie-inspector button.plain:disabled,
+.movie-sources button.plain:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* 操作の行の、足すものの一覧を開くボタン。開いているほうは、明るい枠と面にする */
+.movie-toolbar button.movie-source-button.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* メニューの中の項目。枠を付けずに左にそろえ、触れた項目の面だけを変える */
+.movie-toolbar .movie-transition-menu button.plain,
+.movie-context-menu button.plain {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.movie-toolbar .movie-transition-menu button.plain:hover:not(:disabled),
+.movie-context-menu button.plain:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.movie-toolbar .movie-transition-menu button.plain:disabled,
+.movie-context-menu button.plain:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 /* Timeline の右クリックのメニュー */
 .movie-context-menu {
   position: fixed;
@@ -4258,14 +4379,6 @@ main.page-movie {
   border-radius: 8px;
   background: var(--raised);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
-}
-
-.movie-context-menu > button,
-.movie-context-sub > button {
-  justify-content: flex-start;
-  border: 0;
-  text-align: left;
-  font-size: 0.85rem;
 }
 
 .movie-context-menu hr {
@@ -4337,12 +4450,12 @@ main.page-movie {
   display: inline-flex;
 }
 
-.movie-split > button:first-child {
+.movie-toolbar .movie-split > button:first-child {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
-.movie-split-more {
+.movie-toolbar button.movie-split-more {
   min-width: 0;
   padding-inline: 0.35rem;
   border-left: 0;
@@ -4371,13 +4484,6 @@ main.page-movie {
   font-size: 0.75rem;
 }
 
-.movie-transition-menu button {
-  justify-content: flex-start;
-  border: 0;
-  text-align: left;
-  font-size: 0.85rem;
-}
-
 /* ▾ の一覧の、切り替えの長さ。小さなボタンを折り返して並べる */
 .movie-transition-lengths {
   display: grid;
@@ -4395,23 +4501,24 @@ main.page-movie {
   padding: 0 0.35rem;
 }
 
-.movie-transition-menu .movie-transition-length-options button {
+.movie-toolbar .movie-transition-length-options button.plain {
   justify-content: center;
+  min-width: 0;
   padding: 0.15rem 0.45rem;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
   font-size: 0.75rem;
 }
 
-.movie-transition-menu .movie-transition-length-options button.current::after {
-  content: '';
+.movie-toolbar .movie-transition-length-options button.current::after {
+  content: none;
 }
 
-.movie-transition-menu .movie-transition-length-options button.current {
+.movie-toolbar .movie-transition-length-options button.plain.current {
   border-color: var(--accent);
 }
 
-.movie-transition-menu button.current {
+.movie-toolbar .movie-transition-menu button.current {
   color: var(--accent);
 }
 
@@ -4436,7 +4543,7 @@ main.page-movie {
   min-width: 0;
 }
 
-.movie-more-menu button.danger:not(:disabled) {
+.movie-toolbar .movie-more-menu button.danger:not(:disabled) {
   color: var(--danger);
 }
 
@@ -4445,9 +4552,21 @@ main.page-movie {
 }
 
 .movie-play {
+  box-sizing: border-box;
   min-width: 3.5rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 1.1rem;
   line-height: 1;
+  cursor: pointer;
+}
+
+.movie-play:hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
 }
 
 .movie-time {
@@ -4512,6 +4631,9 @@ main.page-movie {
   border: 0;
   font-size: 0.8rem;
   line-height: 1.2;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 .movie-track-volume input {
