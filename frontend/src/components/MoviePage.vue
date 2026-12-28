@@ -8,6 +8,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { useProjectAi } from '../composables/useProjectAi.ts'
 import { useProjectExport } from '../composables/useProjectExport.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
@@ -60,6 +61,7 @@ const { tab } = useNavigation()
 const { selected: playingVideo } = useVideoLibrary()
 const { notice, show: showUndo } = useUndoNotice()
 const { exporting, start: startExport } = useProjectExport()
+const { notices: aiNotices, closeNotice } = useProjectAi()
 const { t } = useLocale()
 
 const preview = useMoviePreview(playhead, videoClips, audioClips, originalVolume, missingUrls)
@@ -251,6 +253,12 @@ onBeforeUnmount(() => {
           <p v-if="error" class="error" role="alert">
             {{ error }}
             <button type="button" class="link" @click="error = ''">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+          </p>
+          <!-- AIに頼んだものの知らせ -->
+          <p v-for="item in aiNotices" :key="item.id" role="status">
+            {{ t(item.message) }}<template v-if="item.reason">{{ ' ' }}{{ t(item.reason) }}</template>
+            <button v-if="item.action" type="button" class="link" @click="(item.action.run(), closeNotice(item.id))">{{ t(item.action.label) }}</button>
+            <button type="button" class="link" @click="closeNotice(item.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
           </p>
           <p v-if="busy && !source" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
           <p v-if="changedBeat" role="status">

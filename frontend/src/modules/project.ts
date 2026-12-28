@@ -46,8 +46,17 @@ export function projectEditOf(content: Pick<ProjectInput, 'title' | 'edit'>): Mo
 }
 
 // 作品の中身を、比べるための1つの文字列にする。バックエンドから受け取ったものとも比べられるよう、項目の順を決めておく
-export function projectText({ title, orientation, seconds, cover, edit }: ProjectInput): string {
-  return JSON.stringify({ title, orientation, seconds, cover: cover && { url: cover.url, at_seconds: cover.at_seconds }, edit })
+// AIの台本と待っているものは、あるときだけ入れる
+export function projectText({ title, orientation, seconds, cover, edit, ai_script, ai_waits }: ProjectInput): string {
+  return JSON.stringify({
+    title,
+    orientation,
+    seconds,
+    cover: cover && { url: cover.url, at_seconds: cover.at_seconds },
+    edit,
+    ...(ai_script ? { ai_script } : {}),
+    ...(ai_waits && ai_waits.length > 0 ? { ai_waits } : {}),
+  })
 }
 
 // projectText() で文字列にしたものを、作品の中身に戻す
