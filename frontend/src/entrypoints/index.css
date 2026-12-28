@@ -1,14 +1,40 @@
 /*
  * 深海のテーマ。光の届かない濃紺を地にして、生き物の発光のような水色を差し色にする。
- * 色はここの変数か、水色（#38e1f0）・赤（#ff5c5c）・緑（#4ade80）・紫（#c084fc）・灰（#7d9bb3）の16進で書く
+ * 色は必ずここの変数から使う。薄くするときは color-mix(in srgb, var(--accent) 30%, transparent) の形で書く
  */
 :root {
-  --bg: #020b1a;
-  --surface: #061a2e;
+  /* 地と面 */
+  --bg: #020b1a; /* ページの地、ヘッダー */
+  --inset: #041526; /* Timeline、Beat Editor の表示窓 */
+  --surface: #061a2e; /* カード、パネル、入力欄 */
+  --raised: #1a3652; /* ボタン、選んでいる面、メニュー */
+  /* 線 */
+  --line: #2d5275; /* 区切りの線、カードの枠 */
+  --line-strong: #7d9bb3; /* 入力欄とボタンの枠 */
+  /* 文字 */
   --text: #e2f1f8;
+  --muted: #7d9bb3; /* 説明、日時、押せないもの */
+  /* 強調。主役のボタン、選択、今いる画面、フォーカス */
   --accent: #38e1f0;
-  --accent-hot: #b8f6ff;
-  --glow: 0 0 6px #38e1f0b3, 0 0 18px #38e1f066;
+  --on-accent: #020b1a; /* --accent の上の文字 */
+  --time: #ff5c5c; /* 再生位置の線と、録音中だけ */
+  /* 状態 */
+  --danger: #ff5c5c; /* 削除、エラー */
+  --danger-bg: #5a1818;
+  --ok: #4ade80; /* 完了、接続OK */
+  /* Timeline のクリップの面と線 */
+  --track-video: #1a4a6e;
+  --track-image: #1a4a6e;
+  --track-audio: #4a3c0e;
+  --track-subtitle: #14532d;
+  --track-audio-line: #facc15;
+  --track-image-line: #c084fc;
+  /* 影と、機械の部品の縁に当たる光。透明度を付けて使う */
+  --shadow: #000;
+  --highlight: #fff;
+
+  --glow:
+    0 0 6px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
 
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
@@ -22,9 +48,9 @@ body {
   margin: 0;
   /* 水面から差し込むかすかな光と、下へ行くほど暗くなる深さ */
   background:
-    radial-gradient(70rem 28rem at 50% -12%, #38e1f01f, transparent 70%),
-    radial-gradient(40rem 40rem at 10% 110%, #1b4fa02e, transparent 70%),
-    linear-gradient(180deg, #072540 0%, var(--bg) 45rem), var(--bg);
+    radial-gradient(70rem 28rem at 50% -12%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(40rem 40rem at 10% 110%, color-mix(in srgb, var(--raised) 18%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--surface) 0%, var(--bg) 45rem), var(--bg);
   background-attachment: fixed;
 }
 
@@ -43,7 +69,7 @@ body {
 
 ::selection {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
 }
 
 a {
@@ -81,8 +107,8 @@ html {
   box-sizing: border-box;
   width: 100%;
   padding: 0 1.5rem;
-  background: linear-gradient(180deg, #0d3b66f2, #0a2f52e6);
-  box-shadow: 0 4px 16px #020b1a80;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 95%, transparent), color-mix(in srgb, var(--surface) 90%, transparent));
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--bg) 50%, transparent);
   backdrop-filter: blur(8px);
 }
 
@@ -114,7 +140,7 @@ html {
 .home-link:hover em {
   text-shadow:
     var(--glow),
-    0 0 28px #38e1f0;
+    0 0 28px var(--accent);
 }
 
 /* 題字の「Movie」だけを水色に光らせ、深海の生き物のようにゆっくり明滅させる */
@@ -157,7 +183,7 @@ main > * {
   height: 0.5rem;
   margin-left: 0.35rem;
   border-radius: 50%;
-  background: #ff5c5c;
+  background: var(--danger);
   vertical-align: middle;
 }
 
@@ -207,7 +233,7 @@ main > * {
   width: 2.1rem;
   height: 2.1rem;
   padding: 0;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 50%;
   background: none;
   color: inherit;
@@ -219,13 +245,13 @@ main > * {
 }
 
 .icon-button:hover {
-  border-color: #38e1f0;
+  border-color: var(--accent);
   box-shadow: var(--glow);
 }
 
 .icon-button.selected {
-  border-color: #38e1f0;
-  color: #38e1f0;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* つながらないときの印は、歯車の右上に重ねる */
@@ -244,8 +270,8 @@ main > * {
   min-width: 1.1rem;
   padding: 0 0.25rem;
   border-radius: 999px;
-  background: #ff5c5c;
-  color: #fff;
+  background: var(--danger);
+  color: var(--on-accent);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.1rem;
@@ -268,10 +294,10 @@ main > * {
   width: min(22rem, calc(100vw - 2rem));
   max-height: min(28rem, calc(100vh - var(--header-height) - 2rem));
   overflow-y: auto;
-  border: 1px solid #38e1f04d;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px #020b1acc;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 80%, transparent);
   animation: rise-in 0.2s ease-out;
 }
 
@@ -280,7 +306,7 @@ main > * {
   align-items: center;
   justify-content: space-between;
   padding: 0.6rem 0.9rem;
-  border-bottom: 1px solid #7d9bb333;
+  border-bottom: 1px solid color-mix(in srgb, var(--line-strong) 20%, transparent);
 }
 
 .notification-panel h2 {
@@ -300,7 +326,7 @@ main > * {
 }
 
 .notification-panel li + li {
-  border-top: 1px solid #7d9bb31f;
+  border-top: 1px solid color-mix(in srgb, var(--line-strong) 12%, transparent);
 }
 
 .notification {
@@ -319,7 +345,7 @@ main > * {
 }
 
 .notification:hover:not(:disabled) {
-  background: #7d9bb326;
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
 }
 
 .notification:disabled {
@@ -329,8 +355,8 @@ main > * {
 
 /* 開いたときに未読だった通知は、左に水色の線を引く */
 .notification.unread {
-  background: #38e1f014;
-  box-shadow: inset 3px 0 0 #38e1f0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .notification-title {
@@ -339,11 +365,11 @@ main > * {
 }
 
 .notification.done .notification-title {
-  color: #4ade80;
+  color: var(--ok);
 }
 
 .notification.failed .notification-title {
-  color: #ff5c5c;
+  color: var(--danger);
 }
 
 .notification-message {
@@ -435,7 +461,7 @@ main > * {
   bottom: 0;
   left: 0.5rem;
   height: 3px;
-  background: #38e1f0;
+  background: var(--accent);
   box-shadow: var(--glow);
   border-radius: 3px;
   transform: scaleX(0);
@@ -446,11 +472,11 @@ main > * {
 
 .tab:hover {
   opacity: 1;
-  text-shadow: 0 0 8px #38e1f080;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 .tab.selected {
-  color: #38e1f0;
+  color: var(--accent);
   opacity: 1;
 }
 
@@ -498,10 +524,10 @@ button.tab {
   min-width: 11rem;
   margin: 0;
   padding: 0.35rem 0;
-  border: 1px solid #38e1f04d;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px #020b1acc;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 80%, transparent);
   list-style: none;
   animation: rise-in 0.2s ease-out;
 }
@@ -517,12 +543,12 @@ button.tab {
 }
 
 .menu-panel a:hover {
-  background: #38e1f01a;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   opacity: 1;
 }
 
 .menu-panel a.selected {
-  color: #38e1f0;
+  color: var(--accent);
   opacity: 1;
 }
 
@@ -562,7 +588,7 @@ main.page-movie {
 .task-table-wrap {
   max-height: 22rem;
   overflow: auto;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
   background: var(--surface);
 }
@@ -578,8 +604,8 @@ main.page-movie {
   top: 0;
   z-index: 1;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #7d9bb366;
-  background: #0b2540;
+  border-bottom: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
+  background: var(--surface);
   font-size: 0.8rem;
   font-weight: 600;
   text-align: left;
@@ -589,7 +615,7 @@ main.page-movie {
 
 .task-table td {
   padding: 0.45rem 0.75rem;
-  border-bottom: 1px solid #7d9bb326;
+  border-bottom: 1px solid color-mix(in srgb, var(--line-strong) 15%, transparent);
   white-space: nowrap;
 }
 
@@ -603,12 +629,12 @@ main.page-movie {
 }
 
 .task-table tbody tr:not(:has(.task-table-empty)):hover {
-  background: #7d9bb326;
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
 }
 
 .task-table tbody tr.selected {
-  background: #38e1f01f;
-  box-shadow: inset 3px 0 0 #38e1f0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* 種類・状態・経過の列は中身の幅にし、タスク名の列が残りの幅を使う（タスクが無くても列の位置は同じ） */
@@ -653,8 +679,8 @@ main.page-movie {
   min-width: 1.25rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: #38e1f0;
-  color: #020b1a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
@@ -665,7 +691,7 @@ main.page-movie {
 
 @keyframes pulse-glow {
   50% {
-    box-shadow: 0 0 2px #38e1f066;
+    box-shadow: 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
   }
 }
 
@@ -683,7 +709,7 @@ main.page-movie {
   align-items: flex-end;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
 }
 
@@ -729,7 +755,7 @@ main.page-movie {
   gap: 0.75rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
 }
 
@@ -797,7 +823,7 @@ main.page-movie {
   width: 2.25rem;
   height: 2.25rem;
   padding: 0;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -813,13 +839,13 @@ main.page-movie {
 }
 
 .script-form .subtitle-row .icon-button:hover:not(:disabled) {
-  background: #7d9bb326;
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
   box-shadow: none;
   animation: none;
 }
 
 .script-form .subtitle-row .icon-button.danger {
-  color: #ff5c5c;
+  color: var(--danger);
 }
 
 .script-form .subtitle-position select {
@@ -848,12 +874,12 @@ main.page-movie {
 
 .create-switch a,
 .create-back a {
-  color: #8aa5ba;
+  color: var(--muted);
 }
 
 .create-switch a:hover,
 .create-back a:hover {
-  color: #38e1f0;
+  color: var(--accent);
 }
 
 /* 取り込み済みの動画（URL の入力の下に、直近の数件を並べる） */
@@ -896,7 +922,7 @@ main.page-movie {
   display: grid;
   gap: 0.15rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
   cursor: pointer;
   transition:
@@ -905,12 +931,12 @@ main.page-movie {
 }
 
 .asset-sources label:hover {
-  border-color: #38e1f0;
+  border-color: var(--accent);
 }
 
 .asset-sources label.selected {
-  border-color: #38e1f0;
-  background: #38e1f01f;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow: var(--glow);
 }
 
@@ -920,7 +946,7 @@ main.page-movie {
 }
 
 .asset-sources label.selected .asset-source-title {
-  color: #38e1f0;
+  color: var(--accent);
 }
 
 .asset-source-note {
@@ -939,7 +965,7 @@ main.page-movie {
 }
 
 .asset-sources label:has(input:focus-visible) {
-  outline: 2px solid #38e1f0;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -948,7 +974,7 @@ main.page-movie {
   justify-self: auto;
   padding: 0;
   background: none;
-  color: #38e1f0;
+  color: var(--accent);
   font-size: inherit;
   font-weight: 400;
 }
@@ -979,7 +1005,7 @@ main.page-movie {
 }
 
 .library .asset-select:hover {
-  border-color: #38e1f080;
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 .library .asset-select[aria-pressed='true'] {
@@ -987,11 +1013,11 @@ main.page-movie {
 }
 
 .library .asset-select[aria-pressed='true'] {
-  border-color: #38e1f0;
+  border-color: var(--accent);
 }
 
 .library .asset-select:focus-visible {
-  outline: 2px solid #38e1f0;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1007,15 +1033,15 @@ main.page-movie {
   left: 0.4rem;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  background: #020b1ae6;
-  color: #e2f1f8;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  color: var(--text);
   font-size: 0.75rem;
   font-weight: 600;
 }
 
 .library .chip.selected {
-  background: #38e1f0;
-  color: #020b1a;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* 説明文と、その下の入力の間をあける */
@@ -1069,7 +1095,7 @@ main.page-movie {
   width: 2rem;
   height: 2rem;
   padding: 0;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -1087,16 +1113,16 @@ main.page-movie {
 }
 
 .library-actions .icon-button:hover {
-  background: #7d9bb326;
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
 }
 
 .library-actions .icon-button.danger {
-  color: #ff5c5c;
+  color: var(--danger);
 }
 
 .library-actions .icon-button.danger:hover {
-  border-color: #ff5c5c;
-  background: #ff5c5c14;
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 /* 状態を色で示す丸。実行中は点滅する */
@@ -1108,17 +1134,17 @@ main.page-movie {
 }
 
 .dot.running {
-  background: #38e1f0;
-  box-shadow: 0 0 8px #38e1f0;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
   animation: pulse 1.2s steps(2, jump-none) infinite;
 }
 
 .dot.done {
-  background: #4ade80;
+  background: var(--ok);
 }
 
 .dot.failed {
-  background: #ff5c5c;
+  background: var(--danger);
 }
 
 @keyframes pulse {
@@ -1137,10 +1163,10 @@ main.page-movie {
 .progress {
   height: 8px;
   overflow: hidden;
-  border: 1px solid #38e1f099;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
   border-radius: 4px;
-  background: linear-gradient(90deg, #0d3b66, #38e1f0, #0d3b66) 0 0 / 50% 100%;
-  box-shadow: 0 0 10px #38e1f055;
+  background: linear-gradient(90deg, var(--surface), var(--accent), var(--surface)) 0 0 / 50% 100%;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 33%, transparent);
   animation: current 1.6s linear infinite;
 }
 
@@ -1157,7 +1183,7 @@ main.page-movie {
 /* 削除などの、取り返しの付きにくい操作のリンク */
 button.link.danger,
 .script-form button.link.danger {
-  color: #ff5c5c;
+  color: var(--danger);
 }
 
 .task-foot {
@@ -1182,7 +1208,7 @@ button.link {
   padding: 0;
   border: none;
   background: none;
-  color: #38e1f0;
+  color: var(--accent);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -1202,11 +1228,11 @@ button.link {
 }
 
 .status.ok {
-  color: #4ade80;
+  color: var(--ok);
 }
 
 .status.error {
-  color: #ff5c5c;
+  color: var(--danger);
 }
 
 .script-form {
@@ -1233,7 +1259,7 @@ button.link {
   box-sizing: border-box;
   width: 100%;
   padding: 0.5rem;
-  border: 1px solid #7d9bb399;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 60%, transparent);
   border-radius: 6px;
   background: var(--surface);
   color: inherit;
@@ -1247,7 +1273,7 @@ button.link {
 .script-form textarea:focus,
 .script-form input:focus,
 .script-form select:focus {
-  border-color: #38e1f0;
+  border-color: var(--accent);
   outline: none;
   box-shadow: var(--glow);
 }
@@ -1262,8 +1288,8 @@ button.link {
   padding: 0.6rem 1.5rem;
   border: none;
   border-radius: 4px;
-  background: linear-gradient(110deg, #38e1f0 40%, #b8f6ff 50%, #38e1f0 60%) 100% 0 / 250% 100%;
-  color: #020b1a;
+  background: linear-gradient(110deg, var(--accent) 40%, var(--accent) 50%, var(--accent) 60%) 100% 0 / 250% 100%;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -1302,9 +1328,9 @@ button.link {
 
 .error {
   padding: 0.75rem 1rem;
-  border: 1px solid #ff5c5c;
+  border: 1px solid var(--danger);
   border-radius: 6px;
-  color: #ff5c5c;
+  color: var(--danger);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1335,7 +1361,7 @@ button.link {
   display: grid;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb3;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
 }
 
@@ -1412,7 +1438,7 @@ button.link {
   display: grid;
   gap: 0.5rem;
   padding: 0.75rem;
-  border: 1px dashed #7d9bb3;
+  border: 1px dashed var(--line-strong);
   border-radius: 6px;
 }
 
@@ -1422,7 +1448,7 @@ button.link {
   gap: 0.75rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
 }
 
@@ -1477,7 +1503,7 @@ button.link {
 
 .script-form button.plain {
   padding: 0.25rem 0.75rem;
-  border: 1px solid #7d9bb3;
+  border: 1px solid var(--line-strong);
   background: transparent;
   color: inherit;
   font-size: 0.85rem;
@@ -1485,8 +1511,8 @@ button.link {
 }
 
 .script-form button.plain:hover:not(:disabled) {
-  border-color: #38e1f0;
-  color: #38e1f0;
+  border-color: var(--accent);
+  color: var(--accent);
   box-shadow: none;
   animation: none;
 }
@@ -1498,7 +1524,7 @@ button.link {
 /* AIへの書き直しの指示 */
 .revision {
   padding-top: 1rem;
-  border-top: 1px solid #7d9bb3;
+  border-top: 1px solid var(--line-strong);
 }
 
 .revision-history {
@@ -1515,7 +1541,7 @@ button.link {
   max-width: 85%;
   padding: 0.4rem 0.75rem;
   border-radius: 12px 12px 2px 12px;
-  background: rgb(56 225 240 / 14%);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1541,15 +1567,15 @@ button.link {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #7d9bb3;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   cursor: pointer;
 }
 
 .script-form .choice:has(input:checked) {
-  border-color: #38e1f0;
-  outline: 1px solid #38e1f0;
-  background: #38e1f014;
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   box-shadow: var(--glow);
 }
 
@@ -1599,7 +1625,7 @@ button.link {
 .note {
   margin: 0;
   font-size: 0.9rem;
-  color: #8eeaf5;
+  color: var(--accent);
 }
 
 .video {
@@ -1627,7 +1653,7 @@ button.link {
   gap: 0.5rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
 }
 
@@ -1672,7 +1698,7 @@ button.link {
   justify-self: start;
   padding: 0;
   background: none;
-  color: #38e1f0;
+  color: var(--accent);
   font-size: inherit;
   font-weight: 400;
 }
@@ -1749,7 +1775,7 @@ button.link {
   left: 0;
   height: 6px;
   border-radius: 3px;
-  background: #7d9bb340;
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
   transform: translateY(-50%);
 }
 
@@ -1758,7 +1784,7 @@ button.link {
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: #38e1f0;
+  background: var(--accent);
   box-shadow: var(--glow);
 }
 
@@ -1786,10 +1812,10 @@ button.link {
 .range-slider input[type='range']::-webkit-slider-thumb {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid #020b1a;
+  border: 2px solid var(--bg);
   border-radius: 50%;
-  background: #38e1f0;
-  box-shadow: 0 0 0 1px #38e1f0;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
   cursor: grab;
   pointer-events: auto;
   appearance: none;
@@ -1798,16 +1824,16 @@ button.link {
 .range-slider input[type='range']::-moz-range-thumb {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid #020b1a;
+  border: 2px solid var(--bg);
   border-radius: 50%;
-  background: #38e1f0;
-  box-shadow: 0 0 0 1px #38e1f0;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
   cursor: grab;
   pointer-events: auto;
 }
 
 .range-slider input[type='range']:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid #38e1f0;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1910,7 +1936,7 @@ button.link {
   box-sizing: border-box;
   width: 17rem;
   padding: 0.3rem 0.5rem;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
 }
 
@@ -1977,7 +2003,7 @@ button.link {
   gap: 0.5rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
 }
 
@@ -2052,9 +2078,9 @@ button.link {
 }
 
 .overlay-audio-sources button.plain.selected {
-  border-color: #38e1f0;
-  color: #38e1f0;
-  background: #38e1f01f;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .overlay-audio-beats {
@@ -2070,7 +2096,7 @@ button.link {
   align-items: center;
   gap: 0.75rem;
   padding: 0.35rem 0.75rem;
-  border: 1px solid #7d9bb380;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
   border-radius: 6px;
 }
 
@@ -2095,12 +2121,12 @@ button.link {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 6px;
-  background: #10202d;
+  background: var(--surface);
 }
 
 .library .audio-icon {
   font-size: 2.5rem;
-  color: #38e1f0;
+  color: var(--accent);
 }
 
 .library-audio {
@@ -2125,8 +2151,8 @@ button.link {
 .guide-section h3 {
   margin: 0;
   padding-bottom: 0.4rem;
-  border-bottom: 2px solid #38e1f0;
-  box-shadow: 0 6px 8px -8px #38e1f0;
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 6px 8px -8px var(--accent);
   font-size: 1.25rem;
 }
 
@@ -2160,8 +2186,8 @@ button.link {
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
-  background: #38e1f0;
-  color: #020b1a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 1rem;
 }
 
@@ -2173,7 +2199,7 @@ button.link {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
 }
 
@@ -2192,7 +2218,7 @@ button.link {
 .saved-message {
   margin: 0;
   font-size: 0.9rem;
-  color: #4ade80;
+  color: var(--ok);
 }
 
 /* 枠で囲んだ欄は、地より少し明るい面にして、触れると枠を水色に光らせる */
@@ -2210,8 +2236,8 @@ button.link {
 
 .movie-candidates li:hover,
 .script ol > li:focus-within {
-  border-color: #38e1f099;
-  box-shadow: 0 0 12px #38e1f026;
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 /* 見出しの頭に、泡のような丸い水色の印を付ける */
@@ -2226,7 +2252,7 @@ main h2::before {
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
-  background: #38e1f0;
+  background: var(--accent);
   box-shadow: var(--glow);
   content: '';
 }
@@ -2236,7 +2262,7 @@ main h2::before {
   position: relative;
   margin-top: 2rem;
   padding-top: 3px;
-  background: #061a2e;
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -2247,8 +2273,8 @@ main h2::before {
   right: 0;
   left: 0;
   height: 3px;
-  background: linear-gradient(90deg, #0d3b66, #38e1f0, #1b4fa0, #38e1f0, #0d3b66) 0 0 / 200% 100%;
-  box-shadow: 0 0 8px #38e1f066;
+  background: linear-gradient(90deg, var(--surface), var(--accent), var(--raised), var(--accent), var(--surface)) 0 0 / 200% 100%;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
   animation: footer-wave 6s linear infinite;
   pointer-events: none;
   content: '';
@@ -2266,7 +2292,7 @@ main h2::before {
   left: -30%;
   width: 30%;
   height: 100%;
-  background: linear-gradient(100deg, transparent, #38e1f01a 45%, #b8f6ff33 50%, #38e1f01a 55%, transparent);
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--accent) 10%, transparent) 45%, color-mix(in srgb, var(--accent) 20%, transparent) 50%, color-mix(in srgb, var(--accent) 10%, transparent) 55%, transparent);
   animation: footer-sweep 6s ease-in-out infinite;
   pointer-events: none;
   content: '';
@@ -2305,7 +2331,7 @@ main h2::before {
 }
 
 .footer-name em {
-  color: #38e1f0;
+  color: var(--accent);
   text-shadow: var(--glow);
 }
 
@@ -2316,10 +2342,10 @@ main h2::before {
   align-items: center;
   gap: 0.3rem;
   padding: 0.2rem 0.6rem;
-  border: 1px solid #38e1f0;
+  border: 1px solid var(--accent);
   border-radius: 4px;
   background: transparent;
-  color: #38e1f0;
+  color: var(--accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -2330,8 +2356,8 @@ main h2::before {
 }
 
 .footer-top:hover {
-  background: #38e1f0;
-  color: #020b1a;
+  background: var(--accent);
+  color: var(--on-accent);
   box-shadow: var(--glow);
 }
 
@@ -2347,8 +2373,8 @@ main h2::before {
   bottom: 0.3rem;
   padding: 0 0.35rem;
   border-radius: 3px;
-  background: #020b1ad9;
-  color: #38e1f0;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--accent);
   font-size: 0.7rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -2409,16 +2435,16 @@ main h2::before {
 
 .timeline-scroll {
   overflow-x: auto;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #041526;
+  background: var(--inset);
 }
 
 .timeline-row {
   display: flex;
   width: max-content;
   min-width: 100%;
-  border-bottom: 1px solid #2d527580;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
 }
 
 .timeline-row:last-child {
@@ -2432,8 +2458,8 @@ main h2::before {
   flex: none;
   width: var(--timeline-head-width);
   padding: 0.35rem 0.6rem;
-  border-right: 1px solid #2d5275;
-  background: #061a2e;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
   box-sizing: border-box;
 }
 
@@ -2452,11 +2478,11 @@ main h2::before {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px solid #7d9bb380;
+  border-left: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
 }
 
 .timeline-tick.bar {
-  border-left-color: #38e1f0b3;
+  border-left-color: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .timeline-tick.beat {
@@ -2482,8 +2508,8 @@ main h2::before {
   flex: none;
   height: 4.5rem;
   background:
-    repeating-linear-gradient(90deg, #38e1f04d 0 1px, transparent 1px calc(var(--timeline-beat) * 4)),
-    repeating-linear-gradient(90deg, #7d9bb326 0 1px, transparent 1px var(--timeline-beat));
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent) 0 1px, transparent 1px calc(var(--timeline-beat) * 4)),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 15%, transparent) 0 1px, transparent 1px var(--timeline-beat));
 }
 
 /* 打ち込みの部分は、ドラムマシンの本体のような金属のパネルにする。四隅にネジを打つ */
@@ -2496,15 +2522,15 @@ main h2::before {
   gap: 1rem;
   margin-top: 1rem;
   padding: 1.25rem 1.5rem 1.5rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 12px;
   background:
-    repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #1c3a57, #10263c);
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--highlight) 2%, transparent) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--raised), var(--surface));
   box-shadow:
-    inset 0 1px 0 #ffffff26,
-    inset 0 -3px 0 #00000059,
-    0 14px 32px #000000a6;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 15%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--shadow) 35%, transparent),
+    0 14px 32px color-mix(in srgb, var(--shadow) 65%, transparent);
 }
 
 .beat-machine::before {
@@ -2512,10 +2538,10 @@ main h2::before {
   inset: 0;
   border-radius: inherit;
   background:
-    radial-gradient(circle at 12px 12px, #9fb6c6 0 2px, #3c5a76 2.5px 4.5px, transparent 5px),
-    radial-gradient(circle at calc(100% - 12px) 12px, #9fb6c6 0 2px, #3c5a76 2.5px 4.5px, transparent 5px),
-    radial-gradient(circle at 12px calc(100% - 12px), #9fb6c6 0 2px, #3c5a76 2.5px 4.5px, transparent 5px),
-    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #9fb6c6 0 2px, #3c5a76 2.5px 4.5px, transparent 5px);
+    radial-gradient(circle at 12px 12px, var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px),
+    radial-gradient(circle at 12px calc(100% - 12px), var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px);
   pointer-events: none;
   content: '';
 }
@@ -2527,15 +2553,15 @@ main h2::before {
   align-items: end;
   gap: 1rem;
   padding: 0.75rem 1rem;
-  border: 2px solid #050d17;
+  border: 2px solid var(--bg);
   border-radius: 6px;
   background:
-    repeating-linear-gradient(0deg, #00000014 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #0b3a3c, #06282b);
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--shadow) 8%, transparent) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--inset), var(--inset));
   box-shadow:
-    inset 0 2px 8px #000000b3,
-    0 1px 0 #ffffff1a;
-  color: #5eead4;
+    inset 0 2px 8px color-mix(in srgb, var(--shadow) 70%, transparent),
+    0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
+  color: var(--accent);
   font-family: var(--machine-font);
 }
 
@@ -2553,17 +2579,17 @@ main h2::before {
   width: 100%;
   padding: 0.15rem 0;
   border: none;
-  border-bottom: 1px dashed #5eead466;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 0;
   background: transparent;
-  color: #a7fff1;
+  color: var(--accent);
   font-family: var(--machine-font);
   font-size: 1rem;
-  text-shadow: 0 0 6px #5eead499;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .beat-display select option {
-  background: #06282b;
+  background: var(--inset);
 }
 
 .beat-display .beat-bpm input {
@@ -2574,7 +2600,7 @@ main h2::before {
 
 .beat-display input:focus,
 .beat-display select:focus {
-  border-bottom-color: #a7fff1;
+  border-bottom-color: var(--accent);
   outline: none;
 }
 
@@ -2588,21 +2614,21 @@ main h2::before {
 .beat-transport .beat-play {
   min-width: 3.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid #3c6487;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: linear-gradient(180deg, #2c5274, #1a3652);
+  background: linear-gradient(180deg, var(--line), var(--raised));
   box-shadow:
-    inset 0 1px 0 #ffffff33,
-    0 4px 0 #07121f,
-    0 6px 10px #00000080;
-  color: #38e1f0;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 20%, transparent),
+    0 4px 0 var(--inset),
+    0 6px 10px color-mix(in srgb, var(--shadow) 50%, transparent);
+  color: var(--accent);
   font: inherit;
   font-family: var(--machine-font);
   font-size: 1.1rem;
   line-height: 1;
   font-weight: 700;
   letter-spacing: 0.08em;
-  text-shadow: 0 0 6px #38e1f099;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent);
   cursor: pointer;
   transition:
     transform 0.05s,
@@ -2611,16 +2637,16 @@ main h2::before {
 
 .beat-transport .beat-play:active:not(:disabled) {
   box-shadow:
-    inset 0 1px 0 #ffffff1a,
-    0 1px 0 #07121f,
-    0 2px 4px #00000080;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent),
+    0 1px 0 var(--inset),
+    0 2px 4px color-mix(in srgb, var(--shadow) 50%, transparent);
   transform: translateY(3px);
 }
 
 /* 鳴らしている間は、止めるキーとして赤く光らせる */
 .beat-transport .beat-play.playing {
-  color: #ff5c5c;
-  text-shadow: 0 0 6px #ff5c5cb3;
+  color: var(--danger);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--danger) 70%, transparent);
 }
 
 .beat-transport .beat-play:disabled {
@@ -2643,10 +2669,10 @@ main h2::before {
   white-space: nowrap;
   text-overflow: ellipsis;
   padding: 0.35rem 0.5rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: linear-gradient(180deg, #13304b, #0b1f33);
-  box-shadow: inset 0 1px 0 #ffffff1a;
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
   color: inherit;
   font: inherit;
   font-family: var(--machine-font);
@@ -2658,18 +2684,18 @@ main h2::before {
 
 button.beat-track-name:hover,
 .beat-variant:hover {
-  border-color: #38e1f0;
-  color: #38e1f0;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .beat-variant {
   flex: none;
   width: 1.4rem;
   padding: 0;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: linear-gradient(180deg, #13304b, #0b1f33);
-  box-shadow: inset 0 1px 0 #ffffff1a;
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
   color: inherit;
   font: inherit;
   font-size: 0.9rem;
@@ -2680,21 +2706,21 @@ button.beat-track-name:hover,
 /* 記録のボタン。点いている間は赤く光る */
 .beat-transport .beat-record {
   padding: 0.6rem 1rem;
-  border: 1px solid #3c6487;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: linear-gradient(180deg, #2c5274, #1a3652);
-  color: #c9d8e3;
+  background: linear-gradient(180deg, var(--line), var(--raised));
+  color: var(--text);
   font-family: var(--machine-font);
   white-space: nowrap;
-  box-shadow: inset 0 1px 0 #ffffff33;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 20%, transparent);
 }
 
 .beat-transport .beat-record.on {
-  border-color: #ff5c5c;
-  color: #ffd6d6;
+  border-color: var(--time);
+  color: var(--time);
   box-shadow:
-    inset 0 1px 0 #ffffff33,
-    0 0 10px #ff5c5c99;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 20%, transparent),
+    0 0 10px color-mix(in srgb, var(--time) 60%, transparent);
 }
 
 /* マスは、ゴムのパッドのように少し盛り上げる。8マス（1拍）ごとに色の濃さを変えて、拍を見分けやすくする */
@@ -2702,13 +2728,13 @@ button.beat-track-name:hover,
   height: 2rem;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #050d17;
+  border: 1px solid var(--bg);
   border-radius: 0;
-  background: linear-gradient(180deg, #2a4762, #1b3249);
+  background: linear-gradient(180deg, var(--line), var(--raised));
   box-shadow:
-    inset 0 1px 0 #ffffff1f,
-    0 2px 0 #050d17;
-  color: var(--bg);
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 12%, transparent),
+    0 2px 0 var(--bg);
+  color: var(--on-accent);
   font: inherit;
   font-family: var(--machine-font);
   font-size: 0.5rem;
@@ -2722,44 +2748,44 @@ button.beat-track-name:hover,
 }
 
 .beat-step.beat-group-even {
-  background: linear-gradient(180deg, #34597a, #23405c);
+  background: var(--line);
 }
 
 .beat-step:hover {
-  border-color: #38e1f0;
+  border-color: var(--accent);
 }
 
 .beat-step:active {
-  box-shadow: inset 0 1px 0 #ffffff1f;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 12%, transparent);
   transform: translateY(2px);
 }
 
 /* 打ったマスは、中から水色に光らせる。音の高さを持つ音はクラゲのような紫にして見分ける */
 .beat-step.on {
-  background: radial-gradient(circle at 50% 40%, #b8f6ff, #38e1f0 70%);
+  background: radial-gradient(circle at 50% 40%, var(--accent), var(--accent) 70%);
   box-shadow:
-    inset 0 1px 0 #ffffff66,
-    0 2px 0 #050d17,
-    0 0 10px #38e1f0b3;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 40%, transparent),
+    0 2px 0 var(--bg),
+    0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .beat-step.on.pitched {
-  background: radial-gradient(circle at 50% 40%, #f0dcff, #c084fc 70%);
+  background: radial-gradient(circle at 50% 40%, var(--track-image-line), var(--track-image-line) 70%);
   box-shadow:
-    inset 0 1px 0 #ffffff66,
-    0 2px 0 #050d17,
-    0 0 10px #c084fcb3;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 40%, transparent),
+    0 2px 0 var(--bg),
+    0 0 10px color-mix(in srgb, var(--track-image-line) 70%, transparent);
 }
 
 /* 鳴らしている位置の列は、少し明るくする */
 .beat-step.current {
   filter: brightness(1.35);
-  outline: 1px solid #e2f1f8;
+  outline: 1px solid var(--text);
   outline-offset: 1px;
 }
 
 .beat-step:focus-visible {
-  outline: 2px solid #38e1f0;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -2778,16 +2804,16 @@ button.beat-track-name:hover,
 .movie-track-volume input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: #050d17;
-  box-shadow: 0 1px 0 #ffffff1a;
+  background: var(--bg);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
 }
 
 .beat-volume input::-moz-range-track,
 .movie-track-volume input::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: #050d17;
-  box-shadow: 0 1px 0 #ffffff1a;
+  background: var(--bg);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
 }
 
 .beat-volume input::-webkit-slider-thumb,
@@ -2795,9 +2821,9 @@ button.beat-track-name:hover,
   width: 0.7rem;
   height: 1.2rem;
   margin-top: calc(2px - 0.6rem);
-  border: 1px solid #050d17;
+  border: 1px solid var(--bg);
   border-radius: 2px;
-  background: linear-gradient(180deg, #c9d8e3, #7d9bb3 45%, #e2f1f8 50%, #7d9bb3 55%, #5b7890);
+  background: linear-gradient(180deg, var(--text), var(--muted) 45%, var(--text) 50%, var(--muted) 55%, var(--muted));
   appearance: none;
 }
 
@@ -2805,9 +2831,9 @@ button.beat-track-name:hover,
 .movie-track-volume input::-moz-range-thumb {
   width: 0.7rem;
   height: 1.2rem;
-  border: 1px solid #050d17;
+  border: 1px solid var(--bg);
   border-radius: 2px;
-  background: linear-gradient(180deg, #c9d8e3, #7d9bb3 45%, #e2f1f8 50%, #7d9bb3 55%, #5b7890);
+  background: linear-gradient(180deg, var(--text), var(--muted) 45%, var(--text) 50%, var(--muted) 55%, var(--muted));
 }
 
 /* Timeline の行（レーン）。左の見出しに、パッド・名前・種類・音量・消すを1行に並べる */
@@ -2816,8 +2842,8 @@ button.beat-track-name:hover,
 }
 
 .beat-timeline-main .timeline-scroll {
-  background: #08172699;
-  box-shadow: inset 0 2px 6px #00000080;
+  background: color-mix(in srgb, var(--inset) 60%, transparent);
+  box-shadow: inset 0 2px 6px color-mix(in srgb, var(--shadow) 50%, transparent);
 }
 
 .beat-lane-head {
@@ -2847,13 +2873,13 @@ button.beat-track-name:hover,
   width: 1.9rem;
   height: 1.9rem;
   padding: 0;
-  border: 1px solid #050d17;
+  border: 1px solid var(--bg);
   border-radius: 6px;
-  background: linear-gradient(180deg, #2a4a68, #173149);
+  background: linear-gradient(180deg, var(--line), var(--raised));
   box-shadow:
-    inset 0 1px 0 #ffffff26,
-    0 2px 0 #07121f;
-  color: #c9d8e3;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 15%, transparent),
+    0 2px 0 var(--inset);
+  color: var(--text);
   touch-action: manipulation;
   user-select: none;
   cursor: pointer;
@@ -2869,11 +2895,11 @@ button.beat-track-name:hover,
 }
 
 .beat-lane-pad.lit {
-  background: linear-gradient(180deg, #38e1f0, #1b8fa0);
+  background: linear-gradient(180deg, var(--accent), var(--accent));
   box-shadow:
-    inset 0 1px 0 #ffffff66,
-    0 0 14px #38e1f0aa;
-  color: #04202a;
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 40%, transparent),
+    0 0 14px color-mix(in srgb, var(--accent) 67%, transparent);
+  color: var(--on-accent);
   transform: translateY(2px);
 }
 
@@ -2885,7 +2911,7 @@ button.beat-track-name:hover,
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
-  color: #ff8a8a;
+  color: var(--danger);
   font: inherit;
   font-size: 1rem;
   line-height: 1;
@@ -2893,7 +2919,7 @@ button.beat-track-name:hover,
 }
 
 .beat-remove:hover {
-  border-color: #ff8a8a;
+  border-color: var(--danger);
 }
 
 .beat-lane {
@@ -2915,16 +2941,16 @@ button.beat-track-name:hover,
   height: auto;
   min-width: 0;
   border-width: 0 0 0 1px;
-  border-color: #050d17;
-  box-shadow: inset 0 1px 0 #ffffff1f;
+  border-color: var(--bg);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 12%, transparent);
 }
 
 .beat-lane-steps .beat-step.beat-head {
-  border-left-color: #7d9bb380;
+  border-left-color: color-mix(in srgb, var(--line-strong) 50%, transparent);
 }
 
 .beat-lane-steps .beat-step.bar-head {
-  border-left: 2px solid #38e1f0b3;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .beat-lane-steps .beat-step:active {
@@ -2937,7 +2963,7 @@ button.beat-track-name:hover,
 }
 
 .beat-lane-steps.locked .beat-step:hover {
-  border-color: #050d17;
+  border-color: var(--bg);
 }
 
 /* パターンの先。暗くして、くり返したときに点くマスを薄く見せる */
@@ -2946,7 +2972,7 @@ button.beat-track-name:hover,
   top: 0;
   right: 0;
   bottom: 0;
-  background: #00000040;
+  background: color-mix(in srgb, var(--shadow) 25%, transparent);
   pointer-events: none;
 }
 
@@ -2955,11 +2981,11 @@ button.beat-track-name:hover,
   top: 8px;
   bottom: 8px;
   border-radius: 2px;
-  background: #38e1f04d;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .beat-ghost.pitched {
-  background: #c084fc4d;
+  background: color-mix(in srgb, var(--track-image-line) 30%, transparent);
 }
 
 /* 目盛りの上の、パターンの範囲の帯と、その先の「くり返し」 */
@@ -2968,7 +2994,7 @@ button.beat-track-name:hover,
   top: 0;
   left: 0;
   height: 4px;
-  background: #38e1f0;
+  background: var(--accent);
   box-shadow: var(--glow);
 }
 
@@ -2978,8 +3004,8 @@ button.beat-track-name:hover,
   right: 0;
   bottom: 0;
   padding: 0.1rem 0.4rem 0;
-  background: repeating-linear-gradient(135deg, #ffffff08 0 6px, transparent 6px 12px);
-  color: #7d9bb3;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--highlight) 3%, transparent) 0 6px, transparent 6px 12px);
+  color: var(--muted);
   font-size: 0.65rem;
   text-align: right;
   pointer-events: none;
@@ -2991,16 +3017,16 @@ button.beat-track-name:hover,
 
 /* Timeline の Track（Drums・Bass など）の見出しの行。中の行（音）より少し明るくして、まとまりの頭だと分かるようにする */
 .beat-track-row .timeline-head {
-  background: #0b2540;
+  background: var(--surface);
 }
 
 /* 目盛りの線は残して、地の色だけ変える */
 .beat-track-row .beat-track-lane {
-  background-color: #0b2540;
+  background-color: var(--surface);
 }
 
 .beat-track-row {
-  border-top: 1px solid #2d5275;
+  border-top: 1px solid var(--line);
 }
 
 .beat-track-head {
@@ -3025,13 +3051,13 @@ button.beat-track-name:hover,
   padding: 0;
   border: none;
   background: none;
-  color: #7d9bb3;
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
 
 .beat-track-toggle:hover {
-  color: #38e1f0;
+  color: var(--accent);
 }
 
 .beat-track-title {
@@ -3048,8 +3074,8 @@ button.beat-track-name:hover,
 
 .beat-track-title:hover,
 .beat-track-title:focus {
-  border-color: #2d5275;
-  background: #061a2e;
+  border-color: var(--line);
+  background: var(--surface);
 }
 
 /* ミュート（M）・ソロ（S）。点いているときは、ミュートは赤、ソロは黄色に光らせる */
@@ -3058,10 +3084,10 @@ button.beat-track-name:hover,
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: #061a2e;
-  color: #7d9bb3;
+  background: var(--surface);
+  color: var(--muted);
   font-family: var(--machine-font);
   font-size: 0.75rem;
   font-weight: 700;
@@ -3069,22 +3095,22 @@ button.beat-track-name:hover,
 }
 
 .beat-track-switch.mute.on {
-  border-color: #ff5c5c;
-  background: #ff5c5c33;
-  color: #ff5c5c;
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  color: var(--danger);
 }
 
 .beat-track-switch.solo.on {
-  border-color: #facc15;
-  background: #facc1533;
-  color: #facc15;
+  border-color: var(--track-audio-line);
+  background: color-mix(in srgb, var(--track-audio-line) 20%, transparent);
+  color: var(--track-audio-line);
 }
 
 /* 1つの Track だけを鳴らしている間は、その Track の ▶（■）を光らせる */
 .beat-track-switch.play.on {
-  border-color: #38e1f0;
-  background: #38e1f033;
-  color: #38e1f0;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
 }
 
 .beat-track-head .beat-volume input {
@@ -3096,18 +3122,18 @@ button.beat-track-name:hover,
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
-  border: 1px dashed #2d5275;
+  border: 1px dashed var(--line);
   border-radius: 4px;
   background: transparent;
-  color: #7d9bb3;
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
 
 .beat-track-add:hover:not(:disabled),
 .beat-track-add[aria-expanded='true'] {
-  border-color: #38e1f0;
-  color: #38e1f0;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .beat-track-add:disabled {
@@ -3138,7 +3164,7 @@ button.beat-track-name:hover,
 
 /* パターン編集表示で、編集中のパターンの Track の見出しを光らせる */
 .beat-track-row.editing .timeline-head {
-  box-shadow: inset 3px 0 0 #38e1f0;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* 表示窓の、アレンジ全体の長さ */
@@ -3152,7 +3178,7 @@ button.beat-track-name:hover,
 }
 
 .beat-display .beat-total-length strong {
-  color: #a7fff1;
+  color: var(--accent);
   font-family: var(--machine-font);
   font-size: 1rem;
   letter-spacing: 0;
@@ -3168,7 +3194,7 @@ button.beat-track-name:hover,
 
 .beat-view-switch {
   display: flex;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -3177,19 +3203,19 @@ button.beat-track-name:hover,
   padding: 0.35rem 0.9rem;
   border: none;
   background: transparent;
-  color: #c9d8e3;
+  color: var(--text);
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
 }
 
 .beat-view-switch button + button {
-  border-left: 1px solid #2d5275;
+  border-left: 1px solid var(--line);
 }
 
 .beat-view-switch button.selected {
-  background: #38e1f0;
-  color: #020b1a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -3208,9 +3234,9 @@ button.beat-track-name:hover,
 .beat-pattern-pick select,
 .beat-pattern-name input {
   padding: 0.3rem 0.5rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: #061a2e;
+  background: var(--surface);
   color: inherit;
   font: inherit;
   font-size: 0.85rem;
@@ -3228,10 +3254,10 @@ button.beat-track-name:hover,
   bottom: 3px;
   box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid #38e1f080;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
   border-radius: 4px;
-  background: linear-gradient(180deg, #164466, #0d2c47);
-  color: #e2f1f8;
+  background: linear-gradient(180deg, var(--raised), var(--surface));
+  color: var(--text);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -3239,17 +3265,17 @@ button.beat-track-name:hover,
 
 .beat-clip:hover,
 .beat-clip:focus-visible {
-  border-color: #38e1f0;
+  border-color: var(--accent);
   outline: none;
   box-shadow: var(--glow);
 }
 
 .beat-clip.active {
-  background: linear-gradient(180deg, #1d5a85, #124066);
+  background: linear-gradient(180deg, var(--raised), var(--raised));
 }
 
 .beat-clip.selected {
-  border: 2px solid #b8f6ff;
+  border: 2px solid var(--accent);
   box-shadow: var(--glow);
 }
 
@@ -3264,26 +3290,26 @@ button.beat-track-name:hover,
 }
 
 .beat-clip.audio {
-  border-color: #f0b84a99;
-  background: linear-gradient(180deg, #4a3a14, #2c220b);
+  border-color: color-mix(in srgb, var(--track-audio-line) 60%, transparent);
+  background: linear-gradient(180deg, var(--track-audio), var(--track-audio));
 }
 
 .beat-clip.audio.selected {
-  border-color: #ffe0a0;
+  border-color: var(--accent);
 }
 
 /* 素材が消えた音声の Clip は、赤い斜線にする */
 .beat-clip.missing {
-  border-color: #ff5c5c;
-  background: repeating-linear-gradient(135deg, #5a1818 0 6px, #2c0b0b 6px 12px);
+  border-color: var(--danger);
+  background: repeating-linear-gradient(135deg, var(--danger-bg) 0 6px, var(--danger-bg) 6px 12px);
 }
 
 .beat-clip-wave {
   position: absolute;
   inset: 14px 2px 3px;
   background:
-    repeating-linear-gradient(90deg, #f0b84ab3 0 2px, transparent 2px 5px) center / 100% 70% no-repeat,
-    repeating-linear-gradient(90deg, #f0b84a66 0 2px, transparent 2px 7px) center / 100% 100% no-repeat;
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--track-audio-line) 70%, transparent) 0 2px, transparent 2px 5px) center / 100% 70% no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--track-audio-line) 40%, transparent) 0 2px, transparent 2px 7px) center / 100% 100% no-repeat;
 }
 
 .beat-clip.missing .beat-clip-wave {
@@ -3302,7 +3328,7 @@ button.beat-track-name:hover,
 }
 
 .beat-clip-resize:hover {
-  background: #b8f6ff66;
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 /* 選んでいる Clip の操作 */
@@ -3323,9 +3349,9 @@ button.beat-track-name:hover,
 .beat-missing {
   margin: 0;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #ff5c5c;
+  border: 1px solid var(--danger);
   border-radius: 6px;
-  background: #ff5c5c1a;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   font-size: 0.85rem;
 }
 
@@ -3341,8 +3367,8 @@ button.beat-track-name:hover,
   z-index: 1;
   width: 2px;
   margin-left: -1px;
-  background: #ff5c5c;
-  box-shadow: 0 0 6px #ff5c5c;
+  background: var(--time);
+  box-shadow: 0 0 6px var(--time);
   pointer-events: none;
 }
 
@@ -3355,9 +3381,9 @@ button.beat-track-name:hover,
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #f7c94840;
-  border-left: 2px solid #f7c948;
-  border-right: 2px solid #f7c948;
+  background: color-mix(in srgb, var(--track-audio-line) 25%, transparent);
+  border-left: 2px solid var(--track-audio-line);
+  border-right: 2px solid var(--track-audio-line);
   pointer-events: none;
 }
 
@@ -3365,9 +3391,9 @@ button.beat-track-name:hover,
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #f7c94814;
-  border-left: 1px dashed #f7c94899;
-  border-right: 1px dashed #f7c94899;
+  background: color-mix(in srgb, var(--track-audio-line) 8%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--track-audio-line) 60%, transparent);
+  border-right: 1px dashed color-mix(in srgb, var(--track-audio-line) 60%, transparent);
   pointer-events: none;
 }
 
@@ -3399,7 +3425,7 @@ button.beat-track-name:hover,
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #000;
+  text-shadow: 0 1px 2px var(--shadow);
 }
 
 .beat-clip-dots {
@@ -3409,7 +3435,7 @@ button.beat-track-name:hover,
 
 .beat-clip-dot {
   position: absolute;
-  background: #38e1f0b3;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 /* 閉じている Track は、点いているマスを左から（パターンの範囲だけ）薄く見せる */
@@ -3462,10 +3488,10 @@ button.beat-track-name:hover,
   box-sizing: border-box;
   width: 1.9rem;
   padding: 0.2rem;
-  border: 1px dashed #2d5275;
+  border: 1px dashed var(--line);
   border-radius: 4px;
   background: transparent;
-  color: #7d9bb3;
+  color: var(--muted);
   font: inherit;
   font-size: 1.1rem;
   line-height: 1.2;
@@ -3474,8 +3500,8 @@ button.beat-track-name:hover,
 
 .beat-add-button:hover:not(:disabled),
 .beat-add-button[aria-expanded='true'] {
-  border-color: #38e1f0;
-  color: #38e1f0;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .beat-add-button:disabled {
@@ -3496,7 +3522,7 @@ button.beat-track-name:hover,
 
 .beat-maker button.plain {
   padding: 0.4rem 0.9rem;
-  border: 1px solid #7d9bb3;
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
   background: transparent;
   color: inherit;
@@ -3506,8 +3532,8 @@ button.beat-track-name:hover,
 }
 
 .beat-maker button.plain:hover:not(:disabled) {
-  border-color: #38e1f0;
-  color: #38e1f0;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .beat-maker button.plain:disabled {
@@ -3520,8 +3546,8 @@ button.beat-track-name:hover,
   padding: 0.6rem 1.5rem;
   border: none;
   border-radius: 4px;
-  background: linear-gradient(110deg, #38e1f0 40%, #b8f6ff 50%, #38e1f0 60%) 100% 0 / 250% 100%;
-  color: var(--bg);
+  background: linear-gradient(110deg, var(--accent) 40%, var(--accent) 50%, var(--accent) 60%) 100% 0 / 250% 100%;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -3557,7 +3583,7 @@ button.beat-track-name:hover,
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
   padding: 1.5rem;
-  border: 1px solid #38e1f066;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
@@ -3565,7 +3591,7 @@ button.beat-track-name:hover,
 }
 
 .beat-export-dialog::backdrop {
-  background: #020b1acc;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
 }
 
 .beat-maker .beat-export-dialog h3 {
@@ -3614,7 +3640,7 @@ button.beat-track-name:hover,
 }
 
 .beat-notice {
-  color: #4ade80;
+  color: var(--ok);
 }
 
 /* AI Video の画面で、選んだ台本を読むだけで出す */
@@ -3663,14 +3689,14 @@ button.beat-track-name:hover,
   align-items: center;
   gap: 1rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
   background: var(--surface);
 }
 
 .beat-list li.selected,
 .saved-script-list li.selected {
-  border-color: #38e1f0;
+  border-color: var(--accent);
   box-shadow: var(--glow);
 }
 
@@ -3717,9 +3743,9 @@ button.beat-track-name:hover,
   gap: 0.75rem;
   margin-bottom: 1.25rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 8px;
-  background: #061a2ecc;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
 }
 
 .layout-target-bar .video-thumb {
@@ -3808,8 +3834,8 @@ button.beat-track-name:hover,
   margin-left: 0.35rem;
   padding: 0.05rem 0.4rem;
   border-radius: 4px;
-  background: #38e1f0;
-  color: #020b1a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 0.7rem;
   font-style: normal;
   font-weight: 700;
@@ -3819,7 +3845,7 @@ button.beat-track-name:hover,
 /* 開閉式の「見た目の詳細設定」 */
 .style-details {
   padding: 0.5rem 1rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
 }
 
@@ -3846,7 +3872,7 @@ button.beat-track-name:hover,
   overflow: hidden;
   width: 100%;
   aspect-ratio: 9 / 16;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 8px;
   background: #000;
 }
@@ -3959,16 +3985,16 @@ button.beat-track-name:hover,
   justify-content: flex-end;
   gap: 1rem;
   padding: 0.75rem max(1rem, calc((100vw - 60rem) / 2));
-  border-top: 1px solid #7d9bb366;
-  background: #061a2ef2;
-  box-shadow: 0 -4px 16px #020b1a80;
+  border-top: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  box-shadow: 0 -4px 16px color-mix(in srgb, var(--bg) 50%, transparent);
   backdrop-filter: blur(8px);
 }
 
 .layout-submit-hint {
   margin: 0;
   font-size: 0.85rem;
-  color: #8eeaf5;
+  color: var(--accent);
 }
 
 .script-form .layout-submit-bar button {
@@ -3998,7 +4024,7 @@ button.beat-track-name:hover,
   width: 100%;
   min-width: 0;
   padding: 0.15rem 0.4rem;
-  border: 1px solid #38e1f0;
+  border: 1px solid var(--accent);
   border-radius: 4px;
   background: var(--surface);
   color: inherit;
@@ -4040,9 +4066,9 @@ html:has(main.page-movie .movie-page.panel-open) {
   max-height: 50vh;
   overflow: hidden;
   padding: 0.5rem 1rem 0.75rem;
-  border-top: 1px solid #2d5275;
-  background: #0a2540;
-  box-shadow: 0 -4px 16px #0006;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 -4px 16px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 
 /* パネルの上の縁のつまみ。縁に重ねて置き、上下に引っ張って高さを変える */
@@ -4059,7 +4085,7 @@ html:has(main.page-movie .movie-page.panel-open) {
 
 .movie-panel-resizer:hover,
 .movie-panel-resizer:active {
-  background: #4f8fc066;
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 /* 操作の行と Timeline は縮めずに上に置く */
@@ -4093,7 +4119,7 @@ html:has(main.page-movie .movie-page.panel-open) {
   /* 素材を読み込む前でも、一覧の頭が見えるところまでスクロールできる高さを取っておく */
   min-height: 10rem;
   padding-top: 0.5rem;
-  border-top: 1px solid #2d5275;
+  border-top: 1px solid var(--line);
 }
 
 /* 「追加中…」。出入りで下の一覧がずれないよう、場所を取らずに一覧の上端に重ねる */
@@ -4105,9 +4131,9 @@ html:has(main.page-movie .movie-page.panel-open) {
   margin: 0;
   padding: 0.3rem 0.9rem;
   transform: translateX(-50%);
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: #0a2540;
+  background: var(--surface);
   font-size: 0.85rem;
   pointer-events: none;
 }
@@ -4152,9 +4178,9 @@ html:has(main.page-movie .movie-page.panel-open) {
 }
 
 .movie-source-button.selected {
-  border-color: #38e1f0;
-  color: #38e1f0;
-  background: #38e1f01f;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 main.page-movie {
@@ -4218,9 +4244,9 @@ main.page-movie > * {
 
 /* 作成のボタン。押せるときの水色は .beat-actions のボタンと同じ。押せないときは水色を使わず、点線の枠だけにする */
 .movie-side > button:disabled {
-  border: 1px dashed #7d9bb380;
+  border: 1px dashed color-mix(in srgb, var(--line-strong) 50%, transparent);
   background: transparent;
-  color: #7d9bb3;
+  color: var(--muted);
   cursor: not-allowed;
 }
 
@@ -4230,8 +4256,8 @@ main.page-movie > * {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  border: 1px solid #7d9bb3;
-  background: #7d9bb333;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
   color: var(--text);
   cursor: wait;
 }
@@ -4240,7 +4266,7 @@ main.page-movie > * {
   content: '';
   width: 0.8rem;
   height: 0.8rem;
-  border: 2px solid #7d9bb366;
+  border: 2px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-top-color: var(--text);
   border-radius: 50%;
   animation: movie-side-spin 0.8s linear infinite;
@@ -4273,7 +4299,7 @@ main.page-movie > * {
   display: grid;
   place-items: center;
   overflow: hidden;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: #000;
 }
@@ -4325,7 +4351,7 @@ main.page-movie > * {
 
 /* 選んでいる字幕は、点線で囲んで動かせることを見せる */
 .movie-caption.selected {
-  outline: 1px dashed #38e1f0;
+  outline: 1px dashed var(--accent);
   outline-offset: 0.2em;
 }
 
@@ -4346,7 +4372,7 @@ main.page-movie > * {
 
 .movie-preview-empty {
   position: absolute;
-  color: #7d9bb3;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -4366,10 +4392,10 @@ main.page-movie > * {
   max-height: calc(100vh - 8px);
   overflow-y: auto;
   padding: 0.35rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0b2540;
-  box-shadow: 0 8px 24px #0009;
+  background: var(--surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
 }
 
 .movie-context-menu > button,
@@ -4384,12 +4410,12 @@ main.page-movie > * {
   width: 100%;
   margin: 0.25rem 0;
   border: 0;
-  border-top: 1px solid #2d5275;
+  border-top: 1px solid var(--line);
 }
 
 .movie-context-title {
   margin: 0.2rem 0.5rem 0.35rem;
-  color: #7d9bb3;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
@@ -4404,7 +4430,7 @@ main.page-movie > * {
 }
 
 .movie-context-sub button.current {
-  color: #e0b84f;
+  color: var(--track-audio-line);
 }
 
 .movie-context-sub button.current::after {
@@ -4419,9 +4445,9 @@ main.page-movie > * {
   gap: 0.5rem;
   margin: 0;
   padding: 0.4rem 0.75rem;
-  border: 1px solid #e0b84f;
+  border: 1px solid var(--track-audio-line);
   border-radius: 6px;
-  background: #3d321033;
+  background: color-mix(in srgb, var(--track-audio) 20%, transparent);
   font-size: 0.85rem;
 }
 
@@ -4471,15 +4497,15 @@ main.page-movie > * {
   max-height: 60vh;
   overflow-y: auto;
   padding: 0.35rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0b2540;
-  box-shadow: 0 8px 24px #0009;
+  background: var(--surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
 }
 
 .movie-transition-menu-title {
   margin: 0.2rem 0.5rem 0.35rem;
-  color: #7d9bb3;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
@@ -4497,7 +4523,7 @@ main.page-movie > * {
   max-width: 16rem;
   margin-bottom: 0.35rem;
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid #2d5275;
+  border-bottom: 1px solid var(--line);
 }
 
 .movie-transition-length-options {
@@ -4510,7 +4536,7 @@ main.page-movie > * {
 .movie-transition-menu .movie-transition-length-options button {
   justify-content: center;
   padding: 0.15rem 0.45rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 4px;
   font-size: 0.75rem;
 }
@@ -4520,11 +4546,11 @@ main.page-movie > * {
 }
 
 .movie-transition-menu .movie-transition-length-options button.current {
-  border-color: #e0b84f;
+  border-color: var(--track-audio-line);
 }
 
 .movie-transition-menu button.current {
-  color: #e0b84f;
+  color: var(--track-audio-line);
 }
 
 .movie-transition-menu button.current::after {
@@ -4549,7 +4575,7 @@ main.page-movie > * {
 }
 
 .movie-more-menu button.danger:not(:disabled) {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .movie-toolbar-gap {
@@ -4563,7 +4589,7 @@ main.page-movie > * {
 }
 
 .movie-play.playing {
-  color: #ff5c5c;
+  color: var(--danger);
 }
 
 .movie-time {
@@ -4580,16 +4606,16 @@ main.page-movie > * {
 .movie-timeline-scroll {
   position: relative;
   overflow-x: auto;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #041526;
+  background: var(--inset);
 }
 
 .movie-row {
   display: flex;
   width: max-content;
   min-width: 100%;
-  border-top: 1px solid #2d527566;
+  border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
 }
 
 .movie-ruler-row {
@@ -4604,7 +4630,7 @@ main.page-movie > * {
   box-sizing: border-box;
   width: var(--movie-head-width);
   padding: 0.35rem 0.5rem;
-  background: #0a2238;
+  background: var(--surface);
   font-size: 0.8rem;
   white-space: nowrap;
 }
@@ -4648,22 +4674,22 @@ main.page-movie > * {
   position: absolute;
   bottom: 0;
   height: 0.4rem;
-  border-left: 1px solid #7d9bb366;
+  border-left: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
 }
 
 .movie-tick.major {
   height: 100%;
-  border-left-color: #7d9bb3aa;
+  border-left-color: color-mix(in srgb, var(--line-strong) 67%, transparent);
 }
 
 .movie-tick.half {
   height: 0.3rem;
-  border-left-color: #7d9bb355;
+  border-left-color: color-mix(in srgb, var(--line-strong) 33%, transparent);
 }
 
 .movie-tick.tenth {
   height: 0.18rem;
-  border-left-color: #7d9bb340;
+  border-left-color: color-mix(in srgb, var(--line-strong) 25%, transparent);
 }
 
 .movie-tick-label {
@@ -4687,12 +4713,12 @@ main.page-movie > * {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px solid #7d9bb31f;
+  border-left: 1px solid color-mix(in srgb, var(--line-strong) 12%, transparent);
   pointer-events: none;
 }
 
 .movie-grid-line.major {
-  border-left-color: #7d9bb347;
+  border-left-color: color-mix(in srgb, var(--line-strong) 28%, transparent);
 }
 
 .movie-audio-lane {
@@ -4700,8 +4726,8 @@ main.page-movie > * {
     to bottom,
     transparent 0,
     transparent calc(var(--movie-audio-lane-height) - 1px),
-    #7d9bb31f calc(var(--movie-audio-lane-height) - 1px),
-    #7d9bb31f var(--movie-audio-lane-height)
+    color-mix(in srgb, var(--muted) 12%, transparent) calc(var(--movie-audio-lane-height) - 1px),
+    color-mix(in srgb, var(--muted) 12%, transparent) var(--movie-audio-lane-height)
   );
 }
 
@@ -4720,9 +4746,9 @@ main.page-movie > * {
   min-width: 4px;
   overflow: hidden;
   padding: 0 0.6rem;
-  border: 1px solid #38e1f0aa;
+  border: 1px solid color-mix(in srgb, var(--accent) 67%, transparent);
   border-radius: 5px;
-  background: #1a4a6e;
+  background: var(--track-video);
   background-size: auto 100%;
   background-repeat: repeat-x;
   font-size: 0.75rem;
@@ -4730,13 +4756,14 @@ main.page-movie > * {
 }
 
 .movie-clip.image {
-  border-color: #c084fcaa;
+  background-color: var(--track-image);
+  border-color: color-mix(in srgb, var(--track-image-line) 67%, transparent);
 }
 
 /* 背景に絵（画像か、動画のコマ）が出ているクリップ。名前と長さが読めるようにする */
 .movie-clip.pictured .movie-clip-name,
 .movie-clip.pictured .movie-clip-length {
-  text-shadow: 0 0 3px #000, 0 0 3px #000;
+  text-shadow: 0 0 3px var(--shadow), 0 0 3px var(--shadow);
 }
 
 .movie-clip.audio {
@@ -4744,8 +4771,8 @@ main.page-movie > * {
   bottom: auto;
   height: calc(var(--movie-audio-lane-height) - 0.4rem);
   margin-top: 0.2rem;
-  border-color: #facc15aa;
-  background: #4a3c0e;
+  border-color: color-mix(in srgb, var(--track-audio-line) 67%, transparent);
+  background: var(--track-audio);
 }
 
 .movie-subtitle-lane {
@@ -4755,8 +4782,8 @@ main.page-movie > * {
 .movie-clip.subtitle {
   top: 0.2rem;
   bottom: 0.2rem;
-  border-color: #4ade80aa;
-  background: #14532d;
+  border-color: color-mix(in srgb, var(--ok) 67%, transparent);
+  background: var(--track-subtitle);
 }
 
 .movie-clip.subtitle.empty .movie-clip-name {
@@ -4765,12 +4792,12 @@ main.page-movie > * {
 }
 
 .movie-clip.subtitle.overlapping {
-  border: 2px solid #f87171;
+  border: 2px solid var(--danger);
 }
 
 .movie-clip.selected {
-  border: 2px solid #fff;
-  box-shadow: 0 0 8px #38e1f0;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 8px var(--accent);
 }
 
 .movie-clip.moving {
@@ -4810,8 +4837,8 @@ main.page-movie > * {
   left: 50%;
   width: 3px;
   border-radius: 2px;
-  background: #ffffffcc;
-  box-shadow: 0 0 2px #000a;
+  background: color-mix(in srgb, var(--highlight) 80%, transparent);
+  box-shadow: 0 0 2px color-mix(in srgb, var(--shadow) 67%, transparent);
   opacity: 0;
   transform: translateX(-50%);
 }
@@ -4834,7 +4861,7 @@ main.page-movie > * {
 }
 
 .movie-clip-handle:hover {
-  background: #ffffff40;
+  background: color-mix(in srgb, var(--highlight) 25%, transparent);
 }
 
 /* クリップの間のつなぎ目の印。つなぎ目の線の上に、半分ずつかかるように置く */
@@ -4847,10 +4874,10 @@ main.page-movie > * {
   width: 1.4rem;
   height: 1.4rem;
   padding: 0;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #0a2540;
-  color: #7d9bb3;
+  background: var(--surface);
+  color: var(--muted);
   font-size: 0.7rem;
   line-height: 1;
   transform: translate(-50%, -50%);
@@ -4858,18 +4885,18 @@ main.page-movie > * {
 }
 
 .movie-join:hover {
-  border-color: #4f8fc0;
-  color: #fff;
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .movie-join.active {
-  border-color: #e0b84f;
-  background: #3d3210;
-  color: #fff;
+  border-color: var(--track-audio-line);
+  background: var(--track-audio);
+  color: var(--text);
 }
 
 .movie-join.selected {
-  box-shadow: 0 0 0 2px #4f8fc0;
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .movie-drop {
@@ -4879,7 +4906,7 @@ main.page-movie > * {
   z-index: 4;
   width: 3px;
   margin-left: -1px;
-  background: #facc15;
+  background: var(--track-audio-line);
   pointer-events: none;
 }
 
@@ -4890,8 +4917,8 @@ main.page-movie > * {
   z-index: 3;
   width: 2px;
   margin-left: -1px;
-  background: #ff5c5c;
-  box-shadow: 0 0 6px #ff5c5c;
+  background: var(--time);
+  box-shadow: 0 0 6px var(--time);
   pointer-events: none;
 }
 
@@ -4911,7 +4938,7 @@ main.page-movie > * {
   align-items: end;
   gap: 0.75rem 1.25rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 
@@ -4922,13 +4949,13 @@ main.page-movie > * {
   flex-basis: 100%;
   margin: 0;
   padding: 0.5rem 0.75rem 0.75rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
 .movie-joins legend {
   padding: 0 0.3rem;
-  color: #7d9bb3;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -4941,13 +4968,13 @@ main.page-movie > * {
   gap: 0.5rem 1.25rem;
   margin: 0;
   padding: 0.5rem 0.75rem 0.75rem;
-  border: 1px solid #2d5275;
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
 .movie-caption-style legend {
   padding: 0 0.3rem;
-  color: #7d9bb3;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -4998,7 +5025,7 @@ main.page-movie > * {
 
 .movie-join-route small {
   flex: none;
-  color: #7d9bb3;
+  color: var(--muted);
 }
 
 .movie-inspector input[type='number'] {
@@ -5018,14 +5045,14 @@ main.page-movie > * {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.4rem 0.75rem;
-  border: 1px solid #2d527566;
+  border: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
   border-radius: 6px;
 }
 
 /* 一覧の項目・ファイルをドラッグしてきている間の、落とす位置の線とタイムラインの枠 */
 .movie-timeline-scroll.dropping {
-  border-color: #facc15;
-  box-shadow: 0 0 0 2px #facc1555;
+  border-color: var(--track-audio-line);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--track-audio-line) 33%, transparent);
 }
 
 .movie-drop-at {
@@ -5035,7 +5062,7 @@ main.page-movie > * {
   z-index: 4;
   width: 2px;
   margin-left: -1px;
-  background: #facc15;
+  background: var(--track-audio-line);
   pointer-events: none;
 }
 
@@ -5045,8 +5072,8 @@ main.page-movie > * {
   left: 0.3rem;
   padding: 0 0.3rem;
   border-radius: 3px;
-  background: #facc15;
-  color: #041526;
+  background: var(--track-audio-line);
+  color: var(--on-accent);
   font-size: 0.7rem;
   white-space: nowrap;
 }
@@ -5061,7 +5088,7 @@ main.page-movie > * {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px dashed #facc15cc;
+  border-left: 1px dashed color-mix(in srgb, var(--track-audio-line) 80%, transparent);
   pointer-events: none;
 }
 
@@ -5078,7 +5105,7 @@ main.page-movie > * {
 /* Scenario の画面の詳細設定（任意） */
 .script-details {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #7d9bb366;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
   border-radius: 6px;
 }
 
