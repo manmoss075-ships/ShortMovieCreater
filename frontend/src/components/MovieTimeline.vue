@@ -266,6 +266,8 @@ function onUp(event?: Event) {
   window.removeEventListener('pointermove', onMove)
   window.removeEventListener('pointerup', onUp)
   window.removeEventListener('pointercancel', onUp)
+  // 別の段に移したら、移した先を見せる
+  showSelectedTrack()
 }
 
 onBeforeUnmount(() => onUp())

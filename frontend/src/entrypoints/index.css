@@ -4080,7 +4080,7 @@ html:has(main.page-project .movie-page.panel-open) {
   min-height: 8rem;
 }
 
-.movie-panel-body:has(> *) {
+.movie-bottom-panel > .movie-panel-body:has(> *) {
   flex-shrink: 0;
   flex-basis: 7.4rem;
 }
