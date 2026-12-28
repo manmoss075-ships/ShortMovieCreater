@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, type Ref, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, type Ref, ref, watch } from 'vue'
 import { type AudioClip, audioEnd, audioSourceAt, type VideoClip, videoAt, videoTotal } from '../modules/movie.ts'
 
 // 再生中に、要素の再生位置がこれよりずれたら合わせ直す（秒）
@@ -131,6 +131,9 @@ export function useMoviePreview(
   watch([playhead, videoClips, originalVolume], () => {
     if (!playing.value) syncVideo(false)
   })
+
+  // 自動保存から戻したタイムラインは、開いたときからクリップがあるので、最初のコマを見せる
+  onMounted(() => syncVideo(false))
 
   onBeforeUnmount(() => {
     pause()
