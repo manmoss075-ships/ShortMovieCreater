@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.layout import CaptionStyle, TextStyleOverride
+from app.layout import MAX_CAPTION_SIZE, MIN_CAPTION_SIZE, CaptionStyle, TextStyleOverride
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.job import JobStatus
 from app.schemas.project import PROJECT_ID_PATTERN
@@ -133,11 +133,19 @@ class MovieSubtitle(BaseModel):
     position: CaptionPosition | None = Field(
         default=None, description="置く場所。null なら画面の下寄りの真ん中。画面からはみ出す分は内側に寄せる"
     )
+    style: TextStyleOverride | None = Field(
+        default=None,
+        description="この字幕だけの見た目。null の項目は、すべての字幕の見た目（caption_style）のまま",
+    )
 
     @model_validator(mode="after")
-    def _has_text(self) -> "MovieSubtitle":
+    def _check_text(self) -> "MovieSubtitle":
         if not self.text.strip():
             raise ValueError("字幕の文字が空です")
+        size = None if self.style is None else self.style.size
+        # 文字が画面の外に切れない範囲。すべての字幕の見た目（CaptionStyle）と同じにする
+        if size is not None and not MIN_CAPTION_SIZE <= size <= MAX_CAPTION_SIZE:
+            raise ValueError(f"字幕の文字の大きさは{MIN_CAPTION_SIZE}〜{MAX_CAPTION_SIZE}にしてください")
         return self
 
 
@@ -194,7 +202,7 @@ class MovieRequest(BaseModel):
         default=[], max_length=MAX_MOVIE_SUBTITLES, description="字幕のトラックに置いた字幕。時間が重なってはいけない"
     )
     caption_style: CaptionStyle | None = Field(
-        default=None, description="字幕の見た目（大きさ・色・帯）。すべての字幕に使う。null なら既定の見た目"
+        default=None, description="字幕の見た目（大きさ・色・帯）。style の無いすべての字幕に使う。null なら既定の見た目"
     )
     fixed_texts: list[MovieFixedText] = Field(
         default=[], description="動画の間ずっと出す文字（タイトル・アーティスト名・下の文字）。字幕の下に重ねる"

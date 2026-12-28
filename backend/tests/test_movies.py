@@ -1193,3 +1193,73 @@ def test_新しい項目の無い依頼では_重ねるものも音も今まで�
     (call,) = calls
     # 重ねるのは字幕だけで、時間を指定してある
     assert [(overlay.y, overlay.start, overlay.end) for overlay in call["overlays"]] == [(0, 0, 0.5)]
+
+
+# --- 字幕ごとの見た目 ---
+
+
+def caption_images(*subtitles: dict, **body) -> list[Image.Image]:
+    """1秒ずつ続けて出す字幕を描いたもの。"""
+    placed = [{"at_seconds": at, "seconds": 1, **subtitle} for at, subtitle in enumerate(subtitles)]
+    clip = {"asset_id": "0" * 32, "seconds": len(subtitles)}
+    request = MovieRequest(video_clips=[clip], subtitles=placed, **body)
+    return [caption.image for caption in movie._captions(request, [])]
+
+
+def test_見た目を決めた字幕だけが変わり_ほかはすべての字幕の見た目のまま():
+    common = {"size": 80, "color": "#00FFFF", "band": BLUE}
+
+    plain, styled = caption_images(
+        {"text": "字幕"}, {"text": "字幕", "style": {"color": RED, "highlight": "#FFFF00"}}, caption_style=common
+    )
+
+    assert plain.tobytes() == caption_image("字幕", **common).tobytes()
+    colors = set(styled.getdata())
+    assert (255, 0, 0, 255) in colors
+    assert (255, 255, 0, 255) in colors
+    # 書いていない項目（大きさ・太字）は、すべての字幕の見た目を引き継ぐ
+    assert styled.getbbox() == plain.getbbox()
+
+
+def test_字幕ごとに_大きさと書体と帯なしを選べる():
+    plain, big, mincho, bare = caption_images(
+        {"text": "字幕"},
+        {"text": "字幕", "style": {"size": 120}},
+        {"text": "字幕", "style": {"family": "mincho"}},
+        {"text": "字幕", "style": {"highlight": ""}},
+    )
+
+    def width(image: Image.Image) -> int:
+        left, _, right, _ = image.getbbox()
+        return right - left
+
+    assert width(big) == pytest.approx(width(plain) * 2, abs=6)
+    assert mincho.tobytes() != plain.tobytes()
+    assert bare.tobytes() == caption_image("字幕", band=None).tobytes()
+
+
+def test_見た目を決めた字幕が収まらなければ_ジョブにせず400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    # 既定の大きさなら2行、いちばん大きくすると4行になる
+    subtitle = {"text": "あ" * 45, "at_seconds": 0, "seconds": 1, "style": {"size": layout.MAX_CAPTION_SIZE}}
+
+    response = client.post(
+        "/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 1}], "subtitles": [subtitle]}
+    )
+
+    assert response.status_code == 400
+    assert "字幕の1つ目が長すぎます" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+@pytest.mark.parametrize(
+    "style",
+    [{"size": layout.MIN_CAPTION_SIZE - 1}, {"size": layout.MAX_CAPTION_SIZE + 1}, {"color": "あか"}, {"family": "x"}],
+)
+def test_字幕ごとの見た目がおかしければ422を返す(style):
+    body = {
+        "video_clips": [{"asset_id": "0" * 32, "seconds": 1}],
+        "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 1, "style": style}],
+    }
+
+    assert client.post("/api/movies", json=body).status_code == 422

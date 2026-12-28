@@ -358,7 +358,10 @@ def _caption_image(
 ) -> Image.Image:
     try:
         center = None if subtitle.position is None else (subtitle.position.x, subtitle.position.y)
-        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center, look)
+        style = layout.caption_text_style(caption, look)
+        if subtitle.style is not None:
+            style = layout.override_style(style, subtitle.style)
+        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center, style)
     except layout.LayoutError as exc:
         raise MovieError(
             f"字幕の{number}つ目が長すぎます。折り返して{caption.max_lines}行に収まるよう、"
