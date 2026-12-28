@@ -4796,6 +4796,8 @@ main.page-movie {
   justify-content: center;
   box-sizing: border-box;
   min-width: 4px;
+  /* タスクの画面の .video の余白が、映像のクリップ（.movie-clip.video）にかからないようにする */
+  margin: 0;
   overflow: hidden;
   padding: 0 0.6rem;
   border: 1px solid var(--line-strong);
