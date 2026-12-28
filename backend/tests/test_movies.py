@@ -714,6 +714,45 @@ def test_字幕の時間が重なると422を返す(storage):
     assert "重なっています" in response.text
 
 
+def test_違う段の字幕は_同じ時間に重ねて出せる(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    top, bottom = {"x": 0.5, "y": 0.2}, {"x": 0.5, "y": 0.8}
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 3}],
+            "subtitles": [
+                {"text": "■■", "at_seconds": 0, "seconds": 3, "track": 0, "position": top, "style": {"color": RED}},
+                {"text": "■■", "at_seconds": 1, "seconds": 1, "track": 1, "position": bottom, "style": {"color": BLUE}},
+            ],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+
+    def colors(at: float, y: int) -> list[tuple[int, int, int]]:
+        shot = frame(path, at)
+        return [shot.getpixel((x, y)) for x in range(900, 1020, 4)]
+
+    # 両方が出ている時間と、上だけの時間
+    assert any(near(color, RED) for color in colors(1.5, 216))
+    assert any(near(color, BLUE) for color in colors(1.5, 864))
+    assert any(near(color, RED) for color in colors(0.5, 216))
+    assert not any(near(color, BLUE) for color in colors(0.5, 864))
+
+
+def test_字幕の段の番号が範囲の外なら422を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    subtitle = {"text": "字幕", "at_seconds": 0, "seconds": 1, "track": 5}
+
+    response = client.post(
+        "/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 1}], "subtitles": [subtitle]}
+    )
+
+    assert response.status_code == 422
+
+
 @pytest.mark.parametrize("text", ["", "   "])
 def test_字幕の文字が空なら422を返す(storage, text):
     image = image_asset(storage, "192x108", GREEN)

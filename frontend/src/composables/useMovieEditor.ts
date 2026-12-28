@@ -6,16 +6,15 @@ import {
   type AudioClip,
   audioClipOf,
   audioEnd,
-  type CaptionStyle,
   clamp,
   clampZoomPercent,
-  DEFAULT_CAPTION_STYLE,
   DEFAULT_IMAGE_SECONDS,
   type FixedText,
   joinClipKey,
   joinKey,
   MAX_MOVIE_AUDIO_CLIPS,
   MAX_MOVIE_SUBTITLES,
+  MAX_SUBTITLE_TRACKS,
   MAX_MOVIE_VIDEO_CLIPS,
   MIN_CLIP_SECONDS,
   moveToSlot,
@@ -28,12 +27,18 @@ import {
   nearestSlot,
   newKey,
   newSubtitleAt,
+  newSubtitleTrack,
   nextZoomPercent,
   pxPerSecondAt,
   rangedClip,
   splitVideoClip,
+  SUBTITLE_TRACK_KINDS,
   type SubtitleClip,
+  type SubtitleTrack,
+  type SubtitleTrackKind,
   subtitleEnd,
+  trackIdOfKey,
+  trackKey,
   videoAt,
   type VideoClip,
   videoClipOf,
@@ -65,8 +70,10 @@ const title = ref('')
 const orientation = ref<MovieOrientation>('vertical')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
-// 字幕の見た目（すべての字幕に使う）。変えるときは、中身を書き換えずに新しいオブジェクトに置き換える
-const captionStyle = ref<CaptionStyle>({ ...DEFAULT_CAPTION_STYLE })
+// 字幕の段（上から順に）。変えるときは、中身を書き換えずに新しいものに置き換える
+const subtitleTracks = ref<SubtitleTrack[]>([])
+// 最後に使った段の id。段を決めずに字幕を入れるときは、この段から空きを探す
+const recentTrack = ref<string | null>(null)
 // 動画の間ずっと出す文字（タイトル・アーティスト名・下の文字）
 const fixedTexts = ref<FixedText[]>([])
 // 選んでいるクリップ（映像・音声・字幕）の key
@@ -119,10 +126,10 @@ function readEdit(): MovieEdit {
     title: title.value,
     orientation: orientation.value,
     originalVolume: originalVolume.value,
-    captionStyle: { ...captionStyle.value },
     videoClips: toRaw(videoClips.value),
     audioClips: toRaw(audioClips.value),
     subtitles: toRaw(subtitles.value),
+    subtitleTracks: toRaw(subtitleTracks.value),
     fixedTexts: toRaw(fixedTexts.value),
   }
 }
@@ -132,10 +139,10 @@ function writeEdit(edit: MovieEdit) {
   title.value = edit.title
   orientation.value = edit.orientation
   originalVolume.value = edit.originalVolume
-  captionStyle.value = { ...edit.captionStyle }
   videoClips.value = edit.videoClips
   audioClips.value = edit.audioClips
   subtitles.value = edit.subtitles
+  subtitleTracks.value = edit.subtitleTracks
   fixedTexts.value = edit.fixedTexts
 }
 
@@ -275,6 +282,8 @@ export function useMovieEditor() {
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedSubtitle = computed(() => subtitles.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  // 見出しを押して選んでいる段
+  const selectedTrack = computed(() => subtitleTracks.value.find((track) => track.id === trackIdOfKey(selectedKey.value)) ?? null)
   // 選んでいるつなぎ目の後ろのクリップ（1本目の前はつなぎ目ではないので選べない）
   const selectedJoin = computed(() => {
     const key = joinClipKey(selectedKey.value)
@@ -417,19 +426,72 @@ export function useMovieEditor() {
     if (place) place.at = (videoStarts(next)[slot + clips.length - 1] ?? 0) + last.seconds
   }
 
-  // 字幕のトラックの at 秒目（無ければ再生位置）に空の字幕を入れて選ぶ。入れられなければ null
-  function addSubtitle(at = playhead.value): SubtitleClip | null {
+  // at 秒目（無ければ再生位置）に空の字幕を入れて選ぶ。入れられなければ、error に理由を出して null。
+  // track を決めなければ、最後に使った段から順に空きを探し、どの段も埋まっていれば段を足して入れる
+  function addSubtitle(at = playhead.value, track?: string): SubtitleClip | null {
     error.value = ''
     if (subtitles.value.length >= MAX_MOVIE_SUBTITLES) {
       error.value = t({ en: `Up to ${MAX_MOVIE_SUBTITLES} subtitles.`, ja: `字幕は${MAX_MOVIE_SUBTITLES}個までです。` })
       return null
     }
+    const ids = subtitleTracks.value.map(({ id }) => id)
+    const recent = ids.filter((id) => id === recentTrack.value)
+    const order = track !== undefined ? [track] : [...recent, ...ids.filter((id) => id !== recentTrack.value)]
+    let clip: SubtitleClip | null = null
+    for (const id of order) clip ??= newSubtitleAt(subtitles.value, id, at)
+    if (!clip && track !== undefined) {
+      error.value = t({ en: 'There is no room for a subtitle here. Use another track.', ja: 'ここには字幕を入れる空きがありません。別の段に入れてください。' })
+      return null
+    }
     history.cut()
-    const clip = newSubtitleAt(subtitles.value, at)
+    if (!clip) {
+      const added = addSubtitleTrack('text')
+      clip = added && newSubtitleAt(subtitles.value, added.id, at)
+    }
+    if (!clip) return null
     subtitles.value = [...subtitles.value, clip]
-    selectedKey.value = clip.key
+    select(clip.key)
     addedKey.value = clip.key
     return clip
+  }
+
+  // ---- 字幕の段
+
+  // いちばん下に段を足して選ぶ。これ以上足せなければ、error に理由を出して null
+  function addSubtitleTrack(kind: SubtitleTrackKind): SubtitleTrack | null {
+    error.value = ''
+    if (subtitleTracks.value.length >= MAX_SUBTITLE_TRACKS) {
+      error.value = t({ en: `Up to ${MAX_SUBTITLE_TRACKS} subtitle tracks.`, ja: `字幕の段は${MAX_SUBTITLE_TRACKS}つまでです。` })
+      return null
+    }
+    const label = t(SUBTITLE_TRACK_KINDS[kind].label)
+    const name = kind === 'text' ? `${label} ${subtitleTracks.value.length + 1}` : label
+    const track = newSubtitleTrack(subtitleTracks.value, kind, name)
+    subtitleTracks.value = [...subtitleTracks.value, track]
+    select(trackKey(track.id))
+    return track
+  }
+
+  function updateSubtitleTrack(next: SubtitleTrack) {
+    subtitleTracks.value = subtitleTracks.value.map((track) => (track.id === next.id ? next : track))
+  }
+
+  // 段を、置いてある字幕ごと消す（最後の1段は消さない）。返す関数は、「元に戻す」1回で消す前に戻せる間だけ true を返す
+  function removeSubtitleTrack(id: string): (() => boolean) | null {
+    if (subtitleTracks.value.length < 2) return null
+    history.cut()
+    subtitleTracks.value = subtitleTracks.value.filter((track) => track.id !== id)
+    subtitles.value = subtitles.value.filter((clip) => clip.track !== id)
+    selectedKey.value = null
+    return history.markLatest()
+  }
+
+  // 字幕の置く場所を、その段の場所にする。段のほかの字幕も、同じ場所にそろえる
+  function usePlaceForTrack(clip: SubtitleClip) {
+    const track = subtitleTracks.value.find(({ id }) => id === clip.track)
+    if (!track || !clip.position) return
+    updateSubtitleTrack({ ...track, position: clip.position })
+    subtitles.value = subtitles.value.map((other) => (other.track === track.id ? { ...other, position: null } : other))
   }
 
   // ファイルを素材として保存する。できなければ error に理由を出して null。
@@ -505,6 +567,7 @@ export function useMovieEditor() {
 
   function select(key: string | null) {
     selectedKey.value = key
+    recentTrack.value = trackIdOfKey(key) ?? subtitles.value.find((clip) => clip.key === key)?.track ?? recentTrack.value
   }
 
   // key のクリップを、直した next に入れ替える
@@ -518,6 +581,7 @@ export function useMovieEditor() {
 
   function updateSubtitle(key: string, next: SubtitleClip) {
     subtitles.value = subtitles.value.map((clip) => (clip.key === key ? next : clip))
+    recentTrack.value = next.track
   }
 
   // 映像のトラックの from 番目を、境目 slot へ動かす
@@ -535,8 +599,9 @@ export function useMovieEditor() {
     videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transition } : clip))
   }
 
-  // クリップを外す。つなぎ目を選んでいるなら、そのつなぎ目の効果を外す（カットに戻す）
+  // クリップを外す（段は、押し間違いで字幕ごと消えないよう、ここでは消さない）。つなぎ目を選んでいるなら、そのつなぎ目の効果を外す（カットに戻す）
   function remove(key: string) {
+    if (trackIdOfKey(key) !== null) return
     const join = joinClipKey(key)
     if (join !== null) {
       setTransition(join, 'none')
@@ -607,7 +672,7 @@ export function useMovieEditor() {
 
   // クリップが入れ替わったあと、選んでいたもの（クリップかつなぎ目）が無ければ選択を外し、再生位置を範囲に収める
   function settleView() {
-    if (!selectedVideo.value && !selectedAudio.value && !selectedSubtitle.value && !selectedJoin.value) selectedKey.value = null
+    if (!selectedVideo.value && !selectedAudio.value && !selectedSubtitle.value && !selectedTrack.value && !selectedJoin.value) selectedKey.value = null
     seek(playhead.value)
   }
 
@@ -681,12 +746,13 @@ export function useMovieEditor() {
     title,
     orientation,
     originalVolume,
-    captionStyle,
+    subtitleTracks,
     selectedKey,
     addedKey,
     selectedVideo,
     selectedAudio,
     selectedSubtitle,
+    selectedTrack,
     selectedJoin,
     insertPlace,
     picking,
@@ -712,6 +778,10 @@ export function useMovieEditor() {
     loadBeats,
     addBeat,
     addSubtitle,
+    addSubtitleTrack,
+    updateSubtitleTrack,
+    removeSubtitleTrack,
+    usePlaceForTrack,
     select,
     updateVideo,
     updateAudio,
