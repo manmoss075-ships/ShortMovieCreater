@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
   type AudioClip,
+  audioEnd,
   audioLanes,
   audioLength,
   formatClock,
@@ -13,9 +14,11 @@ import {
   moveSubtitle,
   nearestSlot,
   overlappingSubtitleKeys,
+  scrollToShow,
   secondTicks,
   snap,
   type SubtitleClip,
+  subtitleEnd,
   timelineSeconds,
   transitionLabel,
   trimAudioEnd,
@@ -32,13 +35,13 @@ import {
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
 // 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）と、字幕のトラック（字幕を好きな位置に置く。
 // 時間の重なる字幕は赤い枠で知らせる）を並べる。
-// クリップは押すと選び、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
+// クリップは押すと選んで、押した位置に再生位置を置き、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
-// トラックのクリップや空いたところを（ドラッグせずに）押して離すか、右クリックすると、その位置（秒）と、
-// 押したクリップのキー（クリップの外なら null）と、画面の位置を context で知らせる（その位置のメニューを出す）。
-// 目盛りの行は再生位置を置くだけで、メニューは出さない（右クリックを除く）。
+// 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を
+// context で知らせる（その位置のメニューを出す）。左クリックではメニューを出さない。
 // 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる。
+// クリップが足されたら（addedKey が変わったら）、そのクリップが見える位置まで横にスクロールする。
 // 映像の見出しには、映像のもとの音の音量（originalVolume。0〜1）のフェーダーと消音のボタンを置く
 const originalVolume = defineModel<number>('originalVolume', { required: true })
 const props = defineProps<{
@@ -48,6 +51,8 @@ const props = defineProps<{
   pxPerSecond: number
   playhead: number
   selectedKey: string | null
+  // 最後に足したクリップの key
+  addedKey: string | null
 }>()
 const emit = defineEmits<{
   seek: [seconds: number]
@@ -217,11 +222,8 @@ function onMove(event: PointerEvent) {
 
 function onUp(event?: Event) {
   if (drag?.kind === 'video-move' && drag.moved && dropSlot.value !== null) emit('moveVideo', drag.index, dropSlot.value)
-  // 動かさずに押して離したら、そのクリップのその位置のメニューを出す
-  if (drag && !drag.moved && event instanceof PointerEvent && event.type === 'pointerup') {
-    const key = drag.video?.key ?? drag.audio?.key ?? drag.subtitle?.key ?? null
-    emit('context', secondsAt(event.clientX), key, event.clientX, event.clientY)
-  }
+  // 動かさずに押して離したら、その位置に再生位置を置く（ドラッグしたときは動かさない）
+  if (drag && !drag.moved && event instanceof PointerEvent && event.type === 'pointerup') emit('seek', secondsAt(event.clientX))
   drag = null
   movingKey.value = null
   moveOffset.value = 0
@@ -253,8 +255,6 @@ function magnet(at: number, length: number): number {
 
 // 目盛りや空いたところを押す（ドラッグする）と、その位置に再生位置を置く
 let scrubbing = false
-// 押したときの横の位置（px）。離したときに動いていなければ、押した（メニューを出す）とみなす
-let scrubStartX = 0
 
 function positionOf(event: PointerEvent, element: HTMLElement): number {
   return Math.max(0, (event.clientX - element.getBoundingClientRect().left) / props.pxPerSecond)
@@ -265,7 +265,6 @@ function onScrubDown(event: PointerEvent, clearSelection: boolean) {
   const element = event.currentTarget as HTMLElement
   element.setPointerCapture(event.pointerId)
   scrubbing = true
-  scrubStartX = event.clientX
   if (clearSelection) emit('select', null)
   emit('seek', snap(positionOf(event, element)))
 }
@@ -274,18 +273,73 @@ function onScrubMove(event: PointerEvent) {
   if (scrubbing) emit('seek', snap(positionOf(event, event.currentTarget as HTMLElement)))
 }
 
-// 離したとき。openMenu（トラックの空いたところ）で、動かさずに離したなら、その位置のメニューを出す
-function onScrubUp(event: PointerEvent, openMenu: boolean) {
-  if (!scrubbing) return
+function onScrubUp() {
   scrubbing = false
-  if (openMenu && event.type === 'pointerup' && Math.abs(event.clientX - scrubStartX) < DRAG_THRESHOLD_PX) {
-    emit('context', secondsAt(event.clientX), null, event.clientX, event.clientY)
-  }
 }
+
+// ---- 横のスクロール
+
+const scroller = ref<HTMLElement | null>(null)
+
+// 中身の見えている幅（px）。左の見出しの列は除く。隠れているあいだは 0
+function viewWidth(): number {
+  return Math.max(0, (scroller.value?.clientWidth ?? 0) - HEAD_WIDTH)
+}
+
+function scrollToStart() {
+  scroller.value?.scrollTo({ left: 0 })
+}
+
+defineExpose({ viewWidth, scrollToStart })
+
+// key のクリップの始まりと終わり（秒）。無ければ null
+function clipRange(key: string): { start: number; end: number } | null {
+  const index = props.videoClips.findIndex((clip) => clip.key === key)
+  const video = props.videoClips[index]
+  if (video) {
+    const start = starts.value[index] ?? 0
+    return { start, end: start + video.seconds }
+  }
+  const audio = props.audioClips.find((clip) => clip.key === key)
+  if (audio) return { start: audio.at, end: audioEnd(audio) }
+  const subtitle = props.subtitles.find((clip) => clip.key === key)
+  return subtitle ? { start: subtitle.at, end: subtitleEnd(subtitle) } : null
+}
+
+// 足されたのに、まだ見せていないクリップ。隠れているあいだ（ほかの画面から足した・パネルを閉じている）は、出てくるまで待つ
+let unseenKey: string | null = null
+
+function showAdded() {
+  const view = viewWidth()
+  if (unseenKey === null || !scroller.value || view === 0) return
+  const range = clipRange(unseenKey)
+  unseenKey = null
+  if (!range) return
+  const left = scrollToShow(scroller.value.scrollLeft, view, range.start * props.pxPerSecond, range.end * props.pxPerSecond)
+  if (left !== null) scroller.value.scrollTo({ left, behavior: 'smooth' })
+}
+
+// 足したクリップで Timeline が伸びてからスクロールするよう、描き終わってから見る
+watch(
+  () => props.addedKey,
+  (key) => {
+    unseenKey = key
+    showAdded()
+  },
+  { flush: 'post' },
+)
+
+// 隠れていた Timeline が出てきたら（幅が付いたら）、待っていたクリップを見せる
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (!scroller.value) return
+  observer = new ResizeObserver(showAdded)
+  observer.observe(scroller.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 // ---- 一覧の項目・ファイルを落とす
 
-const scroller = ref<HTMLElement | null>(null)
 // 落とす位置（秒）。ドラッグしてきていなければ null
 const dropAt = ref<number | null>(null)
 
@@ -356,8 +410,8 @@ function videoTitle(clip: VideoClip): string {
           :title="t({ en: 'Click or drag to move the playhead', ja: '押す・ドラッグすると、再生位置を動かします' })"
           @pointerdown="onScrubDown($event, false)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp($event, false)"
-          @pointercancel="onScrubUp($event, false)"
+          @pointerup="onScrubUp"
+          @pointercancel="onScrubUp"
         >
           <span
             v-for="tick in ticks"
@@ -393,8 +447,8 @@ function videoTitle(clip: VideoClip): string {
           :style="{ width: `${width}px` }"
           @pointerdown="onScrubDown($event, true)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp($event, true)"
-          @pointercancel="onScrubUp($event, true)"
+          @pointerup="onScrubUp"
+          @pointercancel="onScrubUp"
         >
           <!-- 格子。目盛りと同じ位置に縦の線を引く -->
           <span
@@ -458,8 +512,8 @@ function videoTitle(clip: VideoClip): string {
           :style="{ width: `${width}px`, height: `calc(${laneCount} * var(--movie-audio-lane-height))` }"
           @pointerdown="onScrubDown($event, true)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp($event, true)"
-          @pointercancel="onScrubUp($event, true)"
+          @pointerup="onScrubUp"
+          @pointercancel="onScrubUp"
         >
           <!-- 格子。目盛りと同じ位置に縦の線を引く -->
           <span
@@ -500,8 +554,8 @@ function videoTitle(clip: VideoClip): string {
           :style="{ width: `${width}px` }"
           @pointerdown="onScrubDown($event, true)"
           @pointermove="onScrubMove"
-          @pointerup="onScrubUp($event, true)"
-          @pointercancel="onScrubUp($event, true)"
+          @pointerup="onScrubUp"
+          @pointercancel="onScrubUp"
         >
           <span
             v-for="tick in gridTicks"

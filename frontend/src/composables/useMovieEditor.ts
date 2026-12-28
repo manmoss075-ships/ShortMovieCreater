@@ -57,6 +57,8 @@ const orientation = ref<MovieOrientation>('horizontal')
 const originalVolume = ref(1)
 // 選んでいるクリップ（映像・音声・字幕）の key
 const selectedKey = ref<string | null>(null)
+// 最後に足したクリップ（映像・音声・字幕）の key。Timeline がそのクリップを見える位置に出す
+const addedKey = ref<string | null>(null)
 // 再生位置（タイムラインの頭からの秒）
 const playhead = ref(0)
 // Timeline の倍率（%）。100% が既定
@@ -165,6 +167,7 @@ export function useMovieEditor() {
     const clip = audioClipOf({ assetId: asset.id, url: asset.url, title: name, sourceSeconds: seconds }, place?.at ?? playhead.value)
     audioClips.value = [...audioClips.value, clip]
     selectedKey.value = clip.key
+    addedKey.value = clip.key
     // 続けて足すものは、この音声の後ろに置く
     if (place) place.at = audioEnd(clip)
   }
@@ -183,6 +186,7 @@ export function useMovieEditor() {
     } else next.splice(slot, 0, clip)
     videoClips.value = next
     selectedKey.value = clip.key
+    addedKey.value = clip.key
     // 続けて足すものは、このクリップの後ろに入れる
     if (place) place.at = (videoStarts(next)[slot] ?? 0) + clip.seconds
   }
@@ -197,6 +201,7 @@ export function useMovieEditor() {
     const clip = newSubtitleAt(subtitles.value, at)
     subtitles.value = [...subtitles.value, clip]
     selectedKey.value = clip.key
+    addedKey.value = clip.key
     return clip
   }
 
@@ -420,6 +425,7 @@ export function useMovieEditor() {
     orientation,
     originalVolume,
     selectedKey,
+    addedKey,
     selectedVideo,
     selectedAudio,
     selectedSubtitle,

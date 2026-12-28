@@ -413,10 +413,27 @@ export function formatClock(seconds: number, decimals = false): string {
   return `${minutes}:${text}`
 }
 
+// 中身の終わりの位置（秒）。映像・音声・字幕のいちばん後ろ。何も無ければ 0
+export function timelineEnd(videoClips: VideoClip[], audioClips: AudioClip[], subtitles: SubtitleClip[] = []): number {
+  return Math.max(videoTotal(videoClips), ...audioClips.map(audioEnd), ...subtitles.map(subtitleEnd), 0)
+}
+
 // タイムラインに出す長さ（秒）。中身の後ろに余白を足す
 export function timelineSeconds(videoClips: VideoClip[], audioClips: AudioClip[], subtitles: SubtitleClip[] = []): number {
-  const end = Math.max(videoTotal(videoClips), ...audioClips.map(audioEnd), ...subtitles.map(subtitleEnd), 0)
-  return Math.max(MIN_TIMELINE_SECONDS, Math.ceil(end + TIMELINE_MARGIN_SECONDS))
+  return Math.max(MIN_TIMELINE_SECONDS, Math.ceil(timelineEnd(videoClips, audioClips, subtitles) + TIMELINE_MARGIN_SECONDS))
+}
+
+// 見せたいところの前後に空けておく幅（px）
+const VIEW_MARGIN_PX = 16
+
+// start〜end（どれも Timeline の頭からの px）のクリップを見せるための、横のスクロールの位置（px）。
+// scroll は今の位置、view は見えている幅。クリップ全体か、見えている幅の半分以上が見えていれば、動かさないので null。
+// 幅に収まらないクリップは、頭を見せる
+export function scrollToShow(scroll: number, view: number, start: number, end: number): number | null {
+  const visible = Math.min(end, scroll + view) - Math.max(start, scroll)
+  if (visible >= Math.min(end - start, view / 2) - 0.5) return null
+  const fits = end - start + VIEW_MARGIN_PX * 2 <= view
+  return Math.max(0, fits && start > scroll ? end + VIEW_MARGIN_PX - view : start - VIEW_MARGIN_PX)
 }
 
 // ---- 依頼
@@ -524,6 +541,12 @@ export function clampZoomPercent(percent: number): number {
 export function nextZoomPercent(percent: number, direction: 1 | -1): number {
   const next = direction > 0 ? ZOOM_STEPS.find((step) => step > percent) : ZOOM_STEPS.findLast((step) => step < percent)
   return next ?? (direction > 0 ? MAX_ZOOM_PERCENT : MIN_ZOOM_PERCENT)
+}
+
+// 頭から end 秒目までが、幅 view（px）に収まるいちばん大きい倍率（%）。範囲の外なら端に収める。中身が無ければ 100%
+export function fitZoomPercent(end: number, view: number): number {
+  if (end <= 0) return 100
+  return clampZoomPercent(Math.floor(((view - VIEW_MARGIN_PX) / (end * DEFAULT_PX_PER_SECOND)) * 100))
 }
 
 // 倍率（%）から、1秒を何 px で描くか
