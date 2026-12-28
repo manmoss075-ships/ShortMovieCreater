@@ -140,7 +140,8 @@ function parseVideoClip(value: Saved): VideoClip | null {
   }
 }
 
-function parseFraming(value: unknown): ImageFraming | null {
+// 写真・動画の映し方。Shorts の書きかけ（layoutDraft.ts）でも使う
+export function parseFraming(value: unknown): ImageFraming | null {
   if (!isRecord(value)) return null
   const { zoom, x, y } = value
   return within(zoom, 1, MAX_IMAGE_ZOOM) && within(x, 0, 1) && within(y, 0, 1) ? { zoom, x, y } : null

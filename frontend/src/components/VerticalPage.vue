@@ -4,10 +4,11 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import AssetGrid from './AssetGrid.vue'
+import DraftNotice from './DraftNotice.vue'
 import LayoutForm from './LayoutForm.vue'
 
 // 取り込み済みの動画か素材の画像から1つを選び、縦型（9:16）の動画に組み立てる画面
-const { target, clearVideo, useVideo, uploading, uploadError, upload } = useYoutubeWorkspace()
+const { target, clearVideo, useVideo, draft, carried, missing, uploading, uploadError, upload } = useYoutubeWorkspace()
 const fileInput = ref<HTMLInputElement | null>(null)
 
 // 選んだファイルをアップロードして、そのまま編集画面に移る
@@ -44,6 +45,22 @@ watch(target, (next) => {
         }}
       </p>
 
+      <!-- 前に選んでいた素材がもう無いとき。入力は残っていて、次に選ぶ素材に引き継ぐ -->
+      <DraftNotice
+        :resumed="draft.resumed.value && carried !== null"
+        :missing="missing"
+        :edited="draft.edited"
+        @start-over="clearVideo"
+        @close-missing="missing = []"
+      >
+        {{
+          t({
+            en: 'Choose another video or image to pick up where you left off with the text and settings you entered.',
+            ja: '別の動画・画像を選ぶと、入力した文字や設定を引き継いで続きから始められます',
+          })
+        }}
+      </DraftNotice>
+
       <div class="script-form">
         <input ref="fileInput" class="visually-hidden" type="file" accept="image/*,video/*" tabindex="-1" aria-hidden="true" @change="onFile" />
         <button type="button" class="plain file-button" :disabled="uploading" @click="fileInput?.click()">
@@ -72,6 +89,7 @@ watch(target, (next) => {
       :asset="target.asset"
       :initial-title="target.title"
       :initial-artist="target.artist"
+      :initial-form="target.form"
       @back="clearVideo"
     />
   </section>
