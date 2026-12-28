@@ -42,6 +42,7 @@ import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { autosaveMovieDraft, loadMovieDraft } from './useMovieDraft.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
+import { useVideoLibrary } from './useVideoLibrary.ts'
 
 // 足す位置。タイムラインにドラッグして落としたときの、落とした位置（タイムラインの頭からの秒）。
 // 映像はその位置にいちばん近い境目に入れ、音声はその位置に置く。いくつも足すときは、足したものの後ろへ進める。
@@ -113,7 +114,7 @@ const draft = loadMovieDraft()
 if (draft) writeEdit(draft)
 autosaveMovieDraft(readEdit)
 
-// 戻したクリップが使う素材・動画のうち、まだあるか確かめていないものの URL
+// 戻したクリップが使う素材・動画（と、開いている間に削除した動画）のうち、まだあるか確かめていないものの URL
 const uncheckedUrls = new Set<string>(draft ? editSources(draft).keys() : [])
 // 無くなっていたのでクリップを外した、素材・動画の名前
 const missingSources = ref<string[]>([])
@@ -146,11 +147,12 @@ async function fileExists(url: string): Promise<boolean | null> {
 
 // タイムラインで動画を組み、1本の動画にするのを依頼する画面
 export function useMovieEditor() {
-  const { jobs, addJob } = useJobs()
+  const { addJob } = useJobs()
+  const { videos } = useVideoLibrary()
   const { t } = useLocale()
 
   const total = computed(() => videoTotal(videoClips.value))
-  const candidates = computed(() => movieCandidates(jobs.value))
+  const candidates = computed(() => movieCandidates(videos.value))
   const problem = computed(() => movieProblem(videoClips.value, audioClips.value, subtitles.value))
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
@@ -191,9 +193,9 @@ export function useMovieEditor() {
     )
   }
 
-  // タスクのIDから、できあがった動画を足す（一覧からドラッグして落としたとき）
-  async function addCandidateById(jobId: string, place?: Place) {
-    const candidate = candidates.value.find((item) => item.jobId === jobId)
+  // 動画のIDから、できあがった動画を足す（一覧からドラッグして落としたとき）
+  async function addCandidateById(videoId: string, place?: Place) {
+    const candidate = candidates.value.find((item) => item.video.id === videoId)
     if (candidate) await addCandidate(candidate, place)
   }
 
@@ -467,6 +469,11 @@ export function useMovieEditor() {
     settleView()
   }
 
+  // 開いている間に削除した動画の URL を、次に Movie の画面を開いたときに確かめる（使っていたクリップを外して知らせる）
+  function checkAgain(url: string) {
+    uncheckedUrls.add(url)
+  }
+
   // − / + で、決まった段の次の倍率に移る
   function zoom(direction: 1 | -1) {
     zoomPercent.value = nextZoomPercent(zoomPercent.value, direction)
@@ -579,5 +586,6 @@ export function useMovieEditor() {
     cutHistory: history.cut,
     missingSources,
     checkSources,
+    checkAgain,
   }
 }

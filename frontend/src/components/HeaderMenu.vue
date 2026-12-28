@@ -103,7 +103,7 @@ onUnmounted(() => {
         </template>
       </ul>
     </div>
-    <!-- 中の項目を持たない直接のリンク（Jobs） -->
+    <!-- 中の項目を持たない直接のリンク（Videos・Jobs） -->
     <a
       v-for="item in HEADER_LINKS"
       :key="item.label"

@@ -34,6 +34,11 @@ export function countRunning(jobs: Job[]): number {
   return jobs.filter((job) => job.status === 'running').length
 }
 
+// 終わったタスクでできた動画のID（取り込みとナレーションのタスクは、動画ではなく素材を作るので含まない）
+export function finishedVideoIds(jobs: Job[]): string[] {
+  return jobs.flatMap((job) => ('video' in job && job.video ? [job.video.id] : []))
+}
+
 // 一覧の中の1件を新しい内容に入れ替える。一覧に無ければ先頭に足す
 export function upsertJob(jobs: Job[], job: Job): Job[] {
   return jobs.some((j) => j.id === job.id) ? jobs.map((j) => (j.id === job.id ? job : j)) : [job, ...jobs]

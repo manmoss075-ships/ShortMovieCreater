@@ -20,6 +20,7 @@ import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 import VerticalPage from './VerticalPage.vue'
+import VideosPage from './VideosPage.vue'
 
 const { api, check } = useApiHealth()
 const { refresh } = useJobs()
@@ -47,7 +48,7 @@ onMounted(() => {
           ShortMovieCreater
         </a>
       </h1>
-      <!-- 題字・メニュー（Jobs を含む）・素材・通知・設定を1段に並べる -->
+      <!-- 題字・メニュー（Videos・Jobs を含む）・素材・通知・設定を1段に並べる -->
       <HeaderMenu />
       <!-- 素材 -->
       <a
@@ -104,6 +105,7 @@ onMounted(() => {
     <BeatMaker v-show="tab === 'beats'" />
     <!-- 組んでいるタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
     <MoviePage v-show="tab === 'movie'" />
+    <VideosPage v-if="tab === 'videos'" />
     <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->

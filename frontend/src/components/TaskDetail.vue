@@ -5,10 +5,11 @@ import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
 import { formatCreatedAt, formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
-import { movieCandidates } from '../modules/movie.ts'
+import { movieCandidateOf } from '../modules/movie.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
 import VideoEditForm from './VideoEditForm.vue'
@@ -64,9 +65,17 @@ function openLayout() {
   go('vertical')
 }
 
-// できあがった動画なら、Movie の映像のトラックの最後に足して、Movie の画面を開ける
+// できあがった動画なら、Movie の映像のトラックの最後に足して、Movie の画面を開ける。
+// タスクの記録は作り終えた時点の写しなので、名前は作った動画の一覧のものを使い、削除した動画（一覧に無い）は足せないようにする。
+// 一覧を読めていない間は、タスクの記録のものを使う
 const { addCandidate, addAsset: addAssetToMovie } = useMovieEditor()
-const movieCandidate = computed(() => movieCandidates([props.job])[0] ?? null)
+const { videos, loaded: videosLoaded } = useVideoLibrary()
+const movieCandidate = computed(() => {
+  const made = 'video' in props.job ? props.job.video : null
+  if (!made) return null
+  const video = videosLoaded.value ? videos.value.find((item) => item.id === made.id) : made
+  return video ? movieCandidateOf(video) : null
+})
 
 async function addToMovie() {
   if (!movieCandidate.value) return

@@ -10,6 +10,7 @@ import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
+import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
@@ -54,7 +55,7 @@ import AssetGrid from './AssetGrid.vue'
 import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieTimeline from './MovieTimeline.vue'
-import VideoThumbnail from './VideoThumbnail.vue'
+import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
 
 const {
   videoClips,
@@ -114,6 +115,7 @@ const {
   checkSources,
 } = useMovieEditor()
 const { tab } = useNavigation()
+const { reload: reloadVideos } = useVideoLibrary()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -243,7 +245,7 @@ watch(tab, (next) => {
 async function onDrop(seconds: number, item: DragItem | null, files: File[]) {
   const place = { at: seconds }
   if (item?.type === 'asset') await addAsset(item.asset, place)
-  else if (item?.type === 'video') await addCandidateById(item.jobId, place)
+  else if (item?.type === 'video') await addCandidateById(item.videoId, place)
   else if (item?.type === 'beat') await addBeat(item.beatId, place)
   else if (files.length > 0) await uploadFiles(files, place)
 }
@@ -259,6 +261,7 @@ const source = ref<'media' | 'audio' | null>(null)
 const sourcesElement = ref<HTMLElement | null>(null)
 watch(source, (next) => {
   if (next === 'audio') void loadBeats()
+  else if (next === 'media') void reloadVideos()
 })
 
 function toggleSource(next: 'media' | 'audio') {
@@ -1241,12 +1244,12 @@ const ORIENTATION_LABELS = {
             <ul class="movie-candidates">
               <li
                 v-for="candidate in candidates"
-                :key="candidate.jobId"
+                :key="candidate.video.id"
                 draggable="true"
-                @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+                @dragstart="onDragStart($event, { type: 'video', videoId: candidate.video.id })"
               >
                 <span class="movie-candidate-thumb-box">
-                  <VideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+                  <SavedVideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :video="candidate.video" />
                 </span>
                 <span class="movie-candidate-text">
                   <span class="movie-candidate-title" :title="candidate.title">{{ candidate.title }}</span>

@@ -345,8 +345,9 @@ html {
   color: var(--muted);
 }
 
-/* 狭い画面では題字を小さくして、タブを並べる幅を空ける */
-@media (max-width: 40rem) {
+/* 狭い画面では題字を小さくして、タブを並べる幅を空ける。
+   56rem は、題字・メニュー（Videos・Jobs を含む）・アイコンがふだんの大きさで1段に収まる幅 */
+@media (max-width: 56rem) {
   .app-header {
     padding: 0 1rem;
   }
@@ -5154,5 +5155,221 @@ main.page-movie {
   .menu-panel {
     right: 0.5rem;
     left: 0.5rem;
+  }
+}
+
+/* 主役ではないボタン。フォームの外（動画を見るダイアログなど）で使い、.script-form の .plain と同じ見た目にする */
+.quiet-button {
+  box-sizing: border-box;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.quiet-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.quiet-button:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.quiet-button.danger:not(:disabled) {
+  color: var(--danger);
+}
+
+.quiet-button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* 作った動画の画面。カードを並べるので、タスク・素材の画面と同じ幅にする */
+main.page-videos {
+  max-width: 64rem;
+}
+
+.videos-page .grid-head {
+  justify-content: space-between;
+}
+
+/* 作った動画のカード。縦の動画がほとんどなので、縦長の枠に全体を収めて並べる */
+.video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-grid button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.video-grid .video-thumb {
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  margin-bottom: 0.35rem;
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  background: #000;
+  transition: outline-color 0.15s;
+}
+
+.video-grid button:hover .video-thumb {
+  outline-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.video-grid video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.video-grid-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-grid small {
+  color: var(--muted);
+}
+
+/* 作った動画を大きく再生するダイアログ。余白は中の要素に付け、枠の外を押したときだけ閉じるようにする */
+.video-dialog {
+  box-sizing: border-box;
+  width: min(56rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.video-dialog::backdrop {
+  background: color-mix(in srgb, var(--shadow) 60%, transparent);
+}
+
+/* 縦の動画は左に置き、右に名前と操作。横の動画は上に大きく置く */
+.video-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  padding: 1rem;
+}
+
+.video-dialog-body.vertical {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.video-dialog-player {
+  display: block;
+  border-radius: 6px;
+  background: #000;
+}
+
+.video-dialog-player.vertical {
+  height: min(44rem, calc(100vh - 6rem));
+  aspect-ratio: 9 / 16;
+}
+
+.video-dialog-player.horizontal {
+  width: 100%;
+  max-height: 65vh;
+  aspect-ratio: 16 / 9;
+}
+
+.video-dialog-side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.video-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.video-dialog-head h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.video-dialog-head .quiet-button {
+  flex: none;
+}
+
+.video-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.video-dialog-rename {
+  gap: 0.35rem;
+}
+
+.video-dialog .error {
+  margin: 0;
+}
+
+.video-dialog-edit {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.video-dialog-edit summary {
+  cursor: pointer;
+}
+
+.video-dialog-edit .script-form {
+  margin-bottom: 0.75rem;
+}
+
+/* 狭い画面では、動画の下に名前と操作を置く。操作まで見えるよう、縦の動画は少し低くする */
+@media (max-width: 40rem) {
+  .video-dialog-body.vertical {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .video-dialog-player.vertical {
+    justify-self: center;
+    height: 55vh;
   }
 }

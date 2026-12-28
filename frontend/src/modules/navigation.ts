@@ -5,11 +5,22 @@ import type { Localized } from './i18n.ts'
 
 // settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
-export type Tab = 'create' | 'script' | 'narration' | 'vertical' | 'beats' | 'movie' | 'jobs' | 'assets' | 'guide' | 'settings'
+export type Tab =
+  | 'create'
+  | 'script'
+  | 'narration'
+  | 'vertical'
+  | 'beats'
+  | 'movie'
+  | 'videos'
+  | 'jobs'
+  | 'assets'
+  | 'guide'
+  | 'settings'
 export type CreateTab = 'script' | 'youtube'
 
 // ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
-// Jobs（タスクの一覧）は中の項目を持たないので、MENUS のあとに直接のリンクとして並べる（HEADER_LINKS）。
+// Videos（作った動画）と Jobs（タスクの一覧）は中の項目を持たないので、MENUS のあとに直接のリンクとして並べる（HEADER_LINKS）。
 // 素材（assets）はメニューに入れず、ヘッダーの右のアイコンのボタンから開く。
 // description は、メニューの中で名前の下に出す短い説明（何ができる画面か）。
 // heading があれば、その項目の前に区切りの線を引き、この見出しを添える
@@ -41,7 +52,10 @@ export const MENUS: Menu[] = [
 ]
 
 // メニューの横に並べる、中の項目を持たない直接のリンク
-export const HEADER_LINKS: MenuItem[] = [{ label: 'Jobs', tab: 'jobs' }]
+export const HEADER_LINKS: MenuItem[] = [
+  { label: 'Videos', tab: 'videos' },
+  { label: 'Jobs', tab: 'jobs' },
+]
 
 // いま開いている画面が、メニューの項目の行き先か
 export function isCurrentItem(item: MenuItem, location: Location): boolean {
@@ -65,6 +79,8 @@ export function isSettingsTab(tab: Tab): boolean {
 }
 
 const CREATE_TABS: CreateTab[] = ['youtube', 'script']
+// 名前がそのまま URL になる画面（「#/videos」など）
+const PAGES: Tab[] = ['script', 'narration', 'vertical', 'beats', 'movie', 'videos', 'assets']
 
 export type Location = { tab: Tab; createTab: CreateTab }
 
@@ -78,9 +94,8 @@ export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Locati
   if (first === 'guide') return { tab: 'guide', createTab: fallback }
   // 「#/tasks」は、Jobs がタスクという名前だったころの URL
   if (first === 'jobs' || first === 'tasks') return { tab: 'jobs', createTab: fallback }
-  if (first === 'script' || first === 'narration' || first === 'vertical' || first === 'beats' || first === 'movie' || first === 'assets') {
-    return { tab: first, createTab: fallback }
-  }
+  const page = PAGES.find((id) => id === first)
+  if (page) return { tab: page, createTab: fallback }
   const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'
   return { tab: 'create', createTab }
 }
