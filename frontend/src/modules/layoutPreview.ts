@@ -26,6 +26,12 @@ const BAND_RADIUS = 0.2
 // CSS の背景はフォントの上下の幅いっぱい（約1.45倍）に塗られるので、上下をこの分だけ透明にして高さを合わせる
 const BAND_INSET_EM = 0.13
 
+// 文字の影。下へのずれと、ぼかしの広がり（文字の大きさの何倍か）。バックエンドの layout.py の _SHADOWS と同じ値
+const SHADOWS = [
+  { shift: 0, blur: 0.25 },
+  { shift: 0.04, blur: 0.125 },
+]
+
 export type Region = { top: number; height: number }
 
 // 上部・中央（動画）・下部の、上端と高さ（px）
@@ -60,6 +66,7 @@ export function textCssOf(style: TextStyle, lineSpacing: number, paddingX: numbe
     color: style.color,
     fontFamily: FONT_FAMILIES[style.family],
     fontWeight: style.bold ? '700' : '400',
+    ...(style.shadow ? { textShadow: SHADOWS.map(({ shift, blur }) => `0 ${shift}em ${blur}em #000`).join(', ') } : {}),
   }
 }
 
