@@ -4078,10 +4078,13 @@ html:has(main.page-movie .movie-page.panel-open) {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  /* 一覧の位置は useSourceListScroll.ts で保つ。ブラウザーの標準の固定と二重に動かないようにする */
+  overflow-anchor: none;
 }
 
 /* タイムラインに足すもの（できあがった動画・画像・動画・音声・ビート） */
 .movie-sources {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -4091,6 +4094,22 @@ html:has(main.page-movie .movie-page.panel-open) {
   min-height: 10rem;
   padding-top: 0.5rem;
   border-top: 1px solid #2d5275;
+}
+
+/* 「追加中…」。出入りで下の一覧がずれないよう、場所を取らずに一覧の上端に重ねる */
+.movie-adding {
+  position: absolute;
+  z-index: 1;
+  top: 0.35rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  transform: translateX(-50%);
+  border: 1px solid #2d5275;
+  border-radius: 999px;
+  background: #0a2540;
+  font-size: 0.85rem;
+  pointer-events: none;
 }
 
 /* 素材の一覧。見出し・アップロード・画像を出す長さ・件数・再読み込みを1行に並べ、サムネイルをそのすぐ下に出す。

@@ -9,6 +9,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
+import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
@@ -203,6 +204,27 @@ function openSource(next: 'media' | 'audio') {
   source.value = next
   panelOpen.value = true
   void nextTick(() => sourcesElement.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
+// Timeline の下の欄のスクロール。足すと数値の欄が開いても、一覧の見えている位置を保つ
+const panelBody = ref<HTMLElement | null>(null)
+const assetGridBox = ref<HTMLElement | null>(null)
+const listScroll = useSourceListScroll(panelBody, sourcesElement, assetGridBox)
+watch([addedKey, selectedKey], ([added], [addedBefore]) => {
+  const isNew = added !== addedBefore
+  // 字幕を入れたときは、文字の欄に移る（onAddSubtitle）
+  if (isNew && selectedSubtitle.value) return
+  listScroll.keepList(isNew)
+})
+// アップロードすると、素材の一覧を作り直す
+watch(uploadCount, listScroll.holdGrid)
+// 一覧を替えたときと、パネルを中身に合わせた高さに戻したときは、位置を保つための余白を残さない
+watch([source, () => panelResize.height.value === null], listScroll.clearRoom)
+
+// Timeline のクリップを押して選んだら、数値の欄を見せる。つなぎ目や空いたところには数値の欄が無いので動かさない
+function onSelect(key: string | null) {
+  select(key)
+  if (selectedVideo.value || selectedAudio.value || selectedSubtitle.value) listScroll.showTop()
 }
 
 // ファイルを選ぶ欄。ブラウザーの標準のボタンは隠し、表示言語に合わせたボタンから開く
@@ -810,7 +832,7 @@ const ORIENTATION_LABELS = {
         :selected-key="selectedKey"
         :added-key="addedKey"
         @seek="onSeek"
-        @select="select"
+        @select="onSelect"
         @update-video="updateVideo"
         @update-audio="updateAudio"
         @update-subtitle="updateSubtitle"
@@ -842,7 +864,7 @@ const ORIENTATION_LABELS = {
       </Teleport>
 
       <!-- Timeline の下。数値の欄と足すものの一覧は、ここだけでスクロールし、上の操作の行と Timeline は動かさない -->
-      <div class="movie-panel-body">
+      <div ref="panelBody" class="movie-panel-body">
         <!-- 選んでいるクリップを数値で直す -->
         <div v-if="panelOpen && selectedVideo" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
           <strong>🎬 {{ selectedVideo.source.title }}</strong>
@@ -1059,7 +1081,7 @@ const ORIENTATION_LABELS = {
             </label>
             <button type="button" class="link" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
           </p>
-          <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
+          <p v-if="busy" class="movie-adding" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
           <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
 
           <div v-if="source === 'media' && candidates.length > 0" class="movie-candidates-row">
@@ -1084,34 +1106,36 @@ const ORIENTATION_LABELS = {
           </div>
 
           <!-- 素材。見出し・アップロード・画像を出す長さは、一覧の件数・再読み込みと同じ1行に並べ、そのすぐ下にサムネイルを出す -->
-          <AssetGrid
-            v-if="source !== null"
-            :key="`${source}-${uploadCount}`"
-            action="pick"
-            draggable
-            :kind="source === 'audio' ? 'audio' : ['image', 'video']"
-            @pick="addAsset($event, insertPlace ?? undefined)"
-          >
-            <template #head>
-              <h4>{{ source === 'audio' ? t({ en: 'Audio in assets', ja: '素材の音声' }) : t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
-              <button type="button" class="plain" :disabled="busy" @click="fileInput?.click()">
-                {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
-              </button>
-              <!-- 画像を足すときに出す長さ。アップロード・追加・ドラッグのどれで足しても使う -->
-              <label v-if="source === 'media'" class="movie-image-seconds">
-                {{ t({ en: 'Show images for', ja: '画像を出す長さ' }) }}
-                <input
-                  type="number"
-                  :min="MIN_CLIP_SECONDS"
-                  :max="MAX_MOVIE_SECONDS"
-                  :step="SNAP_SECONDS"
-                  :value="imageSeconds"
-                  @change="imageSeconds = imageSecondsOf(($event.target as HTMLInputElement).valueAsNumber)"
-                />
-                {{ t({ en: 'seconds', ja: '秒' }) }}
-              </label>
-            </template>
-          </AssetGrid>
+          <div ref="assetGridBox">
+            <AssetGrid
+              v-if="source !== null"
+              :key="`${source}-${uploadCount}`"
+              action="pick"
+              draggable
+              :kind="source === 'audio' ? 'audio' : ['image', 'video']"
+              @pick="addAsset($event, insertPlace ?? undefined)"
+            >
+              <template #head>
+                <h4>{{ source === 'audio' ? t({ en: 'Audio in assets', ja: '素材の音声' }) : t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
+                <button type="button" class="plain" :disabled="busy" @click="fileInput?.click()">
+                  {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
+                </button>
+                <!-- 画像を足すときに出す長さ。アップロード・追加・ドラッグのどれで足しても使う -->
+                <label v-if="source === 'media'" class="movie-image-seconds">
+                  {{ t({ en: 'Show images for', ja: '画像を出す長さ' }) }}
+                  <input
+                    type="number"
+                    :min="MIN_CLIP_SECONDS"
+                    :max="MAX_MOVIE_SECONDS"
+                    :step="SNAP_SECONDS"
+                    :value="imageSeconds"
+                    @change="imageSeconds = imageSecondsOf(($event.target as HTMLInputElement).valueAsNumber)"
+                  />
+                  {{ t({ en: 'seconds', ja: '秒' }) }}
+                </label>
+              </template>
+            </AssetGrid>
+          </div>
 
           <template v-if="source === 'audio'">
             <h4>{{ t({ en: 'Beats', ja: 'ビート' }) }}</h4>
