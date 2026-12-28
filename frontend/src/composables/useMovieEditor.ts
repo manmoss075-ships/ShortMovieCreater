@@ -521,14 +521,16 @@ export function useMovieEditor() {
     }
   }
 
-  // タイムラインを空にする
-  function clearAll() {
+  // タイムラインを空にする。返す関数は、「元に戻す」1回で空にする前に戻せる間だけ true を返す
+  function clearAll(): () => boolean {
+    history.cut()
     videoClips.value = []
     audioClips.value = []
     subtitles.value = []
     selectedKey.value = null
     playhead.value = 0
     insertPlace.value = null
+    return history.markLatest()
   }
 
   return {

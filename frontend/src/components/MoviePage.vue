@@ -10,6 +10,7 @@ import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
+import { useUndoNotice } from '../composables/useUndoNotice.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
@@ -117,6 +118,7 @@ const {
 } = useMovieEditor()
 const { tab } = useNavigation()
 const { reload: reloadVideos } = useVideoLibrary()
+const { show: showUndo } = useUndoNotice()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -461,12 +463,22 @@ function onContextPlay() {
   if (!preview.playing.value) preview.toggle()
 }
 
-function confirmClear() {
+// タイムライン全体をクリアする。知らせの「元に戻す」は、⌘Z と同じ履歴で戻す。
+// あとから別の編集をしたら、それを戻してしまわないよう、知らせを消す
+function clearTimeline() {
   moreMenu.value = null
-  if (window.confirm(t({ en: 'Clear the whole timeline?', ja: 'タイムライン全体をクリアしますか？' }))) {
-    preview.pause()
-    clearAll()
-  }
+  preview.pause()
+  const isLatest = clearAll()
+  showUndo(
+    { en: 'Cleared the whole timeline', ja: 'タイムライン全体をクリアしました' },
+    {
+      undo: () => {
+        onUndo()
+        return null
+      },
+      stale: () => !isLatest(),
+    },
+  )
 }
 
 // ←→ で再生位置を動かす幅（秒）。Shift を付けると大きく動かす
@@ -946,9 +958,9 @@ const ORIENTATION_LABELS = {
             role="menuitem"
             class="plain danger"
             :disabled="videoClips.length === 0 && audioClips.length === 0"
-            @click="confirmClear"
+            @click="clearTimeline"
           >
-            {{ t({ en: 'Clear the whole timeline…', ja: 'タイムライン全体をクリア…' }) }}
+            {{ t({ en: 'Clear the whole timeline', ja: 'タイムライン全体をクリア' }) }}
           </button>
         </div>
       </div>
