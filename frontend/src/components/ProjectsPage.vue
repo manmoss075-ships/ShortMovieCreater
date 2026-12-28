@@ -141,7 +141,7 @@ async function onAi() {
         </div>
         <form v-show="!choosingRange" class="project-start" @submit.prevent="onAi">
           <h3>
-            <label for="project-idea">{{ t({ en: 'Have AI write a script', ja: 'AIに台本を書いてもらう' }) }}</label>
+            <label for="project-idea">{{ t({ en: 'Make a video from an AI script', ja: 'AIの台本から動画を作る' }) }}</label>
             <small>{{ t({ en: 'Costs money', ja: '料金がかかります' }) }}</small>
           </h3>
           <div class="project-idea">
