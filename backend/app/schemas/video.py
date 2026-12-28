@@ -75,6 +75,16 @@ class VideoEditRequest(BaseModel):
         return self
 
 
+class VideoKind(StrEnum):
+    """動画の種類（どうやって作ったか）。"""
+
+    AI = "ai"  # 台本からAIで作った
+    AI_EDIT = "ai_edit"  # 作ってある動画をAIで直した
+    LAYOUT = "layout"  # 縦型に組み立てた（Shorts）
+    MOVIE = "movie"  # タイムラインで組んだ（Movie Editor）
+    UNKNOWN = "unknown"  # 種類を残していなかったころに作った
+
+
 class Video(BaseModel):
     """作成した動画。本体（mp4）は url から取得する。"""
 
@@ -85,6 +95,9 @@ class Video(BaseModel):
     width: int = Field(description="幅（ピクセル）")
     height: int = Field(description="高さ（ピクセル）")
     duration_seconds: int = Field(description="長さ（秒）")
+    title: str = Field(description="動画の名前。作ったときのタスクの名前か、利用者が付けた名前。無ければ空")
+    kind: VideoKind = Field(description="種類。AI動画・AI動画の修正・縦型・Movie・不明")
+    created_at: datetime = Field(description="保存した日時")
 
 
 class VideoJob(BaseModel):

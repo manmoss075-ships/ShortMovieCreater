@@ -136,6 +136,9 @@ def test_動画を作って保存し取得できる(fake_generate, tmp_path):
         "width": 1080,
         "height": 1920,
         "duration_seconds": 8,
+        "title": "朝5分のストレッチ",
+        "kind": "ai",
+        "created_at": video["created_at"],
     }
     assert (tmp_path / f"{video['id']}.mp4").read_bytes() == FAKE_MP4
 

@@ -1,11 +1,16 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from app.schemas.video import VideoEditRequest, VideoJob, VideoRequest
-from app.services.video import find_video_file
+from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoRequest
+from app.services.video import find_video_file, list_videos
 from app.services.video_job import get_video_job, list_video_jobs, start_video_edit_job, start_video_job
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
+
+
+@router.get("")
+def get_videos() -> list[Video]:
+    return list_videos()
 
 
 @router.post("", status_code=202)

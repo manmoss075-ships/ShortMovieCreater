@@ -2,9 +2,13 @@ import logging
 import re
 import shutil
 import tempfile
+import threading
 import time
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
+
+from pydantic import BaseModel
 
 from app import media
 from app.agents.video_editor import video_editor
@@ -13,10 +17,30 @@ from app.config import get_settings
 from app.llm import VideoGenerationError
 from app.progress import log_progress
 from app.schemas.audio import OverlayAudio
-from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoEditRequest, VideoOrientation, VideoRequest
+from app.schemas.video import (
+    VIDEO_ID_PATTERN,
+    Video,
+    VideoEditRequest,
+    VideoKind,
+    VideoOrientation,
+    VideoRequest,
+)
 from app.services.asset import AssetError, overlay_audio, references_for_video
 
 logger = logging.getLogger(__name__)
+
+# 動画の情報のファイルを読んで書き換える間と、動画を移す間は、ほかの依頼に割り込ませない
+_info_lock = threading.Lock()
+
+
+class _VideoInfo(BaseModel):
+    """動画の横に <動画ID>.json として残す情報。"""
+
+    title: str
+    kind: VideoKind
+    orientation: VideoOrientation
+    duration_seconds: int
+
 
 def create_video(request: VideoRequest) -> Video:
     """台本から動画を作り、ファイルに保存する。"""
@@ -43,7 +67,9 @@ def create_video(request: VideoRequest) -> Video:
         if request.narration_asset_id is not None:
             content = _add_narration(content, request.narration_asset_id, Path(work_dir))
 
-    video = _save(content, request.orientation, request.duration_seconds)
+    video = _save(
+        content, request.orientation, request.duration_seconds, title=request.script.title, kind=VideoKind.AI
+    )
     logger.info("動画の作成が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
     return video
 
@@ -78,42 +104,138 @@ def edit_video(source: Video, request: VideoEditRequest) -> Video:
     )
 
     # 長さはもとの動画のものを引き継ぐ（修正では長さを変えない）
-    video = _save(result["video"], source.orientation, source.duration_seconds)
+    video = _save(
+        result["video"], source.orientation, source.duration_seconds, title=source.title, kind=VideoKind.AI_EDIT
+    )
     logger.info("動画の修正が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
     return video
 
 
-def _save(content: bytes, orientation: VideoOrientation, duration_seconds: int) -> Video:
+def _save(
+    content: bytes, orientation: VideoOrientation, duration_seconds: int, *, title: str, kind: VideoKind
+) -> Video:
     """動画の中身をファイルに保存し、その動画の情報を返す。"""
-    video_id = uuid.uuid4().hex
-    path = _video_path(video_id)
+    with tempfile.TemporaryDirectory() as work_dir:
+        source = Path(work_dir) / "video.mp4"
+        source.write_bytes(content)
+        return save_video_file(source, orientation, duration_seconds, title=title, kind=kind)
+
+
+def save_video_file(
+    source: Path, orientation: VideoOrientation, duration_seconds: int, *, title: str, kind: VideoKind
+) -> Video:
+    """手元で作った動画（mp4）を保存し、その動画の情報を返す。source は保存先へ移す。
+
+    title・kind・向き・長さは、動画の横に <動画ID>.json として残し、一覧で見せる。
+    """
+    path = _video_path(uuid.uuid4().hex)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
-    return _to_video(video_id, orientation, duration_seconds)
+    info = _VideoInfo(title=title, kind=kind, orientation=orientation, duration_seconds=duration_seconds)
+    # 書きかけの動画や、情報の無い動画が一覧に出ないよう、すべてそろってから .mp4 の名前にする
+    partial = path.with_suffix(".part")
+    try:
+        shutil.move(source, partial)
+        _write_info(path, info)
+        partial.replace(path)
+    except OSError:
+        partial.unlink(missing_ok=True)
+        _info_file(path).unlink(missing_ok=True)
+        raise
+    return _to_video(path, info)
 
 
-def _to_video(video_id: str, orientation: VideoOrientation, duration_seconds: int) -> Video:
+def list_videos() -> list[Video]:
+    """保存してある動画を、新しい順に返す。読めない動画は飛ばす。"""
+    folder = get_settings().video_dir
+    if not folder.is_dir():
+        return []
+    videos = [_load(path) for path in folder.glob("*.mp4") if re.fullmatch(VIDEO_ID_PATTERN, path.stem)]
+    return sorted((video for video in videos if video is not None), key=lambda video: video.created_at, reverse=True)
+
+
+def _load(path: Path) -> Video | None:
+    """保存してある動画の情報を返す。動画として読めなければ None。"""
+    info = _read_info(path) or _probe_info(path)
+    if info is None:
+        return None
+    try:
+        return _to_video(path, info)
+    except FileNotFoundError:
+        # 一覧を作っている間に削除された
+        return None
+
+
+def _probe_info(path: Path) -> _VideoInfo | None:
+    """情報の無い動画の向きと長さをファイルから読み、次から読み直さないよう残す。読めなければ None。"""
+    try:
+        width, height = media.video_size(path)
+        seconds = media.video_seconds(path)
+    except media.MediaError as exc:
+        logger.warning("動画を読めないので、一覧に出しません: 動画ID=%s 理由=%s", path.stem, exc)
+        return None
+    info = _VideoInfo(
+        title="",
+        kind=VideoKind.UNKNOWN,
+        orientation=VideoOrientation.HORIZONTAL if width > height else VideoOrientation.VERTICAL,
+        duration_seconds=max(round(seconds), 1),
+    )
+    with _info_lock:
+        # ファイルを読んでいる間に、ほかの依頼が情報を書いた（名前を付けたなど）なら、そちらを使う
+        written = _read_info(path)
+        if written is not None:
+            return written
+        if path.is_file():
+            try:
+                _write_info(path, info)
+            except OSError as exc:
+                logger.warning("動画の情報を残せませんでした: 動画ID=%s 理由=%s", path.stem, exc)
+    return info
+
+
+def _info_file(path: Path) -> Path:
+    """動画の横に置く、動画の情報のファイル。"""
+    return path.with_suffix(".json")
+
+
+def _write_info(path: Path, info: _VideoInfo) -> None:
+    """情報を残す。書きかけを読まれないよう、別の名前で書き終えてから置き換える。"""
+    target = _info_file(path)
+    partial = target.with_suffix(".json.part")
+    try:
+        partial.write_text(info.model_dump_json() + "\n", encoding="utf-8")
+        partial.replace(target)
+    except OSError:
+        partial.unlink(missing_ok=True)
+        raise
+
+
+def _read_info(path: Path) -> _VideoInfo | None:
+    """残してある情報を読む。無い・壊れているなら None。"""
+    info = _info_file(path)
+    if not info.is_file():
+        return None
+    try:
+        return _VideoInfo.model_validate_json(info.read_bytes())
+    except (ValueError, OSError) as exc:
+        logger.warning("動画の情報（%s）を読めません: %s", info.name, exc)
+        return None
+
+
+def _to_video(path: Path, info: _VideoInfo) -> Video:
+    orientation = info.orientation
     return Video(
-        id=video_id,
-        url=f"/api/videos/{video_id}/file",
+        id=path.stem,
+        url=f"/api/videos/{path.stem}/file",
         orientation=orientation,
         aspect_ratio=orientation.aspect_ratio,
         width=orientation.width,
         height=orientation.height,
-        duration_seconds=duration_seconds,
+        duration_seconds=info.duration_seconds,
+        title=info.title,
+        kind=info.kind,
+        # 動画のファイルは書き換えないので、名前を変えても日時は変わらない
+        created_at=datetime.fromtimestamp(path.stat().st_mtime, tz=UTC),
     )
-
-
-def save_video_file(source: Path, orientation: VideoOrientation, duration_seconds: int) -> Video:
-    """手元で作った動画（mp4）を保存し、その動画の情報を返す。source は保存先へ移す。
-
-    縦型レイアウトのように、AIを通さずにこちらで組み立てた動画に使う。
-    """
-    video_id = uuid.uuid4().hex
-    path = _video_path(video_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(source, path)
-    return _to_video(video_id, orientation, duration_seconds)
 
 
 def find_video_file(video_id: str) -> Path | None:

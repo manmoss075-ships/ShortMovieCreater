@@ -27,7 +27,7 @@ from app.schemas.movie import (
     MovieTransition,
     MovieVideoClip,
 )
-from app.schemas.video import Video, VideoOrientation
+from app.schemas.video import Video, VideoKind, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
@@ -289,7 +289,9 @@ def _render(
             raise MovieError("動画を作れませんでした。もとの動画・画像・音声が壊れていないか確認してください") from exc
         # 取り消されていたら、動画として保存しない
         job.raise_if_cancelled()
-        video = save_video_file(output, orientation, max(round(seconds), 1))
+        video = save_video_file(
+            output, orientation, max(round(seconds), 1), title=job.title, kind=VideoKind.MOVIE
+        )
     logger.info("タイムラインから作った動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
     return video
 

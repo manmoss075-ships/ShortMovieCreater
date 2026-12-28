@@ -21,7 +21,7 @@ from app.layout import LayoutError
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
 from app.schemas.layout import LayoutJob, LayoutPreviewRequest, LayoutRequest
-from app.schemas.video import Video, VideoOrientation
+from app.schemas.video import Video, VideoKind, VideoOrientation
 from app.services.asset import AssetError, find_asset_file, get_asset, overlay_audio
 from app.services.job_runner import Job, JobRunner
 from app.services.layout_styles import saved_styles
@@ -254,7 +254,9 @@ def _compose(job: _LayoutJob, prepared: _Prepared) -> Video:
             raise LayoutError("動画を組み立てられませんでした。もとの動画が壊れていないか確認してください") from exc
         # 取り消されていたら、動画として保存しない
         job.raise_if_cancelled()
-        video = save_video_file(output, VideoOrientation.VERTICAL, max(round(seconds), 1))
+        video = save_video_file(
+            output, VideoOrientation.VERTICAL, max(round(seconds), 1), title=job.title, kind=VideoKind.LAYOUT
+        )
     logger.info("縦型の動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
     return video
 
