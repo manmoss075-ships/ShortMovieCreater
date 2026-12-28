@@ -139,7 +139,7 @@ class _MovieJob(Job[Video]):
 runner: JobRunner[_MovieJob] = JobRunner(
     "タイムラインからの動画の作成",
     explained_errors=(MovieError,),
-    failure_message="動画を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
+    failure_message="動画を作れませんでした。もう一度試してください。",
 )
 
 

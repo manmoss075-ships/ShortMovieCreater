@@ -320,7 +320,7 @@ def test_モデルが動画を返さなければジョブが失敗し理由が�
     assert list(tmp_path.iterdir()) == []
 
 
-def test_想定外の失敗は中身を見せず調べ方の場所を知らせる(fake_generate, monkeypatch):
+def test_想定外の失敗は中身を見せずもう一度試すよう案内する(fake_generate, monkeypatch):
     def generate_video(prompt, **kwargs):
         raise RuntimeError("内部の詳細")
 
@@ -330,7 +330,7 @@ def test_想定外の失敗は中身を見せず調べ方の場所を知らせ�
 
     assert job["status"] == "failed"
     assert "内部の詳細" not in job["error"]
-    assert "「設定」の「困ったとき」" in job["error"]
+    assert "もう一度試してください" in job["error"]
     assert "docker" not in job["error"]
 
 
