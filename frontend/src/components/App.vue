@@ -8,13 +8,12 @@ import { useMovieDraft } from '../composables/useMovieDraft.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
-import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
-import AssetsIcon from './AssetsIcon.vue'
 import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
 import CreatePage from './CreatePage.vue'
+import HeaderLinks from './HeaderLinks.vue'
 import HeaderMenu from './HeaderMenu.vue'
 import NarrationPage from './NarrationPage.vue'
 import NotificationBell from './NotificationBell.vue'
@@ -62,47 +61,11 @@ onMounted(() => {
           ShortMovieCreater
         </a>
       </h1>
-      <!-- 題字・メニュー（作品・Jobs を含む）・素材・通知・設定を1段に並べる -->
+      <!-- 題字・おもな画面・道具のメニュー・通知を1段に並べる -->
+      <HeaderLinks :disconnected="api === 'error'" />
       <HeaderMenu />
-      <!-- 素材 -->
-      <a
-        href="#/assets"
-        :class="['icon-button', { selected: tab === 'assets' }]"
-        :aria-current="tab === 'assets' ? 'page' : undefined"
-        :aria-label="t({ en: 'Assets', ja: '素材' })"
-        :title="t({ en: 'Assets', ja: '素材' })"
-        @click.prevent="go('assets')"
-      >
-        <AssetsIcon />
-      </a>
       <!-- タスクが終わったなどの知らせ -->
       <NotificationBell />
-      <!-- 接続の状況は設定のページに出す。つながらないときだけ、ここに印を出して気づけるようにする -->
-      <a
-        href="#/settings"
-        :class="['icon-button', { selected: isSettingsTab(tab) }]"
-        :aria-current="isSettingsTab(tab) ? 'page' : undefined"
-        :aria-label="
-          api === 'error'
-            ? `${t({ en: 'Settings', ja: '設定' })}: ${t(CANNOT_CONNECT)}`
-            : t({ en: 'Settings', ja: '設定' })
-        "
-        :title="api === 'error' ? t(CANNOT_CONNECT) : t({ en: 'Settings', ja: '設定' })"
-        @click.prevent="go('settings')"
-      >
-        <!-- 歯車 -->
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path
-            d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9.5-2.4Z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          />
-          <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6" />
-        </svg>
-        <span v-if="api === 'error'" class="alert-dot" aria-hidden="true" />
-      </a>
     </div>
   </header>
 

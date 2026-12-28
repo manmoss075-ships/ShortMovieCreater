@@ -97,7 +97,7 @@ html {
 }
 
 /* 上部の見出しとメニュー。スクロールしても画面の上に残す。
-   地と同じ色にして下端の線で区切り、題字（左）・タブ・通知と設定のアイコン（右）を1段に並べる */
+   地と同じ色にして下端の線で区切り、題字とおもな画面（左）・道具のメニューと通知（右）を1段に並べる */
 .app-header {
   position: sticky;
   top: 0;
@@ -137,7 +137,7 @@ html {
   margin: 0;
 }
 
-/* つながらないときに設定（歯車）のボタンに出す赤い印 */
+/* つながらないときに「設定」に出す赤い印 */
 .alert-dot {
   display: inline-block;
   width: 0.5rem;
@@ -183,7 +183,7 @@ html {
   white-space: nowrap;
 }
 
-/* ヘッダーのタスク・素材・通知（ベル）・設定（歯車）。メニューとは別の、小さな丸いアイコンのボタン */
+/* ヘッダーの通知（ベル）。メニューとは別の、小さな丸いアイコンのボタン */
 .icon-button {
   position: relative;
   display: inline-flex;
@@ -215,14 +215,6 @@ html {
   background: var(--raised);
 }
 
-/* つながらないときの印は、歯車の右上に重ねる */
-.icon-button .alert-dot {
-  position: absolute;
-  top: -0.1rem;
-  right: -0.1rem;
-  margin: 0;
-}
-
 /* ベルの右上の未読の数 */
 .unread-count {
   position: absolute;
@@ -250,7 +242,7 @@ html {
 .notification-panel {
   position: absolute;
   top: calc(100% + 0.6rem);
-  right: -3rem;
+  right: 0;
   z-index: 20;
   width: min(22rem, calc(100vw - 2rem));
   max-height: min(28rem, calc(100vh - var(--header-height) - 2rem));
@@ -345,9 +337,25 @@ html {
   color: var(--muted);
 }
 
+/* 道具のメニューとベルは、右に寄せる */
+.app-header .header-links,
+.app-header .header-tools {
+  flex: none;
+}
+
+.app-header .header-tools {
+  margin-left: auto;
+}
+
+/* 「設定」の歯車と「⋯」は、狭い画面でだけ出す */
+.tabs .gear,
+.app-header .menu-all {
+  display: none;
+}
+
 /* 狭い画面では題字を小さくして、タブを並べる幅を空ける。
-   56rem は、題字・メニュー（Videos・Jobs を含む）・アイコンがふだんの大きさで1段に収まる幅 */
-@media (max-width: 56rem) {
+   64rem は、題字・リンク・メニュー・ベルがふだんの大きさで1段に収まる幅 */
+@media (max-width: 64rem) {
   .app-header {
     padding: 0 1rem;
   }
@@ -365,23 +373,47 @@ html {
   .tabs .tab {
     padding: 0.5rem 0.6rem;
   }
+}
 
-  /* 題字とアイコンで1段が埋まるので、メニューは2段目に回す */
+/* さらに狭い画面では、道具のメニューを「⋯」に、「設定」を歯車にまとめて、1段に収める。入りきらない題字は端を省く */
+@media (max-width: 48rem) {
   .app-title {
-    flex-wrap: wrap;
-    row-gap: 0;
-    column-gap: 0.4rem;
-    padding-top: 0.4rem;
+    gap: 0.25rem;
   }
 
   .app-title h1 {
-    margin-right: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+
+  .app-title .home-link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .app-header .tabs {
-    flex-basis: 100%;
-    order: 1;
-    margin-left: -0.6rem;
+    gap: 0;
+  }
+
+  .tabs .tab {
+    padding: 0.5rem;
+  }
+
+  .tabs .tab-settings .tab-label,
+  .app-header .menu-wide,
+  .app-header .tab-jobs {
+    display: none;
+  }
+
+  .tabs .gear {
+    display: block;
+  }
+
+  .app-header .menu-all {
+    display: flex;
   }
 }
 
@@ -5217,7 +5249,7 @@ main.page-project {
   display: none;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .menu-current {
     display: inline;
   }
@@ -6167,6 +6199,8 @@ main.page-projects {
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  /* 名前を変えている間、隣のカードが一緒に伸びて「⋯」がずれないようにする */
+  align-items: start;
   gap: 1.5rem 1.1rem;
   margin: 0.85rem 0 0;
   padding: 0;

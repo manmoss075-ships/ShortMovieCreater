@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 素材（写真）のアイコン。ヘッダーの素材のボタンと、Movie Editor の素材の一覧のボタンで使う
+// 素材（写真）のアイコン。編集の画面の、素材の一覧のボタンで使う
 withDefaults(defineProps<{ size?: number }>(), { size: 20 })
 </script>
 

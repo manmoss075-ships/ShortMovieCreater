@@ -3,12 +3,17 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { HEADER_LINKS, hrefOfItem, isCurrentItem, MENUS, type Menu, type MenuItem } from '../modules/navigation.ts'
+import { hrefOfItem, isCurrentItem, JOBS_ITEM, MENUS, type Menu, type MenuItem } from '../modules/navigation.ts'
 
 const { tab, createTab, goItem } = useNavigation()
 // Jobs のリンクの横に、実行中のタスクの数を出す
 const { runningCount } = useJobs()
 const { t } = useLocale()
+
+// 「⋯」のメニューの名前と、その中身。大きな項目が1つしか持たない画面も、名前だけで分かるので区切らずに並べる。
+// 「AIを使う」の見出しより後ろに混ざらないよう、Jobs は先頭に置く
+const ALL = 'all'
+const ALL_ITEMS: MenuItem[] = [JOBS_ITEM, ...MENUS.flatMap((menu) => menu.items)]
 
 // 開いているメニュー（大きな項目の名前）。一度に1つだけ開く
 const opened = ref<string | null>(null)
@@ -65,11 +70,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <nav ref="root" class="tabs" :aria-label="t({ en: 'Pages', ja: 'ページ' })">
+  <nav ref="root" class="tabs header-tools" :aria-label="t({ en: 'Tools', ja: '道具' })">
     <div
       v-for="menu in MENUS"
       :key="menu.label"
-      class="menu"
+      class="menu menu-wide"
       @pointerenter="hover(menu, $event)"
       @pointerleave="leave($event)"
     >
@@ -103,19 +108,46 @@ onUnmounted(() => {
         </template>
       </ul>
     </div>
-    <!-- 中の項目を持たない直接のリンク（作品・Jobs） -->
+    <!-- 狭い画面では、メニューと Jobs を「⋯」の1つにまとめる（どちらを出すかは CSS で決める） -->
+    <div class="menu menu-all">
+      <button
+        type="button"
+        :class="['tab', { opened: opened === ALL }]"
+        :aria-expanded="opened === ALL"
+        aria-controls="menu-all"
+        :aria-label="t({ en: 'More pages', ja: 'ほかの画面' })"
+        @click="opened = opened === ALL ? null : ALL"
+      >
+        <span aria-hidden="true">⋯</span>
+        <span v-if="runningCount > 0" class="badge">{{ runningCount }}</span>
+      </button>
+      <ul v-show="opened === ALL" id="menu-all" class="menu-panel">
+        <template v-for="item in ALL_ITEMS" :key="hrefOfItem(item, 'youtube')">
+          <li v-if="item.heading" class="menu-heading">{{ t(item.heading) }}</li>
+          <li>
+            <a
+              :href="hrefOfItem(item, createTab)"
+              :class="{ selected: isCurrent(item) }"
+              :aria-current="isCurrent(item) ? 'page' : undefined"
+              @click.prevent="select(item)"
+            >
+              {{ t(item.label) }}
+              <span v-if="item.tab === 'jobs' && runningCount > 0" class="badge">{{ runningCount }}</span>
+              <small v-if="item.description">{{ t(item.description) }}</small>
+            </a>
+          </li>
+        </template>
+      </ul>
+    </div>
+    <!-- タスクの一覧 -->
     <a
-      v-for="item in HEADER_LINKS"
-      :key="item.tab"
-      :href="hrefOfItem(item, createTab)"
-      :class="['tab', { selected: isCurrent(item) }]"
-      :aria-current="isCurrent(item) ? 'page' : undefined"
-      @click.prevent="select(item)"
+      :href="hrefOfItem(JOBS_ITEM, createTab)"
+      :class="['tab', 'tab-jobs', { selected: isCurrent(JOBS_ITEM) }]"
+      :aria-current="isCurrent(JOBS_ITEM) ? 'page' : undefined"
+      @click.prevent="select(JOBS_ITEM)"
     >
-      {{ t(item.label) }}
-      <span v-if="item.tab === 'jobs' && runningCount > 0" class="badge" :title="t({ en: `${runningCount} running`, ja: `実行中 ${runningCount}件` })">{{
-        runningCount
-      }}</span>
+      {{ t(JOBS_ITEM.label) }}
+      <span v-if="runningCount > 0" class="badge" :title="t({ en: `${runningCount} running`, ja: `実行中 ${runningCount}件` })">{{ runningCount }}</span>
     </a>
   </nav>
 </template>
