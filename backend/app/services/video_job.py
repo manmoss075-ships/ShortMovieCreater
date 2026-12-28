@@ -7,12 +7,19 @@ from dataclasses import dataclass
 
 from app.api_keys import ApiKeyUnavailableError
 from app.llm import VideoGenerationError
-from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoOrientation, VideoRequest
+from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoKind, VideoOrientation, VideoRequest
 from app.services.app_settings import get_app_settings
 from app.schemas.audio import OverlayAudio
 from app.services.asset import AssetError, check_for_video, overlay_audio
 from app.services.job_runner import Job, JobRunner
-from app.services.video import create_video, edit_video
+from app.services.video import create_video, edit_video, get_video
+
+# AIで直せない動画の種類。AIを通さずに作った動画は、もともと修正の対象にしていない
+_NOT_EDITABLE = (VideoKind.LAYOUT, VideoKind.MOVIE)
+
+
+class VideoEditError(Exception):
+    """AIで直せない動画の修正を頼まれた。文面は利用者にそのまま見せる。"""
 
 
 @dataclass(kw_only=True)
@@ -28,7 +35,7 @@ runner: JobRunner[_VideoJob] = JobRunner(
     "動画",
     # 原因が利用者に伝わる文面になっているエラー。これ以外は文面をそのまま見せない
     explained_errors=(ApiKeyUnavailableError, VideoGenerationError, AssetError),
-    failure_message="動画を作れませんでした。docker compose logs backend で原因を確認してください。",
+    failure_message="動画を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
 )
 
 
@@ -52,16 +59,20 @@ def start_video_job(request: VideoRequest) -> VideoJob:
 
 
 def start_video_edit_job(video_id: str, request: VideoEditRequest) -> VideoJob | None:
-    """作ってある動画の修正を裏で始め、ジョブをすぐに返す。もとの動画が記録に無ければ None。
+    """作ってある動画の修正を裏で始め、ジョブをすぐに返す。もとの動画が無ければ None。
 
+    もとの動画は、ジョブの記録ではなく保存してある動画から探す（再起動して記録が消えても直せるように）。
     直した動画は新しいジョブの結果になる。もとのジョブと動画はそのまま残る。
+    AIで作った動画でなければ VideoEditError。種類の分からない動画は、AIで作ったものかもしれないので受け付ける。
     """
-    source_job = runner.find(lambda job: job.result is not None and job.result.id == video_id)
-    if source_job is None or source_job.result is None:
+    source = get_video(video_id)
+    if source is None:
         return None
-    source = source_job.result
+    if source.kind in _NOT_EDITABLE:
+        raise VideoEditError("AIで直せるのは、AIで作った動画だけです")
     job = _VideoJob(
-        title=source_job.title,
+        # 名前の無い動画でも、タスクの一覧で空にならないようにする
+        title=source.title or "名前の無い動画",
         orientation=source.orientation,
         work=lambda: edit_video(source, request),
         source_video_id=source.id,
