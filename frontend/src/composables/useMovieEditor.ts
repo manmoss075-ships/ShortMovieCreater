@@ -469,7 +469,8 @@ export function useMovieEditor() {
     settleView()
   }
 
-  // 開いている間に削除した動画の URL を、次に Movie の画面を開いたときに確かめる（使っていたクリップを外して知らせる）
+  // 開いている間に削除した動画（元に戻されなかったもの）の URL を、次に Movie の画面を開いたときに確かめる
+  // （使っていたクリップを外して知らせる）
   function checkAgain(url: string) {
     uncheckedUrls.add(url)
   }

@@ -15,8 +15,8 @@ const props = defineProps<{ video: Video }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { error, rename, remove } = useVideoLibrary()
-const { videoClips, addCandidate, checkAgain } = useMovieEditor()
-const { go } = useNavigation()
+const { videoClips, addCandidate, checkAgain, checkSources } = useMovieEditor()
+const { tab, go } = useNavigation()
 const { t } = useLocale()
 
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -99,17 +99,19 @@ function onBackdrop() {
 
 const removing = ref(false)
 
-async function confirmRemove() {
-  const { id, url } = props.video
+// 消せたら一覧から無くなるので、このダイアログも閉じる
+async function removeVideo() {
+  const { url } = props.video
   const used = videoClips.value.some((clip) => clip.source.url === url)
-  const message = t({
-    en: `Delete the video "${videoName(props.video)}"?\nIt will disappear from the screen.${used ? '\nIt is used in Movie Editor, so its clips will be removed from the timeline too.' : ''}`,
-    ja: `動画「${videoName(props.video)}」を削除しますか？\n画面から見えなくなります。${used ? '\nMovie Editor で使っているので、タイムラインのクリップも外れます。' : ''}`,
-  })
-  if (!window.confirm(message)) return
   removing.value = true
-  // 消せたら一覧から無くなるので、このダイアログも閉じる
-  if (await remove(id)) checkAgain(url)
+  await remove(props.video, {
+    note: used ? { en: 'Its clips in Movie Editor will be removed too', ja: 'Movie Editor で使っているクリップも外れます' } : undefined,
+    // すぐ元に戻したときにクリップが残っているよう、戻せる間は外さず、知らせが消えてから確かめる
+    onGone: () => {
+      checkAgain(url)
+      if (tab.value === 'movie') void checkSources()
+    },
+  })
   removing.value = false
 }
 </script>
@@ -142,7 +144,7 @@ async function confirmRemove() {
           <button ref="renameButton" type="button" class="quiet-button" :disabled="renaming" @click="startRename">
             {{ t({ en: 'Rename', ja: '名前を変える' }) }}
           </button>
-          <button type="button" class="quiet-button danger" :disabled="removing" @click="confirmRemove">
+          <button type="button" class="quiet-button danger" :disabled="removing" @click="removeVideo">
             {{ t({ en: 'Delete', ja: '削除' }) }}
           </button>
         </div>
