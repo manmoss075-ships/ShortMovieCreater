@@ -1,0 +1,46 @@
+name: main への PR
+
+# develop に push されたら、develop → main の PR を作る。開いている PR があれば何もしない
+# （新しいコミットは GitHub が自動でその PR に足す）。マージは人が行う。
+# Settings → Actions → General の「Allow GitHub Actions to create and approve pull requests」をオンにしておく
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# 続けて push したときに、PR を二重に作らないよう1つずつ動かす
+concurrency:
+  group: release-pr
+
+jobs:
+  create:
+    name: PR を作る
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: 開いている PR が無ければ作る
+        run: |
+          # フォークの同じ名前のブランチからの PR は数えない
+          open=$(gh pr list --base main --head develop --state open --json isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not)) | length')
+          if [ "$open" -gt 0 ]; then
+            echo "開いている PR があるので、何もしません"
+            exit 0
+          fi
+          ahead=$(gh api "repos/$GH_REPO/compare/main...develop" --jq .ahead_by)
+          if [ "$ahead" -eq 0 ]; then
+            echo "main に無いコミットが無いので、何もしません"
+            exit 0
+          fi
+          gh pr create --base main --head develop --title "develop を main に反映する" --body "$BODY"
+        env:
+          BODY: |
+            develop の変更を main に反映する PR です。develop に push したときに自動で作られ、マージするまでの新しいコミットも自動で入ります。
+
+            マージは「Create a merge commit」で行ってください。Squash や Rebase を使うと main と develop の履歴がずれ、次の PR で衝突しやすくなります。
