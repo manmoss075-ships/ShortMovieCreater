@@ -7506,6 +7506,10 @@ main.page-projects {
     display: none;
   }
 
+  .editor-side.opening {
+    pointer-events: none;
+  }
+
   /* 画面のキーボードが出ている間は、打っている行とプレビューを残し、ほかを隠す */
   .movie-page.keyboard :is(.editor-head, .movie-bottom-panel),
   .movie-page.keyboard .editor-side:not(.open) {

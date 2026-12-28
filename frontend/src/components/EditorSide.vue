@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useEditorPanels } from '../composables/useEditorPanels.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
@@ -70,6 +70,18 @@ watch([selectedKey, exportShown], () => {
   else sheetOpen.value = false
 })
 
+// 場面などをタップして開くと、同じタップのクリックが少し遅れて届き、指の下に出てきた設定のボタンを押してしまう。
+// 開いたすぐあとは、押せないようにする（狭い画面だけ。CSS の .opening）
+const OPENING_MS = 400
+const opening = ref(false)
+let openingTimer: ReturnType<typeof setTimeout> | undefined
+watch(sheetOpen, (open) => {
+  clearTimeout(openingTimer)
+  opening.value = open
+  if (open) openingTimer = setTimeout(() => (opening.value = false), OPENING_MS)
+})
+onBeforeUnmount(() => clearTimeout(openingTimer))
+
 // ほかのものを選んだら、上から見せる
 const body = ref<HTMLElement | null>(null)
 watch(selectedKey, async () => {
@@ -79,7 +91,7 @@ watch(selectedKey, async () => {
 </script>
 
 <template>
-  <aside :class="['editor-side', { open: sheetOpen }]" :aria-label="t({ en: 'Settings of the selection', ja: '選んだものの設定' })">
+  <aside :class="['editor-side', { open: sheetOpen, opening }]" :aria-label="t({ en: 'Settings of the selection', ja: '選んだものの設定' })">
     <button type="button" class="side-handle" :aria-expanded="sheetOpen" @click="sheetOpen = !sheetOpen">
       <span>{{ t({ en: `Settings: ${heading}`, ja: `${heading}の設定` }) }}</span>
       <span aria-hidden="true">{{ sheetOpen ? '▾' : '▴' }}</span>
