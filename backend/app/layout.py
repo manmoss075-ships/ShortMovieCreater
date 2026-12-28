@@ -535,7 +535,7 @@ def render_caption(
 
     center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
     center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
-    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
+    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/stageText.ts の placedCss と同じ計算。
     look は文字の見た目。CaptionStyle で大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
     TextStyle なら、大きさと最大の行数もそのまま使う。
     折り返して最大の行数を超えるか、画面の高さに収まらなければ LayoutError。

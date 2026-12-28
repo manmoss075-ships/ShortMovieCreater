@@ -527,27 +527,6 @@ export function fixedTextPlace(role: FixedTextRole, orientation: MovieOrientatio
     : { top: headingTop, height: height - headingTop, align: 'start', ...base }
 }
 
-// 高さ blockHeight の文字のかたまりを place に置くときの、上端の y。バックエンドの layout._render と同じ計算
-export function textBlockTop(place: TextPlace, blockHeight: number): number {
-  const room = place.height - blockHeight
-  const offset = place.align === 'start' ? 0 : place.align === 'center' ? room / 2 : room
-  return place.top + offset + place.shiftY
-}
-
-// 場所を決めた文字のかたまり（字幕・ずっと出す文字）の左上の位置。真ん中を position に置き、画面からはみ出すなら
-// 内側に寄せる。バックエンドの layout.render_caption と同じ計算（変えるときは両方を直す）
-export function captionBox(
-  position: CaptionPosition,
-  block: { width: number; height: number },
-  orientation: MovieOrientation,
-): { left: number; top: number } {
-  const canvas = MOVIE_CANVAS[orientation]
-  return {
-    left: clamp(Math.round(position.x * canvas.width - block.width / 2), 0, Math.max(canvas.width - block.width, 0)),
-    top: clamp(Math.round(position.y * canvas.height - block.height / 2), 0, Math.max(canvas.height - block.height, 0)),
-  }
-}
-
 // ずっと出す文字の見た目。決めていなければ、役割ごとの決まった見た目（styles は LayoutStylesInfo の styles）
 export function fixedTextStyle(text: FixedText, styles: TextStyles): TextStyle {
   return text.style ?? styles[text.role]
