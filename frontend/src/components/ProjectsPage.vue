@@ -119,7 +119,7 @@ async function onAi() {
 
 <template>
   <section class="projects-page">
-    <h2>{{ t({ en: 'Start something new', ja: '新しく作る' }) }}</h2>
+    <h2>{{ t({ en: 'Make a new video', ja: '新しい動画を作る' }) }}</h2>
     <div :class="['project-starts', { choosing: choosingRange }]">
       <div v-show="!choosingRange" :class="['project-drop', { dragging }]">
         <strong role="status">
@@ -134,14 +134,14 @@ async function onAi() {
       </div>
       <div class="project-other-starts">
         <div v-if="SHOW_YOUTUBE_IMPORT" class="project-start">
-          <h3>{{ t({ en: 'From a YouTube video', ja: 'YouTubeの動画から' }) }}</h3>
+          <h3>{{ t({ en: 'Import a YouTube video', ja: 'YouTubeの動画を取り込む' }) }}</h3>
           <div class="script-form">
             <YoutubeImport to-project @editing="choosingRange = $event" @started="startFromImport" />
           </div>
         </div>
         <form v-show="!choosingRange" class="project-start" @submit.prevent="onAi">
           <h3>
-            <label for="project-idea">{{ t({ en: 'Have AI make it', ja: 'AIに作ってもらう' }) }}</label>
+            <label for="project-idea">{{ t({ en: 'Make a video from an AI script', ja: 'AIの台本から動画を作る' }) }}</label>
             <small>{{ t({ en: 'Costs money', ja: '料金がかかります' }) }}</small>
           </h3>
           <div class="project-idea">
@@ -154,7 +154,7 @@ async function onAi() {
     <p v-if="startError" class="error" role="alert">{{ t(startError) }}</p>
 
     <div class="projects-head">
-      <h2>{{ t({ en: 'Projects', ja: '作品' }) }}</h2>
+      <h2>{{ t({ en: 'Your projects', ja: '作った作品' }) }}</h2>
       <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
       <label v-if="projects.length > 0" class="project-search">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -206,7 +206,7 @@ async function onAi() {
 
     <p v-if="videosError" class="error" role="alert">{{ videosError }}</p>
     <section v-if="otherVideos.length > 0" class="projects-videos">
-      <h2>{{ t({ en: 'Videos made before', ja: '前に作った動画' }) }}</h2>
+      <h2>{{ t({ en: 'Other finished videos', ja: 'そのほかの完成した動画' }) }}</h2>
       <VideoGrid :videos="otherVideos" @pick="openVideo($event.id)" />
     </section>
   </section>
