@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse
 
 from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoRequest, VideoUpdate
-from app.services.video import delete_video, find_video_file, list_videos, rename_video
+from app.services.video import delete_video, find_video_file, list_videos, rename_video, restore_video
 from app.services.video_job import (
     VideoEditError,
     get_video_job,
@@ -69,3 +69,11 @@ def remove_video(video_id: str) -> Response:
     if not delete_video(video_id):
         raise HTTPException(status_code=404, detail="動画が見つかりません")
     return Response(status_code=204)
+
+
+@router.post("/{video_id}/restore")
+def post_video_restore(video_id: str) -> Video:
+    restored = restore_video(video_id)
+    if restored is None:
+        raise HTTPException(status_code=404, detail="動画がごみ箱に見つからないので、元に戻せません")
+    return restored

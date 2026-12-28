@@ -220,19 +220,6 @@ function openAssets(event: MouseEvent) {
   ;(event.currentTarget as HTMLElement).closest('dialog')?.close()
   go('assets')
 }
-
-function confirmRemove(asset: Asset) {
-  const kind = kindLabel(asset)
-  // 名前の無いものは、どれのことか分かるよう保存した日時を添える
-  const name = asset.title || asset.filename ? displayName(asset) : `${displayName(asset)} ${formatSavedAt(asset.created_at)}`
-  const ok = window.confirm(
-    t({
-      en: `Delete the ${kind.toLowerCase()} "${name}"?\nIt will disappear from the screen (you can restore it later; see Troubleshooting in Settings).`,
-      ja: `${kind}「${name}」を削除しますか？\n画面から見えなくなります（あとで戻せます。戻し方は「設定」の「困ったとき」にあります）。`,
-    }),
-  )
-  if (ok) void remove(asset)
-}
 </script>
 
 <template>
@@ -371,7 +358,7 @@ function confirmRemove(asset: Asset) {
             class="icon-button danger"
             :title="t({ en: 'Delete', ja: '削除' })"
             :aria-label="t({ en: 'Delete', ja: '削除' })"
-            @click="confirmRemove(asset)"
+            @click="remove(asset)"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />

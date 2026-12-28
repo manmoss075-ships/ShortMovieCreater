@@ -7,9 +7,9 @@ import type { SavedScript } from '../types/api.ts'
 
 // 保存してある台本の一覧。台本の画面（開き直す・削除）と AI Video の画面（動画にする台本を選ぶ）で使う。
 // selectedId は、いま開いている（選んでいる）台本。actionLabel は、各行のボタンの文言。
-// deletable なら削除のボタンも出す
+// deletable なら削除のボタンも出す。消したら removed、知らせから元に戻したら restored を出す
 const props = defineProps<{ selectedId: string | null; actionLabel: string; deletable?: boolean }>()
-const emit = defineEmits<{ choose: [item: SavedScript]; removed: [id: string] }>()
+const emit = defineEmits<{ choose: [item: SavedScript]; removed: [id: string]; restored: [item: SavedScript] }>()
 
 const { scripts, loading, error, reload, remove } = useSavedScripts()
 const { t, intl } = useLocale()
@@ -35,8 +35,7 @@ function titleOf(item: SavedScript): string {
 }
 
 async function removeItem(item: SavedScript) {
-  if (!window.confirm(t({ en: `Delete “${titleOf(item)}” from the list?`, ja: `「${titleOf(item)}」を一覧から削除しますか？` }))) return
-  if (await remove(item.id)) emit('removed', item.id)
+  if (await remove(item, (restored) => emit('restored', restored))) emit('removed', item.id)
 }
 </script>
 

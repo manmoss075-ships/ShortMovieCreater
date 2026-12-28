@@ -39,6 +39,7 @@ const {
   save,
   open,
   forget,
+  relink,
 } = useScriptForm()
 const { goCreate } = useNavigation()
 const { select } = useAiVideo()
@@ -395,6 +396,6 @@ function openSaved(item: Parameters<typeof open>[0]) {
     </article>
 
     <h3>{{ t({ en: 'Saved scripts', ja: '保存した台本' }) }}</h3>
-    <SavedScriptList :selected-id="savedId" :action-label="t({ en: 'Open', ja: '開く' })" deletable @choose="openSaved" @removed="forget" />
+    <SavedScriptList :selected-id="savedId" :action-label="t({ en: 'Open', ja: '開く' })" deletable @choose="openSaved" @removed="forget" @restored="relink" />
   </section>
 </template>

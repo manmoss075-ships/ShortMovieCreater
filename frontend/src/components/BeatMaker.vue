@@ -327,10 +327,6 @@ function startNew() {
   if (canDiscard()) newBeat()
 }
 
-function removeBeat(id: string, name: string) {
-  if (window.confirm(t({ en: `Delete “${name}” from the list?`, ja: `「${name}」を一覧から削除しますか？` }))) void remove(id)
-}
-
 // 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける。1拍（8マス）ごとに色の濃さを変える
 function stepClass(trackInstrument: BeatInstrument, index: number, on: boolean) {
   return [
@@ -1145,7 +1141,7 @@ function formatDate(value: string): string {
           <span class="beat-list-meta">{{ beatMeta(beat) }}</span>
         </span>
         <button type="button" class="link" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
-        <button type="button" class="link danger" @click="removeBeat(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
+        <button type="button" class="link danger" @click="remove(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
       </li>
     </ul>
   </section>
