@@ -5111,6 +5111,7 @@ main.page-movie {
   padding: 0.5rem 1rem 0.15rem;
   border-top: 1px solid var(--line);
   font-size: 0.75rem;
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -5424,7 +5425,6 @@ main.page-videos {
   align-content: start;
   gap: 0.25rem;
   box-sizing: border-box;
-  height: 100%;
   padding: 0.75rem 1rem;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -5432,6 +5432,11 @@ main.page-videos {
   color: inherit;
   text-decoration: none;
   transition: border-color 0.15s;
+}
+
+/* 横に並べるときは、高さをそろえる */
+.home-starts .home-card {
+  height: 100%;
 }
 
 .home-card:hover {
