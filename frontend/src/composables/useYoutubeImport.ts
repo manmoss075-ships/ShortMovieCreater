@@ -2,15 +2,13 @@ import { ref } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { initialRange, moveRange, type Range } from '../modules/youtube.ts'
 import type { YoutubeImportJob, YoutubeInfo } from '../types/api.ts'
-import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 
-const { addJob } = useJobs()
 const { t } = useLocale()
 
 // YouTube の URL を読み込み、範囲を決めて取り込みを依頼する。
-// 始まったタスクは started に渡す。渡さなければタスクの画面を開き、依頼したあと（進み具合、できた素材、縦型にすること）を任せる
-export function useYoutubeImport(started: (job: YoutubeImportJob) => void = addJob) {
+// 始まったら started を呼ぶ。進み具合と、できた素材の扱いは、呼ぶ側に任せる
+export function useYoutubeImport(started: (job: YoutubeImportJob) => void) {
   const url = ref('')
   const info = ref<YoutubeInfo | null>(null)
   const range = ref<Range>({ start: 0, end: 0 })
@@ -50,7 +48,7 @@ export function useYoutubeImport(started: (job: YoutubeImportJob) => void = addJ
     range.value = moveRange(range.value, handle, round(seconds), info.value.duration_seconds)
   }
 
-  // 範囲の取り込みを依頼する。依頼できたら入力を空に戻し、始まったタスクを渡す
+  // 範囲の取り込みを依頼する。依頼できたら入力を空に戻し、始まったものを渡す
   async function submit() {
     if (!info.value) return
     error.value = ''

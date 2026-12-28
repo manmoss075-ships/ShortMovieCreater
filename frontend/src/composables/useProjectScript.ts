@@ -21,6 +21,9 @@ const working = ref<ReadonlyMap<string, ScriptWork>>(new Map())
 // 開いたときに、台本を作る前の確かめ（料金の目安）をすぐ出す作品。作品の一覧の「AIの台本から動画を作る」から始めたとき
 const autoConfirm = ref<string | null>(null)
 
+// 保存した台本から始めたとき、削除されていて参考素材に入れられなかった数
+const lostReferences = ref<{ projectId: string; count: number } | null>(null)
+
 const { openId, phase } = useProjectEditor()
 const { script: project } = useProjectAiState()
 const { orientation } = useMovieEditor()
@@ -83,6 +86,7 @@ async function write(work: ScriptWork, instructions = '', index: number | null =
         current_script: work === 'create' ? null : from.script,
         revision_instructions: instructions.trim(),
         scene_index: index,
+        asset_ids: from.assets.map((asset) => asset.id),
       }),
     })
     const body: unknown = await res.json().catch(() => null)
@@ -109,10 +113,11 @@ async function makeVideo(): Promise<AiReason | null> {
     script: from.script,
     orientation: orientation.value,
     subtitles: false,
+    asset_ids: from.assets.map((asset) => asset.id),
     ...(from.voice === 'none' ? { voice_over: false } : { narrator_voice: from.voice }),
   })
 }
 
 export function useProjectScript() {
-  return { project, busy, autoConfirm, themeProblem, problem, startScript, write, makeVideo }
+  return { project, busy, autoConfirm, lostReferences, themeProblem, problem, startScript, write, makeVideo }
 }

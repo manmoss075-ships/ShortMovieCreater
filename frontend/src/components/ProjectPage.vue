@@ -5,7 +5,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectEditor } from '../composables/useProjectEditor.ts'
 import MoviePage from './MoviePage.vue'
 
-// 1つの作品を直す画面（「#/projects/<ID>」）。中身は Movie Editor
+// 1つの作品を直す画面（「#/projects/<ID>」）。中身は MoviePage
 const { phase, openError, reopen } = useProjectEditor()
 const { session } = useMovieEditor()
 const { go } = useNavigation()

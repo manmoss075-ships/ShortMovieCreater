@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { type AiReason, useAiConfirm } from '../composables/useAiConfirm.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import type { AiInput } from '../modules/aiPrice.ts'
 import type { Localized } from '../modules/i18n.ts'
 import type { AiPurpose } from '../types/api.ts'
 
@@ -14,6 +15,8 @@ const props = defineProps<{
   signature: string
   // 作る動画の長さ（秒）。動画でなければ省く
   seconds?: number | null
+  // 依頼文のほかに渡すもの（参考素材・もとの動画）。省くと依頼文だけ
+  input?: AiInput
   // 今は頼めない理由。頼めるなら null
   problem?: Localized | null
   // ほかのものを頼んでいる途中で、押せないか
@@ -28,6 +31,7 @@ const { t } = useLocale()
 const { state, reason, price, press, confirm, cancel } = useAiConfirm({
   purpose: () => props.purpose,
   seconds: () => props.seconds ?? null,
+  input: () => props.input ?? 'text',
   signature: () => `${props.purpose}\n${props.seconds ?? ''}\n${props.signature}`,
   run: () => props.run(),
 })

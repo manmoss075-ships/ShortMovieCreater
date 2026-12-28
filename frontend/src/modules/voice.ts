@@ -24,9 +24,38 @@ const EPSILON = 1e-6
 // 声が字幕より長いとみなす差（秒）。これより小さい差は、見て分からない
 const NOTICEABLE_SECONDS = 0.15
 
-// 声の調子と読み方。AIには書かせず、いつも同じ文を渡す
-const VOICE_STYLE = 'A natural, clear voice-over for a short social media video'
-const DELIVERY = 'at a natural pace, in the language of the text'
+// 声の調子。AIには書かせず、選んだ調子ごとに決まった英語の文（全体の調子 style と、読み方 delivery）を渡す
+export const VOICE_TONES = ['normal', 'calm', 'cheerful', 'serious', 'gentle'] as const
+export type VoiceTone = (typeof VOICE_TONES)[number]
+export const VOICE_TONE_LABELS: Record<VoiceTone, Localized> = {
+  normal: { en: 'Normal', ja: 'ふつう' },
+  calm: { en: 'Calm', ja: '落ち着いた' },
+  cheerful: { en: 'Cheerful', ja: '元気な' },
+  serious: { en: 'Serious', ja: '真剣な' },
+  gentle: { en: 'Gentle', ja: 'やさしい' },
+}
+const TONE_WORDS: Record<VoiceTone, { style: string; delivery: string }> = {
+  normal: {
+    style: 'A natural, clear voice-over for a short social media video',
+    delivery: 'at a natural pace, in the language of the text',
+  },
+  calm: {
+    style: 'A calm, relaxed, clear voice-over for a short social media video',
+    delivery: 'calmly, at a slightly slower pace, in the language of the text',
+  },
+  cheerful: {
+    style: 'A cheerful, energetic, clear voice-over for a short social media video',
+    delivery: 'brightly and energetically, at a lively pace, in the language of the text',
+  },
+  serious: {
+    style: 'A serious, composed, clear voice-over for a short social media video',
+    delivery: 'seriously and steadily, at a natural pace, in the language of the text',
+  },
+  gentle: {
+    style: 'A gentle, warm, clear voice-over for a short social media video',
+    delivery: 'softly and warmly, at a natural pace, in the language of the text',
+  },
+}
 
 // 読み上げる字幕。文字があって、映像の終わりより前に始まるものを、時間の順に並べる
 export function readableSubtitles(videoClips: VideoClip[], subtitles: SubtitleClip[]): SubtitleClip[] {
@@ -55,12 +84,13 @@ export function speechProblem(targets: SubtitleClip[]): Localized | null {
 }
 
 // 読み上げを頼む台本。時刻は、はじめの字幕からの秒
-export function speechScript(title: string, targets: SubtitleClip[]): NarrationScript {
+export function speechScript(title: string, targets: SubtitleClip[], tone: VoiceTone): NarrationScript {
   const start = targets[0]?.at ?? 0
+  const { style, delivery } = TONE_WORDS[tone]
   return {
     title,
-    voice_style: VOICE_STYLE,
-    lines: targets.map((clip) => ({ start_seconds: snap(clip.at - start), text: clip.text.trim(), delivery: DELIVERY })),
+    voice_style: style,
+    lines: targets.map((clip) => ({ start_seconds: snap(clip.at - start), text: clip.text.trim(), delivery })),
   }
 }
 

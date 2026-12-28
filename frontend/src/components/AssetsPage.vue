@@ -1,8 +1,20 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
+import { useBeatList } from '../composables/useBeatList.ts'
+import { useBeatVisit } from '../composables/useBeatVisit.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import { useProjectStart } from '../composables/useProjectStart.ts'
+import { formatSavedAt } from '../modules/asset.ts'
+import { formatDuration } from '../modules/video.ts'
 import AssetGrid from './AssetGrid.vue'
 
+// 保存してある素材と、自分で作ったビート。ここから作品を作る・ビートを直すこともできる
+const { creating, startError, startFromAsset } = useProjectStart()
+const { beats, loading, error, reload } = useBeatList()
+const { openBeat } = useBeatVisit()
 const { t } = useLocale()
+
+onMounted(reload)
 </script>
 
 <template>
@@ -11,11 +23,30 @@ const { t } = useLocale()
     <p class="note">
       {{
         t({
-          en: 'Images, videos and audio you uploaded, and videos imported from YouTube. Click an image or video card to use it as a reference for the script on the Scenario page (click again to remove it). The same references are passed when making the video in AI Video. Audio is layered on videos in Movie Editor and Shorts.',
-          ja: 'アップロードした画像・動画・音声と、YouTubeから取り込んだ動画です。画像・動画のカードを押して選ぶと、「Scenario」で台本の参考に使います（もう一度押すと外れます）。「AI Video」で動画を作るときも、同じ素材を渡します。音声は「Movie Editor」や「Shorts」で動画に重ねるのに使います。',
+          en: 'Images, videos and audio you uploaded, videos imported from YouTube, and AI voices. You can use them in any project.',
+          ja: 'アップロードした画像・動画・音声と、YouTubeから取り込んだ動画、AIの読み上げの声です。どの作品でも使えます。',
         })
       }}
     </p>
-    <AssetGrid action="reference" manage searchable />
+    <p v-if="startError" class="error" role="alert">{{ t(startError) }}</p>
+    <AssetGrid manage searchable :busy="creating" @pick="startFromAsset" />
+
+    <section class="assets-beats">
+      <div class="section-head">
+        <h2>{{ t({ en: 'Your beats', ja: '自分で作ったビート' }) }}</h2>
+        <button type="button" class="quiet-button" @click="openBeat(null)">{{ t({ en: 'Make a beat', ja: 'ビートを作る' }) }}</button>
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-else-if="!loading && beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
+      <ul v-if="beats.length > 0" class="beat-list">
+        <li v-for="beat in beats" :key="beat.id">
+          <span class="beat-list-text">
+            <span class="beat-list-name">{{ beat.name }}</span>
+            <span class="beat-list-meta">{{ formatDuration(beat.seconds) }}{{ t({ en: ' · ', ja: '・' }) }}{{ formatSavedAt(beat.updated_at) }}</span>
+          </span>
+          <button type="button" class="link" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
+        </li>
+      </ul>
+    </section>
   </section>
 </template>

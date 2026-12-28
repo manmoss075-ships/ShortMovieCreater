@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 
-// 書きかけをブラウザーに残す仕組み。Shorts・Scenario・Narration・Beat Editor と、作品の保存できていない変更で使う。
+// 書きかけをブラウザーに残す仕組み。Beat Editor と、作品の保存できていない変更で使う。
 // 保存できない設定のブラウザーや、いっぱいのときも、残らないだけで画面は使えるようにする
 
 // 変わってから保存するまで待つ時間（ミリ秒）。ドラッグや文字の入力の途中で、何度も書かないように
@@ -136,14 +136,5 @@ export function keepDraft<T>(format: DraftFormat<T>, read: () => T | null, write
     // 続きを始めてから、何か変えたか
     edited: () => draft.text.value !== resumedText,
     finish,
-  }
-}
-
-// url のもの（保存した台本など）が、もう無いか。バックエンドに届かないなど、分からなければ false
-export async function isGone(url: string): Promise<boolean> {
-  try {
-    return (await fetch(url)).status === 404
-  } catch {
-    return false
   }
 }

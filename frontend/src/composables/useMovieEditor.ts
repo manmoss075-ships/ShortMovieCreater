@@ -64,7 +64,7 @@ import type { Asset, BeatSummary, MovieJob, MovieTransition, SpeechLine, TextSty
 import { createEditHistory } from './useEditHistory.ts'
 import { useLastLook } from './useLastLook.ts'
 import { useLocale } from './useLocale.ts'
-import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
+import { BeatLoadError, renderSavedBeat } from './useSavedBeat.ts'
 import { forgetFailedFrames } from './useVideoFrames.ts'
 import { useVideoLibrary } from './useVideoLibrary.ts'
 
@@ -256,7 +256,7 @@ export function measure(url: string, kind: 'video' | 'audio'): Promise<{ seconds
 }
 
 // 画像の向き。読めなければ null
-function measureImage(url: string): Promise<MovieOrientation | null> {
+export function measureImage(url: string): Promise<MovieOrientation | null> {
   return new Promise((resolve) => {
     const image = new Image()
     image.onload = () => resolve(orientationOf(image.naturalWidth, image.naturalHeight))
@@ -1055,7 +1055,7 @@ export function useMovieEditor() {
 
   // ---- 依頼
 
-  // 作品（projectId）を1本の動画にするのを依頼し、始まったタスクを返す。依頼できなければ、error に理由を出して null
+  // 作品（projectId）を1本の動画にするのを依頼し、始まったジョブを返す。依頼できなければ、error に理由を出して null
   async function submit(projectId: string): Promise<MovieJob | null> {
     if (problem.value) return null
     const opened = session.value

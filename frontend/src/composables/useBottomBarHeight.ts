@@ -1,8 +1,8 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useNavigation } from './useNavigation.ts'
 
-// 画面の下に貼り付けてある帯（Movie Editor のパネルと、Shorts の作成のボタン）
-const BARS = '.movie-bottom-panel, .layout-submit-bar'
+// 画面の下に貼り付けてある帯（編集の画面の、再生とタイムラインの欄）
+const BARS = '.movie-bottom-panel'
 
 // 画面の下に貼り付いた帯の高さ（px）。帯が無い画面では 0。
 // active が true の間だけ測り、画面の切り替え・帯の高さの変化・帯の出入り（本文の高さが変わる）に合わせて測り直す

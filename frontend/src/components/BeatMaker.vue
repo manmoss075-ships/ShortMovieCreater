@@ -313,12 +313,15 @@ function openBeat(id: string) {
   if (canDiscard()) void open(id)
 }
 
-// 作品の「このビートを直す」から来たら、そのビートを開く（もう開いていれば、そのまま）
-const { wanted } = useBeatVisit()
-watch(wanted, (id) => {
-  if (id === null) return
+// ほかの画面で選んだビートを開く（もう開いていれば、そのまま）。
+// 「ビートを作る」から来たら新しいビートにする。保存していない打ち込みがあれば、その続きを出す
+const { wanted, fromProject, goBack } = useBeatVisit()
+watch(wanted, (next) => {
+  if (next === null) return
   wanted.value = null
-  if (beatId.value !== id) openBeat(id)
+  if (next.id === null) {
+    if (!dirty.value) newBeat()
+  } else if (beatId.value !== next.id) openBeat(next.id)
 })
 
 // ジャンルを選ぶと、パターンとアレンジがそのジャンルの見本に入れ替わる。やめたら選ぶ欄を元に戻す
@@ -450,6 +453,9 @@ function formatDate(value: string): string {
 
 <template>
   <section class="beat-maker">
+    <button type="button" class="link" @click="goBack">
+      {{ fromProject ? t({ en: '‹ Back to the project', ja: '‹ 作品に戻る' }) : t({ en: '‹ Back to assets', ja: '‹ 素材に戻る' }) }}
+    </button>
     <h2>Beat Editor</h2>
 
     <DraftNotice :resumed="draft.resumed.value" :edited="draft.edited" :disabled="saving" @start-over="startOver" />
@@ -1096,7 +1102,7 @@ function formatDate(value: string): string {
             <input v-model="exportSaveAsset" type="checkbox" />
             <span>
               {{ t({ en: 'Save as an audio asset', ja: '音声の素材に保存する' }) }}
-              <small>{{ t({ en: 'Use it in Shorts and Movie Editor, or place it with ♪', ja: 'Shorts・Movie Editor で重ねたり、♪で Track に置いたりできます' }) }}</small>
+              <small>{{ t({ en: 'Use it as music in a project, or place it with ♪', ja: '作品の音楽にしたり、♪で Track に置いたりできます' }) }}</small>
             </span>
           </label>
         </fieldset>
@@ -1135,7 +1141,7 @@ function formatDate(value: string): string {
       <button type="button" class="plain" @click="audioFile?.click()">
         {{ t({ en: 'Upload audio (MP3, WAV, M4A, AAC, OGG)', ja: '音声をアップロード（MP3・WAV・M4A・AAC・OGG）' }) }}
       </button>
-      <AssetGrid v-if="audioTrackId" :key="audioDialogKey" action="pick" kind="audio" @pick="chooseAudio" />
+      <AssetGrid v-if="audioTrackId" :key="audioDialogKey" kind="audio" @pick="chooseAudio" />
       <div class="beat-export-actions">
         <button type="button" class="plain" @click="audioDialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
       </div>

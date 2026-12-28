@@ -5,7 +5,7 @@ export function countUnread(notifications: AppNotification[]): number {
   return notifications.filter((notification) => !notification.read).length
 }
 
-// タスクの状態の並び。これが変わったら（終わった・消えたタスクがあれば）通知を取り直す
+// ジョブの状態の並び。これが変わったら（終わった・消えたジョブがあれば）通知を取り直す
 export function jobStatusKey(jobs: Job[]): string {
   return jobs.map((job) => `${job.id}:${job.status}`).join(',')
 }

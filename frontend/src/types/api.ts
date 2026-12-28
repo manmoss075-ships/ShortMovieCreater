@@ -45,11 +45,11 @@ export type ScriptDetails = {
 }
 
 // 保存する台本。台本のほかに、作ったときの条件と参考素材のIDも残す。バックエンドの SavedScriptInput と同じ形
-export type SavedScriptInput = {
+type SavedScriptInput = {
   script: Script
   theme: string
   duration_seconds: number
-  // 台本を作ったときの動画の向き。AI Video の画面で、動画の向きの初期値にする
+  // 台本を作ったときの動画の向き。この台本から始めた作品の向きにする
   orientation: VideoOrientation
   instructions: string
   details: ScriptDetails
@@ -105,7 +105,7 @@ export type VideoOrientation = 'vertical' | 'horizontal'
 // ナレーターの声。バックエンドの NarratorVoice と同じ値
 export type NarratorVoice = 'female' | 'male'
 
-// 動画の種類（どうやって作ったか）。ai は台本からAIで作った、ai_edit はAIで直した、layout は Shorts、movie は Movie Editor、
+// 動画の種類（どうやって作ったか）。ai は台本からAIで作った、ai_edit はAIで直した、layout は前にあった縦型の動画を作る画面、movie は作品の書き出し、
 // unknown は種類を残していなかったころに作ったもの。バックエンドの VideoKind と同じ値
 export type VideoKind = 'ai' | 'ai_edit' | 'layout' | 'movie' | 'unknown'
 
@@ -117,7 +117,7 @@ export type Video = {
   width: number
   height: number
   duration_seconds: number
-  // 動画の名前。作ったときのタスクの名前か、利用者が付けた名前。無ければ空
+  // 動画の名前。作ったときのジョブの名前か、利用者が付けた名前。無ければ空
   title: string
   kind: VideoKind
   // 保存した日時。ISO 8601
@@ -159,7 +159,7 @@ export type Project = ProjectSummary & Pick<ProjectInput, 'edit' | 'ai_script' |
 // 裏で進むジョブの状態。バックエンドの JobStatus と同じ値
 export type JobStatus = 'running' | 'done' | 'failed'
 
-// 動画を作るジョブ。画面では「タスク」と呼ぶ
+// 動画を作るジョブ。進み具合は、頼んだ画面と、ヘッダーのベルに出す
 export type VideoJob = {
   id: string
   kind: 'video'
@@ -168,7 +168,7 @@ export type VideoJob = {
   orientation: VideoOrientation
   created_at: string
   elapsed_seconds: number
-  // 修正のタスクなら、もとにした動画のID。新しく作ったタスクは null
+  // 修正のジョブなら、もとにした動画のID。新しく作ったジョブは null
   source_video_id: string | null
   // 重ねたナレーションの音声の素材のID。重ねていなければ null
   narration_asset_id: string | null
@@ -288,7 +288,7 @@ export type MovieTransition =
   | 'whip_pan'
   | 'glitch'
 
-// タスクの一覧に並ぶジョブ。種類は kind で見分ける
+// ジョブ。種類は kind で見分ける
 // Movie の画面のタイムラインから、1本の動画を作るジョブ。AIは使わない
 export type MovieJob = {
   id: string
@@ -472,7 +472,7 @@ export type BeatSummary = {
   updated_at: string
 }
 
-// ヘッダーのベルに出す通知。いまはタスクが終わった（完了・失敗した）ときに来る
+// ヘッダーのベルに出す通知。いまはジョブが終わった（完了・失敗した）ときに来る
 export type AppNotification = {
   id: string
   job_id: string

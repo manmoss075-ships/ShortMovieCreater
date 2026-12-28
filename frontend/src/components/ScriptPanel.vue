@@ -1,31 +1,39 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useEditorPanels } from '../composables/useEditorPanels.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useProjectAiState } from '../composables/useProjectAiState.ts'
 import { useProjectEditor } from '../composables/useProjectEditor.ts'
 import { useProjectScript } from '../composables/useProjectScript.ts'
+import { useReferences } from '../composables/useReferences.ts'
+import { MAX_ASSETS, MAX_VIDEO_REFERENCE_IMAGES } from '../modules/asset.ts'
 import { movieSeconds, type VoiceChoice, withNarration, withVisual } from '../modules/projectAi.ts'
 import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
 import { emptyScene, SCENE_PURPOSE_IDS, SCENE_PURPOSES, totalSeconds } from '../modules/script.ts'
 import { MAX_INSTRUCTIONS_LENGTH, MAX_THEME_LENGTH, MIN_SCRIPT_SECONDS } from '../modules/scriptDraft.ts'
 import { canGenerate, MAX_SECONDS } from '../modules/video.ts'
 import type { Localized } from '../modules/i18n.ts'
-import type { Scene } from '../types/api.ts'
+import type { Asset, Scene } from '../types/api.ts'
 import AiAction from './AiAction.vue'
 import AiWaiting from './AiWaiting.vue'
+import AssetPicker from './AssetPicker.vue'
 import SceneShotFields from './SceneShotFields.vue'
 import ScriptGlobalFields from './ScriptGlobalFields.vue'
 
+const NO_ASSETS: Asset[] = []
+
 // 作品の中で、AIに動画を作ってもらう欄。文を書く → 台本を作る → 直す → 動画を作る、の順に進む。
 // 場面ごとに「映像」と「読み上げる文」だけを出し、ほかは「細かく決める」の中に置く
-const { project, busy, autoConfirm, themeProblem, problem, write, makeVideo } = useProjectScript()
+const { project, busy, autoConfirm, themeProblem, problem, lostReferences, write, makeVideo } = useProjectScript()
 const { openId } = useProjectEditor()
 const { orientation, videoClips } = useMovieEditor()
 const { movieWait } = useProjectAiState()
 const { aiPanel } = useEditorPanels()
 const { t } = useLocale()
+// 参考素材。無くなっているものがあれば、台本も動画も頼めない
+const { missing, missingProblem } = useReferences(() => project.value?.assets ?? NO_ASSETS)
+const aiInput = computed(() => (project.value && project.value.assets.length > 0 ? 'references' : 'text'))
 
 const VOICE_LABELS: { value: VoiceChoice; label: Localized }[] = [
   { value: 'female', label: { en: 'Female', ja: '女性' } },
@@ -47,6 +55,17 @@ const lengthProblem = computed<Localized | null>(() => {
   if (typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= MIN_SCRIPT_SECONDS && seconds <= MAX_SECONDS) return null
   return { en: `Set the length to ${MIN_SCRIPT_SECONDS} to ${MAX_SECONDS} seconds.`, ja: `長さは${MIN_SCRIPT_SECONDS}〜${MAX_SECONDS}秒にしてください。` }
 })
+
+// 「細かく決める」は、何か決めてある作品を開いたときに開いておく。使っている間に中身を空にしても、閉じない
+const detailsOpen = ref(false)
+watch(
+  () => (project.value ? openId.value : null),
+  () => {
+    const now = project.value
+    detailsOpen.value = now !== null && (hasDetails(now.details) || now.instructions !== '' || now.assets.length > 0 || lostReferences.value?.projectId === openId.value)
+  },
+  { immediate: true },
+)
 
 function setScene(index: number, next: Scene) {
   if (script.value) script.value.scenes[index] = next
@@ -117,7 +136,7 @@ const videoWhat = computed<Localized>(() => ({
         <span class="side-label">{{ t({ en: 'What kind of video', ja: 'どんな動画にするか' }) }}</span>
         <textarea v-model="project.theme" rows="2" :maxlength="MAX_THEME_LENGTH" />
       </label>
-      <details :open="hasDetails(project.details) || project.instructions !== ''">
+      <details :open="detailsOpen">
         <summary>{{ t({ en: 'Set in detail', ja: '細かく決める' }) }}</summary>
         <label class="side-field">
           <span class="side-label">{{ t({ en: `Length (s, ${MIN_SCRIPT_SECONDS}–${MAX_SECONDS})`, ja: `長さ（${MIN_SCRIPT_SECONDS}〜${MAX_SECONDS}秒）` }) }}</span>
@@ -131,13 +150,30 @@ const videoWhat = computed<Localized>(() => ({
           <span class="side-label">{{ t(field.label) }}</span>
           <input v-model="project.details[field.key]" type="text" maxlength="300" :placeholder="t({ en: `e.g. ${field.example.en}`, ja: `例: ${field.example.ja}` })" />
         </label>
+        <div class="side-field">
+          <span class="side-label">{{ t({ en: 'References for the AI', ja: '参考にする画像・動画' }) }}</span>
+          <p v-if="lostReferences !== null && lostReferences.projectId === openId" class="hint" role="status">
+            {{ t({ en: `${lostReferences.count} reference(s) of this script had been deleted, so they are left out.`, ja: `この台本の参考素材のうち${lostReferences.count}点は、削除されているので入っていません。` }) }}
+          </p>
+          <!-- 別の作品を開いたら、アップロードの途中のものを持ち越さない -->
+          <AssetPicker :key="openId ?? ''" v-model="project.assets" :missing="missing" />
+          <p class="hint">
+            {{
+              t({
+                en: `Up to ${MAX_ASSETS}, shown to the AI for both the script and the video. A video can use up to ${MAX_VIDEO_REFERENCE_IMAGES} images, and 3 videos (1 if it is longer than 10 seconds). Only the first 3 seconds of a video are used.`,
+                ja: `${MAX_ASSETS}点まで。台本にも動画にも、同じものをAIに見せます。動画を作るときに使えるのは、画像${MAX_VIDEO_REFERENCE_IMAGES}枚と、動画3本（10秒より長い動画を作るなら1本）までです。動画は先頭の3秒だけを使います。`,
+              })
+            }}
+          </p>
+        </div>
         <AiAction
           v-if="script"
           purpose="script"
           :label="{ en: 'Write a new script from the start', ja: '台本をはじめから作り直す' }"
           :what="{ en: 'Writes a new script. The current one is replaced.', ja: '台本を新しく作ります。今の台本は無くなります。' }"
           :signature="signature"
-          :problem="themeProblem ?? lengthProblem"
+          :input="aiInput"
+          :problem="themeProblem ?? lengthProblem ?? missingProblem"
           :disabled="busy !== null"
           :run="() => write('create')"
         />
@@ -148,7 +184,8 @@ const videoWhat = computed<Localized>(() => ({
         :label="{ en: 'Write the script', ja: '台本を作る' }"
         :what="writeWhat"
         :signature="signature"
-        :problem="themeProblem ?? lengthProblem"
+        :input="aiInput"
+        :problem="themeProblem ?? lengthProblem ?? missingProblem"
         :disabled="busy !== null"
         :auto="autoConfirm !== null && autoConfirm === openId"
         :run="() => write('create')"
@@ -204,6 +241,8 @@ const videoWhat = computed<Localized>(() => ({
                   :label="{ en: 'Rewrite this scene', ja: 'この場面を書き直す' }"
                   :what="{ en: `Rewrites only scene ${index + 1} of the script. No video is made yet.`, ja: `台本の場面${index + 1}だけを書き直します。動画はまだ作りません。` }"
                   :signature="`${signature}${rewriting.text}`"
+                  :input="aiInput"
+                  :problem="missingProblem"
                   :disabled="busy !== null"
                   :run="rewrite"
                 />
@@ -229,7 +268,8 @@ const videoWhat = computed<Localized>(() => ({
             :label="project.revision.trim() ? { en: 'Have AI revise the script', ja: 'AIに台本を直してもらう' } : { en: 'Have AI write another version', ja: 'AIに別の案を書いてもらう' }"
             :what="reviseWhat"
             :signature="signature"
-            :problem="themeProblem"
+            :input="aiInput"
+            :problem="themeProblem ?? missingProblem"
             :disabled="busy !== null"
             :run="() => write('revise', project?.revision)"
           />
@@ -251,7 +291,8 @@ const videoWhat = computed<Localized>(() => ({
           :what="videoWhat"
           :signature="signature"
           :seconds="length"
-          :problem="problem"
+          :input="aiInput"
+          :problem="problem ?? missingProblem"
           :disabled="busy !== null"
           :run="onMake"
         />

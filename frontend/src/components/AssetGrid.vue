@@ -16,42 +16,34 @@ import { writeDragItem } from '../modules/dragItem.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
 
-// 保存してある素材（backend/data/assets/）の一覧。
-// action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
-// 'pick' なら、カードを押すと pick を出す。カード全体が押せることは見た目で分かるので「選択」のタグは出さない。
-// どちらも、見分けやすいよう、カードの下に名前と保存した日時を出す。
-// manage を付けると、種類の文字と、ダウンロード・名前の変更・削除のボタンも出す（素材の画面だけ）。
-// 付けない一覧は選ぶためのものなので、代わりに素材の画面へのリンクを上に出す。
-// limit を付けると、新しいものからその件数だけを、件数・リンクなどを省いて軽く並べる（0件なら何も出さない）。
+// 保存してある素材の一覧。見分けやすいよう、カードの下に名前と保存した日時を出す。
+// ふつうは選ぶための一覧で、カードを押すと pick を出し、素材の画面へのリンクを上に出す。
+// manage を付けると、整理するための一覧（素材の画面）になる。カードは押せず、代わりに、種類の文字と、
+// 「この素材で作品を作る」（pick を出す。busy の間は押せない）・ダウンロード・名前の変更・削除のボタンを出す。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
-// 並ぶ素材の種類が2つ以上あれば、種類の切り替えを上に出す。searchable を付けると、名前で絞る欄も出す（どちらも limit を付けた一覧を除く）。
-// 絞り込みは見せるものを減らすだけで、参考に選んである素材は、見えなくなっても選んだまま。
-// 音声は AI の参考にできないので、'reference' では押せないカードにして、再生の欄を出す。
-// marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（並びの番号など）。
-// draggable を付けると、カードをドラッグしてほかの場所（Movie のタイムラインなど）に落とせる
+// 並ぶ素材の種類が2つ以上あれば、種類の切り替えを上に出す。searchable を付けると、名前で絞る欄も出す。
+// marks を付けると、そこにある素材を選んでいる印（枠と「✓ 参考1」のようなタグ）で示す。絞り込んで見えなくなっても、選んだまま。
+// draggable を付けると、カードをドラッグしてほかの場所（タイムラインなど）に落とせる
 const props = defineProps<{
-  action: 'reference' | 'pick'
   manage?: boolean
+  busy?: boolean
   kind?: AssetKind | AssetKind[]
-  limit?: number
   searchable?: boolean
   marks?: Record<string, string>
   draggable?: boolean
 }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
-const { library, loading, error, reload, referenceNumber, select, unselect, rename, remove } = useAssetLibrary()
+const { library, loading, error, reload, rename, remove } = useAssetLibrary()
 const { go } = useNavigation()
 const { t } = useLocale()
 
-// 一覧は新しい順なので、先頭から limit 件が直近のもの
 const kinds = computed(() => (props.kind === undefined ? null : [props.kind].flat()))
 const matched = computed(() =>
   kinds.value ? library.value.filter((asset) => kinds.value?.includes(asset.kind)) : library.value,
 )
 // 音声だけを並べているか（空のときの文面に使う）
 const audioOnly = computed(() => kinds.value?.length === 1 && kinds.value[0] === 'audio')
-const compact = computed(() => props.limit !== undefined)
 
 // 種類の切り替え（null ならすべて）と、名前で絞る欄
 const availableKinds = computed(() => assetKindsIn(matched.value))
@@ -63,11 +55,7 @@ const kindFilter = computed(() =>
   chosenKind.value && availableKinds.value.length > 1 && availableKinds.value.includes(chosenKind.value) ? chosenKind.value : null,
 )
 const filtered = computed(() => kindFilter.value !== null || searchKey(query.value) !== '')
-const shown = computed(() =>
-  props.limit === undefined
-    ? filterAssets(matched.value, kindFilter.value, query.value, displayName)
-    : matched.value.slice(0, props.limit),
-)
+const shown = computed(() => filterAssets(matched.value, kindFilter.value, query.value, displayName))
 
 function clearFilter() {
   chosenKind.value = null
@@ -104,44 +92,9 @@ function noMatchLabel(): string {
 // 開くたびに最新の一覧を取る（取り込み・アップロードしたばかりの素材も出す）
 onMounted(reload)
 
-function kindLabel(asset: Asset): string {
-  return t(ASSET_KIND_LABELS[asset.kind])
-}
-
-// カードを押せるか。音声は参考に選べない
-function selectable(asset: Asset): boolean {
-  return props.action === 'pick' || asset.kind !== 'audio'
-}
-
-// 選んでいるか。'reference' は参考に選んでいるか、'pick' は marks に印があるか
-function isSelected(asset: Asset): boolean {
-  if (props.action === 'pick') return Boolean(props.marks?.[asset.id])
-  return referenceNumber(asset) > 0
-}
-
-// カードの左上のタグ。参考に選んだものは、その番号（台本の「参考1」などと同じ）を出す
-function chipLabel(asset: Asset): string {
-  if (props.action === 'pick') return `✓ ${props.marks?.[asset.id] ?? ''}`
-  return isSelected(asset)
-    ? t({ en: `✓ Reference ${referenceNumber(asset)}`, ja: `✓ 参考${referenceNumber(asset)}` })
-    : t({ en: 'Select', ja: '選択' })
-}
-
 function cardLabel(asset: Asset): string {
-  const kind = kindLabel(asset)
-  if (props.action === 'pick') {
-    const name = t(assetName(asset))
-    return t({ en: `Choose ${name}`, ja: `${name}を選ぶ` })
-  }
-  if (isSelected(asset)) return t({ en: `Deselect ${kind.toLowerCase()}`, ja: `${kind}を選択から外す` })
-  return t({ en: `Select ${kind.toLowerCase()}`, ja: `${kind}を選択` })
-}
-
-// カードを押した。'pick' なら知らせ、'reference' なら選んでいなければ選び、選んでいれば外す
-function toggle(asset: Asset) {
-  if (props.action === 'pick') emit('pick', asset)
-  else if (isSelected(asset)) unselect(asset.id)
-  else select(asset)
+  const name = t(assetName(asset))
+  return t({ en: `Choose ${name}`, ja: `${name}を選ぶ` })
 }
 
 // カードの下に出す名前。付けた名前（もとの動画のタイトル）が無ければファイル名
@@ -223,10 +176,8 @@ function openAssets(event: MouseEvent) {
 </script>
 
 <template>
-  <div v-if="!compact || shown.length > 0" :class="['asset-grid', { compact }]">
-    <!-- 使う側の見出し（「すべて見る」など） -->
-    <slot name="head" />
-    <div v-if="!compact" class="grid-head">
+  <div class="asset-grid">
+    <div class="grid-head">
       <!-- フォームの中に置くこともあるので、Enter で送信しない -->
       <input
         v-if="searchable && matched.length > 0"
@@ -262,12 +213,12 @@ function openAssets(event: MouseEvent) {
       </span>
     </div>
 
-    <p v-if="error && !compact" class="error" role="alert">{{ error }}</p>
-    <p v-if="!compact && matched.length > 0 && shown.length === 0" class="placeholder">
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="matched.length > 0 && shown.length === 0" class="placeholder">
       {{ noMatchLabel() }}
       <button type="button" class="link" @click="clearFilter">{{ t({ en: 'Clear the filter', ja: '絞り込みをやめる' }) }}</button>
     </p>
-    <p v-if="!compact && !loading && matched.length === 0 && !error" class="placeholder">
+    <p v-if="!loading && matched.length === 0 && !error" class="placeholder">
       {{
         kind === 'video'
           ? t({ en: 'No video assets yet.', ja: 'まだ動画の素材がありません。' })
@@ -284,29 +235,22 @@ function openAssets(event: MouseEvent) {
         :draggable="draggable ? 'true' : undefined"
         @dragstart="draggable && $event.dataTransfer && writeDragItem($event.dataTransfer, { type: 'asset', asset })"
       >
-        <!-- 参考にできない音声は、押せないカードにする -->
-        <span v-if="!selectable(asset)" class="asset-select audio-card">
-          <span class="audio-icon" aria-hidden="true">♪</span>
-        </span>
-        <!-- カードそのものを押して選ぶ・外す。押して再生が始まらないよう、再生ボタンの無い止まった絵にする。名前の入力中は押せない -->
-        <button
-          v-else
-          type="button"
+        <!-- 選ぶための一覧では、カードそのものを押す。押して再生が始まらないよう、再生ボタンの無い止まった絵にする -->
+        <component
+          :is="manage ? 'span' : 'button'"
           class="asset-select"
-          :aria-pressed="action === 'reference' || marks ? isSelected(asset) : undefined"
-          :aria-label="cardLabel(asset)"
-          :disabled="renamingId === asset.id"
-          @click="toggle(asset)"
+          :type="manage ? undefined : 'button'"
+          :aria-pressed="marks ? Boolean(marks[asset.id]) : undefined"
+          :aria-label="manage ? undefined : cardLabel(asset)"
+          @click="!manage && emit('pick', asset)"
         >
           <img v-if="asset.kind === 'image'" :src="asset.url" alt="" loading="lazy" />
           <span v-else-if="asset.kind === 'audio'" class="audio-card">
             <span class="audio-icon" aria-hidden="true">♪</span>
           </span>
           <VideoThumbnail v-else :src="asset.url" />
-          <span v-if="action === 'reference' || isSelected(asset)" :class="['chip', { selected: isSelected(asset) }]">{{
-            chipLabel(asset)
-          }}</span>
-        </button>
+          <span v-if="marks?.[asset.id]" class="chip selected">✓ {{ marks[asset.id] }}</span>
+        </component>
         <span class="library-caption">
           <template v-if="renamingId === asset.id">
             <input
@@ -327,8 +271,11 @@ function openAssets(event: MouseEvent) {
             <small>{{ formatSavedAt(asset.created_at) }}</small>
           </template>
         </span>
-        <audio v-if="!compact && asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
-        <span v-if="manage" class="library-meta">{{ kindLabel(asset) }}</span>
+        <audio v-if="asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
+        <span v-if="manage" class="library-meta">{{ t(ASSET_KIND_LABELS[asset.kind]) }}</span>
+        <button v-if="manage" type="button" class="quiet-button" :disabled="busy" @click="emit('pick', asset)">
+          {{ t({ en: 'New project with this', ja: 'この素材で作品を作る' }) }}
+        </button>
         <span v-if="manage" class="library-actions">
           <a
             :href="asset.url"
