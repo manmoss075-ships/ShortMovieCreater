@@ -18,7 +18,7 @@ export type ScriptWork = 'create' | 'revise' | 'scene'
 
 // 台本を書いてもらっている途中の作品と、その中身。作品を切り替えても、書き終わるのを待つ
 const working = ref<ReadonlyMap<string, ScriptWork>>(new Map())
-// 開いたときに、台本を作る前の確かめ（料金の目安）をすぐ出す作品。作品の一覧の「AIに作ってもらう」から始めたとき
+// 開いたときに、台本を作る前の確かめ（料金の目安）をすぐ出す作品。作品の一覧の「AIに台本を書いてもらう」から始めたとき
 const autoConfirm = ref<string | null>(null)
 
 const { openId, phase } = useProjectEditor()
