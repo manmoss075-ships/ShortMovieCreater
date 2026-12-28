@@ -266,6 +266,7 @@ class Clip:
 
     動画は start 秒目から seconds 秒だけ使う（seconds が None なら終わりまで）。画像では使わない。
     framing は画像・動画のどこを映すか。None なら、縦横比を保って全体を収め、余りを黒で埋める。
+    volume は、この動画の音の音量の倍率（0 で消す）。None なら、つなげる全体の音量に合わせる。
     """
 
     path: Path
@@ -273,6 +274,7 @@ class Clip:
     start: float = 0
     seconds: float | None = None
     framing: Framing | None = None
+    volume: float | None = None
 
 
 def framed_image_box(image: tuple[int, int], canvas: tuple[int, int], framing: Framing) -> tuple[int, int, int, int]:
@@ -350,12 +352,14 @@ def concat_videos(
     transitions は、つなぎ目ごとの効果（つなぎ目の数 len(clips) - 1 だけのリスト。None のつなぎ目はカット）。
     効果のつなぎ目は前後を重ねて切り替えるので、重ねた分だけ全体は短くなる。省けばすべてカット。
     placed_audio の音声は、それぞれ決めた位置から鳴らす（全体より後ろにはみ出す分は切る）。
-    original_volume は、もとの動画の音の音量の倍率（0 で消す）。
+    original_volume は、もとの動画の音の音量の倍率（0 で消す）。1本ごとの volume があれば、その1本にはそちらを使う。
     overlays は、つなげた映像の上に重ねる画像（字幕など）。左端をそろえ、時間を指定したものはその間だけ出す。
     時間は、できあがる動画の頭からの秒（つなぎ目を重ねて短くなった分は、呼ぶ側で引いておく）。
     """
     width, height = canvas
     durations = [_clip_seconds(clip) for clip in clips]
+    # 1本でも音量を決めてあれば、つなぐ前に1本ずつ変える。無ければ、つないだあとに全体をまとめて変える
+    volume_per_clip = any(clip.volume is not None for clip in clips)
     filters = []
     inputs: list[str] = []
     for index, (clip, seconds) in enumerate(zip(clips, durations, strict=True)):
@@ -375,7 +379,9 @@ def concat_videos(
         )
         has_audio = clip.still_seconds is None and "audio" in stream_starts(clip.path)
         source = f"[{index}:a]{_CONCAT_AUDIO}" if has_audio else "anullsrc=r=48000:cl=stereo"
-        filters.append(f"{source},apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
+        volume = original_volume if clip.volume is None else clip.volume
+        level = f"volume={volume:.3f}," if volume_per_clip and has_audio and volume != 1.0 else ""
+        filters.append(f"{source},{level}apad,atrim=duration={seconds:.3f},asetpts=PTS-STARTPTS[a{index}]")
 
     joins = transitions if transitions is not None else [None] * (len(clips) - 1)
     if len(joins) != len(clips) - 1:
@@ -387,7 +393,7 @@ def concat_videos(
         filters += _transition_filters(durations, joins)
 
     joined = "[joineda]"
-    if original_volume != 1.0:
+    if original_volume != 1.0 and not volume_per_clip:
         filters.append(f"{joined}volume={original_volume:.3f}[origa]")
         joined = "[origa]"
     if placed_audio:

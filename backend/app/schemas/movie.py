@@ -92,6 +92,12 @@ class MovieVideoClip(BaseModel):
         description="この1本の前のつなぎ目の切り替えの長さ（秒）。無ければ効果ごとの既定の長さ。"
         "前後の映像が短ければ、短いほうの半分までに縮める",
     )
+    volume: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description="この1本の、もとの音の音量の倍率（0 で消す、1 でそのまま）。null なら全体の音量（original_volume）",
+    )
 
     @model_validator(mode="after")
     def _one_source(self) -> "MovieVideoClip":
@@ -200,7 +206,10 @@ class MovieRequest(BaseModel):
         default=[], max_length=MAX_MOVIE_AUDIO_CLIPS, description="音声のトラックに置いた音声"
     )
     original_volume: float = Field(
-        default=1.0, ge=0, le=1, description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す、1 でそのまま）"
+        default=1.0,
+        ge=0,
+        le=1,
+        description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す、1 でそのまま）。1本ごとの volume があれば、そちらを使う",
     )
     subtitles: list[MovieSubtitle] = Field(
         default=[], max_length=MAX_MOVIE_SUBTITLES, description="字幕のトラックに置いた字幕。時間が重なってはいけない"

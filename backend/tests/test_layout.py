@@ -598,8 +598,9 @@ def test_今の設定の文字の見た目を返す(storage):
     # 画面のプレビューが書き出す動画と同じ位置に文字を置けるよう、レイヤーの寸法も返す
     assert info["layout"]["top"]["height"] == LayoutSettings().top.height
     assert info["layout"]["subtitle"]["margin"] == LayoutSettings().subtitle.margin
-    assert styles["bottom"] == {"size": 50, "color": "#FFFFFF", "family": "gothic", "bold": False, "highlight": "#000000"}
-    assert styles["title"] == {"size": 64, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": ""}
+    plain = {"color": "#FFFFFF", "family": "gothic", "shadow": False}
+    assert styles["bottom"] == {**plain, "size": 50, "bold": False, "highlight": "#000000"}
+    assert styles["title"] == {**plain, "size": 64, "bold": True, "highlight": ""}
 
 
 def test_上書きは書いた項目だけ変える():
@@ -816,7 +817,9 @@ def test_字幕の出す場所と見た目の初期値を返す(storage):
     styles = client.get("/api/videos/layouts/styles").json()["styles"]
 
     assert styles["subtitle_position"] == "bottom"
-    assert styles["subtitle"] == {"size": 40, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": "#000000"}
+    assert styles["subtitle"] == {
+        "size": 40, "color": "#FFFFFF", "family": "gothic", "bold": True, "highlight": "#000000", "shadow": False
+    }
 
 
 @pytest.mark.parametrize(
