@@ -350,12 +350,26 @@ function confirmClear() {
   }
 }
 
-// キー。スペースで再生・停止、Delete/Backspace で選んだクリップを外す、S で再生位置で分ける、Esc で選ぶのをやめる。
-// 文字を入力している欄・ボタンにいるときは効かせない
+// ←→ で再生位置を動かす幅（秒）。Shift を付けると大きく動かす
+const ARROW_SECONDS = SNAP_SECONDS
+const ARROW_SHIFT_SECONDS = 1
+
+// キー。←→ で再生位置を動かす（押しっぱなしでも動く）、スペースで再生・停止、Delete/Backspace で選んだクリップを外す、
+// S で再生位置で分ける、T で字幕を入れる、Esc で選ぶのをやめる。
+// 入力欄・つまみ・選択欄にいるときは効かせない。ボタンにいるときは、←→ だけを効かせる
 function onKey(event: KeyboardEvent) {
-  if (tab.value !== 'movie' || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+  if (tab.value !== 'movie' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target as HTMLElement | null
-  if (target?.closest('input, select, textarea, button, [contenteditable="true"], dialog')) return
+  if (target?.closest('input, select, textarea, audio, [contenteditable="true"], dialog')) return
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    // 右クリックのメニューは開いた位置に対するものなので、開いているあいだは動かさない
+    if (contextMenu.value) return
+    event.preventDefault()
+    const step = event.shiftKey ? ARROW_SHIFT_SECONDS : ARROW_SECONDS
+    onSeek(snap(playhead.value + (event.key === 'ArrowRight' ? step : -step)))
+    return
+  }
+  if (event.repeat || target?.closest('button')) return
   if (event.key === ' ') {
     event.preventDefault()
     preview.toggle()
