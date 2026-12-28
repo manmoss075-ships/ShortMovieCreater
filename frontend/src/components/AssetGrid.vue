@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import { useLocale } from '../composables/useLocale.ts'
-import { ASSET_KIND_LABELS, assetName, formatSavedAt } from '../modules/asset.ts'
+import { ASSET_KIND_LABELS, MAX_ASSET_TITLE_LENGTH, assetName, formatSavedAt } from '../modules/asset.ts'
 import { writeDragItem } from '../modules/dragItem.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 // 保存してある素材（backend/data/assets/）の一覧。
 // action が 'reference' なら、カードを押して台本と動画の参考に選ぶ・外す。
-// 'pick' なら、カードを押すと pick を出す。カード全体が押せることは見た目で分かるので「選択」のタグは出さず、
-// 見分けやすいよう、カードの下にもとの動画のタイトルと保存した日時を出す。
+// 'pick' なら、カードを押すと pick を出す。カード全体が押せることは見た目で分かるので「選択」のタグは出さない。
+// どちらも、見分けやすいよう、カードの下に名前と保存した日時を出す。名前は鉛筆のボタンで変えられる（limit を付けた一覧を除く）。
 // limit を付けると、新しいものからその件数だけを、件数・削除ボタンなどを省いて軽く並べる（0件なら何も出さない）。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
-// 音声は AI の参考にできないので、'reference' では押せないカードにして、ファイル名と再生の欄を出す。
+// 音声は AI の参考にできないので、'reference' では押せないカードにして、再生の欄を出す。
 // marks を付けると、'pick' でも、そこにある素材を選んでいる印（枠と「✓ 1」のようなタグ）で示す（並びの番号など）。
 // draggable を付けると、カードをドラッグしてほかの場所（Movie のタイムラインなど）に落とせる
 const props = defineProps<{
@@ -25,7 +25,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ pick: [asset: Asset] }>()
 
-const { library, loading, error, reload, referenceNumber, select, unselect, remove } = useAssetLibrary()
+const { library, loading, error, reload, referenceNumber, select, unselect, rename, remove } = useAssetLibrary()
 const { t } = useLocale()
 
 // 一覧は新しい順なので、先頭から limit 件が直近のもの
@@ -81,12 +81,83 @@ function toggle(asset: Asset) {
   else select(asset)
 }
 
+// カードの下に出す名前。付けた名前（もとの動画のタイトル）が無ければファイル名
+function displayName(asset: Asset): string {
+  return asset.title || asset.filename || t({ en: 'Untitled', ja: 'タイトルなし' })
+}
+
+// 名前を変えている素材のID（同時に1つだけ）と、入力中の名前
+const renamingId = ref<string | null>(null)
+const newTitle = ref('')
+const savingTitle = ref(false)
+// 押した鉛筆のボタン。入力欄を閉じたら、キーボードの位置をここに戻す
+let renameButton: HTMLElement | null = null
+
+// 入力欄を出したら、すぐ打てるようにする
+const vFocusSelect = {
+  mounted: (input: HTMLInputElement) => {
+    input.focus()
+    input.select()
+  },
+}
+
+// 鉛筆のボタン。もう一度押すとやめる
+function toggleRename(asset: Asset, event: MouseEvent) {
+  if (savingTitle.value) return
+  if (renamingId.value === asset.id) {
+    closeRename()
+    return
+  }
+  renameButton = event.currentTarget as HTMLElement
+  newTitle.value = asset.title
+  renamingId.value = asset.id
+}
+
+function closeRename() {
+  renamingId.value = null
+  renameButton?.focus()
+  renameButton = null
+}
+
+// 保存できなければ、直してやり直せるよう入力欄を開いたままにする
+async function saveTitle(asset: Asset) {
+  if (savingTitle.value) return
+  const title = newTitle.value.trim()
+  if (title !== asset.title) {
+    savingTitle.value = true
+    const ok = await rename(asset, title)
+    savingTitle.value = false
+    if (!ok) return
+  }
+  closeRename()
+}
+
+// Enter で保存し、Esc でやめる。フォームの送信やダイアログを閉じる動きは起こさない。
+// 日本語の変換中の Enter・Esc は変換のためのものなので、何もしない（229 は、Safari で変換を確定した Enter）
+function onRenameKey(event: KeyboardEvent, asset: Asset) {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    void saveTitle(asset)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    if (!savingTitle.value) closeRename()
+  }
+}
+
+// ドラッグできるか。名前の入力中は、文字を選ぶ動きがカードのドラッグにならないよう止める
+function canDrag(asset: Asset): boolean {
+  return props.draggable === true && renamingId.value !== asset.id
+}
+
 function confirmRemove(asset: Asset) {
   const kind = kindLabel(asset)
+  // 名前の無いものは、どれのことか分かるよう保存した日時を添える
+  const name = asset.title || asset.filename ? displayName(asset) : `${displayName(asset)} ${formatSavedAt(asset.created_at)}`
   const ok = window.confirm(
     t({
-      en: `Delete this ${kind.toLowerCase()}?\nIt will disappear from the screen (the file moves to backend/data/trash/assets/, so you can restore it later).`,
-      ja: `この${kind}を削除しますか？\n画面から見えなくなります（ファイルは backend/data/trash/assets/ に移るので、あとで戻せます）。`,
+      en: `Delete the ${kind.toLowerCase()} "${name}"?\nIt will disappear from the screen (the file moves to backend/data/trash/assets/, so you can restore it later).`,
+      ja: `${kind}「${name}」を削除しますか？\n画面から見えなくなります（ファイルは backend/data/trash/assets/ に移るので、あとで戻せます）。`,
     }),
   )
   if (ok) void remove(asset)
@@ -123,20 +194,21 @@ function confirmRemove(asset: Asset) {
       <li
         v-for="asset in shown"
         :key="asset.id"
-        :draggable="draggable ? 'true' : undefined"
-        @dragstart="draggable && $event.dataTransfer && writeDragItem($event.dataTransfer, { type: 'asset', asset })"
+        :draggable="canDrag(asset) ? 'true' : undefined"
+        @dragstart="canDrag(asset) && $event.dataTransfer && writeDragItem($event.dataTransfer, { type: 'asset', asset })"
       >
         <!-- 参考にできない音声は、押せないカードにする -->
         <span v-if="!selectable(asset)" class="asset-select audio-card">
           <span class="audio-icon" aria-hidden="true">♪</span>
         </span>
-        <!-- カードそのものを押して選ぶ・外す。押して再生が始まらないよう、再生ボタンの無い止まった絵にする -->
+        <!-- カードそのものを押して選ぶ・外す。押して再生が始まらないよう、再生ボタンの無い止まった絵にする。名前の入力中は押せない -->
         <button
           v-else
           type="button"
           class="asset-select"
           :aria-pressed="action === 'reference' || marks ? isSelected(asset) : undefined"
           :aria-label="cardLabel(asset)"
+          :disabled="renamingId === asset.id"
           @click="toggle(asset)"
         >
           <img v-if="asset.kind === 'image'" :src="asset.url" alt="" loading="lazy" />
@@ -148,11 +220,25 @@ function confirmRemove(asset: Asset) {
             chipLabel(asset)
           }}</span>
         </button>
-        <span v-if="action === 'pick' || asset.kind === 'audio'" class="library-caption">
-          <span class="library-title" :title="asset.title || asset.filename">{{
-            asset.title || asset.filename || t({ en: 'Untitled', ja: 'タイトルなし' })
-          }}</span>
-          <small>{{ formatSavedAt(asset.created_at) }}</small>
+        <span class="library-caption">
+          <template v-if="renamingId === asset.id">
+            <input
+              v-model="newTitle"
+              v-focus-select
+              class="library-rename"
+              type="text"
+              :maxlength="MAX_ASSET_TITLE_LENGTH"
+              :placeholder="displayName({ ...asset, title: '' })"
+              :readonly="savingTitle"
+              :aria-label="t({ en: 'Name', ja: '名前' })"
+              @keydown="onRenameKey($event, asset)"
+            />
+            <small>{{ t({ en: 'Enter to save, Esc to cancel', ja: 'Enter で保存、Esc でやめる' }) }}</small>
+          </template>
+          <template v-else>
+            <span class="library-title" :title="asset.title || asset.filename">{{ displayName(asset) }}</span>
+            <small>{{ formatSavedAt(asset.created_at) }}</small>
+          </template>
         </span>
         <audio v-if="!compact && asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
         <span v-if="!compact" class="library-meta">{{ kindLabel(asset) }}</span>
@@ -168,6 +254,18 @@ function confirmRemove(asset: Asset) {
               <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
             </svg>
           </a>
+          <button
+            type="button"
+            class="icon-button"
+            :title="t({ en: 'Rename', ja: '名前を変える' })"
+            :aria-label="t({ en: 'Rename', ja: '名前を変える' })"
+            :aria-pressed="renamingId === asset.id"
+            @click="toggleRename(asset, $event)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1ZM14.5 6.5l3 3" />
+            </svg>
+          </button>
           <button
             type="button"
             class="icon-button danger"

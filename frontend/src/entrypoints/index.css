@@ -3975,7 +3975,7 @@ button.beat-track-name:hover,
   flex: none;
 }
 
-/* 取り込み済みの動画のカードの下の、タイトルと取り込んだ日時 */
+/* 素材のカードの下の、名前と保存した日時 */
 .library-caption {
   display: grid;
   min-width: 0;
@@ -3990,6 +3990,19 @@ button.beat-track-name:hover,
 
 .library-caption small {
   opacity: 0.7;
+}
+
+/* 名前を変える入力欄。名前の場所にそのまま出す（フォームの中でも、フォームの入力欄の大きさにしない） */
+.library-caption .library-rename {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid #38e1f0;
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
 }
 
 /* ---- Movie（タイムラインで動画を組む画面） */

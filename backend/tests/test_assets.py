@@ -129,6 +129,67 @@ def test_存在しない素材は404():
     assert client.get("/api/assets/..%2Fsecret/file").status_code == 404
 
 
+# ---- 名前
+
+
+def rename(asset_id: str, title: str):
+    return client.patch(f"/api/assets/{asset_id}", json={"title": title})
+
+
+def test_素材に名前を付けて変えて空に戻せる(samples):
+    asset = upload("photo.png", samples.image, "image/png")
+
+    # 前後の空白は除く。ファイル名など、ほかの項目は変わらない
+    response = rename(asset["id"], "  商品の写真 ")
+    assert response.status_code == 200
+    assert response.json() == {**asset, "title": "商品の写真"}
+    assert client.get("/api/assets").json() == [{**asset, "title": "商品の写真"}]
+
+    assert rename(asset["id"], "表紙").json() == {**asset, "title": "表紙"}
+
+    # 空（空白だけ）なら名前を消し、ファイル名だけに戻す
+    assert rename(asset["id"], "  ").json() == asset
+    assert client.get(f"/api/assets/{asset['id']}").json() == asset
+
+
+def test_取り込んだ動画の名前を変えてもチャンネル名は残る(samples, tmp_path):
+    source = tmp_path / "import.mp4"
+    source.write_bytes(samples.video)
+    asset = asset_service.save_video_file(source, title="Big Buck Bunny", artist="Blender")
+
+    renamed = rename(asset.id, "うさぎ").json()
+    assert (renamed["title"], renamed["artist"]) == ("うさぎ", "Blender")
+
+    cleared = rename(asset.id, "").json()
+    assert (cleared["title"], cleared["artist"]) == ("", "Blender")
+
+
+def test_情報のファイルが無い素材にも名前を付けられる(samples, tmp_path, storage):
+    source = tmp_path / "import.mp4"
+    source.write_bytes(samples.video)
+    asset = asset_service.save_video_file(source)
+    assert not (storage.asset_dir / f"{asset.id}.json").exists()
+
+    assert rename(asset.id, "うさぎ").json()["title"] == "うさぎ"
+    assert client.get(f"/api/assets/{asset.id}").json()["title"] == "うさぎ"
+
+
+def test_無い素材の名前は変えられず404():
+    response = rename("0" * 32, "名前")
+
+    assert response.status_code == 404
+    assert "素材が見つかりません" in response.json()["detail"]
+
+
+def test_名前は200文字まで(samples):
+    asset = upload("photo.png", samples.image, "image/png")
+
+    assert rename(asset["id"], "あ" * 201).status_code == 422
+    assert client.get(f"/api/assets/{asset['id']}").json()["title"] == ""
+    # 数えるのは、前後の空白を除いたあと
+    assert rename(asset["id"], f" {'あ' * 200} ").json()["title"] == "あ" * 200
+
+
 # ---- 台本
 
 
