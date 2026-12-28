@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.config import Provider
 from app.schemas.app_settings import ScriptLanguage
 from app.schemas.asset import Asset
-from app.schemas.job import JobStatus
+from app.schemas.job import REQUEST_ID_PATTERN, JobStatus
 from app.schemas.script import Script
 
 # ナレーション全体の長さの上限（秒）。Movie の動画にも重ねられるよう、AI動画の長さより長くしてある
@@ -92,6 +92,11 @@ class NarrationRequest(BaseModel):
 
     script: NarrationScript = Field(description="読み上げるナレーションの台本（画面で手直しした内容を含む）")
     voice: NarrationVoice = Field(default=NarrationVoice.KORE, description="声")
+    request_id: str | None = Field(
+        default=None,
+        pattern=REQUEST_ID_PATTERN,
+        description="画面が付ける、この依頼の番号。できた音声の情報にも残し、あとから結果を受け取れるようにする",
+    )
 
     @model_validator(mode="after")
     def check_lines(self) -> "NarrationRequest":

@@ -86,8 +86,9 @@ def test_作った作品を_一覧と1件で返す(storage):
     assert saved["created_at"] == saved["updated_at"] == saved["edited_at"]
     assert (storage.project_dir / f"{saved['id']}.json").is_file()
     assert client.get(f"/api/projects/{saved['id']}").json() == saved
-    # 一覧には編集の中身を入れない
-    assert client.get("/api/projects").json() == [{key: value for key, value in saved.items() if key != "edit"}]
+    # 一覧には編集の中身と、AIの台本・待っているものを入れない
+    hidden = {"edit", "ai_script", "ai_waits"}
+    assert client.get("/api/projects").json() == [{key: value for key, value in saved.items() if key not in hidden}]
 
 
 def test_名前と絵は無くてもよい():
@@ -452,3 +453,61 @@ def test_作品を読んでも_情報の無い前の動画のファイルは調�
     client.get("/api/projects")
 
     assert calls == []
+
+
+# --- AIの台本と、待っているもの ---
+
+SCRIPT = {"theme": "朝の歌", "script": None}
+WAITS = [{"ticket": "a" * 32, "kind": "scene", "scene": {"index": 0}}]
+
+
+def test_AIの台本と待っているものを残し_編集が変わったことにはしない():
+    saved = create()
+    assert (saved["ai_script"], saved["ai_waits"]) == (None, [])
+
+    added = put(saved, ai_script=SCRIPT, ai_waits=WAITS).json()
+
+    assert (added["ai_script"], added["ai_waits"]) == (SCRIPT, WAITS)
+    assert added["edited_at"] == saved["edited_at"]
+    assert added["updated_at"] > saved["updated_at"]
+    assert client.get(f"/api/projects/{saved['id']}").json() == added
+
+
+def test_知らない画面が上書きしても_待っているものは残る():
+    saved = put(create(), ai_script=SCRIPT, ai_waits=WAITS).json()
+
+    changed = put(saved, edit={"clips": []}).json()
+
+    assert (changed["edit"], changed["ai_script"], changed["ai_waits"]) == ({"clips": []}, SCRIPT, WAITS)
+
+
+def test_台本と待っているものは_空を送れば消える():
+    saved = put(create(), ai_script=SCRIPT, ai_waits=WAITS).json()
+
+    cleared = put(saved, ai_script=None, ai_waits=[]).json()
+
+    assert (cleared["ai_script"], cleared["ai_waits"]) == (None, [])
+
+
+def test_前に保存した作品は_項目が無くても読める(storage):
+    saved = create()
+    path = storage.project_dir / f"{saved['id']}.json"
+    old = {key: value for key, value in json.loads(path.read_text(encoding="utf-8")).items() if not key.startswith("ai_")}
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    assert client.get(f"/api/projects/{saved['id']}").json() == saved
+
+
+def test_複製には_台本だけを引き継ぐ():
+    saved = put(create(), ai_script=SCRIPT, ai_waits=WAITS).json()
+
+    copied = client.post(f"/api/projects/{saved['id']}/copy").json()
+
+    # 待っているものまで引き継ぐと、同じ結果が両方の作品に入る
+    assert (copied["ai_script"], copied["ai_waits"]) == (SCRIPT, [])
+
+
+def test_大きすぎる台本は400で断る():
+    saved = create()
+
+    assert put(saved, ai_script={"text": "あ" * (1024 * 1024 // 3)}).status_code == 400

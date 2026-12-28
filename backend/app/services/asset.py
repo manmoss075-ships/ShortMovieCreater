@@ -8,10 +8,13 @@ import threading
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
 
 from app import media
 from app.config import get_settings
-from app.schemas.asset import ASSET_ID_PATTERN, Asset, AssetKind, ScriptReference, VideoReference
+from app.schemas.asset import ASSET_ID_PATTERN, Asset, AssetKind, RequestedSpeech, ScriptReference, VideoReference
 from app.schemas.audio import OverlayAudio
 from app.services.trash import AlreadyExistsError, move_to_trash, restore_from_trash
 
@@ -139,11 +142,12 @@ def save_video_file(source: Path, *, title: str = "", artist: str = "") -> Asset
     return _to_schema(path)
 
 
-def save_audio_file(source: Path, *, title: str) -> Asset:
+def save_audio_file(source: Path, *, title: str, speech: RequestedSpeech | None = None) -> Asset:
     """手元で作った音声（mp3）を素材として保存する。source は保存先へ移す。
 
     AIで作ったナレーションなど、こちらで作ったファイルに使う。中身を確かめ、読めなければ AssetError。
     title は、一覧で見分けられるよう、タイトルとファイル名（<タイトル>.mp3）として残す。
+    speech（依頼の番号と声の範囲）は、ジョブの記録が消えたあとも find_requested_speech() で探せるよう、一緒に残す。
     """
     try:
         media.audio_seconds(source)
@@ -155,9 +159,24 @@ def save_audio_file(source: Path, *, title: str) -> Asset:
     path = get_settings().asset_dir / f"{asset_id}.mp3"
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(source, path)
-    _write_info(path, {"title": title, "filename": f"{title or 'narration'}.mp3"})
+    info = {"title": title, "filename": f"{title or 'narration'}.mp3"}
+    _write_info(path, info if speech is None else {**info, "speech": speech.model_dump()})
     logger.info("素材を保存: 素材ID=%s 種類=audio 大きさ=%.1fMB", asset_id, path.stat().st_size / 1e6)
     return _to_schema(path)
+
+
+def find_requested_speech(request_id: str) -> tuple[Asset, RequestedSpeech] | None:
+    """AIへの依頼（request_id）でできた読み上げの音声と、その声の範囲。無ければ None。"""
+    folder = get_settings().asset_dir
+    for path in folder.glob("*.mp3") if folder.is_dir() else []:
+        saved = _read_file(path).get("speech")
+        if not isinstance(saved, dict) or saved.get("request_id") != request_id:
+            continue
+        try:
+            return _to_schema(path), RequestedSpeech.model_validate(saved)
+        except (FileNotFoundError, ValidationError) as exc:
+            logger.warning("読み上げの音声の情報を読めません: 素材ID=%s 理由=%s", path.stem, exc)
+    return None
 
 
 def find_asset_file(asset_id: str) -> Path | None:
@@ -191,8 +210,8 @@ def rename_asset(asset_id: str, title: str) -> Asset | None:
     path = find_asset_file(asset_id)
     if path is None:
         return None
-    # 情報のファイルは丸ごと書き換わるので、ほかの項目（チャンネル名・ファイル名）を読んでから足す
-    info = _read_info(path)
+    # 情報のファイルは丸ごと書き換わるので、ほかの項目（チャンネル名・ファイル名・声の範囲）を読んでから足す
+    info = _read_file(path)
     info.pop("title", None)
     if title:
         info["title"] = title
@@ -345,12 +364,12 @@ def _info_file(path: Path) -> Path:
     return path.with_suffix(".json")
 
 
-def _write_info(path: Path, info: dict[str, str]) -> None:
+def _write_info(path: Path, info: dict[str, Any]) -> None:
     _info_file(path).write_text(json.dumps(info, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _read_info(path: Path) -> dict[str, str]:
-    """もとの情報を読む。無い・壊れているなら空。"""
+def _read_file(path: Path) -> dict[str, Any]:
+    """情報のファイルの中身を、そのまま読む。無い・壊れているなら空。"""
     info = _info_file(path)
     if not info.is_file():
         return {}
@@ -359,8 +378,12 @@ def _read_info(path: Path) -> dict[str, str]:
     except (ValueError, OSError) as exc:
         logger.warning("素材の情報（%s）を読めません: %s", info.name, exc)
         return {}
-    if not isinstance(data, dict):
-        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _read_info(path: Path) -> dict[str, str]:
+    """一覧に出す情報（名前など）を読む。無い・壊れているなら空。"""
+    data = _read_file(path)
     return {key: value for key in ("title", "artist", "filename") if isinstance(value := data.get(key), str)}
 
 

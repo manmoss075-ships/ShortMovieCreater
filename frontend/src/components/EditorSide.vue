@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useEditorPanels } from '../composables/useEditorPanels.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
+import { useProjectAiState } from '../composables/useProjectAiState.ts'
 import { useProjectExport } from '../composables/useProjectExport.ts'
+import { useProjectScript } from '../composables/useProjectScript.ts'
 import { trackNameOf } from '../modules/movie.ts'
 import { TEXT_LABELS } from '../modules/textLook.ts'
+import { readableSubtitles } from '../modules/voice.ts'
 import ExportPanel from './ExportPanel.vue'
 import JoinFields from './JoinFields.vue'
 import MusicInspector from './MusicInspector.vue'
 import SceneInspector from './SceneInspector.vue'
+import ScriptPanel from './ScriptPanel.vue'
+import SpeechAi from './SpeechAi.vue'
 import SubtitleTrackFields from './SubtitleTrackFields.vue'
 import TextInspector from './TextInspector.vue'
 
@@ -21,6 +26,7 @@ const emit = defineEmits<{ removeTrack: [id: string]; listen: [] }>()
 const {
   videoClips,
   audioClips,
+  subtitles,
   subtitleTracks,
   orientation,
   originalVolume,
@@ -37,10 +43,23 @@ const {
   muteAll,
 } = useMovieEditor()
 const { panelOpen: exportOpen, exported } = useProjectExport()
-const { sheetOpen } = useEditorPanels()
+const { sheetOpen, aiPanel } = useEditorPanels()
+const { script: aiScript, movieWait } = useProjectAiState()
+const { startScript } = useProjectScript()
 const { t } = useLocale()
 
 const exportShown = computed(() => exportOpen.value && selectedKey.value === null)
+// 出しているAIの欄。何かを選んだら、選んだものの設定を先に出す
+const aiShown = computed(() => (selectedKey.value === null && !exportShown.value ? aiPanel.value : null))
+const readable = computed(() => readableSubtitles(videoClips.value, subtitles.value))
+
+function openScript() {
+  startScript()
+  aiPanel.value = 'script'
+}
+
+// 台本だけがある作品（作り始めたばかり）は、台本の欄から始める
+aiPanel.value = aiScript.value && videoClips.value.length === 0 ? 'script' : null
 const joinPrevious = computed(() => {
   const index = videoClips.value.findIndex((clip) => clip.key === selectedJoin.value?.key)
   return videoClips.value[index - 1] ?? null
@@ -51,13 +70,15 @@ const seconds = computed(() => Math.round(total.value * 10) / 10)
 // 狭い画面で、畳んだ行に出す名前
 const heading = computed(() => {
   if (exportShown.value) return t({ en: 'Export', ja: '書き出し' })
+  if (aiShown.value === 'script') return t({ en: 'AI video', ja: 'AIの動画' })
+  if (aiShown.value === 'speech') return t({ en: 'AI voice', ja: 'AIの声' })
   if (selectedSubtitle.value) return t(TEXT_LABELS.subtitle)
   if (selectedFixed.value) return t(TEXT_LABELS[selectedFixed.value.role])
   if (selectedVideo.value) {
     const number = videoClips.value.findIndex((clip) => clip.key === selectedKey.value) + 1
     return t({ en: `Scene ${number}`, ja: `場面${number}` })
   }
-  if (selectedAudio.value) return t({ en: 'Music', ja: '音楽' })
+  if (selectedAudio.value) return selectedAudio.value.speech ? t({ en: 'Voice', ja: '声' }) : t({ en: 'Music', ja: '音楽' })
   if (selectedJoin.value) return t({ en: 'Between scenes', ja: '場面のつなぎ' })
   if (selectedTrack.value) return t({ en: 'Subtitle track', ja: '字幕の段' })
   return t({ en: 'Project', ja: '作品' })
@@ -65,8 +86,8 @@ const heading = computed(() => {
 
 // 狭い画面では、場面や音楽を選んだときと、書き出したときに開く。
 // 文字は、左の行で打っている間じゃまにならないよう、開かない。選ぶのをやめたら畳む
-watch([selectedKey, exportShown], () => {
-  if (exportShown.value || selectedVideo.value || selectedAudio.value || selectedJoin.value || selectedTrack.value) sheetOpen.value = true
+watch([selectedKey, exportShown, aiShown], () => {
+  if (exportShown.value || aiShown.value || selectedVideo.value || selectedAudio.value || selectedJoin.value || selectedTrack.value) sheetOpen.value = true
   else sheetOpen.value = false
 })
 
@@ -81,6 +102,9 @@ watch(sheetOpen, (open) => {
   if (open) openingTimer = setTimeout(() => (opening.value = false), OPENING_MS)
 })
 onBeforeUnmount(() => clearTimeout(openingTimer))
+onMounted(() => {
+  if (aiShown.value) sheetOpen.value = true
+})
 
 // ほかのものを選んだら、上から見せる
 const body = ref<HTMLElement | null>(null)
@@ -98,6 +122,14 @@ watch(selectedKey, async () => {
     </button>
     <div ref="body" class="side-body">
       <ExportPanel v-if="exportShown" :can-make="canMake" />
+      <ScriptPanel v-else-if="aiShown === 'script' && aiScript" />
+      <template v-else-if="aiShown === 'speech'">
+        <div class="export-head">
+          <h2>{{ t({ en: 'Read all subtitles aloud', ja: '字幕をすべて読み上げる' }) }}</h2>
+          <button type="button" class="link" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+        </div>
+        <SpeechAi :targets="readable" />
+      </template>
       <TextInspector v-else-if="selectedSubtitle || selectedFixed" @remove-track="emit('removeTrack', $event)" />
       <SceneInspector v-else-if="selectedVideo" :key="selectedVideo.key" :clip="selectedVideo" />
       <MusicInspector v-else-if="selectedAudio" :key="selectedAudio.key" :clip="selectedAudio" @listen="emit('listen')" />
@@ -136,6 +168,16 @@ watch(selectedKey, async () => {
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="hint">{{ t(problem) }}</p>
         <button v-if="exported.length > 0" type="button" class="quiet-button wide" @click="exportOpen = true">
           {{ t({ en: `See exported videos (${exported.length})`, ja: `作った動画（${exported.length}本）を見る` }) }}
+        </button>
+        <!-- 台本のある作品と、まだ場面の無い作品だけに出す -->
+        <button v-if="aiScript || videoClips.length === 0" type="button" class="quiet-button wide" @click="openScript">
+          {{
+            movieWait
+              ? t({ en: 'AI is making a video…', ja: 'AIが動画を作っています…' })
+              : aiScript
+                ? t({ en: 'See the script for AI', ja: 'AIの台本を見る' })
+                : t({ en: 'Have AI make a video…', ja: 'AIに動画を作ってもらう…' })
+          }}
         </button>
       </template>
     </div>

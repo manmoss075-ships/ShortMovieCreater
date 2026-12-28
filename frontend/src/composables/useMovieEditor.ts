@@ -37,6 +37,8 @@ import {
   nextZoomPercent,
   pxPerSecondAt,
   rangedClip,
+  snap,
+  snapDown,
   splitVideoClip,
   SUBTITLE_TRACK_KINDS,
   type SubtitleClip,
@@ -50,13 +52,15 @@ import {
   videoClipOf,
   videoStarts,
   videoTotal,
+  type VideoSource,
 } from '../modules/movie.ts'
 import { fillMovie, musicOf, replaceMusic } from '../modules/music.ts'
 import { duplicateScene, followScenes, insertLines, joinSubtitles, neighborSubtitle, nextSlot, type SubtitleSlot } from '../modules/scenes.ts'
 import { followTrackLook, lookForTrack } from '../modules/textLook.ts'
 import { editSources, type MovieEdit, sameMovieEdit } from '../modules/movieEdit.ts'
 import { emptyEdit } from '../modules/project.ts'
-import type { Asset, BeatSummary, MovieJob, MovieTransition, TextStyle } from '../types/api.ts'
+import { extendToVoice, placeSpeech, shiftVoices, type SpeechTarget } from '../modules/voice.ts'
+import type { Asset, BeatSummary, MovieJob, MovieTransition, SpeechLine, TextStyle } from '../types/api.ts'
 import { createEditHistory } from './useEditHistory.ts'
 import { useLastLook } from './useLastLook.ts'
 import { useLocale } from './useLocale.ts'
@@ -492,6 +496,14 @@ export function useMovieEditor() {
     updateVideo(clip.key, rangedClip(current, range))
   }
 
+  // change で場面を足す。繰り返して動画の終わりまで鳴らしている音楽は、足したあとも終わりまで鳴らす
+  function keepFilling(change: () => void) {
+    const before = total.value
+    const filling = audioClips.value.filter((clip) => clip.repeat > 1 && audioEnd(clip) >= before - 1e-6).map((clip) => clip.key)
+    change()
+    if (filling.length > 0) audioClips.value = audioClips.value.map((clip) => (filling.includes(clip.key) ? fillMovie(clip, total.value) : clip))
+  }
+
   // 映像のクリップを、続けて足す（元に戻すときは1回で全部戻る）。
   // place があれば、その位置にいちばん近い境目に入れる（無ければ最後）。media は、もとの映像の向き
   function pushVideos(clips: VideoClip[], media: MovieOrientation | null, place?: Place) {
@@ -500,9 +512,6 @@ export function useMovieEditor() {
     if (!first || !last) return
     // 長さを読み終えてから足すので、そのあいだにした別の操作とまとめない
     cut()
-    // 繰り返して動画の終わりまで鳴らしている音楽は、場面を足しても終わりまで鳴らす
-    const before = total.value
-    const filling = audioClips.value.filter((clip) => clip.repeat > 1 && audioEnd(clip) >= before - 1e-6).map((clip) => clip.key)
     if (place?.split) splitAt(place.at)
     const slot = place ? nearestSlot(videoClips.value, place.at) : videoClips.value.length
     const next = [...videoClips.value]
@@ -513,8 +522,7 @@ export function useMovieEditor() {
       const after = next[slot + clips.length]
       if (after) next[slot + clips.length] = { ...after, transition }
     } else next.splice(slot, 0, ...clips)
-    changeScenes(next)
-    if (filling.length > 0) audioClips.value = audioClips.value.map((clip) => (filling.includes(clip.key) ? fillMovie(clip, total.value) : clip))
+    keepFilling(() => changeScenes(next))
     select(first.key)
     addedKey.value = first.key
     misfit.value = media && media !== orientation.value ? { key: first.key, media } : null
@@ -708,6 +716,68 @@ export function useMovieEditor() {
     if ('asset' in result) return result.asset
     error.value = result.problem
     return null
+  }
+
+  // ---- AIが作ったものを入れる。待っている間に、ほかのものを直している・文字を打っていることがあるので、
+  // 選んでいるものと再生位置は変えない。どれも、元に戻すのは1回
+
+  type MadeVideo = Extract<VideoSource, { type: 'video' }>
+
+  // key の場面の映像を、AIが作った動画に入れ替える。字幕・つなぎ・音の大きさは残す。長さは今のまま（足りなければ動画の長さ）。
+  // 場面が消されていたら null。返す関数は、「元に戻す」1回で入れ替える前に戻せる間だけ true を返す
+  function receiveScene(key: string, source: MadeVideo): (() => boolean) | null {
+    const clip = videoClips.value.find((item) => item.key === key)
+    if (!clip) return null
+    cut()
+    updateVideo(key, { ...clip, source, start: 0, seconds: Math.min(clip.seconds, snapDown(source.sourceSeconds)), framing: null })
+    return history.markLatest()
+  }
+
+  // AIが作った動画を、場面（parts）に分けて最後に足し、字幕も入れる。場面の数の上限を超えるなら null
+  function receiveMovie(source: MadeVideo, parts: { start: number; seconds: number; subtitle: string }[], media: MovieOrientation): (() => boolean) | null {
+    if (videoClips.value.length + parts.length > MAX_MOVIE_VIDEO_CLIPS) return null
+    cut()
+    const base = videoClipOf(source)
+    const clips = parts.map(({ start, seconds }) => ({ ...base, key: newKey('video'), start, seconds }))
+    const track = writingTrack.value
+    const style = newSubtitleLook(track)
+    let at = total.value
+    const added = parts.flatMap(({ seconds, subtitle }): SubtitleClip[] => {
+      const start = at
+      at += seconds
+      return subtitle ? [{ key: newKey('subtitle'), track, text: subtitle, at: snap(start), seconds, position: null, style }] : []
+    })
+    keepFilling(() => changeScenes([...videoClips.value, ...clips]))
+    subtitles.value = [...subtitles.value, ...added.slice(0, Math.max(0, MAX_MOVIE_SUBTITLES - subtitles.value.length))]
+    const first = clips[0]
+    if (first && media !== orientation.value) misfit.value = { key: first.key, media }
+    return history.markLatest()
+  }
+
+  // 字幕を読み上げた音声（ticket は依頼の番号）を、字幕の時間に合わせて置く。同じ字幕の前の声は抜く。
+  // 字幕がすべて消されていたら 'gone'、音声がいっぱいなら 'full'
+  function receiveVoice(
+    asset: Asset,
+    sourceSeconds: number,
+    ticket: string,
+    targets: SpeechTarget[],
+    lines: SpeechLine[],
+  ): { isLatest: () => boolean; keys: Set<string>; moved: boolean } | 'gone' | 'full' {
+    const clip = { ...audioClipOf({ assetId: asset.id, url: asset.url, title: t(assetName(asset)), sourceSeconds }, 0), speech: ticket }
+    const placed = placeSpeech(toRaw(audioClips.value), toRaw(subtitles.value), clip, targets, lines)
+    if (!placed) return 'gone'
+    if (placed.audioClips.length > MAX_MOVIE_AUDIO_CLIPS) return 'full'
+    cut()
+    audioClips.value = placed.audioClips
+    subtitles.value = placed.subtitles
+    return { isLatest: history.markLatest(), keys: placed.keys, moved: placed.moved }
+  }
+
+  // keys の字幕を、声の終わりまで出す
+  function extendSubtitles(keys: ReadonlySet<string>) {
+    cut()
+    subtitles.value = extendToVoice(toRaw(videoClips.value), toRaw(subtitles.value), toRaw(audioClips.value), keys)
+    cut()
   }
 
   // 画像・動画・音声をアップロードして（素材としても残る）、タイムラインに足す
@@ -989,13 +1059,14 @@ export function useMovieEditor() {
   async function submit(projectId: string): Promise<MovieJob | null> {
     if (problem.value) return null
     const opened = session.value
+    const edit = readEdit()
     loading.value = true
     error.value = ''
     try {
       const res = await fetch('/api/movies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...movieRequestBody(readEdit()), project_id: projectId }),
+        body: JSON.stringify({ ...movieRequestBody({ ...edit, audioClips: shiftVoices(edit.videoClips, edit.subtitles, edit.audioClips) }), project_id: projectId }),
       })
       const body: unknown = await res.json().catch(() => null)
       if (res.ok) return body as MovieJob
@@ -1065,6 +1136,10 @@ export function useMovieEditor() {
     loadBeats,
     addBeat,
     addMusic,
+    receiveScene,
+    receiveMovie,
+    receiveVoice,
+    extendSubtitles,
     addSubtitle,
     insertSubtitle,
     nextSubtitle,

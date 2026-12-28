@@ -43,9 +43,9 @@ export function subtitlesByScene(clips: VideoClip[], subtitles: SubtitleClip[]):
 // ---- 場面と一緒に動かす
 
 // 場面の頭から切り落とした長さ（秒）。頭を伸ばしたなら負。
-// 画像と、まったく別のところを選び直した動画は、頭から数えた位置を保つので 0
+// 画像と、まったく別のところを選び直した動画と、別の映像に入れ替えた場面は、頭から数えた位置を保つので 0
 function headCut(before: VideoClip, after: VideoClip): number {
-  if (before.source.sourceSeconds === null) return 0
+  if (before.source.sourceSeconds === null || before.source.url !== after.source.url) return 0
   const overlaps = after.start < before.start + before.seconds - EPSILON && before.start < after.start + after.seconds - EPSILON
   return overlaps ? after.start - before.start : 0
 }
@@ -130,6 +130,8 @@ export function duplicateScene(
   const copies = (subtitlesByScene(clips, subtitles).scenes[index] ?? []).map((subtitle) => ({
     ...subtitle,
     key: keyOf('subtitle'),
+    // 読み上げた声は、もとの字幕のもの
+    spoken: undefined,
     at: snap(subtitle.at + scene.seconds),
     // 次の場面にかかる分は、複製には付けない
     seconds: snap(Math.min(subtitleEnd(subtitle), end) - subtitle.at),

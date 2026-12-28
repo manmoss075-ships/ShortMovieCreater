@@ -34,10 +34,18 @@ class ProjectInput(BaseModel):
     cover: ProjectCover | None = Field(default=None, description="一覧に出す絵。無ければ null")
     # 形と範囲は、画面の parseMovieEdit() が読むときに確かめる。同じ決まりを2か所に書かないよう、ここでは調べない
     edit: dict[str, Any] = Field(description="編集の中身（画面の MovieEdit）。中を見ずに、そのまま残す")
+    # 次の2つは編集の中身ではないので、変わっても edited_at は進めない（書き出したあとに変わったことにしない）。
+    # 形は画面の parseProjectScript()・parseWaits() が読むときに確かめる
+    ai_script: dict[str, Any] | None = Field(
+        default=None, description="AIに動画を作ってもらうための台本と、その条件。無ければ null"
+    )
+    ai_waits: list[dict[str, Any]] = Field(
+        default_factory=list, description="AIに頼んで、結果を待っているもの（依頼の request_id と、作品のどこに入れるか）"
+    )
 
 
 class ProjectUpdate(ProjectInput):
-    """作品の上書きの依頼。"""
+    """作品の上書きの依頼。ai_script・ai_waits は、付けなければ今のまま残す（知らない画面が、待っているものを消さないように）。"""
 
     base_updated_at: datetime = Field(
         description="直す前に読んだ作品の updated_at（受け取った文字列のまま）。今の値と違えば 409"
@@ -74,3 +82,5 @@ class Project(ProjectSummary):
     """作品。一覧の項目に、編集の中身を足したもの。"""
 
     edit: dict[str, Any] = Field(description="編集の中身（画面の MovieEdit）。保存したときのまま")
+    ai_script: dict[str, Any] | None = Field(description="AIに動画を作ってもらうための台本と、その条件。無ければ null")
+    ai_waits: list[dict[str, Any]] = Field(description="AIに頼んで、結果を待っているもの")

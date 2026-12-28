@@ -6,10 +6,10 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useProjectStart } from '../composables/useProjectStart.ts'
-import { useScriptForm } from '../composables/useScriptForm.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT } from '../modules/asset.ts'
 import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
+import { MAX_THEME_LENGTH } from '../modules/scriptDraft.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { YoutubeImportJob } from '../types/api.ts'
 import ProjectCard from './ProjectCard.vue'
@@ -22,7 +22,6 @@ const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useV
 const { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi } = useProjectStart()
 const { error: actionError } = useProjectActions()
 const { moveError, moveMovieDraft } = useMovieDraft()
-const { draft: scriptDraft } = useScriptForm()
 const { tab } = useNavigation()
 const { t } = useLocale()
 
@@ -112,12 +111,9 @@ function onDismissImport(job: YoutubeImportJob) {
 const choosingRange = ref(false)
 const idea = ref('')
 
-function onAi() {
+async function onAi() {
   const theme = idea.value.trim()
-  const question = t({ en: 'Discard the script you are working on and start a new one?', ja: '書きかけの台本を捨てて、新しく始めますか？' })
-  if (theme && scriptDraft.hasContent() && !window.confirm(question)) return
-  idea.value = ''
-  startWithAi(theme)
+  if (theme && (await startWithAi(theme))) idea.value = ''
 }
 </script>
 
@@ -149,8 +145,8 @@ function onAi() {
             <small>{{ t({ en: 'Costs money', ja: '料金がかかります' }) }}</small>
           </h3>
           <div class="project-idea">
-            <input id="project-idea" v-model="idea" type="text" :placeholder="t({ en: 'What kind of video?', ja: 'どんな動画にしますか' })" />
-            <button type="submit" class="quiet-button">{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</button>
+            <input id="project-idea" v-model="idea" type="text" :maxlength="MAX_THEME_LENGTH" required :placeholder="t({ en: 'What kind of video?', ja: 'どんな動画にしますか' })" />
+            <button type="submit" class="quiet-button" :disabled="creating">{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</button>
           </div>
         </form>
       </div>

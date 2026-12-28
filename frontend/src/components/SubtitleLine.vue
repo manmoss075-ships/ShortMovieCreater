@@ -12,6 +12,8 @@ const props = defineProps<{
   // 段が2つ以上あるときの、段の名前。1つなら null
   trackName: string | null
   overlapping: boolean
+  // 読み上げた声が、直す前の文のままか
+  differs: boolean
 }>()
 const emit = defineEmits<{
   pick: []
@@ -89,5 +91,6 @@ function onRowDown(event: PointerEvent) {
       @blur="emit('leave')"
     />
     <small v-if="trackName !== null">{{ trackName }}</small>
+    <small v-if="differs" class="voice-note">{{ t({ en: 'The voice and the text differ', ja: '声と文字が違います' }) }}</small>
   </li>
 </template>

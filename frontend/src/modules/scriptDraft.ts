@@ -27,9 +27,9 @@ export type ScriptDraft = {
 }
 
 // 台本を作るときの長さの範囲と、文字数の上限。バックエンドの ScriptRequest・ScriptDetails と同じ値
-const MIN_SCRIPT_SECONDS = 5
-const MAX_THEME_LENGTH = 500
-const MAX_INSTRUCTIONS_LENGTH = 1000
+export const MIN_SCRIPT_SECONDS = 5
+export const MAX_THEME_LENGTH = 500
+export const MAX_INSTRUCTIONS_LENGTH = 1000
 const MAX_DETAIL_LENGTH = 300
 // 1つの場面の長さの上限（秒）。桁違いの値だけを既定に戻す
 const MAX_SCENE_SECONDS = 600
@@ -78,7 +78,7 @@ export function parseScriptDraft(text: string): ScriptDraft | null {
   }
 }
 
-function parseDetails(value: unknown): ScriptDetails {
+export function parseDetails(value: unknown): ScriptDetails {
   const details = emptyDetails()
   if (!isRecord(value)) return details
   for (const key of Object.keys(details) as (keyof ScriptDetails)[]) details[key] = textOf(value[key], MAX_DETAIL_LENGTH)
@@ -92,7 +92,7 @@ function parseAssets(value: unknown): Asset[] {
 }
 
 // 場面が1つも無い台本は、読めないものとして扱う（バックエンドの Script は1つ以上）
-function parseScript(value: unknown): Script | null {
+export function parseScript(value: unknown): Script | null {
   if (!isRecord(value)) return null
   const scenes = parseList(value.scenes, parseScene)
   if (scenes.length === 0) return null

@@ -44,6 +44,8 @@ class _VideoInfo(BaseModel):
     # どの作品の、いつの中身を書き出したか。作品から作った動画でないものと、作品が無かったころの動画には無い
     project_id: str | None = None
     project_edited_at: datetime | None = None
+    # AIへの依頼に画面が付けた番号。付いていない依頼と、ほかの種類の動画には無い
+    request_id: str | None = None
 
 
 def create_video(request: VideoRequest) -> Video:
@@ -72,7 +74,12 @@ def create_video(request: VideoRequest) -> Video:
             content = _add_narration(content, request.narration_asset_id, Path(work_dir))
 
     video = _save(
-        content, request.orientation, request.duration_seconds, title=request.script.title, kind=VideoKind.AI
+        content,
+        request.orientation,
+        request.duration_seconds,
+        title=request.script.title,
+        kind=VideoKind.AI,
+        request_id=request.request_id,
     )
     logger.info("動画の作成が完了（%.1f秒）: 動画ID=%s", time.perf_counter() - started, video.id)
     return video
@@ -116,13 +123,21 @@ def edit_video(source: Video, request: VideoEditRequest) -> Video:
 
 
 def _save(
-    content: bytes, orientation: VideoOrientation, duration_seconds: int, *, title: str, kind: VideoKind
+    content: bytes,
+    orientation: VideoOrientation,
+    duration_seconds: int,
+    *,
+    title: str,
+    kind: VideoKind,
+    request_id: str | None = None,
 ) -> Video:
     """動画の中身をファイルに保存し、その動画の情報を返す。"""
     with tempfile.TemporaryDirectory() as work_dir:
         source = Path(work_dir) / "video.mp4"
         source.write_bytes(content)
-        return save_video_file(source, orientation, duration_seconds, title=title, kind=kind)
+        return save_video_file(
+            source, orientation, duration_seconds, title=title, kind=kind, request_id=request_id
+        )
 
 
 def save_video_file(
@@ -134,6 +149,7 @@ def save_video_file(
     kind: VideoKind,
     project_id: str | None = None,
     project_edited_at: datetime | None = None,
+    request_id: str | None = None,
 ) -> Video:
     """手元で作った動画（mp4）を保存し、その動画の情報を返す。source は保存先へ移す。
 
@@ -149,6 +165,7 @@ def save_video_file(
         duration_seconds=duration_seconds,
         project_id=project_id,
         project_edited_at=project_edited_at,
+        request_id=request_id,
     )
     # 書きかけの動画や、情報の無い動画が一覧に出ないよう、すべてそろってから .mp4 の名前にする
     partial = path.with_suffix(".part")
@@ -191,6 +208,16 @@ def list_project_videos() -> list[Video]:
             # 一覧を作っている間に削除された
             continue
     return sorted(videos, key=lambda video: video.created_at, reverse=True)
+
+
+def find_requested_video(request_id: str) -> Video | None:
+    """AIへの依頼（request_id）でできた動画。無ければ None。ジョブの記録が消えたあとも探せる。"""
+    folder = get_settings().video_dir
+    for path in folder.glob("*.mp4") if folder.is_dir() else []:
+        info = _read_info(path)
+        if info is not None and info.request_id == request_id:
+            return _load(path)
+    return None
 
 
 def get_video(video_id: str) -> Video | None:

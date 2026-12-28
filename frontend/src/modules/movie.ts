@@ -120,6 +120,8 @@ export type AudioClip = {
   repeat: number
   fadeOut: boolean
   beatId: string | null
+  // AIの声で字幕を読み上げた音声なら、その依頼の番号（SubtitleClip の spoken の id と突き合わせる）
+  speech?: string
 }
 
 // 字幕を置く場所。文字のかたまりの真ん中を、画面の幅・高さの x・y 割のところに置く。バックエンドの CaptionPosition と同じ形
@@ -136,7 +138,12 @@ export type SubtitleClip = {
   seconds: number
   position: CaptionPosition | null
   style: TextStyle | null
+  spoken?: Spoken
 }
+
+// 字幕を読み上げた声。id は音声のクリップの speech、text は読み上げたときの文、
+// start〜end は、音声のファイルの中の、この字幕の声の範囲（秒）
+export type Spoken = { id: string; text: string; start: number; end: number }
 
 // 字幕の段（タイトル・会話・ツッコミなど）。同じ時間に出せるのは、1つの段につき字幕1つ。
 // name が空なら「字幕」と出す。position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）
