@@ -465,7 +465,7 @@ const ORIENTATION_LABELS = {
             <option v-for="(label, value) in ORIENTATION_LABELS" :key="value" :value="value">{{ t(label) }}</option>
           </select>
         </label>
-        <button type="button" :disabled="loading || busy || problem !== null" @click="submit">
+        <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="submit">
           {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
         </button>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>

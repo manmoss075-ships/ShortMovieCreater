@@ -3515,7 +3515,8 @@ button.beat-track-name:hover,
   cursor: not-allowed;
 }
 
-.beat-actions > button:not(.plain) {
+.beat-actions > button:not(.plain),
+.movie-side > button {
   padding: 0.6rem 1.5rem;
   border: none;
   border-radius: 4px;
@@ -3529,12 +3530,14 @@ button.beat-track-name:hover,
     transform 0.1s;
 }
 
-.beat-actions > button:not(.plain):hover:not(:disabled) {
+.beat-actions > button:not(.plain):hover:not(:disabled),
+.movie-side > button:hover:not(:disabled) {
   box-shadow: var(--glow);
   animation: shine 0.7s ease-out;
 }
 
-.beat-actions > button:not(.plain):active:not(:disabled) {
+.beat-actions > button:not(.plain):active:not(:disabled),
+.movie-side > button:active:not(:disabled) {
   transform: translateY(1px) scale(0.98);
 }
 
@@ -4179,6 +4182,42 @@ main.page-movie > * {
 
 .movie-side p {
   margin: 0;
+}
+
+/* 作成のボタン。押せるときの水色は .beat-actions のボタンと同じ。押せないときは水色を使わず、点線の枠だけにする */
+.movie-side > button:disabled {
+  border: 1px dashed #7d9bb380;
+  background: transparent;
+  color: #7d9bb3;
+  cursor: not-allowed;
+}
+
+/* 依頼中は、塗った面に回る輪を添えて、押せないだけのときと見分けられるようにする */
+.movie-side > button:disabled[aria-busy='true'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border: 1px solid #7d9bb3;
+  background: #7d9bb333;
+  color: var(--text);
+  cursor: wait;
+}
+
+.movie-side > button:disabled[aria-busy='true']::before {
+  content: '';
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid #7d9bb366;
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: movie-side-spin 0.8s linear infinite;
+}
+
+@keyframes movie-side-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .movie-inspector label {
