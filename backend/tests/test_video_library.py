@@ -363,3 +363,73 @@ def test_動画のIDを受ける入口は_縦型とタスクの固定の入口�
     assert client.get("/api/videos/jobs").json() == []
     assert client.get("/api/videos/layouts/styles").status_code == 200
     assert client.delete("/api/videos/layouts/styles").status_code == 200
+
+
+# --- 再起動したあとの修正 ---
+
+
+@pytest.fixture
+def fake_edit(monkeypatch):
+    """edit_video の代わり。受け取ったもとの動画の名前と縦横比を記録し、固定の中身を返す。"""
+    calls = []
+
+    def edit_video(source, prompt, *, aspect_ratio):
+        calls.append((source.stem, aspect_ratio))
+        return b"edited"
+
+    monkeypatch.setattr(video_editor, "edit_video", edit_video)
+    return calls
+
+
+def test_再起動してタスクの記録が消えても_一覧に出て直せる(monkeypatch, fake_edit):
+    monkeypatch.setattr(video_maker, "generate_video", lambda prompt, **kwargs: b"mp4")
+    body = {"script": sample_script(5, title="朝の体操"), "orientation": "horizontal"}
+    made = wait("/api/videos/jobs", client.post("/api/videos", json=body).json())["video"]
+    client.patch(f"/api/videos/{made['id']}", json={"title": "付け直した名前"})
+    video_job.runner.clear()
+
+    assert [video["id"] for video in client.get("/api/videos").json()] == [made["id"]]
+    response = client.post(f"/api/videos/{made['id']}/edits", json={"instructions": "明るく"})
+
+    assert response.status_code == 202, response.text
+    job = wait("/api/videos/jobs", response.json())
+    assert (job["title"], job["source_video_id"]) == ("付け直した名前", made["id"])
+    video = job["video"]
+    assert (video["title"], video["kind"]) == ("付け直した名前", "ai_edit")
+    assert (video["orientation"], video["duration_seconds"]) == ("horizontal", 5)
+    assert fake_edit == [(made["id"], "16:9")]
+    assert len(client.get("/api/videos").json()) == 2
+
+
+def test_情報の無い動画も直せる(storage, fake_edit):
+    video_id = old_video(storage, "320x180", 3)
+
+    response = client.post(f"/api/videos/{video_id}/edits", json={"instructions": "明るく"})
+
+    assert response.status_code == 202, response.text
+    job = wait("/api/videos/jobs", response.json())
+    assert job["title"] == "名前の無い動画"
+    video = job["video"]
+    assert (video["title"], video["kind"], video["duration_seconds"]) == ("", "ai_edit", 3)
+    assert fake_edit == [(video_id, "16:9")]
+
+
+@pytest.mark.parametrize("kind", [VideoKind.LAYOUT, VideoKind.MOVIE])
+def test_AIを使わずに作った動画は_AIに頼まず400(tmp_path, fake_edit, kind):
+    video_id = saved_video(tmp_path, kind=kind)
+
+    response = client.post(f"/api/videos/{video_id}/edits", json={"instructions": "明るく"})
+
+    assert response.status_code == 400
+    assert "AIで作った動画だけ" in response.json()["detail"]
+    assert client.get("/api/videos/jobs").json() == []
+    assert fake_edit == []
+
+
+def test_壊れた動画の修正は404(storage, fake_edit):
+    (storage.video_dir / f"{'0' * 32}.mp4").write_bytes(b"broken")
+
+    response = client.post(f"/api/videos/{'0' * 32}/edits", json={"instructions": "明るく"})
+
+    assert response.status_code == 404
+    assert fake_edit == []

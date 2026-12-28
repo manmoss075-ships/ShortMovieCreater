@@ -3,7 +3,13 @@ from fastapi.responses import FileResponse
 
 from app.schemas.video import Video, VideoEditRequest, VideoJob, VideoRequest, VideoUpdate
 from app.services.video import delete_video, find_video_file, list_videos, rename_video
-from app.services.video_job import get_video_job, list_video_jobs, start_video_edit_job, start_video_job
+from app.services.video_job import (
+    VideoEditError,
+    get_video_job,
+    list_video_jobs,
+    start_video_edit_job,
+    start_video_job,
+)
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
 
@@ -33,12 +39,12 @@ def get_job(job_id: str) -> VideoJob:
 
 @router.post("/{video_id}/edits", status_code=202)
 def post_video_edit(video_id: str, request: VideoEditRequest) -> VideoJob:
-    job = start_video_edit_job(video_id, request)
+    try:
+        job = start_video_edit_job(video_id, request)
+    except VideoEditError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if job is None:
-        raise HTTPException(
-            status_code=404,
-            detail="もとの動画のタスクが見つかりません（バックエンドを再起動すると、タスクの記録は消えます）",
-        )
+        raise HTTPException(status_code=404, detail="もとの動画が見つかりません。削除されたか、移動されています。")
     return job
 
 

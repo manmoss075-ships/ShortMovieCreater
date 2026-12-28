@@ -153,6 +153,12 @@ def list_videos() -> list[Video]:
     return sorted((video for video in videos if video is not None), key=lambda video: video.created_at, reverse=True)
 
 
+def get_video(video_id: str) -> Video | None:
+    """保存してある動画の情報を返す。無い・動画として読めないなら None。"""
+    path = find_video_file(video_id)
+    return _load(path) if path else None
+
+
 def rename_video(video_id: str, title: str) -> Video | None:
     """動画に名前を付ける。title が空なら名前を消す。動画が無い・読めないなら None。"""
     path = find_video_file(video_id)
