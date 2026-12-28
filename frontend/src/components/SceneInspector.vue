@@ -5,6 +5,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { clipVolume, DEFAULT_FRAMING, MAX_IMAGE_ZOOM, MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, snap, splitVideoClip, videoAt, type VideoClip, zoomFraming } from '../modules/movie.ts'
 import FilmStrip from './FilmStrip.vue'
 import JoinFields from './JoinFields.vue'
+import SceneAi from './SceneAi.vue'
 
 // 選んだ場面の設定
 const props = defineProps<{ clip: VideoClip }>()
@@ -142,4 +143,5 @@ const canSplit = computed(() => {
     <button type="button" class="quiet-button" @click="duplicate(clip.key)">{{ t({ en: 'Duplicate', ja: '複製' }) }}</button>
     <button type="button" class="quiet-button danger" @click="remove(clip.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
   </div>
+  <SceneAi :clip="clip" />
 </template>
