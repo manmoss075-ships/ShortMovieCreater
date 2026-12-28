@@ -5309,8 +5309,15 @@ html:has(main.page-project .movie-page) {
   cursor: pointer;
 }
 
-.video-dialog-edit .script-form {
-  margin-bottom: 0.75rem;
+.video-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.video-edit p {
+  margin: 0;
 }
 
 /* 狭い画面では、動画の下に名前と操作を置く。操作まで見えるよう、縦の動画は少し低くする */

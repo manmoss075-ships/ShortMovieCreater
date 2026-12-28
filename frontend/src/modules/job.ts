@@ -17,6 +17,23 @@ export function kindLabel(job: Job): Localized {
   return job.source_video_id === null ? { en: 'Create', ja: '作成' } : { en: 'Edit', ja: '修正' }
 }
 
+// 実行中のものをやめる前に聞く文。AIに頼んだものは、やめても料金がかかる
+export function stopQuestion(job: Job): Localized {
+  if (job.kind === 'narration') {
+    return {
+      en: 'Stop making this voice?\nLines already sent to the AI are charged. The remaining lines are not made.',
+      ja: 'この読み上げをやめますか？\nもうAIに頼んだ行の分は、料金がかかります。残りの行は作りません。',
+    }
+  }
+  if (job.kind === 'video') {
+    return {
+      en: 'Stop waiting for this video?\nThe request to the AI cannot be taken back, so it still costs money. The finished video is kept.',
+      ja: 'この動画を待つのをやめますか？\nAIに頼んだことは取り消せないので、料金はかかります。できた動画は残ります。',
+    }
+  }
+  return { en: 'Stop this? It does not cost anything.', ja: '途中でやめますか？ 料金はかかりません。' }
+}
+
 // 秒数を「45秒」「2分5秒」の形にする
 export function formatElapsed(seconds: number): Localized {
   const minutes = Math.floor(seconds / 60)

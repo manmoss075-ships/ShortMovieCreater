@@ -55,7 +55,7 @@ async function removeJob(id: string) {
     // 404 は、もう無い（再起動で消えた、ほかの画面で消した）ということなので、消せたものとして扱う
     if (!res.ok && res.status !== 404) {
       const body: unknown = await res.json().catch(() => null)
-      removeError.value = t(errorMessage(body, res.status, { en: 'Deleting the task', ja: 'タスクの削除' }))
+      removeError.value = t(errorMessage(body, res.status, { en: 'Stopping it', ja: '取り消しの結果' }))
       return
     }
     jobs.value = jobs.value.filter((job) => job.id !== id)

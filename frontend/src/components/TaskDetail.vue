@@ -13,7 +13,6 @@ import { formatCreatedAt, formatElapsed, kindLabel, STATUS_LABELS } from '../mod
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
 import NewProjectFromVideo from './NewProjectFromVideo.vue'
-import VideoEditForm from './VideoEditForm.vue'
 
 const props = defineProps<{ job: Job }>()
 
@@ -287,8 +286,6 @@ const narrationAsset = computed(() => (props.job.kind === 'narration' && props.j
           }}
           <a :href="job.video.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
-        <!-- 別のタスクを開いたら、書きかけの指示を持ち越さない -->
-        <VideoEditForm :key="job.video.id" :video-id="job.video.id" />
       </article>
     </template>
 
