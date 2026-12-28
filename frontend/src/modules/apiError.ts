@@ -24,6 +24,8 @@ export function errorMessage(body: unknown, status: number, what: Localized): st
       })
       .join('\n')
   }
+  // 本体が止まっていると、画面の中継（Vite）が理由の文面を付けずに 502 を返す
+  if (status === 502) return CANNOT_CONNECT
   return {
     en: `${what.en} failed (HTTP ${status}). If it still fails when you try again, see Troubleshooting in Settings.`,
     ja: `${what.ja}を作れませんでした（HTTP ${status}）。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。`,
