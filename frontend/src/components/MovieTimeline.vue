@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useClipThumbnails } from '../composables/useClipThumbnails.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
@@ -32,13 +31,14 @@ import {
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
+import FilmStrip from './FilmStrip.vue'
 
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
 // 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）と、字幕のトラック（字幕を好きな位置に置く。
 // 時間の重なる字幕は赤い枠で知らせる）を並べる。
 // クリップは押すと選んで、押した位置に再生位置を置き、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
-// 映像のクリップの背景には、画像ならその画像を、動画なら使い始めの位置のコマを横に繰り返して出す。
+// 映像のクリップの背景には、画像ならその画像を、動画ならその時刻のコマを時間に沿って並べる（FilmStrip）。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
 // 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を
 // context で知らせる（その位置のメニューを出す）。左クリックではメニューを出さない。
@@ -144,18 +144,14 @@ type Drag = {
 }
 
 let drag: Drag | null = null
+// 映像のクリップに並べるコマの高さ（px）
+const FILM_HEIGHT = 56
 // 並べ替えのドラッグ中の、映像のクリップの横のずれ（px）と、入れ先の境目
 const movingKey = ref<string | null>(null)
 const moveOffset = ref(0)
 const dropSlot = ref<number | null>(null)
 // 映像の左端（使い始めの位置）を掴んでいる間は true。離すまで、クリップの絵を取り直さない
 const trimmingStart = ref(false)
-const { thumbnails } = useClipThumbnails(() => props.videoClips, trimmingStart)
-
-// 映像のクリップの背景に出す絵。画像はもとの画像、動画は使い始めの位置のコマ（取れていなければ無し）
-function clipPicture(clip: VideoClip): string | undefined {
-  return clip.source.sourceSeconds === null ? clip.source.url : thumbnails.value.get(clip.key)
-}
 
 function startVideo(event: PointerEvent, kind: DragKind, index: number) {
   const clip = props.videoClips[index]
@@ -304,6 +300,19 @@ function scrollToStart() {
 
 defineExpose({ viewWidth, scrollToStart })
 
+// 見えている範囲（トラックの頭からの px）。動画のコマを、見えているところから取るのに使う。
+// 少し動かすたびに並べ直さないよう、大まかに広げて持つ。隠れているあいだは、どちらも 0
+const VIEW_STEP_PX = 128
+const viewLeft = ref(0)
+const viewRight = ref(0)
+
+function measureView() {
+  const view = viewWidth()
+  const left = scroller.value?.scrollLeft ?? 0
+  viewLeft.value = view === 0 ? 0 : Math.floor(left / VIEW_STEP_PX) * VIEW_STEP_PX
+  viewRight.value = view === 0 ? 0 : Math.ceil((left + view) / VIEW_STEP_PX) * VIEW_STEP_PX
+}
+
 // key のクリップの始まりと終わり（秒）。無ければ null
 function clipRange(key: string): { start: number; end: number } | null {
   const index = props.videoClips.findIndex((clip) => clip.key === key)
@@ -345,7 +354,10 @@ watch(
 let observer: ResizeObserver | undefined
 onMounted(() => {
   if (!scroller.value) return
-  observer = new ResizeObserver(showAdded)
+  observer = new ResizeObserver(() => {
+    measureView()
+    showAdded()
+  })
   observer.observe(scroller.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
@@ -408,6 +420,7 @@ function videoTitle(clip: VideoClip): string {
     <div
       ref="scroller"
       :class="['movie-timeline-scroll', { dropping: dropAt !== null }]"
+      @scroll.passive="measureView"
       @contextmenu.prevent="onContextMenu"
       @dragover="onDragOver"
       @dragleave="onDragLeave"
@@ -479,7 +492,6 @@ function videoTitle(clip: VideoClip): string {
               'video',
               {
                 image: clip.source.sourceSeconds === null,
-                pictured: clipPicture(clip) !== undefined,
                 selected: clip.key === selectedKey,
                 moving: clip.key === movingKey,
               },
@@ -488,11 +500,22 @@ function videoTitle(clip: VideoClip): string {
               left: px(starts[index] ?? 0),
               width: px(clip.seconds),
               transform: clip.key === movingKey ? `translateX(${moveOffset}px)` : undefined,
-              backgroundImage: clipPicture(clip) ? `url(${clipPicture(clip)})` : undefined,
+              backgroundImage: clip.source.sourceSeconds === null ? `url(${clip.source.url})` : undefined,
             }"
             :title="videoTitle(clip)"
             @pointerdown="startVideo($event, 'video-move', index)"
           >
+            <FilmStrip
+              v-if="clip.source.sourceSeconds !== null"
+              :url="clip.source.url"
+              :start="clip.start"
+              :seconds="clip.seconds"
+              :px-per-second="pxPerSecond"
+              :height="FILM_HEIGHT"
+              :visible-from="viewLeft - (starts[index] ?? 0) * pxPerSecond"
+              :visible-to="viewRight - (starts[index] ?? 0) * pxPerSecond"
+              :hold="trimmingStart"
+            />
             <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-start', index)" />
             <span class="movie-clip-name">{{ clip.source.title }}</span>
             <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>

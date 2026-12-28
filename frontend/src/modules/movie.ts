@@ -135,6 +135,11 @@ export function videoClipOf(source: VideoSource, imageSeconds = DEFAULT_IMAGE_SE
   return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', transitionSeconds: null, framing: null }
 }
 
+// 動画のクリップの使うところを、もとの range の間にする
+export function rangedClip(clip: VideoClip, range: { start: number; end: number }): VideoClip {
+  return { ...clip, start: snap(range.start), seconds: snap(range.end - range.start) }
+}
+
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
 export function audioClipOf(asset: { assetId: string; url: string; title: string; sourceSeconds: number }, at: number): AudioClip {
   return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1 }
