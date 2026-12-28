@@ -50,7 +50,7 @@ watch(target, (next) => {
           {{ uploading ? t({ en: 'Uploading…', ja: 'アップロード中…' }) : t({ en: 'Upload an image or a video', ja: '画像・動画をアップロードして使う' }) }}
         </button>
         <p v-if="uploadError" class="error" role="alert">{{ uploadError }}</p>
-        <AssetGrid :key="gridKey" class="recent-videos" action="pick" :kind="['video', 'image']" @pick="useVideo($event)">
+        <AssetGrid :key="gridKey" class="recent-videos" action="pick" :kind="['video', 'image']" searchable @pick="useVideo($event)">
           <template #head>
             <div class="page-head">
               <h3>{{ t({ en: 'Choose a video or an image to make vertical', ja: '縦型にする動画・画像を選ぶ' }) }}</h3>

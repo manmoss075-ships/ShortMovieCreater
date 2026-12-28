@@ -2,6 +2,9 @@
 
 import type { Localized } from './i18n.ts'
 
+// YouTube から取り込む欄を出すか。false にすると、ホームと Import の画面の URL の欄と、メニューの Import を出さない
+export const SHOW_YOUTUBE_IMPORT: boolean = true
+
 // 1回で取り込める長さ（秒）。バックエンドの schemas/youtube.py と同じ値
 export const MAX_IMPORT_SECONDS = 90
 export const MIN_IMPORT_SECONDS = 1

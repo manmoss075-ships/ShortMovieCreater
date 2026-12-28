@@ -13,6 +13,7 @@ import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
+import HomePage from './HomePage.vue'
 import MoviePage from './MoviePage.vue'
 import NarrationPage from './NarrationPage.vue'
 import NotificationBell from './NotificationBell.vue'
@@ -20,10 +21,11 @@ import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 import VerticalPage from './VerticalPage.vue'
+import VideosPage from './VideosPage.vue'
 
 const { api, check } = useApiHealth()
 const { refresh } = useJobs()
-const { tab, go, goCreate } = useNavigation()
+const { tab, go } = useNavigation()
 const { t, loadPreference } = useLocale()
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
@@ -42,12 +44,12 @@ onMounted(() => {
   <header ref="header" class="app-header">
     <div class="app-title">
       <h1>
-        <!-- 題字を押すと、ホーム（「動画を作成」のふだんの YouTube の画面）に戻る -->
-        <a href="#/create/youtube" class="home-link" :title="t({ en: 'Home', ja: 'ホームへ' })" @click.prevent="goCreate('youtube')">
+        <!-- 題字を押すと、ホームに戻る -->
+        <a href="#/home" class="home-link" :title="t({ en: 'Home', ja: 'ホームへ' })" @click.prevent="go('home')">
           ShortMovieCreater
         </a>
       </h1>
-      <!-- 題字・メニュー（Jobs を含む）・素材・通知・設定を1段に並べる -->
+      <!-- 題字・メニュー（Videos・Jobs を含む）・素材・通知・設定を1段に並べる -->
       <HeaderMenu />
       <!-- 素材 -->
       <a
@@ -92,6 +94,8 @@ onMounted(() => {
   </header>
 
   <main :class="`page-${tab}`">
+    <!-- 取り込みの入力（読み込んだ動画と範囲）は、ほかの画面を見ている間も残しておく -->
+    <HomePage v-show="tab === 'home'" />
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
     <!-- 書きかけの台本は、ほかの画面を見ている間も残しておく -->
@@ -104,6 +108,7 @@ onMounted(() => {
     <BeatMaker v-show="tab === 'beats'" />
     <!-- 組んでいるタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
     <MoviePage v-show="tab === 'movie'" />
+    <VideosPage v-if="tab === 'videos'" />
     <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->

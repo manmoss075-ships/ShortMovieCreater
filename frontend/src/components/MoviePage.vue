@@ -10,6 +10,7 @@ import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
+import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
 import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
@@ -53,8 +54,9 @@ import type { MovieTransition } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
 import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
+import MovieMediaSwitch from './MovieMediaSwitch.vue'
 import MovieTimeline from './MovieTimeline.vue'
-import VideoThumbnail from './VideoThumbnail.vue'
+import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
 
 const {
   videoClips,
@@ -114,6 +116,7 @@ const {
   checkSources,
 } = useMovieEditor()
 const { tab } = useNavigation()
+const { reload: reloadVideos } = useVideoLibrary()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -243,7 +246,7 @@ watch(tab, (next) => {
 async function onDrop(seconds: number, item: DragItem | null, files: File[]) {
   const place = { at: seconds }
   if (item?.type === 'asset') await addAsset(item.asset, place)
-  else if (item?.type === 'video') await addCandidateById(item.jobId, place)
+  else if (item?.type === 'video') await addCandidateById(item.videoId, place)
   else if (item?.type === 'beat') await addBeat(item.beatId, place)
   else if (files.length > 0) await uploadFiles(files, place)
 }
@@ -259,7 +262,25 @@ const source = ref<'media' | 'audio' | null>(null)
 const sourcesElement = ref<HTMLElement | null>(null)
 watch(source, (next) => {
   if (next === 'audio') void loadBeats()
+  else if (next === 'media') void reloadVideos()
 })
+
+// 'media' の一覧で、素材とできあがった動画のどちらを出すか。欄を閉じて開き直しても、足しても、選んだほうを保つ
+const mediaList = ref<'assets' | 'videos'>('assets')
+// いま出している映像の一覧。できあがった動画が1本も無ければ、切り替えを出さずに素材だけにする。音声の一覧・閉じているときは null
+const mediaShown = computed(() => {
+  if (source.value !== 'media') return null
+  return candidates.value.length > 0 ? mediaList.value : 'assets'
+})
+const videosBox = ref<HTMLElement | null>(null)
+
+// 切り替えのボタンはそれぞれの一覧の中にあるので、出した一覧の同じボタンにキーボードの位置を移す
+async function chooseMedia(next: 'assets' | 'videos') {
+  mediaList.value = next
+  await nextTick()
+  const box = next === 'videos' ? videosBox.value : assetGridBox.value
+  box?.querySelector<HTMLElement>('.movie-media-switch [aria-pressed="true"]')?.focus()
+}
 
 function toggleSource(next: 'media' | 'audio') {
   if (source.value === next) source.value = null
@@ -286,7 +307,7 @@ watch([addedKey, selectedKey], ([added], [addedBefore]) => {
 // アップロードすると、素材の一覧を作り直す
 watch(uploadCount, listScroll.holdGrid)
 // 一覧を替えたときと、パネルを中身に合わせた高さに戻したときは、位置を保つための余白を残さない
-watch([source, () => panelResize.height.value === null], listScroll.clearRoom)
+watch([mediaShown, source, () => panelResize.height.value === null], listScroll.clearRoom)
 
 // Timeline のクリップを押して選んだら、数値の欄を見せる。つなぎ目や空いたところには数値の欄が無いので動かさない
 function onSelect(key: string | null) {
@@ -392,7 +413,7 @@ function addHere(place: { at: number; split?: boolean }, tab: 'media' | 'audio')
 
 function onContextInsertVideo() {
   if (!contextMenu.value) return
-  // 音声・ビートの一覧を開いていたら、できあがった動画の一覧に替える
+  // 音声・ビートの一覧を開いていたら、映像の一覧に替える
   addHere({ at: contextMenu.value.seconds, split: true }, 'media')
 }
 
@@ -662,9 +683,13 @@ const ORIENTATION_LABELS = {
           >
             <span :style="captionDrag.bandStyle.value">{{ caption.text.trim() }}</span>
           </p>
-          <span v-if="!preview.current.value" class="movie-preview-empty">
-            {{ videoClips.length === 0 ? t({ en: 'No clips yet', ja: 'まだクリップがありません' }) : t({ en: 'End', ja: '終わり' }) }}
-          </span>
+          <div v-if="!preview.current.value" class="movie-preview-empty">
+            <template v-if="videoClips.length === 0">
+              {{ t({ en: 'No clips yet', ja: 'まだクリップがありません' }) }}
+              <button type="button" class="quiet-button" @click="openSource('media')">{{ t({ en: 'Choose assets', ja: '素材を選ぶ' }) }}</button>
+            </template>
+            <template v-else>{{ t({ en: 'End', ja: '終わり' }) }}</template>
+          </div>
         </div>
       </div>
     </div>
@@ -1236,17 +1261,21 @@ const ORIENTATION_LABELS = {
           <p v-if="busy" class="movie-adding" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
           <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
 
-          <div v-if="source === 'media' && candidates.length > 0" class="movie-candidates-row">
-            <h4>{{ t({ en: 'Finished videos', ja: 'できあがった動画' }) }}</h4>
+          <!-- できあがった動画。切り替えと本数の行のすぐ下に、カードを並べる -->
+          <div v-show="mediaShown === 'videos'" ref="videosBox" class="movie-videos">
+            <div class="movie-videos-head">
+              <MovieMediaSwitch selected="videos" @choose="chooseMedia" />
+              <small>{{ t({ en: `${candidates.length} ${candidates.length === 1 ? 'video' : 'videos'}`, ja: `${candidates.length}本` }) }}</small>
+            </div>
             <ul class="movie-candidates">
               <li
                 v-for="candidate in candidates"
-                :key="candidate.jobId"
+                :key="candidate.video.id"
                 draggable="true"
-                @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+                @dragstart="onDragStart($event, { type: 'video', videoId: candidate.video.id })"
               >
                 <span class="movie-candidate-thumb-box">
-                  <VideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+                  <SavedVideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :video="candidate.video" />
                 </span>
                 <span class="movie-candidate-text">
                   <span class="movie-candidate-title" :title="candidate.title">{{ candidate.title }}</span>
@@ -1257,8 +1286,8 @@ const ORIENTATION_LABELS = {
             </ul>
           </div>
 
-          <!-- 素材。見出し・アップロード・画像を出す長さは、一覧の件数・再読み込みと同じ1行に並べ、そのすぐ下にサムネイルを出す -->
-          <div ref="assetGridBox">
+          <!-- 素材。見出し（映像は切り替え）・アップロード・画像を出す長さは、一覧の件数・再読み込みと同じ1行に並べ、そのすぐ下にサムネイルを出す -->
+          <div v-show="mediaShown !== 'videos'" ref="assetGridBox">
             <AssetGrid
               v-if="source !== null"
               :key="`${source}-${uploadCount}`"
@@ -1268,7 +1297,8 @@ const ORIENTATION_LABELS = {
               @pick="addAsset($event, insertPlace ?? undefined)"
             >
               <template #head>
-                <h4>{{ source === 'audio' ? t({ en: 'Audio in assets', ja: '素材の音声' }) : t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
+                <MovieMediaSwitch v-if="source === 'media' && candidates.length > 0" selected="assets" @choose="chooseMedia" />
+                <h4 v-else>{{ source === 'audio' ? t({ en: 'Audio in assets', ja: '素材の音声' }) : t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
                 <button type="button" class="plain" :disabled="busy" @click="fileInput?.click()">
                   {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
                 </button>

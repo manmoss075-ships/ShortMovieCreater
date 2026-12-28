@@ -7,6 +7,8 @@ import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
 // 最後に名前を変えた素材。ほかの画面で開いたままの一覧（Movie など）にも新しい名前を出すため、関数の外に1つだけ持つ
 const renamed = ref<Asset | null>(null)
+// 最後に削除した素材。削除は素材の画面だけで行うので、ほかの画面で開いたままの一覧からも外す
+const removed = ref<Asset | null>(null)
 
 // 保存してある素材（アップロードしたもの、YouTubeから取り込んだもの）の一覧。新しい順。
 // 参考に選ぶ・外すは、作成のページと同じ選択（useAssets）を変える
@@ -20,6 +22,10 @@ export function useAssetLibrary() {
 
   watch(renamed, (asset) => {
     if (asset) library.value = library.value.map((a) => (a.id === asset.id ? asset : a))
+  })
+
+  watch(removed, (asset) => {
+    if (asset) library.value = library.value.filter((a) => a.id !== asset.id)
   })
 
   async function reload() {
@@ -90,7 +96,7 @@ export function useAssetLibrary() {
         error.value = t(errorMessage(body, res.status, { en: 'Deleting the asset', ja: '素材の削除' }))
         return
       }
-      library.value = library.value.filter((a) => a.id !== asset.id)
+      removed.value = { ...asset }
       removeAsset(asset.id)
       if (target.value?.asset.id === asset.id) clearVideo()
     } catch {

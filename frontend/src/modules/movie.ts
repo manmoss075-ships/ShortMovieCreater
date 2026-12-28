@@ -1,9 +1,9 @@
 // Movie の画面（タイムラインで動画を組む）の、時間の計算と依頼の形。Vue も fetch も使わない。
 // 時間はすべて秒。映像のトラックはクリップを隙間なく並べ、音声のトラックはクリップを好きな位置に置く
 
-import type { Job, MovieTransition, Video } from '../types/api.ts'
+import type { MovieTransition, Video } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
-import { kindLabel } from './job.ts'
+import { VIDEO_KIND_LABELS, videoName } from './video.ts'
 
 // バックエンドの schemas/movie.py と同じ上限
 export const MAX_MOVIE_VIDEO_CLIPS = 50
@@ -704,18 +704,17 @@ export function transitionLabel(transition: MovieTransition): Localized {
 
 // ---- 足す候補
 
-// 映像のトラックに足せる、できあがった動画。どのタスクでできた動画かを添える
-export type MovieCandidate = { jobId: string; title: string; label: Localized; video: Video }
+// 映像のトラックに足せる、できあがった動画。一覧に出す名前と種類を添える
+export type MovieCandidate = { title: string; label: Localized; video: Video }
 
-// タスクの一覧から、足せる動画（終わったタスクでできた動画）を取り出す。
-// YouTube から取り込んだだけの素材は、動画として仕上がっていないので含めない（素材の一覧から足す）。
-// ナレーションは音声なので含めない（音声の素材として足す）
-export function movieCandidates(jobs: Job[]): MovieCandidate[] {
-  return jobs.flatMap((job) =>
-    job.kind !== 'youtube_import' && job.kind !== 'narration' && job.status === 'done' && job.video
-      ? [{ jobId: job.id, title: job.title, label: kindLabel(job), video: job.video }]
-      : [],
-  )
+export function movieCandidateOf(video: Video): MovieCandidate {
+  return { title: videoName(video), label: VIDEO_KIND_LABELS[video.kind], video }
+}
+
+// 作った動画の一覧から、足せる動画を取り出す。
+// YouTube から取り込んだだけの素材や、ナレーションの音声は、作った動画の一覧に無い（素材の一覧から足す）
+export function movieCandidates(videos: Video[]): MovieCandidate[] {
+  return videos.map(movieCandidateOf)
 }
 
 // ---- 画像・動画の映す範囲

@@ -40,6 +40,11 @@ export function sameMovieEdit(a: MovieEdit, b: MovieEdit): boolean {
   return (Object.keys(a) as (keyof MovieEdit)[]).every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]))
 }
 
+// 続きを編集するものがあるか（クリップか字幕が1つでもあるか）
+export function hasClips(edit: MovieEdit): boolean {
+  return edit.videoClips.length + edit.audioClips.length + edit.subtitles.length > 0
+}
+
 // ---- ブラウザーに保存する形
 
 // 形を変えて前のものを読めなくなったら増やす。項目を足すだけなら、無いときの既定を parseMovieEdit() で決めて、増やさない
