@@ -249,3 +249,117 @@ def test_縦型の動画とMovieの動画も_タスクの名前と種類が残�
     assert (made["title"], made["kind"]) == ("旅の記録", "movie")
     videos = {video["id"]: video for video in client.get("/api/videos").json()}
     assert videos == {layout["id"]: layout, made["id"]: made}
+
+
+# --- 名前の変更 ---
+
+
+def test_名前を変えても並び順と日時とほかの情報は変わらない(storage, tmp_path):
+    older, newer = saved_video(tmp_path, "古い動画"), saved_video(tmp_path, "新しい動画", VideoKind.MOVIE)
+    set_time(storage, older, 1000)
+    set_time(storage, newer, 2000)
+    before = client.get("/api/videos").json()
+
+    response = client.patch(f"/api/videos/{older}", json={"title": "  夏の思い出  "})
+
+    assert response.status_code == 200
+    assert response.json() == {**before[1], "title": "夏の思い出"}
+    assert client.get("/api/videos").json() == [before[0], response.json()]
+
+
+def test_情報の無い動画にも名前を付けられる(storage):
+    video_id = old_video(storage)
+
+    response = client.patch(f"/api/videos/{video_id}", json={"title": "昔の動画"})
+
+    assert (response.status_code, response.json()["title"], response.json()["kind"]) == (200, "昔の動画", "unknown")
+    assert client.get("/api/videos").json() == [response.json()]
+
+
+def test_空の名前にすると名前が消える(tmp_path):
+    video_id = saved_video(tmp_path)
+
+    assert client.patch(f"/api/videos/{video_id}", json={"title": "  "}).json()["title"] == ""
+    assert client.get("/api/videos").json()[0]["title"] == ""
+
+
+def test_長すぎる名前は422(tmp_path):
+    video_id = saved_video(tmp_path)
+
+    assert client.patch(f"/api/videos/{video_id}", json={"title": "あ" * 200}).status_code == 200
+    assert client.patch(f"/api/videos/{video_id}", json={"title": "あ" * 201}).status_code == 422
+
+
+def test_一覧がファイルを読んでいる間に付けた名前は消えない(storage, monkeypatch):
+    video_id = old_video(storage)
+    original = media.video_seconds
+    renamed = []
+
+    def video_seconds(path):
+        # 一覧がファイルを読んでいる途中で、名前の変更が終わった、という形にする
+        if not renamed:
+            renamed.append(True)
+            assert video_service.rename_video(video_id, "先に付けた名前") is not None
+        return original(path)
+
+    monkeypatch.setattr(media, "video_seconds", video_seconds)
+
+    assert client.get("/api/videos").json()[0]["title"] == "先に付けた名前"
+    assert client.get("/api/videos").json()[0]["title"] == "先に付けた名前"
+
+
+# --- 削除 ---
+
+
+def test_削除すると一覧から消え_情報と一緒にごみ箱に移る(storage, tmp_path):
+    video_id, other = saved_video(tmp_path), saved_video(tmp_path)
+
+    response = client.delete(f"/api/videos/{video_id}")
+
+    assert response.status_code == 204
+    assert [video["id"] for video in client.get("/api/videos").json()] == [other]
+    assert list(storage.video_dir.glob(f"{video_id}*")) == []
+    trash = storage.trash_dir / "videos"
+    assert {path.name for path in trash.iterdir()} == {f"{video_id}.mp4", f"{video_id}.json"}
+    # 削除した動画を使おうとしても、想定外のエラーにはならない
+    assert client.get(f"/api/videos/{video_id}/file").status_code == 404
+    assert client.delete(f"/api/videos/{video_id}").status_code == 404
+    clip = {"video_id": video_id, "start_seconds": 0, "seconds": 1}
+    response = client.post("/api/movies", json={"video_clips": [clip]})
+    assert response.status_code == 400
+    assert "動画が見つかりません" in response.json()["detail"]
+
+
+def test_ごみ箱から戻せば_名前も日時も元のまま一覧に出る(storage, tmp_path):
+    video_id = saved_video(tmp_path, "戻す動画")
+    before = client.get("/api/videos").json()
+    client.delete(f"/api/videos/{video_id}")
+
+    for path in (storage.trash_dir / "videos").iterdir():
+        path.rename(storage.video_dir / path.name)
+
+    assert client.get("/api/videos").json() == before
+
+
+def test_情報の無い動画も削除できる(storage):
+    video_id = old_video(storage)
+
+    assert client.delete(f"/api/videos/{video_id}").status_code == 204
+    assert client.get("/api/videos").json() == []
+
+
+@pytest.mark.parametrize("video_id", ["0" * 32, "secret", "layouts", "jobs", "..%2Fsecret"])
+def test_無い動画やIDの形でないものは_名前の変更も削除も404(storage, video_id):
+    make_mp4(storage.video_dir / "secret.mp4")
+    make_mp4(storage.video_dir.parent / "secret.mp4")
+
+    assert client.patch(f"/api/videos/{video_id}", json={"title": "x"}).status_code == 404
+    assert client.delete(f"/api/videos/{video_id}").status_code == 404
+    assert (storage.video_dir / "secret.mp4").is_file()
+    assert (storage.video_dir.parent / "secret.mp4").is_file()
+
+
+def test_動画のIDを受ける入口は_縦型とタスクの固定の入口とぶつからない():
+    assert client.get("/api/videos/jobs").json() == []
+    assert client.get("/api/videos/layouts/styles").status_code == 200
+    assert client.delete("/api/videos/layouts/styles").status_code == 200

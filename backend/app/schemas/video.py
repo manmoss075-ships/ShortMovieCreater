@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.schemas.app_settings import ScriptLanguage
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
@@ -17,6 +17,9 @@ MAX_VIDEO_SECONDS = 15
 
 # 動画のIDの形。ファイル名に使うので、これ以外は受け付けない
 VIDEO_ID_PATTERN = r"^[0-9a-f]{32}$"
+
+# 動画に付けられる名前の長さ（文字数）
+MAX_VIDEO_TITLE_LENGTH = 200
 
 
 class NarratorVoice(StrEnum):
@@ -98,6 +101,14 @@ class Video(BaseModel):
     title: str = Field(description="動画の名前。作ったときのタスクの名前か、利用者が付けた名前。無ければ空")
     kind: VideoKind = Field(description="種類。AI動画・AI動画の修正・縦型・Movie・不明")
     created_at: datetime = Field(description="保存した日時")
+
+
+class VideoUpdate(BaseModel):
+    """動画の名前の変更の依頼。"""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_VIDEO_TITLE_LENGTH)] = Field(
+        description="付ける名前。前後の空白は除く。空なら名前を消す"
+    )
 
 
 class VideoJob(BaseModel):

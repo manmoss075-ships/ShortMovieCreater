@@ -153,6 +153,44 @@ def list_videos() -> list[Video]:
     return sorted((video for video in videos if video is not None), key=lambda video: video.created_at, reverse=True)
 
 
+def rename_video(video_id: str, title: str) -> Video | None:
+    """動画に名前を付ける。title が空なら名前を消す。動画が無い・読めないなら None。"""
+    path = find_video_file(video_id)
+    if path is None:
+        return None
+    info = _read_info(path) or _probe_info(path)
+    if info is None:
+        return None
+    with _info_lock:
+        # 上で情報を読んでいる間に削除された動画に、情報のファイルだけを作らない
+        if not path.is_file():
+            return None
+        info = info.model_copy(update={"title": title})
+        _write_info(path, info)
+        video = _to_video(path, info)
+    logger.info("動画の名前を変更: 動画ID=%s", video_id)
+    return video
+
+
+def delete_video(video_id: str) -> bool:
+    """動画を画面から見えなくする。無ければ False。
+
+    ファイルは消さず、trash_dir の videos/ へ移す（戻したいときは video_dir へ戻せば、また一覧に出る）。
+    """
+    with _info_lock:
+        path = find_video_file(video_id)
+        if path is None:
+            return False
+        trash = get_settings().trash_dir / "videos"
+        trash.mkdir(parents=True, exist_ok=True)
+        shutil.move(path, trash / path.name)
+        info = _info_file(path)
+        if info.is_file():
+            shutil.move(info, trash / info.name)
+    logger.info("動画を削除（%s へ移動）: 動画ID=%s", trash, video_id)
+    return True
+
+
 def _load(path: Path) -> Video | None:
     """保存してある動画の情報を返す。動画として読めなければ None。"""
     info = _read_info(path) or _probe_info(path)
