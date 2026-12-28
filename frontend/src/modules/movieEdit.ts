@@ -22,6 +22,7 @@ import {
   type VideoClip,
   type VideoSource,
 } from './movie.ts'
+import { isFileOf, isRecord, parseList, type Saved, within } from './savedDraft.ts'
 
 // 選択・再生位置・倍率などの、画面の見え方だけのものは含めない。
 // 項目を足すときは、ここと、下の parseMovieEdit() と、useMovieEditor の readEdit()・writeEdit() に足す
@@ -86,36 +87,12 @@ const ROUNDING_SECONDS = SNAP_SECONDS + 1e-6
 const MIN_TRANSITION_SECONDS = 0.1
 const MAX_TRANSITION_SECONDS = 5
 
-type Saved = Record<string, unknown>
-
-function isRecord(value: unknown): value is Saved {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function within(value: unknown, low: number, high: number): value is number {
-  return typeof value === 'number' && value >= low && value <= high
-}
-
 function isOrientation(value: unknown): value is MovieOrientation {
   return typeof value === 'string' && Object.hasOwn(MOVIE_CANVAS, value)
 }
 
 function isTransition(value: unknown): value is VideoClip['transition'] {
   return typeof value === 'string' && Object.hasOwn(TRANSITION_DEFAULT_SECONDS, value)
-}
-
-// 素材・動画のID（バックエンドの ASSET_ID_PATTERN・VIDEO_ID_PATTERN と同じ）で、url がそのファイルを指しているか
-function isFileOf(folder: 'assets' | 'videos', id: unknown, url: unknown): boolean {
-  return typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) && url === `/api/${folder}/${id}/file`
-}
-
-// 並びの1つずつを読み、読めないもの（null）を除く
-function parseList<T>(value: unknown, parse: (item: Saved) => T | null): T[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((item: unknown) => {
-    const parsed = isRecord(item) ? parse(item) : null
-    return parsed === null ? [] : [parsed]
-  })
 }
 
 // もとの start 秒目から seconds 秒の範囲が、もとの長さに収まっているか

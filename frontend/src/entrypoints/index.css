@@ -5260,6 +5260,17 @@ main.page-movie {
   background: var(--danger-bg);
 }
 
+/* 開いたときに書きかけを戻したことの知らせ（「前回の続きです　最初からにする」） */
+.draft-notice {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+}
+
+.draft-notice button.link {
+  margin-left: 0.75rem;
+}
+
 /* 作った動画の画面。カードを並べるので、タスク・素材の画面と同じ幅にする */
 main.page-videos {
   max-width: 64rem;
