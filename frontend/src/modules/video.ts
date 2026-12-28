@@ -1,4 +1,4 @@
-import type { NarratorVoice, Video, VideoKind, VideoOrientation } from '../types/api.ts'
+import type { Video, VideoKind, VideoOrientation } from '../types/api.ts'
 import { formatSavedAt } from './asset.ts'
 import type { Localized } from './i18n.ts'
 
@@ -44,12 +44,6 @@ export const ORIENTATIONS: { value: VideoOrientation; label: Localized; size: st
     size: '16:9・1920×1080',
     use: { en: 'Regular YouTube videos, etc.', ja: '通常のYouTube動画など' },
   },
-]
-
-// 画面で選べるナレーターの声
-export const NARRATOR_VOICES: { value: NarratorVoice; label: Localized }[] = [
-  { value: 'female', label: { en: 'Female', ja: '女性' } },
-  { value: 'male', label: { en: 'Male', ja: '男性' } },
 ]
 
 // その長さ（秒）の動画を1回で作れるか

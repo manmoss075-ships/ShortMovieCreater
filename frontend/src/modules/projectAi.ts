@@ -3,14 +3,14 @@
 // AIに頼んで待っているもの（AiWait）を残す。待っているものは、ページを閉じても、次に開いたときに受け取る
 
 import type { Asset, ProjectInput, Scene, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
-import { MAX_ASSETS, videoReferenceProblem } from './asset.ts'
+import { videoReferenceProblem } from './asset.ts'
 import type { Localized } from './i18n.ts'
 import { MAX_SUBTITLE_LENGTH, MIN_CLIP_SECONDS, snap, snapDown, type SubtitleClip, type VideoClip } from './movie.ts'
 import type { MovieEdit } from './movieEdit.ts'
-import { choiceOr, isFileId, isRecord, numberOr, parseAsset, parseList, type Saved, textOf, within } from './savedDraft.ts'
+import { choiceOr, isFileId, isRecord, numberOr, parseList, type Saved, textOf, within } from './savedDraft.ts'
 import { emptyDetails } from './scenarioExample.ts'
 import { scriptProblem, totalSeconds } from './script.ts'
-import { MAX_INSTRUCTIONS_LENGTH, MAX_THEME_LENGTH, MIN_SCRIPT_SECONDS, parseDetails, parseScript } from './scriptDraft.ts'
+import { MAX_INSTRUCTIONS_LENGTH, MAX_THEME_LENGTH, MIN_SCRIPT_SECONDS, parseDetails, parseReferences, parseScript } from './scriptDraft.ts'
 import { canGenerate, MAX_SECONDS, MIN_SECONDS, ORIENTATIONS } from './video.ts'
 import type { SpeechTarget } from './voice.ts'
 
@@ -57,12 +57,6 @@ export function parseProjectScript(value: unknown): ProjectScript | null {
     voice: choiceOr(value.voice, VOICES, base.voice),
     revision: textOf(value.revision, MAX_INSTRUCTIONS_LENGTH),
   }
-}
-
-// 参考素材。同じものは1つにまとめ、上限までにする
-function parseReferences(value: unknown): Asset[] {
-  const assets = parseList(value, (item) => parseAsset(item, ['image', 'video']))
-  return assets.filter((asset, index) => assets.findIndex(({ id }) => id === asset.id) === index).slice(0, MAX_ASSETS)
 }
 
 // 「映像」（visual_description）は、動画を作るAIには渡らない。直したら、AIに渡す video_prompt の後ろに、

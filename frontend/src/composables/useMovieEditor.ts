@@ -256,7 +256,7 @@ export function measure(url: string, kind: 'video' | 'audio'): Promise<{ seconds
 }
 
 // 画像の向き。読めなければ null
-function measureImage(url: string): Promise<MovieOrientation | null> {
+export function measureImage(url: string): Promise<MovieOrientation | null> {
   return new Promise((resolve) => {
     const image = new Image()
     image.onload = () => resolve(orientationOf(image.naturalWidth, image.naturalHeight))

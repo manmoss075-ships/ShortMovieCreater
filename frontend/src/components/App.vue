@@ -4,7 +4,7 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
-import { useMovieDraft } from '../composables/useMovieDraft.ts'
+import { useDraftMoves } from '../composables/useDraftMoves.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
@@ -24,7 +24,7 @@ const { api, check } = useApiHealth()
 const { refresh } = useJobs()
 const { tab, projectId, go } = useNavigation()
 const { t, loadPreference } = useLocale()
-const { moveMovieDraft } = useMovieDraft()
+const { moveDrafts } = useDraftMoves()
 const { reload: reloadProjects } = useProjects()
 const { selected: selectedVideo, closeVideo } = useVideoLibrary()
 
@@ -41,8 +41,8 @@ onMounted(() => {
   void check()
   void refresh()
   void reloadProjects()
-  // 作品ができる前の編集が残っていれば、作品にして移す
-  void moveMovieDraft()
+  // 前の画面の書きかけが残っていれば、作品にして移す
+  void moveDrafts()
 })
 </script>
 

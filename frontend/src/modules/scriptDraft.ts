@@ -1,13 +1,14 @@
-// Scenario の書きかけ（入力と、手直し中の台本）を、ブラウザーに残す形。Vue も fetch も使わない
+// 保存してある台本と、その条件の読み方。
+// 前の「台本」の画面がブラウザーに残していた書きかけも、作品に移すとき（movedDraft.ts）に読む。Vue も fetch も使わない
 
 import type { Asset, Character, Scene, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
 import { MAX_ASSETS } from './asset.ts'
-import { choiceOr, isFileId, isRecord, numberOr, openDraft, parseAsset, parseList, type Saved, serializeDraft, textOf } from './savedDraft.ts'
+import { choiceOr, isRecord, numberOr, openDraft, parseAsset, parseList, type Saved, textOf } from './savedDraft.ts'
 import { emptyDetails } from './scenarioExample.ts'
 import { emptyScene, SCENE_PURPOSE_IDS } from './script.ts'
 import { MAX_SECONDS, ORIENTATIONS } from './video.ts'
 
-// 項目を足すときは、ここと、下の emptyScriptDraft()・parseScriptDraft() と、useScriptForm の readDraft()・writeDraft() に足す
+// 前の画面の書きかけ
 export type ScriptDraft = {
   theme: string
   durationSeconds: number
@@ -17,12 +18,8 @@ export type ScriptDraft = {
   // 参考素材。並び順が番号
   assets: Asset[]
   script: Script | null
-  // 開いている（上書き保存する）保存した台本のID。まだ保存していなければ null
-  savedId: string | null
-  // AIへの直しの指示（入力中のもの）と、これまで出した指示
+  // AIへの直しの指示（入力中のもの）と、場面の作り直しの欄
   revision: string
-  revisionHistory: string[]
-  // 場面の作り直しの欄
   sceneRevision: { index: number; text: string } | null
 }
 
@@ -34,46 +31,20 @@ const MAX_DETAIL_LENGTH = 300
 // 1つの場面の長さの上限（秒）。桁違いの値だけを既定に戻す
 const MAX_SCENE_SECONDS = 600
 
-// 最初の状態。何も入力していない
-export function emptyScriptDraft(): ScriptDraft {
-  return {
-    theme: '',
-    // 1回で動画にできる上限
-    durationSeconds: MAX_SECONDS,
-    orientation: 'vertical',
-    instructions: '',
-    details: emptyDetails(),
-    assets: [],
-    script: null,
-    savedId: null,
-    revision: '',
-    revisionHistory: [],
-    sceneRevision: null,
-  }
-}
-
-export function serializeScriptDraft(draft: ScriptDraft): string {
-  return serializeDraft(draft)
-}
-
 // 読めなければ null。形や範囲のおかしい項目は、捨てるか既定に戻す
 export function parseScriptDraft(text: string): ScriptDraft | null {
   const saved = openDraft(text)
   if (!saved) return null
-  const base = emptyScriptDraft()
   const script = parseScript(saved.script)
   return {
     theme: textOf(saved.theme, MAX_THEME_LENGTH),
-    durationSeconds: numberOr(saved.durationSeconds, MIN_SCRIPT_SECONDS, MAX_SECONDS, base.durationSeconds),
-    orientation: choiceOr(saved.orientation, ORIENTATIONS.map((option) => option.value), base.orientation),
+    durationSeconds: numberOr(saved.durationSeconds, MIN_SCRIPT_SECONDS, MAX_SECONDS, MAX_SECONDS),
+    orientation: choiceOr(saved.orientation, ORIENTATIONS.map((option) => option.value), 'vertical'),
     instructions: textOf(saved.instructions, MAX_INSTRUCTIONS_LENGTH),
     details: parseDetails(saved.details),
-    assets: parseAssets(saved.assets),
+    assets: parseReferences(saved.assets),
     script,
-    // 台本が読めなければ、上書きする中身も無い
-    savedId: script && isFileId(saved.savedId) ? saved.savedId : null,
     revision: textOf(saved.revision, MAX_INSTRUCTIONS_LENGTH),
-    revisionHistory: Array.isArray(saved.revisionHistory) ? saved.revisionHistory.filter((item) => typeof item === 'string') : [],
     sceneRevision: script ? parseSceneRevision(saved.sceneRevision, script) : null,
   }
 }
@@ -85,8 +56,8 @@ export function parseDetails(value: unknown): ScriptDetails {
   return details
 }
 
-// 同じ素材が2つあれば、前のものだけにする
-function parseAssets(value: unknown): Asset[] {
+// 参考素材。同じものは1つにまとめ、上限までにする
+export function parseReferences(value: unknown): Asset[] {
   const assets = parseList(value, (item) => parseAsset(item, ['image', 'video']))
   return assets.filter((asset, index) => assets.findIndex((item) => item.id === asset.id) === index).slice(0, MAX_ASSETS)
 }

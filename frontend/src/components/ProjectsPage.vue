@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
-import { useMovieDraft } from '../composables/useMovieDraft.ts'
+import { useDraftMoves } from '../composables/useDraftMoves.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { useProjects } from '../composables/useProjects.ts'
@@ -13,6 +13,7 @@ import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
 import { MAX_THEME_LENGTH } from '../modules/scriptDraft.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { YoutubeImportJob } from '../types/api.ts'
+import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
 import SavedScriptList from './SavedScriptList.vue'
 import VideoGrid from './VideoGrid.vue'
@@ -23,7 +24,7 @@ const { projects, loaded, loadError, reload } = useProjects()
 const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
 const { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startWithScript } = useProjectStart()
 const { error: actionError } = useProjectActions()
-const { moveError, moveMovieDraft } = useMovieDraft()
+const { moveError, moveDrafts } = useDraftMoves()
 const { scripts, reload: reloadScripts } = useSavedScripts()
 const { tab } = useNavigation()
 const { t } = useLocale()
@@ -33,7 +34,7 @@ function onOpen() {
   void reload()
   void reloadVideos()
   void reloadScripts()
-  void moveMovieDraft()
+  void moveDrafts()
 }
 watch(
   tab,
@@ -184,8 +185,9 @@ async function onAi() {
     <p v-if="moveError" class="error" role="alert">
       {{ t({ en: 'Your earlier edit in this browser could not be turned into a project. It is still kept.', ja: 'このブラウザーに残っている前の編集を、作品に移せませんでした。編集は残っています。' }) }}
       {{ t(moveError) }}
-      <button type="button" class="link" @click="moveMovieDraft">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
+      <button type="button" class="link" @click="moveDrafts">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
     </p>
+    <MovedDrafts />
     <p v-if="loadError" class="error" role="alert">
       {{ loadError }}
       <button type="button" class="link" @click="onOpen">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>

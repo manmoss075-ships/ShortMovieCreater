@@ -1,17 +1,12 @@
-import type { LayoutSettings, Subtitle, TextStyle } from '../types/api.ts'
+import type { LayoutSettings, TextStyle } from '../types/api.ts'
 
 // 縦型（9:16）の仕上がりを、画面で CSS だけで描くための計算。
 // 位置と大きさは、書き出す動画を描くバックエンド（app/layout.py）と同じ式・同じ値（layout.toml）で決める
 
 // 動画全体と中央の動画の枠の大きさ（px）。バックエンドの CANVAS_WIDTH・CANVAS_HEIGHT・VIDEO_HEIGHT と同じ値
-export const CANVAS_WIDTH = 1080
+const CANVAS_WIDTH = 1080
 export const CANVAS_HEIGHT = 1920
 export const VIDEO_HEIGHT = 608
-
-// 中央に画像を置くときの、できあがる動画の長さ（秒）。範囲はバックエンドの MIN/MAX_LAYOUT_IMAGE_SECONDS と同じ
-export const DEFAULT_LAYOUT_IMAGE_SECONDS = 5
-export const MIN_LAYOUT_IMAGE_SECONDS = 1
-export const MAX_LAYOUT_IMAGE_SECONDS = 90
 
 // 書き出しに使うフォント（Noto Sans / Serif CJK JP）と同じ字形のフォントを先に並べる
 const FONT_FAMILIES = {
@@ -51,7 +46,7 @@ function bandPaddingX(style: TextStyle): number {
 }
 
 // 文字を折り返す幅（px）。帯を敷くときは、帯が余白にはみ出さないよう、その分だけ狭くする（バックエンドの _text_width と同じ）。
-// canvasWidth は動画の幅（Movie の横の動画では 1920）
+// canvasWidth は動画の幅（横の動画では 1920）
 export function textWidthOf(paddingX: number, style: TextStyle, canvasWidth = CANVAS_WIDTH): number {
   const width = canvasWidth - paddingX * 2
   return style.highlight ? width - bandPaddingX(style) * 2 : width
@@ -82,10 +77,4 @@ export function bandCssOf(style: TextStyle): Record<string, string> {
     boxDecorationBreak: 'clone',
     WebkitBoxDecorationBreak: 'clone',
   }
-}
-
-// その時刻（秒）に出ている時間指定の字幕。無ければ null。
-// 書き出しの ffmpeg（between(t, 開始, 終了)）と同じく、開始と終了の時刻ちょうども含める
-export function subtitleAt(subtitles: Subtitle[], seconds: number): Subtitle | null {
-  return subtitles.find((s) => s.text.trim() && s.start_seconds <= seconds && seconds <= s.end_seconds) ?? null
 }
