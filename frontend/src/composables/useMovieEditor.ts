@@ -92,6 +92,7 @@ function readEdit(): MovieEdit {
     title: title.value,
     orientation: orientation.value,
     originalVolume: originalVolume.value,
+    captionStyle: { ...captionStyle.value },
     videoClips: toRaw(videoClips.value),
     audioClips: toRaw(audioClips.value),
     subtitles: toRaw(subtitles.value),
@@ -103,6 +104,7 @@ function writeEdit(edit: MovieEdit) {
   title.value = edit.title
   orientation.value = edit.orientation
   originalVolume.value = edit.originalVolume
+  captionStyle.value = { ...edit.captionStyle }
   videoClips.value = edit.videoClips
   audioClips.value = edit.audioClips
   subtitles.value = edit.subtitles

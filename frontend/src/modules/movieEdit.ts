@@ -3,11 +3,15 @@
 import {
   type AudioClip,
   type CaptionPosition,
+  type CaptionStyle,
+  DEFAULT_CAPTION_STYLE,
   type ImageFraming,
   MAX_AUDIO_REPEAT,
+  MAX_CAPTION_SIZE,
   MAX_IMAGE_ZOOM,
   MAX_MOVIE_SECONDS,
   MAX_SUBTITLE_LENGTH,
+  MIN_CAPTION_SIZE,
   MIN_CLIP_SECONDS,
   MOVIE_CANVAS,
   type MovieOrientation,
@@ -25,6 +29,7 @@ export type MovieEdit = {
   title: string
   orientation: MovieOrientation
   originalVolume: number
+  captionStyle: CaptionStyle
   videoClips: VideoClip[]
   audioClips: AudioClip[]
   subtitles: SubtitleClip[]
@@ -60,6 +65,7 @@ export function parseMovieEdit(text: string): MovieEdit | null {
     title: typeof edit.title === 'string' ? edit.title.slice(0, MAX_TITLE_LENGTH) : '',
     orientation: isOrientation(edit.orientation) ? edit.orientation : 'horizontal',
     originalVolume: within(edit.originalVolume, 0, 1) ? edit.originalVolume : 1,
+    captionStyle: parseCaptionStyle(edit.captionStyle),
     videoClips: parseList(edit.videoClips, parseVideoClip),
     audioClips: parseList(edit.audioClips, parseAudioClip),
     subtitles: parseList(edit.subtitles, parseSubtitle),
@@ -183,6 +189,18 @@ function parseSubtitle(value: Saved): SubtitleClip | null {
   if (typeof text !== 'string' || text.length > MAX_SUBTITLE_LENGTH) return null
   if (!within(at, 0, MAX_MOVIE_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
   return { key: newKey('subtitle'), text, at, seconds, position: parsePosition(value.position) }
+}
+
+// 字幕の見た目。無い（前に保存した）・おかしいなら既定にする
+function parseCaptionStyle(value: unknown): CaptionStyle {
+  if (!isRecord(value)) return { ...DEFAULT_CAPTION_STYLE }
+  const { size, color, band } = value
+  const sizeFits = size === null || (within(size, MIN_CAPTION_SIZE, MAX_CAPTION_SIZE) && Number.isInteger(size))
+  return sizeFits && isColor(color) && (band === null || isColor(band)) ? { size, color, band } : { ...DEFAULT_CAPTION_STYLE }
+}
+
+function isColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 }
 
 function parsePosition(value: unknown): CaptionPosition | null {
