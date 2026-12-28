@@ -5,6 +5,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
+import DraftNotice from './DraftNotice.vue'
 import SavedScriptList from './SavedScriptList.vue'
 
 import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
@@ -26,6 +27,9 @@ const {
   sceneRevision,
   savedId,
   saved,
+  draft,
+  missing,
+  startOver,
   totalSeconds,
   problem,
   submit,
@@ -79,6 +83,15 @@ function openSaved(item: Parameters<typeof open>[0]) {
 <template>
   <section>
     <h2>Scenario</h2>
+
+    <DraftNotice
+      :resumed="draft.resumed.value"
+      :missing="missing"
+      :edited="draft.edited"
+      :disabled="busy !== null"
+      @start-over="startOver"
+      @close-missing="missing = []"
+    />
 
     <form class="script-form" @submit.prevent="submit">
       <label>
