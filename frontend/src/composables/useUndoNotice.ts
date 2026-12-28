@@ -20,8 +20,6 @@ type Options = {
   undo: () => Failure | Promise<Failure>
   // もう戻してはいけなくなったか（あとから別の編集をしたなど）。true になったら知らせを消す
   stale?: () => boolean
-  // 戻されないまま知らせが消えたときの処理
-  onGone?: () => void
 }
 
 type UndoNotice = Options & {
@@ -94,17 +92,14 @@ function hold(by: keyof typeof holds, on: boolean) {
 
 // ---- 出す・消す
 
-// 今の知らせを next に入れ替える。戻されなかった前の知らせには、消えたことを伝える
+// 今の知らせを next に入れ替える
 function replace(next: UndoNotice | null) {
-  const before = notice.value
   clearTimeout(timer)
   timer = undefined
   covered = false
   holds.pointer = false
   holds.focus = false
   notice.value = next
-  // 戻している途中のものは、戻せなかったと分かってから伝える（undo）
-  if (before && !before.undoing) before.onGone?.()
 }
 
 function show(message: Localized, options: Options) {
@@ -130,10 +125,7 @@ async function undo() {
   notice.value = { ...current, undoing: true, failure: null }
   const failure = await current.undo()
   // 戻している間に別のものを消していたら、その知らせはそのままにする
-  if (notice.value?.id !== current.id) {
-    if (failure !== null) current.onGone?.()
-    return
-  }
+  if (notice.value?.id !== current.id) return
   if (failure === null) {
     close()
     return

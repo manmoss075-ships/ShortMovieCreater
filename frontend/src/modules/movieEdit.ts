@@ -231,12 +231,3 @@ export function editSources(edit: MovieEdit): Map<string, string> {
     ...edit.audioClips.map((clip): [string, string] => [clip.url, clip.title]),
   ])
 }
-
-// urls のファイルを使うクリップを外す
-export function withoutSources(edit: MovieEdit, urls: Set<string>): MovieEdit {
-  return {
-    ...edit,
-    videoClips: edit.videoClips.filter((clip) => !urls.has(clip.source.url)),
-    audioClips: edit.audioClips.filter((clip) => !urls.has(clip.url)),
-  }
-}

@@ -9,6 +9,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
+import { useProjectExport } from '../composables/useProjectExport.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
@@ -51,13 +52,16 @@ import {
   type VideoClip,
   zoomFraming,
 } from '../modules/movie.ts'
+import { UNTITLED_PROJECT } from '../modules/project.ts'
 import { formatDuration } from '../modules/video.ts'
 import type { MovieTransition } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
 import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
+import ExportPanel from './ExportPanel.vue'
 import MovieTimeline from './MovieTimeline.vue'
+import ProjectSaveState from './ProjectSaveState.vue'
 import RangePicker from './RangePicker.vue'
 import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
 
@@ -82,7 +86,6 @@ const {
   playhead,
   pxPerSecond,
   zoomPercent,
-  loading,
   busy,
   error,
   beats,
@@ -112,19 +115,20 @@ const {
   seek,
   zoom,
   setZoom,
-  submit,
   clearAll,
   canUndo,
   canRedo,
   undo,
   redo,
   cutHistory,
-  missingSources,
+  missingUrls,
+  sourceUrls,
   checkSources,
 } = useMovieEditor()
-const { tab } = useNavigation()
-const { reload: reloadVideos } = useVideoLibrary()
-const { show: showUndo } = useUndoNotice()
+const { tab, go } = useNavigation()
+const { selected: playingVideo, reload: reloadVideos } = useVideoLibrary()
+const { notice, show: showUndo } = useUndoNotice()
+const { panelOpen: exportOpen, exporting, exported, start: startExport } = useProjectExport()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -135,15 +139,15 @@ const bottomPanelHeight = useElementHeight(bottomPanel)
 const panelOpen = ref(true)
 // パネルの上の縁を上下に引っ張って変えた高さ。閉じているあいだは使わない
 const panelResize = usePanelResize(bottomPanel)
-const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
+const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume, missingUrls)
 // 再生している間は、Timeline に並べるコマをゆっくり取る（再生が途切れないように）
 useFrameRest(() => preview.playing.value)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
 const framing = useClipFraming(preview.current, orientation, updateVideo, select)
 
-// 「使うところを選ぶ」画面を開いたら、後ろのプレビューは止める
-watch(picking, (pick) => {
-  if (pick) preview.pause()
+// 「使うところを選ぶ」画面や、作った動画を大きく再生する画面を開いたら、後ろのプレビューは止める
+watch([picking, playingVideo], ([pick, video]) => {
+  if (pick || video) preview.pause()
 })
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
@@ -251,10 +255,15 @@ function setCaptionBand(event: Event) {
   updateCaptionStyle({ band: (event.target as HTMLInputElement).checked ? DEFAULT_CAPTION_BAND : null })
 }
 
-// ほかの画面に移ったら止める。戻ってきたら、まだ確かめられていない素材・動画があるかを確かめる
+// ほかの画面に移ったら止める。戻ってきたら、使っている素材・動画がまだあるかを確かめる
 watch(tab, (next) => {
-  if (next === 'movie') void checkSources()
+  if (next === 'project') void checkSources()
   else preview.pause()
+})
+
+// 削除した・元に戻したとき（下の知らせが変わる）と、使う素材・動画が変わったとき（⌘Z で戻ったものも）にも確かめる
+watch([() => notice.value?.id, () => sourceUrls.value.join('\n')], () => {
+  if (tab.value === 'project') void checkSources()
 })
 
 // タイムラインに落とされたもの（一覧の項目か、ファイル）を、落とした位置に足す
@@ -502,7 +511,7 @@ const ARROW_SHIFT_SECONDS = 1
 // S で再生位置で分ける、T で字幕を入れる、Esc で選ぶのをやめる。⌘・Ctrl との組み合わせは、元に戻す・やり直すだけに使う。
 // 入力欄・つまみ・選択欄にいるときは効かせない。ボタンにいるときは、←→ だけを効かせる
 function onKey(event: KeyboardEvent) {
-  if (tab.value !== 'movie' || event.defaultPrevented) return
+  if (tab.value !== 'project' || event.defaultPrevented) return
   if (event.ctrlKey || event.metaKey) {
     onHistoryKey(event)
     return
@@ -600,6 +609,8 @@ function onZoomInput(event: Event) {
 
 // 中身の終わりまでが一度に見える倍率にして、頭から見せる。パネルを閉じていれば、幅を測れるよう先に開く
 const timeline = ref<InstanceType<typeof MovieTimeline> | null>(null)
+// いまの内容で書き出せるか
+const canMake = computed(() => !exporting.value && !busy.value && problem.value === null)
 const contentEnd = computed(() => timelineEnd(videoClips.value, audioClips.value, subtitles.value))
 
 async function showAll() {
@@ -631,12 +642,16 @@ const ORIENTATION_LABELS = {
     :class="['movie-page', { 'panel-open': panelOpen }]"
     :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }"
   >
-    <div :class="['movie-workspace', orientation]">
+    <div :class="['movie-workspace', orientation, { exporting: exportOpen }]">
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
+        <div class="project-head">
+          <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
+          <ProjectSaveState />
+        </div>
         <label>
           {{ t({ en: 'Title', ja: '名前' }) }}
-          <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
+          <input v-model="title" type="text" maxlength="200" :placeholder="t(UNTITLED_PROJECT)" />
         </label>
         <label>
           {{ t({ en: 'Orientation', ja: '向き' }) }}
@@ -656,21 +671,20 @@ const ORIENTATION_LABELS = {
           </button>
           <button type="button" class="link" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </p>
-        <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="submit">
-          {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
+        <button type="button" :disabled="!canMake" :aria-busy="exporting" @click="startExport">
+          {{ exporting ? t({ en: 'Exporting…', ja: '書き出し中…' }) : t({ en: 'Export', ja: '書き出す' }) }}
         </button>
+        <p v-if="!exportOpen && (exporting || exported.length > 0)">
+          <button type="button" class="link" @click="exportOpen = true">
+            {{
+              exporting
+                ? t({ en: 'See progress', ja: '進み具合を見る' })
+                : t({ en: `Exported videos (${exported.length})`, ja: `作った動画（${exported.length}本）` })
+            }}
+          </button>
+        </p>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <!-- 自動保存から戻したとき、無くなっていた素材・動画 -->
-        <p v-if="missingSources.length > 0" class="note" role="status">
-          {{
-            t({
-              en: `Removed clips whose files no longer exist: ${missingSources.join(', ')}`,
-              ja: `ファイルが無くなっているクリップを外しました: ${missingSources.join('、')}`,
-            })
-          }}
-          <button type="button" class="link" @click="missingSources = []">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
-        </p>
       </div>
 
       <div class="movie-stage">
@@ -678,7 +692,7 @@ const ORIENTATION_LABELS = {
         <div :class="['movie-preview', orientation]">
           <!-- 動画も写真も、掴んで動かすと映す位置が、ホイールで拡大率が変わる -->
           <video
-            v-show="preview.current.value && !preview.imageUrl.value"
+            v-show="preview.current.value && !preview.imageUrl.value && !preview.missing.value"
             ref="previewVideo"
             class="movie-preview-media"
             :style="framing.mediaStyle.value"
@@ -720,7 +734,8 @@ const ORIENTATION_LABELS = {
           >
             <span :style="captionDrag.bandStyle.value">{{ caption.text.trim() }}</span>
           </p>
-          <div v-if="!preview.current.value" class="movie-preview-empty">
+          <div v-if="preview.missing.value" class="movie-preview-empty">{{ t({ en: 'This file no longer exists', ja: 'この素材のファイルがありません' }) }}</div>
+          <div v-else-if="!preview.current.value" class="movie-preview-empty">
             <template v-if="videoClips.length === 0">
               {{ t({ en: 'No clips yet', ja: 'まだクリップがありません' }) }}
               <button type="button" class="quiet-button" @click="openSource('media')">{{ t({ en: 'Choose assets', ja: '素材を選ぶ' }) }}</button>
@@ -729,6 +744,9 @@ const ORIENTATION_LABELS = {
           </div>
         </div>
       </div>
+
+      <!-- 書き出しの欄。開いたまま編集を続けられる -->
+      <ExportPanel v-if="exportOpen" :can-make="canMake" />
     </div>
 
     <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値、タイムラインに足すもの。
@@ -1001,6 +1019,7 @@ const ORIENTATION_LABELS = {
         v-model:original-volume="originalVolume"
         :selected-key="selectedKey"
         :added-key="addedKey"
+        :missing-urls="missingUrls"
         @seek="onSeek"
         @select="onSelect"
         @update-video="updateVideo"
@@ -1020,7 +1039,7 @@ const ORIENTATION_LABELS = {
           :can-split="canSplitAt(videoClips, contextMenu.seconds)"
           :join-transition="contextJoin?.transition ?? null"
           :on-clip="contextMenu.clipKey !== null"
-          :can-make="!loading && !busy && problem === null"
+          :can-make="canMake"
           @play="onContextPlay"
           @insert-video="onContextInsertVideo"
           @place-audio="onContextPlaceAudio"
@@ -1028,7 +1047,7 @@ const ORIENTATION_LABELS = {
           @split="splitAtPlayhead"
           @transition="onContextTransition"
           @remove="onContextRemove"
-          @make="submit"
+          @make="startExport"
           @close="contextMenu = null"
         />
       </Teleport>
@@ -1046,7 +1065,7 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
           </label>
-          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" @click="repickRange(selectedVideo)">
+          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" :disabled="missingUrls.has(selectedVideo.source.url)" @click="repickRange(selectedVideo)">
             {{ t({ en: 'Choose the part on a big screen', ja: '大きく開いて選び直す' }) }}
           </button>
           <!-- 写真・動画の映し方。プレビューで掴んで動かしても変わる -->
@@ -1376,7 +1395,7 @@ const ORIENTATION_LABELS = {
     <!-- 長い動画を足すときと、選び直すときの「使うところを選ぶ」画面。
          ほかの画面に移っている間は開かず（開くとその画面を押せなくなる）、戻ってきたら開く -->
     <RangePicker
-      v-if="picking && tab === 'movie'"
+      v-if="picking && tab === 'project'"
       :key="picking.id"
       :url="picking.url"
       :title="picking.title"

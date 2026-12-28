@@ -111,6 +111,16 @@ export function useFrameRest(busy: () => boolean) {
   onBeforeUnmount(end)
 }
 
+// 取れなかったことの記録を消して、また取れるようにする（無くなっていたファイルが戻ったとき）
+export function forgetFailedFrames(url: string) {
+  for (const [id, picture] of pictures) {
+    if (picture !== null || !id.startsWith(`${url}#`)) continue
+    pictures.delete(id)
+    usedOrder.delete(id)
+  }
+  schedule()
+}
+
 // たくさんの部品が一度に変わっても、見直すのは1回にする
 function schedule() {
   if (scheduled) return

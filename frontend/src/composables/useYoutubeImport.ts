@@ -9,8 +9,8 @@ const { addJob } = useJobs()
 const { t } = useLocale()
 
 // YouTube の URL を読み込み、範囲を決めて取り込みを依頼する。
-// 依頼したあと（進み具合、できた素材、縦型にすること）は、タスクの画面が受け持つ
-export function useYoutubeImport() {
+// 始まったタスクは started に渡す。渡さなければタスクの画面を開き、依頼したあと（進み具合、できた素材、縦型にすること）を任せる
+export function useYoutubeImport(started: (job: YoutubeImportJob) => void = addJob) {
   const url = ref('')
   const info = ref<YoutubeInfo | null>(null)
   const range = ref<Range>({ start: 0, end: 0 })
@@ -50,7 +50,7 @@ export function useYoutubeImport() {
     range.value = moveRange(range.value, handle, round(seconds), info.value.duration_seconds)
   }
 
-  // 範囲の取り込みを依頼する。依頼できたら入力を空に戻し、タスクの画面でそのタスクを開く
+  // 範囲の取り込みを依頼する。依頼できたら入力を空に戻し、始まったタスクを渡す
   async function submit() {
     if (!info.value) return
     error.value = ''
@@ -72,7 +72,7 @@ export function useYoutubeImport() {
       }
       url.value = ''
       info.value = null
-      addJob(body as YoutubeImportJob)
+      started(body as YoutubeImportJob)
     } catch {
       error.value = t(CANNOT_CONNECT)
     } finally {

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 
-// 書きかけをブラウザーに残す仕組み。Movie Editor・Shorts・Scenario・Narration・Beat Editor で使う。
+// 書きかけをブラウザーに残す仕組み。Shorts・Scenario・Narration・Beat Editor と、作品の保存できていない変更で使う。
 // 保存できない設定のブラウザーや、いっぱいのときも、残らないだけで画面は使えるようにする
 
 // 変わってから保存するまで待つ時間（ミリ秒）。ドラッグや文字の入力の途中で、何度も書かないように
@@ -23,6 +23,26 @@ export function loadDraft<T>(format: DraftFormat<T>): T | null {
   }
 }
 
+// 今すぐブラウザーに残し、残した文字列を返す。残せなければ null
+export function storeDraft<T>(format: DraftFormat<T>, value: T): string | null {
+  try {
+    const text = format.serialize(value)
+    localStorage.setItem(format.key, text)
+    return text
+  } catch {
+    return null
+  }
+}
+
+// ブラウザーに残してあるものを消す。text と違うもの（ほかのタブがあとから残したもの）なら、消さない
+export function dropDraft(key: string, text: string) {
+  try {
+    if (localStorage.getItem(key) === text) localStorage.removeItem(key)
+  } catch {
+    // 読めないブラウザーには、残してもいない
+  }
+}
+
 function isStored(key: string): boolean {
   try {
     return localStorage.getItem(key) !== null
@@ -33,7 +53,7 @@ function isStored(key: string): boolean {
 
 // read の返す中身が変わるたびに、少し待ってからブラウザーに残す。
 // read が null を返すとき（残すものが無い）と、中身が setPlain() で決めたもののときは、残してあるものを消す
-export function autosaveDraft<T>(format: DraftFormat<T>, read: () => T | null, onSaved: (value: T) => void = () => {}) {
+function autosaveDraft<T>(format: DraftFormat<T>, read: () => T | null) {
   let timer: ReturnType<typeof setTimeout> | undefined
   // 残さなくてよい中身（最初の状態や、保存・依頼の済んだもの）。決めていなければ null
   let plain: string | null = null
@@ -62,8 +82,6 @@ export function autosaveDraft<T>(format: DraftFormat<T>, read: () => T | null, o
       }
       localStorage.setItem(format.key, next)
       stored = true
-      const value = read()
-      if (value !== null) onSaved(value)
     } catch {
       // 残せなくても、編集は続けられるようにする
     }

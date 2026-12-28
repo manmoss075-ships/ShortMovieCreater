@@ -122,7 +122,36 @@ export type Video = {
   kind: VideoKind
   // 保存した日時。ISO 8601
   created_at: string
+  // 書き出した作品のID。作品から作った動画でなければ null（作品を消しても残る）
+  project_id: string | null
 }
+
+// 作品の一覧に出す絵。素材か動画（url）の、at_seconds 秒目を見せる
+export type ProjectCover = { url: string; at_seconds: number }
+
+// 保存する作品の中身。バックエンドの ProjectInput と同じ形。edit の形は modules/project.ts が決める
+export type ProjectInput = {
+  title: string
+  orientation: VideoOrientation
+  seconds: number
+  cover: ProjectCover | null
+  edit: Record<string, unknown>
+}
+
+// 作品の一覧に出す項目。日時はどれも ISO 8601
+export type ProjectSummary = Omit<ProjectInput, 'edit'> & {
+  id: string
+  created_at: string
+  // 最後に保存した日時。上書きするときに base_updated_at として、受け取った文字列のまま返す
+  updated_at: string
+  edited_at: string
+  // この作品から作った動画のID。新しい順
+  exports: string[]
+  // 最後に書き出したあとに、編集の中身が変わったか
+  changed: boolean
+}
+
+export type Project = ProjectSummary & Pick<ProjectInput, 'edit'>
 
 // 裏で進むジョブの状態。バックエンドの JobStatus と同じ値
 export type JobStatus = 'running' | 'done' | 'failed'
@@ -266,6 +295,8 @@ export type MovieJob = {
   audio_clip_count: number
   // 映像のつなぎ目ごとの効果（前から順に）
   transitions: MovieTransition[]
+  // どの作品の書き出しか。作品から書き出したものでなければ null
+  project_id: string | null
   created_at: string
   elapsed_seconds: number
   video: Video | null

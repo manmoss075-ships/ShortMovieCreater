@@ -97,7 +97,7 @@ html {
 }
 
 /* 上部の見出しとメニュー。スクロールしても画面の上に残す。
-   地と同じ色にして下端の線で区切り、題字（左）・タブ・通知と設定のアイコン（右）を1段に並べる */
+   地と同じ色にして下端の線で区切り、題字とおもな画面（左）・道具のメニューと通知（右）を1段に並べる */
 .app-header {
   position: sticky;
   top: 0;
@@ -127,7 +127,7 @@ html {
   letter-spacing: 0.02em;
 }
 
-/* 題字はホームへのリンク。リンクの色と下線は付けない */
+/* 題字は作品の一覧へのリンク。リンクの色と下線は付けない */
 .home-link {
   color: inherit;
   text-decoration: none;
@@ -137,7 +137,7 @@ html {
   margin: 0;
 }
 
-/* つながらないときに設定（歯車）のボタンに出す赤い印 */
+/* つながらないときに「設定」に出す赤い印 */
 .alert-dot {
   display: inline-block;
   width: 0.5rem;
@@ -183,7 +183,7 @@ html {
   white-space: nowrap;
 }
 
-/* ヘッダーのタスク・素材・通知（ベル）・設定（歯車）。メニューとは別の、小さな丸いアイコンのボタン */
+/* ヘッダーの通知（ベル）。メニューとは別の、小さな丸いアイコンのボタン */
 .icon-button {
   position: relative;
   display: inline-flex;
@@ -215,14 +215,6 @@ html {
   background: var(--raised);
 }
 
-/* つながらないときの印は、歯車の右上に重ねる */
-.icon-button .alert-dot {
-  position: absolute;
-  top: -0.1rem;
-  right: -0.1rem;
-  margin: 0;
-}
-
 /* ベルの右上の未読の数 */
 .unread-count {
   position: absolute;
@@ -250,7 +242,7 @@ html {
 .notification-panel {
   position: absolute;
   top: calc(100% + 0.6rem);
-  right: -3rem;
+  right: 0;
   z-index: 20;
   width: min(22rem, calc(100vw - 2rem));
   max-height: min(28rem, calc(100vh - var(--header-height) - 2rem));
@@ -345,9 +337,25 @@ html {
   color: var(--muted);
 }
 
+/* 道具のメニューとベルは、右に寄せる */
+.app-header .header-links,
+.app-header .header-tools {
+  flex: none;
+}
+
+.app-header .header-tools {
+  margin-left: auto;
+}
+
+/* 「設定」の歯車と「⋯」は、狭い画面でだけ出す */
+.tabs .gear,
+.app-header .menu-all {
+  display: none;
+}
+
 /* 狭い画面では題字を小さくして、タブを並べる幅を空ける。
-   56rem は、題字・メニュー（Videos・Jobs を含む）・アイコンがふだんの大きさで1段に収まる幅 */
-@media (max-width: 56rem) {
+   64rem は、題字・リンク・メニュー・ベルがふだんの大きさで1段に収まる幅 */
+@media (max-width: 64rem) {
   .app-header {
     padding: 0 1rem;
   }
@@ -365,23 +373,47 @@ html {
   .tabs .tab {
     padding: 0.5rem 0.6rem;
   }
+}
 
-  /* 題字とアイコンで1段が埋まるので、メニューは2段目に回す */
+/* さらに狭い画面では、道具のメニューを「⋯」に、「設定」を歯車にまとめて、1段に収める。入りきらない題字は端を省く */
+@media (max-width: 48rem) {
   .app-title {
-    flex-wrap: wrap;
-    row-gap: 0;
-    column-gap: 0.4rem;
-    padding-top: 0.4rem;
+    gap: 0.25rem;
   }
 
   .app-title h1 {
-    margin-right: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+
+  .app-title .home-link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .app-header .tabs {
-    flex-basis: 100%;
-    order: 1;
-    margin-left: -0.6rem;
+    gap: 0;
+  }
+
+  .tabs .tab {
+    padding: 0.5rem;
+  }
+
+  .tabs .tab-settings .tab-label,
+  .app-header .menu-wide,
+  .app-header .tab-jobs {
+    display: none;
+  }
+
+  .tabs .gear {
+    display: block;
+  }
+
+  .app-header .menu-all {
+    display: flex;
   }
 }
 
@@ -521,7 +553,7 @@ main.page-vertical {
 
 /* Beat Editor と Movie は Timeline を主役にするので、画面の幅を広く使う */
 main.page-beats,
-main.page-movie {
+main.page-project {
   max-width: 120rem;
 }
 
@@ -2250,7 +2282,7 @@ button.link:disabled,
 }
 
 /* Movie の画面で Timeline のパネルを開いているあいだは、ページをスクロールできないので出さない */
-html:has(main.page-movie .movie-page.panel-open) .app-footer {
+html:has(main.page-project .movie-page.panel-open) .app-footer {
   display: none;
 }
 
@@ -3990,8 +4022,8 @@ button.beat-track-name:hover,
 
 /* Movie の画面で Timeline のパネルを開いているあいだは、ページを下にスクロールさせない。
    プレビューはパネルの上に収まる大きさにしてあり、パネルの中の欄はパネルの中でスクロールする。
-   Movie の画面はほかの画面に移っても隠して残しているので、Movie の画面を開いているとき（main.page-movie）に限る */
-html:has(main.page-movie .movie-page.panel-open) {
+   Movie の画面はほかの画面に移っても隠して残しているので、Movie の画面を開いているとき（main.page-project）に限る */
+html:has(main.page-project .movie-page.panel-open) {
   overflow: hidden;
 }
 
@@ -4137,7 +4169,7 @@ html:has(main.page-movie .movie-page.panel-open) {
   line-height: 1.3;
 }
 
-main.page-movie {
+main.page-project {
   overflow-x: clip;
 }
 
@@ -4856,6 +4888,10 @@ main.page-movie {
   border: 2px solid var(--danger);
 }
 
+.movie-clip.missing {
+  border: 2px dashed var(--danger);
+}
+
 .movie-clip.selected {
   border: 2px solid var(--accent);
   box-shadow: inset 0 0 0 1px var(--inset);
@@ -5183,7 +5219,7 @@ main.page-movie {
   margin-top: 0.6rem;
 }
 
-/* ---- メニューの説明・作った動画・ホーム */
+/* ---- メニューの説明・作った動画 */
 
 /* メニューの名前の下の、何ができる画面かの短い説明 */
 .menu-panel a small {
@@ -5217,7 +5253,7 @@ main.page-movie {
   display: none;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .menu-current {
     display: inline;
   }
@@ -5279,15 +5315,6 @@ main.page-movie {
 
 .draft-notice button.link {
   margin-left: 0.75rem;
-}
-
-/* 作った動画の画面。カードを並べるので、タスク・素材の画面と同じ幅にする */
-main.page-videos {
-  max-width: 64rem;
-}
-
-.videos-page .grid-head {
-  justify-content: space-between;
 }
 
 /* 作った動画のカード。縦の動画がほとんどなので、縦長の枠に全体を収めて並べる */
@@ -5488,84 +5515,6 @@ main.page-videos {
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-/* ホーム。始め方・編集の続き・最近作った動画を上から並べる */
-.home-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-}
-
-.home-page h2,
-.home-page h3 {
-  margin: 0;
-}
-
-.home-page h3 {
-  margin-bottom: 0.5rem;
-  font-size: 1rem;
-}
-
-.home-page .page-head h3 {
-  margin: 0;
-}
-
-.home-starts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.home-card {
-  display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  box-sizing: border-box;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.15s;
-}
-
-/* 横に並べるときは、高さをそろえる */
-.home-starts .home-card {
-  height: 100%;
-}
-
-.home-card:hover {
-  border-color: var(--accent);
-}
-
-.home-card strong {
-  overflow-wrap: anywhere;
-}
-
-.home-card small {
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-/* 最近の4本。広ければ1段、狭ければ2本ずつ */
-.home-page .video-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 0.5rem;
-}
-
-@media (max-width: 30rem) {
-  .home-starts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-page .video-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* Movie のプレビューの、クリップが無いときの文と「素材を選ぶ」。縦の細い枠でも、文の下にボタンを置く */
@@ -6019,5 +5968,586 @@ main.page-videos {
 
   .range-picker-foot {
     padding: 0.75rem 1.5rem 0.75rem;
+  }
+}
+
+/* ---- 作品 */
+/* 編集画面の左上。一覧へ戻るリンクと、自動保存の状態 */
+.project-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+  font-size: 0.85rem;
+}
+
+.project-head a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.project-head a:hover {
+  color: var(--accent);
+}
+
+.project-save-state {
+  color: var(--muted);
+}
+
+.project-save-state.failed,
+.project-save-state.conflict {
+  color: var(--danger);
+}
+
+.project-save-state small {
+  display: block;
+  line-height: 1.4;
+}
+
+.project-opening {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.project-opening p {
+  margin: 0;
+}
+
+/* 作った動画から新しい作品を作るボタンと、直せないことの断り */
+.new-project {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.new-project small {
+  color: var(--muted);
+}
+
+.new-project .error {
+  margin: 0;
+}
+
+/* 作品の一覧。カードを並べるので、幅を広く使う */
+main.page-projects {
+  max-width: 85rem;
+}
+
+.projects-page h2 {
+  margin: 0;
+}
+
+.projects-page > .error {
+  margin: 1rem 0 0;
+}
+
+/* 新しく作る。左にファイルを置くところ、右に YouTube と AI。狭ければ縦に並べる */
+.project-starts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 0.85rem;
+}
+
+.project-starts.choosing {
+  grid-template-columns: minmax(0, 42rem);
+}
+
+.project-drop {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.85rem;
+  box-sizing: border-box;
+  min-height: 11rem;
+  padding: 1.5rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.project-drop.dragging {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.project-drop strong {
+  font-size: 1.2rem;
+}
+
+/* フォームの外に置く主役のボタン。.script-form のボタンと同じ見た目 */
+.primary-button {
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+
+.primary-button:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.project-other-starts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.project-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.project-start h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.project-start h3 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.project-idea {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.project-idea input,
+.projects-head input,
+.project-card-rename input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.project-idea input {
+  flex: 1;
+}
+
+.project-idea input:focus,
+.projects-head input:focus,
+.project-card-rename input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.project-idea .quiet-button {
+  flex: none;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+}
+
+/* この画面の主役は「ファイルを選ぶ」なので、YouTube の「読み込む」は静かなボタンにする */
+.project-start .script-form .youtube-url input {
+  background: var(--bg);
+}
+
+.project-start .script-form .youtube-url button:not(:disabled) {
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  color: inherit;
+  font-weight: 400;
+}
+
+.project-start .script-form .youtube-url button:not(:disabled):hover {
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.projects-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 2.6rem;
+  margin-top: 2rem;
+}
+
+.projects-head input {
+  width: 15rem;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  /* 名前を変えている間、隣のカードが一緒に伸びて「⋯」がずれないようにする */
+  align-items: start;
+  gap: 1.5rem 1.1rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* カード。絵と名前を押すと開き、右下の「⋯」でメニューを開く */
+.project-card {
+  position: relative;
+  min-width: 0;
+}
+
+.project-card-open {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.project-cover {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 9 / 14;
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  background: #000;
+  transition: outline-color 0.15s;
+}
+
+.project-card-open:hover .project-cover {
+  outline-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.project-cover video,
+.project-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.project-cover.portrait video,
+.project-cover.portrait img {
+  object-fit: cover;
+}
+
+/* 右に「⋯」の分を空ける */
+.project-card-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 2.9rem;
+  margin-top: 0.6rem;
+  padding-right: 2.75rem;
+  line-height: 1.45;
+}
+
+.project-card-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-text small {
+  color: var(--muted);
+}
+
+.project-card-text small.changed {
+  color: var(--accent);
+}
+
+.project-card-more {
+  position: absolute;
+  right: 0;
+  bottom: 0.35rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.project-card-more:hover,
+.project-card-more[aria-expanded='true'] {
+  background: var(--raised);
+}
+
+/* 名前と「⋯」の上に、カードの幅で重ねる（画面の端のカードでもはみ出さない） */
+.project-card-menu {
+  position: absolute;
+  right: 0;
+  bottom: 3rem;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.project-card-menu > * {
+  box-sizing: border-box;
+  min-height: 2.6rem;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.project-card-menu > *:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.project-card-menu .primary {
+  font-weight: 700;
+}
+
+.project-card-menu button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.project-card-menu button small {
+  display: block;
+}
+
+.project-card-menu .danger {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 4px 4px;
+  color: var(--danger);
+}
+
+.project-card-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: -2.9rem;
+}
+
+.project-card-rename input {
+  flex: 1 0 100%;
+}
+
+/* YouTube から取り込んでいる途中のカード */
+.project-importing .project-cover {
+  display: grid;
+  align-items: center;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+  background: var(--surface);
+}
+
+.project-importing .project-card-text {
+  padding-right: 0;
+}
+
+.project-import-error {
+  overflow: auto;
+  max-height: 100%;
+  color: var(--danger);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.projects-videos {
+  margin-top: 3rem;
+}
+
+@media (max-width: 48rem) {
+  .project-starts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 30rem) {
+  .projects-head input {
+    width: 100%;
+  }
+
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 1rem;
+  }
+}
+
+/* 書き出しの欄。編集の画面の右の列に出し、Timeline のパネルに隠れない高さまでにして中でスクロールする */
+.movie-workspace.horizontal.exporting {
+  grid-template-columns: 16rem minmax(0, 1fr) 16rem;
+}
+
+.export-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  max-height: max(12rem, calc(100vh - var(--header-height) - var(--movie-panel-height, 0px) - 3.5rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.export-panel h2,
+.export-panel h3,
+.export-panel p {
+  margin: 0;
+}
+
+.export-panel h2 {
+  font-size: 1.1rem;
+}
+
+.export-panel h3 {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.export-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.export-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 0.9rem;
+}
+
+.export-progress .progress {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.export-done {
+  font-weight: 700;
+}
+
+.export-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.export-panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0;
+}
+
+.export-panel li + li {
+  border-top: 1px solid var(--line);
+}
+
+.export-play {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.export-play .video-thumb {
+  overflow: hidden;
+  aspect-ratio: 9 / 14;
+  border-radius: 4px;
+  background: #000;
+}
+
+.export-play .video-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 長さは、絵の横に文字で出している */
+.export-play .video-duration {
+  display: none;
+}
+
+.export-when {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.export-when small {
+  display: block;
+  color: var(--muted);
+}
+
+.export-actions {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 0.35rem;
+}
+
+.export-actions a {
+  text-decoration: none;
+}
+
+/* 狭い画面では右の列が無いので、ヘッダーと Timeline のパネルの間に重ねる */
+@media (max-width: 48rem) {
+  .movie-workspace.horizontal.exporting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .export-panel {
+    position: fixed;
+    top: var(--header-height);
+    right: 0;
+    bottom: var(--movie-panel-height, 0px);
+    left: 0;
+    z-index: 4;
+    max-height: none;
+    padding: 1rem;
+    background: var(--bg);
   }
 }

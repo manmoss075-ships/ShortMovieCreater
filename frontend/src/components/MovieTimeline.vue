@@ -55,6 +55,8 @@ const props = defineProps<{
   selectedKey: string | null
   // 最後に足したクリップの key
   addedKey: string | null
+  // ファイルが無くなっている素材・動画の URL。使っているクリップは、赤い枠と ⚠ で知らせる
+  missingUrls: ReadonlySet<string>
 }>()
 const emit = defineEmits<{
   seek: [seconds: number]
@@ -411,7 +413,8 @@ function videoTitle(clip: VideoClip): string {
           en: `${formatClock(clip.start, true)}–${formatClock(clip.start + clip.seconds, true)} of the source`,
           ja: `もとの${formatClock(clip.start, true)}〜${formatClock(clip.start + clip.seconds, true)}`,
         })
-  return `${clip.source.title}（${range}）`
+  const gone = props.missingUrls.has(clip.source.url) ? t({ en: ' — file no longer exists', ja: '・ファイルがありません' }) : ''
+  return `${clip.source.title}（${range}${gone}）`
 }
 </script>
 
@@ -494,19 +497,20 @@ function videoTitle(clip: VideoClip): string {
                 image: clip.source.sourceSeconds === null,
                 selected: clip.key === selectedKey,
                 moving: clip.key === movingKey,
+                missing: missingUrls.has(clip.source.url),
               },
             ]"
             :style="{
               left: px(starts[index] ?? 0),
               width: px(clip.seconds),
               transform: clip.key === movingKey ? `translateX(${moveOffset}px)` : undefined,
-              backgroundImage: clip.source.sourceSeconds === null ? `url(${clip.source.url})` : undefined,
+              backgroundImage: clip.source.sourceSeconds === null && !missingUrls.has(clip.source.url) ? `url(${clip.source.url})` : undefined,
             }"
             :title="videoTitle(clip)"
             @pointerdown="startVideo($event, 'video-move', index)"
           >
             <FilmStrip
-              v-if="clip.source.sourceSeconds !== null"
+              v-if="clip.source.sourceSeconds !== null && !missingUrls.has(clip.source.url)"
               :url="clip.source.url"
               :start="clip.start"
               :seconds="clip.seconds"
@@ -517,7 +521,7 @@ function videoTitle(clip: VideoClip): string {
               :hold="trimmingStart"
             />
             <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-start', index)" />
-            <span class="movie-clip-name">{{ clip.source.title }}</span>
+            <span class="movie-clip-name">{{ missingUrls.has(clip.source.url) ? '⚠ ' : '' }}{{ clip.source.title }}</span>
             <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
             <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-end', index)" />
           </div>
@@ -567,7 +571,7 @@ function videoTitle(clip: VideoClip): string {
             v-for="(clip, index) in audioClips"
             :key="clip.key"
             :data-clip-key="clip.key"
-            :class="['movie-clip', 'audio', { selected: clip.key === selectedKey }]"
+            :class="['movie-clip', 'audio', { selected: clip.key === selectedKey, missing: missingUrls.has(clip.url) }]"
             :style="{
               left: px(clip.at),
               width: px(audioLength(clip)),
@@ -579,7 +583,7 @@ function videoTitle(clip: VideoClip): string {
             <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-start', index)" />
             <!-- 繰り返しの区切り -->
             <span v-for="n in clip.repeat - 1" :key="n" class="movie-loop-mark" :style="{ left: px(clip.seconds * n) }" aria-hidden="true" />
-            <span class="movie-clip-name">{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
+            <span class="movie-clip-name">{{ missingUrls.has(clip.url) ? '⚠ ' : '' }}{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
             <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
             <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-end', index)" />
           </div>
