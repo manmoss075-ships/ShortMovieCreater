@@ -1,39 +1,46 @@
-import { computed, onMounted, type Ref, ref, toRaw } from 'vue'
+import { computed, onBeforeUnmount, onMounted, type Ref, ref, toRaw } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
-import { MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
+import { assetName } from '../modules/asset.ts'
+import type { LayoutFormDraft } from '../modules/layoutDraft.ts'
+import { DEFAULT_LAYOUT_IMAGE_SECONDS, MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
 import { DEFAULT_FRAMING, type ImageFraming, MAX_IMAGE_ZOOM, zoomFraming } from '../modules/movie.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
 import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
+import { findMissingAssets } from './useAssets.ts'
 import { useJobs } from './useJobs.ts'
 import type { LayoutPlayer } from './useLayoutPlayer.ts'
 import { useLocale } from './useLocale.ts'
 import { useOverlayAudio } from './useOverlayAudio.ts'
+import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
 // 組み立ては裏で進むので、依頼できたら新しいタスクを開く。
 // 初期値は、取り込んだ YouTube の動画のタイトルとチャンネル名。
 // player は、縦型のプレビューのプレーヤー。字幕の「開始」「終了」に、その再生位置を入れる。
-// imageSeconds は、中央に画像を置くときの動画の長さ（秒）。動画なら null
+// imageSeconds は、中央に画像を置くときの動画の長さ（秒）。動画なら null。
+// initial は、書きかけの続きから始めるときの入力。入力は変えるたびに、選んだ素材と一緒にブラウザーに残す
 export function useLayoutForm(
   assetId: string,
   initialTitle: string,
   initialArtist: string,
   player: LayoutPlayer,
   imageSeconds: Ref<number> | null = null,
+  initial: LayoutFormDraft | null = null,
 ) {
-  const title = ref(initialTitle)
-  const artist = ref(initialArtist)
-  const bottomText = ref('')
+  const title = ref(initial?.title ?? initialTitle)
+  const artist = ref(initial?.artist ?? initialArtist)
+  const bottomText = ref(initial?.bottomText ?? '')
   // 中央の動画（画像）を画面いっぱいに広げるか。縦長の素材なら、読み込んだときに自分で点ける（手で変えたら、それに従う）
-  const fullScreen = ref(false)
-  let fullScreenTouched = false
+  const fullScreen = ref(initial?.fullScreen ?? false)
+  const fullScreenTouched = ref(typeof initial?.fullScreen === 'boolean')
   // 中央の動画（画像）のどこを映すか（拡大率と、上下・左右の位置）。null なら枠に収める（画面いっぱいなら真ん中）
-  const framing = ref<ImageFraming | null>(null)
+  const framing = ref<ImageFraming | null>(initial?.framing ?? null)
   const loading = ref(false)
   const error = ref('')
   const { addJob } = useJobs()
   const { t } = useLocale()
+  const { draft, missing, keepForm } = useYoutubeWorkspace()
 
   // backend/layout.toml の見た目（「layout.toml の設定に戻す」で使う）と、画面で保存した見た目があるか
   const fileStyles = ref<TextStyles | null>(null)
@@ -41,17 +48,17 @@ export function useLayoutForm(
   // backend/layout.toml の設定（各レイヤーの高さ・余白など）。プレビューで文字を置く位置に使う
   const layout = ref<LayoutSettings | null>(null)
   // この動画の文字の見た目。最初は既定の値で埋め、「見た目の詳細設定」で変える。プレビューにもこの値を使う
-  const styles = ref<TextStyles | null>(null)
+  const styles = ref<TextStyles | null>(initial?.styles ?? null)
   const loadingStyles = ref(true)
   // 見た目の保存・消去の途中か、と、その結果の知らせ
   const savingStyles = ref(false)
   const stylesMessage = ref('')
 
   // 時間指定の字幕。動画の長さは、プレビューのプレーヤーが読み込んだもの（読み込めるまでは null）
-  const subtitles = ref<Subtitle[]>([])
+  const subtitles = ref<Subtitle[]>(initial?.subtitles ?? [])
   const duration = player.duration
   // 重ねる音声（ビート・曲など）。ビートは動画の長さで書き出す
-  const overlayAudio = useOverlayAudio(duration)
+  const overlayAudio = useOverlayAudio(duration, initial?.audio ?? null)
 
   // 字幕を出す場所
   const subtitlePosition = computed(() => styles.value?.subtitle_position ?? 'center_lower')
@@ -108,13 +115,14 @@ export function useLayoutForm(
     }
   }
 
-  // 既定（保存した見た目、無ければ layout.toml）を読み直し、細かい設定の入力をその値に戻す
+  // 既定（保存した見た目、無ければ layout.toml）を読む。細かい設定の入力がまだ無ければ、その値を入れる
+  // （書きかけの続きから始めたときは、前に決めた見た目を残す）
   async function resetStyles() {
     loadingStyles.value = true
     error.value = ''
     stylesMessage.value = ''
     const info = await requestStyles('GET')
-    if (info) styles.value = structuredClone(info.styles)
+    if (info && !styles.value) styles.value = structuredClone(info.styles)
     loadingStyles.value = false
   }
 
@@ -162,15 +170,50 @@ export function useLayoutForm(
   // 最初に既定の見た目を読み、この動画の見た目の初期値にする
   onMounted(() => {
     void resetStyles()
+    void checkAudio()
   })
+
+  // ---- 書きかけ
+
+  // ブラウザーに残す入力のすべて
+  function readForm(): LayoutFormDraft {
+    return {
+      title: title.value,
+      artist: artist.value,
+      bottomText: bottomText.value,
+      fullScreen: fullScreenTouched.value ? fullScreen.value : null,
+      framing: framing.value,
+      imageSeconds: imageSeconds?.value ?? DEFAULT_LAYOUT_IMAGE_SECONDS,
+      subtitles: subtitles.value,
+      styles: styles.value,
+      audio: overlayAudio.asset.value ? { asset: overlayAudio.asset.value, settings: overlayAudio.settings.value } : null,
+    }
+  }
+
+  const release = keepForm(assetId, readForm)
+  let closed = false
+  onBeforeUnmount(() => {
+    closed = true
+    release()
+  })
+
+  // 前に選んでいた重ねる音声がもう無ければ、それだけを外して知らせる
+  async function checkAudio() {
+    const asset = initial?.audio?.asset
+    if (!asset) return
+    const gone = await findMissingAssets([asset])
+    if (gone.length === 0 || closed || overlayAudio.asset.value?.id !== asset.id) return
+    overlayAudio.clear()
+    missing.value = [...missing.value, assetName(asset)]
+  }
 
   // 中央の素材の大きさが分かったとき。縦長なら画面いっぱいにする
   function applySourceSize(size: { width: number; height: number }) {
-    if (!fullScreenTouched && size.width > 0) fullScreen.value = size.height > size.width
+    if (!fullScreenTouched.value && size.width > 0) fullScreen.value = size.height > size.width
   }
 
   function setFullScreen(value: boolean) {
-    fullScreenTouched = true
+    fullScreenTouched.value = true
     fullScreen.value = value
     // 映す枠の大きさが変わるので、映し方は初めからにする
     framing.value = null
@@ -237,6 +280,7 @@ export function useLayoutForm(
     if (problem.value) return
     loading.value = true
     error.value = ''
+    const sent = draft.text.value
     try {
       const res = await fetch('/api/videos/layouts', {
         method: 'POST',
@@ -249,6 +293,8 @@ export function useLayoutForm(
         error.value = t(errorMessage(body, res.status, { en: 'Creating the vertical video', ja: '縦型の動画' }))
         return
       }
+      // 依頼が済んだので、書きかけは消す（待っている間に変えていれば、その続きとして残す）
+      if (draft.text.value === sent) draft.finish()
       addJob(body as LayoutJob)
     } catch {
       error.value = t(CANNOT_CONNECT)

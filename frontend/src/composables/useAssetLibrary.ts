@@ -24,7 +24,7 @@ export function useAssetLibrary() {
   const loading = ref(false)
   const error = ref('')
   const { assets: selected, addAsset, removeAsset, setAssets } = useAssets()
-  const { target, clearVideo } = useYoutubeWorkspace()
+  const { target, currentTarget, clearVideo } = useYoutubeWorkspace()
   const { show, restoreItem, oneByOne } = useUndoNotice()
   const { t } = useLocale()
 
@@ -109,7 +109,7 @@ export function useAssetLibrary() {
     const wasSelected = referenceNumber(asset) > 0
     if (wasSelected) removeAsset(asset.id)
     const after = selected.value
-    const opened = target.value?.asset.id === asset.id ? target.value : null
+    const opened = target.value?.asset.id === asset.id ? currentTarget() : null
     if (opened) clearVideo()
     return () => {
       if (wasSelected && selected.value === after) setAssets(before)

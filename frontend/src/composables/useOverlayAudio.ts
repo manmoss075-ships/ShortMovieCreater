@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { type ExportLength, exportFileName, fromInput, type PlayScope, scopeSteps, stepSeconds } from '../modules/beat.ts'
 import type { Localized } from '../modules/i18n.ts'
+import type { OverlayAudioDraft } from '../modules/layoutDraft.ts'
 import { beatRenderLength, defaultOverlayAudioSettings, type OverlayAudioSettings, overlayAudioBody } from '../modules/overlayAudio.ts'
 import type { Asset, Beat, BeatSummary } from '../types/api.ts'
 import { useBeatAudio } from './useBeatAudio.ts'
@@ -36,10 +37,11 @@ export async function renderSavedBeat(beatId: string, lengthOf: (loopSeconds: nu
 // 作る動画に重ねる音声（素材の音声）の選択と重ね方。
 // 音声は、アップロードしたもの・保存してあるもの・Beat Editor で作ったビートから選ぶ。
 // ビートは画面で WAV に書き出し、音声の素材として保存してから使う。
-// targetSeconds は、重ねる動画の長さ（秒）。ビートをその長さで書き出すのに使う（分からなければ null）
-export function useOverlayAudio(targetSeconds: Ref<number | null>) {
-  const asset = ref<Asset | null>(null)
-  const settings = ref<OverlayAudioSettings>(defaultOverlayAudioSettings())
+// targetSeconds は、重ねる動画の長さ（秒）。ビートをその長さで書き出すのに使う（分からなければ null）。
+// initial は、前に選んでいた音声と重ね方（書きかけの続きから始めるとき）
+export function useOverlayAudio(targetSeconds: Ref<number | null>, initial: OverlayAudioDraft | null = null) {
+  const asset = ref<Asset | null>(initial?.asset ?? null)
+  const settings = ref<OverlayAudioSettings>(initial?.settings ?? defaultOverlayAudioSettings())
   const busy = ref(false)
   const error = ref('')
   // 保存してある素材の一覧を作り直すため、音声を素材として足すたびに増やす
