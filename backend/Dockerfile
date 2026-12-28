@@ -25,4 +25,6 @@ COPY app ./app
 EXPOSE 8000
 
 # uv run は起動時に pyproject.toml / uv.lock との差分を同期する
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# --timeout-graceful-shutdown は、コードを読み直すときに、開いたままの接続（画面で読み込み中の動画など）を待つ秒数。
+# 決めないと、画面が接続を閉じるまでずっと待ち、その間 API が応答しなくなる
+CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--timeout-graceful-shutdown", "3"]

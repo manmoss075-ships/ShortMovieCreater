@@ -16,6 +16,8 @@ MAX_MOVIE_AUDIO_CLIPS = 30
 # 字幕のトラックに置ける数と、字幕1つの文字数の上限
 MAX_MOVIE_SUBTITLES = 100
 MAX_SUBTITLE_LENGTH = 200
+# 字幕の段の数の上限。画面の modules/movie.ts の MAX_SUBTITLE_TRACKS と同じ値
+MAX_SUBTITLE_TRACKS = 5
 # ずっと出す文字の、文字数の上限（Shorts のタイトル・アーティスト名と、下部の文字と同じ）
 MAX_HEADING_LENGTH = 200
 MAX_BOTTOM_TEXT_LENGTH = 2000
@@ -140,6 +142,9 @@ class MovieSubtitle(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_SUBTITLE_LENGTH, description="出す文字。改行で行を分けられる")
     at_seconds: float = Field(ge=0, le=MAX_MOVIE_SECONDS, description="タイムラインの何秒目から出すか")
     seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="出す長さ（秒）")
+    track: int = Field(
+        default=0, ge=0, lt=MAX_SUBTITLE_TRACKS, description="字幕の段の番号。同じ時間に出せるのは、1つの段につき1つ"
+    )
     position: CaptionPosition | None = Field(
         default=None, description="置く場所。null なら画面の下寄りの真ん中。画面からはみ出す分は内側に寄せる"
     )
@@ -212,7 +217,9 @@ class MovieRequest(BaseModel):
         description="映像のトラックの動画の、もとの音の音量の倍率（0 で消す、1 でそのまま）。1本ごとの volume があれば、そちらを使う",
     )
     subtitles: list[MovieSubtitle] = Field(
-        default=[], max_length=MAX_MOVIE_SUBTITLES, description="字幕のトラックに置いた字幕。時間が重なってはいけない"
+        default=[],
+        max_length=MAX_MOVIE_SUBTITLES,
+        description="字幕。同じ段（track）の中では、時間が重なってはいけない。後のものほど上に重ねる",
     )
     caption_style: CaptionStyle | None = Field(
         default=None, description="字幕の見た目（大きさ・色・帯）。style の無いすべての字幕に使う。null なら既定の見た目"
@@ -232,11 +239,11 @@ class MovieRequest(BaseModel):
 
     @model_validator(mode="after")
     def _subtitles_apart(self) -> "MovieRequest":
-        # 同じ場所に出すので、時間が重なると文字が重なって読めない
-        ordered = sorted(enumerate(self.subtitles, start=1), key=lambda item: item[1].at_seconds)
+        # 同じ段の字幕は同じ場所に出すので、時間が重なると文字が重なって読めない
+        ordered = sorted(enumerate(self.subtitles, start=1), key=lambda item: (item[1].track, item[1].at_seconds))
         for (before_number, before), (after_number, after) in zip(ordered, ordered[1:]):
-            if after.at_seconds < before.at_seconds + before.seconds - 1e-6:
-                raise ValueError(f"字幕の{before_number}つ目と{after_number}つ目の時間が重なっています")
+            if after.track == before.track and after.at_seconds < before.at_seconds + before.seconds - 1e-6:
+                raise ValueError(f"同じ段の字幕の{before_number}つ目と{after_number}つ目の時間が重なっています")
         return self
 
     @model_validator(mode="after")

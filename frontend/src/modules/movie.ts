@@ -20,6 +20,11 @@ export const MAX_HEADING_LENGTH = 200
 export const MAX_BOTTOM_TEXT_LENGTH = 2000
 // 字幕を入れたときの長さ（秒）
 export const DEFAULT_SUBTITLE_SECONDS = 2
+// 新しく入れる字幕の、いちばん短い長さ（秒）。すぐ後ろの字幕までがこれより短ければ、その段には入れない
+export const MIN_NEW_SUBTITLE_SECONDS = 0.5
+// 字幕の段の数の上限。バックエンドの MAX_SUBTITLE_TRACKS と同じ値
+export const MAX_SUBTITLE_TRACKS = 5
+export const MAX_SUBTITLE_TRACK_NAME = 20
 // 画像を足したときの長さ（秒）
 export const DEFAULT_IMAGE_SECONDS = 3
 // ドラッグで動かす・切り詰めるときにそろえる刻み（秒）
@@ -55,7 +60,7 @@ export const MOVIE_CAPTION: Record<MovieOrientation, { size: number; marginBotto
 // バックエンドの services/movie.py の HORIZONTAL_HEADING_TOP・HORIZONTAL_BOTTOM_MARGIN と同じ値
 export const HORIZONTAL_FIXED_TEXT = { headingTop: 86, bottomMargin: 260 }
 
-// 字幕の見た目。動画全体で1つ（字幕ごとに変えるなら SubtitleClip の style）。size は文字の大きさ（できあがる動画のピクセル）で、null なら向きごとの既定（MOVIE_CAPTION）。
+// 字幕の見た目。字幕の段（SubtitleTrack）ごとに1つ（字幕ごとに変えるなら SubtitleClip の style）。size は文字の大きさ（できあがる動画のピクセル）で、null なら向きごとの既定（MOVIE_CAPTION）。
 // color は文字の色、band は文字の後ろに敷く帯の色（どちらも #rrggbb）。band が null なら帯なし。バックエンドの CaptionStyle と同じ形
 export type CaptionStyle = { size: number | null; color: string; band: string | null }
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = { size: null, color: '#ffffff', band: '#000000' }
@@ -121,16 +126,21 @@ export type AudioClip = {
 export type CaptionPosition = { x: number; y: number }
 
 // 字幕のトラックに置く字幕。タイムラインの at 秒目から seconds 秒だけ text を出す。
-// position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）に出す。
-// style は、この字幕だけの見た目。null なら、すべての字幕の見た目（CaptionStyle）
+// track は、どの段（SubtitleTrack の id）に置くか。position が null なら、その段の場所に出す。
+// style は、この字幕だけの見た目。null なら、その段の見た目
 export type SubtitleClip = {
   key: string
+  track: string
   text: string
   at: number
   seconds: number
   position: CaptionPosition | null
   style: TextStyle | null
 }
+
+// 字幕の段（タイトル・会話・ツッコミなど）。同じ時間に出せるのは、1つの段につき字幕1つ。
+// name が空なら「字幕」と出す。position が null なら、画面の下寄りの真ん中（MOVIE_CAPTION の marginBottom）
+export type SubtitleTrack = { id: string; name: string; position: CaptionPosition | null; look: CaptionStyle }
 
 // 動画の間ずっと出す文字。1つの役割につき1つまで。position が null なら役割ごとの決まった場所、
 // style が null なら決まった見た目（Shorts と同じく、保存した見た目か layout.toml）。バックエンドの MovieFixedText と同じ形
@@ -342,25 +352,51 @@ export function subtitleEnd(clip: SubtitleClip): number {
   return clip.at + clip.seconds
 }
 
-// at 秒目に入れる、空の字幕。at がほかの字幕の中なら、その字幕の後ろに置く。
-// 長さは既定の長さにし、後ろの字幕にぶつかるなら、その手前までに縮める（縮めると短すぎるなら既定の長さのまま）。
-// 置く場所は、すぐ前の字幕と同じにする（続けて入れる字幕が同じところに出るように）
-export function newSubtitleAt(subtitles: SubtitleClip[], at: number): SubtitleClip {
-  let start = snap(Math.max(0, at))
-  const covering = subtitles.find((clip) => clip.at <= start + 1e-6 && start < subtitleEnd(clip) - 1e-6)
-  if (covering) start = subtitleEnd(covering)
-  const next = Math.min(...subtitles.filter((clip) => clip.at >= start - 1e-6).map((clip) => clip.at), Infinity)
-  const room = snap(next - start)
-  const seconds = room >= MIN_CLIP_SECONDS && room < DEFAULT_SUBTITLE_SECONDS ? room : DEFAULT_SUBTITLE_SECONDS
-  const previous = subtitles.filter((clip) => clip.at < start).sort((a, b) => b.at - a.at)[0]
-  return {
-    key: newKey('subtitle'),
-    text: '',
-    at: snap(clamp(start, 0, MAX_MOVIE_SECONDS - seconds)),
-    seconds,
-    position: previous?.position ?? null,
-    style: null,
-  }
+// 段 track の at 秒目に入れる、空の字幕。長さは既定の長さにし、後ろの字幕にぶつかるなら、その手前までに縮める。
+// at がほかの字幕の中か、後ろの字幕までが短すぎるなら、入れられないので null（ほかの時間に勝手にずらさない）
+export function newSubtitleAt(subtitles: SubtitleClip[], track: string, at: number): SubtitleClip | null {
+  const start = snap(clamp(at, 0, MAX_MOVIE_SECONDS - MIN_NEW_SUBTITLE_SECONDS))
+  const others = subtitles.filter((clip) => clip.track === track)
+  if (others.some((clip) => clip.at <= start + 1e-6 && start < subtitleEnd(clip) - 1e-6)) return null
+  const next = Math.min(...others.filter((clip) => clip.at > start).map((clip) => clip.at), MAX_MOVIE_SECONDS)
+  const seconds = snap(Math.min(next - start, DEFAULT_SUBTITLE_SECONDS))
+  if (seconds < MIN_NEW_SUBTITLE_SECONDS - 1e-6) return null
+  return { key: newKey('subtitle'), track, text: '', at: start, seconds, position: null, style: null }
+}
+
+// ---- 字幕の段
+
+// 段を足すときに選ぶ種類。y は置く高さ（画面の高さに対する割合。null なら下寄り）。
+// text は決まった種類の無い段で、名前に番号を付ける
+export type SubtitleTrackKind = 'title' | 'talk' | 'aside' | 'text'
+export const SUBTITLE_TRACK_KINDS: Record<SubtitleTrackKind, { label: Localized; y: number | null; look: CaptionStyle }> = {
+  title: { label: { en: 'Title', ja: 'タイトル' }, y: 0.14, look: { size: 72, color: '#ffffff', band: '#000000' } },
+  talk: { label: { en: 'Talk', ja: '会話' }, y: null, look: { size: null, color: '#ffffff', band: '#000000' } },
+  aside: { label: { en: 'Aside', ja: 'ツッコミ' }, y: 0.62, look: { size: null, color: '#000000', band: '#ffff00' } },
+  text: { label: { en: 'Subtitles', ja: '字幕' }, y: 0.62, look: DEFAULT_CAPTION_STYLE },
+}
+// 決まった高さをほかの段が使っているときに、代わりに使う高さ
+const TRACK_HEIGHTS = [0.62, 0.5, 0.38, 0.26, 0.14]
+
+// 今ある段に足す、新しい段。同時に出しても重ならないよう、ほかの段と違う高さに置く
+export function newSubtitleTrack(tracks: SubtitleTrack[], kind: SubtitleTrackKind, name: string): SubtitleTrack {
+  const { y, look } = SUBTITLE_TRACK_KINDS[kind]
+  const free = (height: number | null) =>
+    !tracks.some(({ position }) => (position === null || height === null ? position === null && height === null : Math.abs(position.y - height) < 0.1))
+  const height = free(y) ? y : (TRACK_HEIGHTS.find(free) ?? 0.5)
+  let number = 1
+  while (tracks.some((track) => track.id === String(number))) number++
+  return { id: String(number), name, position: height === null ? null : { x: 0.5, y: height }, look: { ...look } }
+}
+
+// 段の見出しを選んだときの key（クリップの key と混ざらないよう、頭に印を付ける）
+const TRACK_KEY_PREFIX = 'subtitle-track:'
+export function trackKey(id: string): string {
+  return TRACK_KEY_PREFIX + id
+}
+// 段を選んでいる key なら、その段の id。違えば null
+export function trackIdOfKey(key: string | null): string | null {
+  return key?.startsWith(TRACK_KEY_PREFIX) ? key.slice(TRACK_KEY_PREFIX.length) : null
 }
 
 // 字幕の真ん中を置く場所を、文字のかたまりが画面からはみ出さないよう内側に寄せる。
@@ -391,13 +427,7 @@ export function captionBandColor(style: CaptionStyle): string | null {
 }
 
 // 字幕の見た目が既定のままか
-export function isDefaultCaptionStyle(style: CaptionStyle): boolean {
-  return (
-    style.size === DEFAULT_CAPTION_STYLE.size && style.color === DEFAULT_CAPTION_STYLE.color && style.band === DEFAULT_CAPTION_STYLE.band
-  )
-}
-
-// 字幕1つの見た目を、ほかの文字と同じ形（TextStyle）にする。その字幕の style が無ければ、すべての字幕の見た目。
+// 字幕1つの見た目を、ほかの文字と同じ形（TextStyle）にする。その字幕の style が無ければ、段の見た目（style）。
 // バックエンドの layout.caption_text_style と同じ値にする（変えるときは両方を直す）
 export function subtitleTextStyle(clip: SubtitleClip, style: CaptionStyle, orientation: MovieOrientation): TextStyle {
   return (
@@ -427,26 +457,35 @@ export function trimSubtitleEnd(clip: SubtitleClip, delta: number): SubtitleClip
   return { ...clip, seconds: snap(clamp(clip.seconds + delta, MIN_CLIP_SECONDS, MAX_MOVIE_SECONDS - clip.at)) }
 }
 
-// at 秒目に出す字幕。無ければ null（重なっていれば、後ろから始まるほう）
-export function subtitleAt(subtitles: SubtitleClip[], at: number): SubtitleClip | null {
-  let found: SubtitleClip | null = null
-  for (const clip of subtitles) {
-    if (clip.at <= at && at < subtitleEnd(clip) && (!found || clip.at > found.at)) found = clip
-  }
-  return found
+// at 秒目に出す字幕（文字の無いものは除く）。後のものほど上に重なるよう、下の段から順に返す
+export function subtitlesAt(subtitles: SubtitleClip[], tracks: SubtitleTrack[], at: number): { clip: SubtitleClip; track: SubtitleTrack }[] {
+  return stackedSubtitles(subtitles, tracks).filter(({ clip }) => clip.text.trim() !== '' && clip.at <= at && at < subtitleEnd(clip))
 }
 
-// ほかの字幕と時間が重なっている字幕の key（同じ場所に出すので、重なると読めない）
+// 字幕を、重ねる順（下の段から上の段へ。同じ段の中は時間の順）に並べ、それぞれの段を付ける
+function stackedSubtitles(subtitles: SubtitleClip[], tracks: SubtitleTrack[]): { clip: SubtitleClip; track: SubtitleTrack }[] {
+  return [...tracks].reverse().flatMap((track) =>
+    subtitles
+      .filter((clip) => clip.track === track.id)
+      .sort((a, b) => a.at - b.at)
+      .map((clip) => ({ clip, track })),
+  )
+}
+
+// 同じ段のほかの字幕と時間が重なっている字幕の key（同じ場所に出すので、重なると読めない）
 export function overlappingSubtitleKeys(subtitles: SubtitleClip[]): Set<string> {
   const ordered = [...subtitles].sort((a, b) => a.at - b.at)
+  // 段ごとの、ここまででいちばん後ろまで出ている字幕
+  const last = new Map<string, SubtitleClip>()
   const keys = new Set<string>()
-  ordered.forEach((clip, index) => {
-    const next = ordered[index + 1]
-    if (next && next.at < subtitleEnd(clip) - 1e-6) {
+  for (const clip of ordered) {
+    const before = last.get(clip.track)
+    if (before && clip.at < subtitleEnd(before) - 1e-6) {
+      keys.add(before.key)
       keys.add(clip.key)
-      keys.add(next.key)
     }
-  })
+    if (!before || subtitleEnd(clip) > subtitleEnd(before)) last.set(clip.track, clip)
+  }
   return keys
 }
 
@@ -603,14 +642,13 @@ export type MovieRequestBody = {
     repeat: number
     fade_out: boolean
   }[]
-  subtitles: { text: string; at_seconds: number; seconds: number; position?: CaptionPosition; style?: TextStyle }[]
-  caption_style: CaptionStyle
+  subtitles: { text: string; at_seconds: number; seconds: number; track: number; position?: CaptionPosition; style: TextStyle }[]
   fixed_texts: { role: FixedTextRole; text: string; position?: CaptionPosition; style?: TextStyle }[]
 }
 
 // 編集の状態を、POST /api/movies の依頼の形にする
 export function movieRequestBody(edit: MovieEdit): MovieRequestBody {
-  const { videoClips, audioClips, subtitles } = edit
+  const { videoClips, audioClips, subtitles, subtitleTracks } = edit
   return {
     title: edit.title,
     orientation: edit.orientation,
@@ -642,16 +680,18 @@ export function movieRequestBody(edit: MovieEdit): MovieRequestBody {
         repeat: clip.repeat,
         fade_out: clip.fadeOut,
       })),
-    // 文字の無い字幕と、全体より後ろから出す字幕は出ないので送らない
-    subtitles: subtitles
-      .filter((clip) => clip.text.trim() !== '' && clip.at < videoTotal(videoClips))
-      .map((clip) => ({
+    // 文字の無い字幕と、全体より後ろから出す字幕は出ないので送らない。後のものほど上に重なる。
+    // 段の場所と見た目は、字幕1つずつに付けて送る
+    subtitles: stackedSubtitles(subtitles, subtitleTracks)
+      .filter(({ clip }) => clip.text.trim() !== '' && clip.at < videoTotal(videoClips))
+      .map(({ clip, track }) => ({
         text: clip.text,
         at_seconds: clip.at,
         seconds: clip.seconds,
-        ...placeAndStyle(clip),
+        track: subtitleTracks.indexOf(track),
+        ...placeAndStyle({ position: clip.position ?? track.position, style: null }),
+        style: subtitleTextStyle(clip, track.look, edit.orientation),
       })),
-    caption_style: edit.captionStyle,
     // 文字の無いものは出ないので送らない
     fixed_texts: edit.fixedTexts
       .filter((fixed) => fixed.text.trim() !== '')
@@ -683,8 +723,8 @@ export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[], s
   }
   if (overlappingSubtitleKeys(subtitles).size > 0) {
     return {
-      en: 'Some subtitles overlap in time (shown in red). Move them apart.',
-      ja: '時間の重なっている字幕があります（赤い枠）。重ならないように動かしてください。',
+      en: 'Some subtitles in the same track overlap in time (shown in red). Move them apart, or move one to another track.',
+      ja: '同じ段で時間の重なっている字幕があります（赤い枠）。離すか、別の段に移してください。',
     }
   }
   return null

@@ -1,13 +1,12 @@
-import { computed, type CSSProperties, type Ref } from 'vue'
+import type { CSSProperties, Ref } from 'vue'
 import {
-  captionBandColor,
-  captionSize,
-  type CaptionStyle,
   clampCaptionPosition,
   MOVIE_CANVAS,
   MOVIE_CAPTION,
   type MovieOrientation,
   type SubtitleClip,
+  type SubtitleTrack,
+  subtitleTextStyle,
 } from '../modules/movie.ts'
 
 // 画面の at 割のところに置いた字幕を、真ん中がそこに来るようずらす量。画面からはみ出すなら、端にそろうまでにする。
@@ -18,11 +17,9 @@ function insideShift(at: number, size: number): string {
 
 // Movie のプレビューに重ねる字幕。できあがる動画（layout.render_caption）と同じ位置・大きさ・色に置き、
 // 掴んで動かすと、その字幕を選んで置く場所（position）を書き換える。
-// current は再生位置の字幕（無ければ null）、look はすべての字幕に使う見た目
+// 字幕に決めた場所・見た目が無ければ、その段のものを使う
 export function useCaptionDrag(
-  current: Ref<SubtitleClip | null>,
   orientation: Ref<MovieOrientation>,
-  look: Ref<CaptionStyle>,
   updateSubtitle: (key: string, next: SubtitleClip) => void,
   select: (key: string) => void,
 ) {
@@ -30,12 +27,12 @@ export function useCaptionDrag(
   let drag: { key: string; dx: number; dy: number } | null = null
 
   // 位置・大きさと文字の色。できあがる動画のピクセルを、プレビューの幅・高さに対する割合にする
-  const captionStyle = computed<CSSProperties>(() => {
+  function captionStyle(clip: SubtitleClip, track: SubtitleTrack): CSSProperties {
     const canvas = MOVIE_CANVAS[orientation.value]
     const layout = MOVIE_CAPTION[orientation.value]
-    const fontSize = `${(captionSize(look.value, orientation.value) / canvas.width) * 100}cqw`
-    const color = look.value.color
-    const position = current.value?.position
+    const { size, color } = subtitleTextStyle(clip, track.look, orientation.value)
+    const fontSize = `${(size / canvas.width) * 100}cqw`
+    const position = clip.position ?? track.position
     if (!position) {
       // 決めていなければ、下寄りの真ん中。行は下からそろえる
       return {
@@ -58,17 +55,16 @@ export function useCaptionDrag(
       maxWidth: `${((canvas.width - layout.paddingX * 2) / canvas.width) * 100}%`,
       transform: `translate(${insideShift(position.x, 100)}, ${insideShift(position.y, height)})`,
     }
-  })
+  }
 
   // 文字の後ろの帯。帯なしなら、折り返す幅がそろうよう、帯の分の余白も無くす（バックエンドの _text_width と同じ）
-  const bandStyle = computed<CSSProperties>(() => {
-    const background = captionBandColor(look.value)
-    return background === null ? { background: 'none', padding: '0' } : { background }
-  })
+  function bandStyle(clip: SubtitleClip, track: SubtitleTrack): CSSProperties {
+    const background = subtitleTextStyle(clip, track.look, orientation.value).highlight
+    return background === '' ? { background: 'none', padding: '0' } : { background }
+  }
 
-  function onPointerDown(event: PointerEvent) {
-    const clip = current.value
-    if (!clip || event.button !== 0) return
+  function onPointerDown(event: PointerEvent, clip: SubtitleClip) {
+    if (event.button !== 0) return
     event.preventDefault()
     const element = event.currentTarget as HTMLElement
     element.setPointerCapture(event.pointerId)
@@ -77,9 +73,8 @@ export function useCaptionDrag(
     select(clip.key)
   }
 
-  function onPointerMove(event: PointerEvent) {
-    const clip = current.value
-    if (!drag || !clip || clip.key !== drag.key) return
+  function onPointerMove(event: PointerEvent, clip: SubtitleClip) {
+    if (!drag || clip.key !== drag.key) return
     const element = event.currentTarget as HTMLElement
     const frame = element.parentElement?.getBoundingClientRect()
     if (!frame || frame.width === 0 || frame.height === 0) return
