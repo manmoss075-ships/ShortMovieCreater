@@ -53,7 +53,7 @@ function makeVertical(asset: Asset) {
           v-if="!editing"
           :key="gridKey"
           class="recent-videos"
-          action="pick"
+         
           kind="video"
           :limit="showAll ? undefined : RECENT_COUNT"
           @pick="makeVertical"

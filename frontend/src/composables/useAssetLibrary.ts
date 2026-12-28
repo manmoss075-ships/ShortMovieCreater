@@ -3,12 +3,10 @@ import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { ASSET_KIND_LABELS, formatSavedAt } from '../modules/asset.ts'
 import { deletedMessage, putByDate } from '../modules/undo.ts'
 import type { Asset } from '../types/api.ts'
-import { useAssets } from './useAssets.ts'
 import { useLocale } from './useLocale.ts'
 import { useUndoNotice } from './useUndoNotice.ts'
-import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
-// 最後に名前を変えた素材。ほかの画面で開いたままの一覧（Movie など）にも新しい名前を出すため、関数の外に1つだけ持つ
+// 最後に名前を変えた素材。ほかの画面で開いたままの一覧（作品など）にも新しい名前を出すため、関数の外に1つだけ持つ
 const renamed = ref<Asset | null>(null)
 // 最後に削除した素材。削除は素材の画面だけで行うので、ほかの画面で開いたままの一覧からも外す
 const removed = ref<Asset | null>(null)
@@ -17,14 +15,11 @@ const restored = ref<Asset | null>(null)
 // 削除した・元に戻した回数。古い応答で新しい一覧を上書きしないために使う
 let edits = 0
 
-// 保存してある素材（アップロードしたもの、YouTubeから取り込んだもの）の一覧。新しい順。
-// 参考に選ぶ・外すは、作成のページと同じ選択（useAssets）を変える
+// 保存してある素材（アップロードしたもの、YouTubeから取り込んだものなど）の一覧。新しい順
 export function useAssetLibrary() {
   const library = ref<Asset[]>([])
   const loading = ref(false)
   const error = ref('')
-  const { assets: selected, addAsset, removeAsset, setAssets } = useAssets()
-  const { target, currentTarget, clearVideo } = useYoutubeWorkspace()
   const { show, restoreItem, oneByOne } = useUndoNotice()
   const { t } = useLocale()
 
@@ -64,22 +59,6 @@ export function useAssetLibrary() {
     }
   }
 
-  // 参考に選んでいれば、その番号（1から）。選んでいなければ 0
-  function referenceNumber(asset: Asset): number {
-    return selected.value.findIndex((a) => a.id === asset.id) + 1
-  }
-
-  // 参考に選ぶ。上限に達していれば、理由を出して選ばない
-  function select(asset: Asset) {
-    error.value = ''
-    if (!addAsset(asset)) {
-      error.value = t({
-        en: 'You have reached the maximum number of reference assets. Remove one from the references first.',
-        ja: '参考にできる素材は上限に達しています。どれかを参考から外してください。',
-      })
-    }
-  }
-
   // 素材に名前を付ける。空なら名前を消し、ファイル名の表示に戻す。変えられなければ、理由を出して false
   async function rename(asset: Asset, title: string): Promise<boolean> {
     error.value = ''
@@ -102,23 +81,7 @@ export function useAssetLibrary() {
     }
   }
 
-  // 参考に選んでいたり、縦型にする動画に選んでいたりしたら、その選択を外す。返す関数は、外した選択を元に戻す。
-  // 外したあとに参考や縦型にする動画を選び直していたら、それを残して、元には戻さない
-  function deselect(asset: Asset): () => void {
-    const before = selected.value
-    const wasSelected = referenceNumber(asset) > 0
-    if (wasSelected) removeAsset(asset.id)
-    const after = selected.value
-    const opened = target.value?.asset.id === asset.id ? currentTarget() : null
-    if (opened) clearVideo()
-    return () => {
-      if (wasSelected && selected.value === after) setAssets(before)
-      if (opened && !target.value) target.value = opened
-    }
-  }
-
-  // 素材を削除する。画面から見えなくなり（ファイルはバックエンドのごみ箱へ移る）、すぐなら知らせから元に戻せる。
-  // 選んでいたら選択も外し、元に戻したら選び直す
+  // 素材を削除する。画面から見えなくなり（ファイルはバックエンドのごみ箱へ移る）、すぐなら知らせから元に戻せる
   async function remove(asset: Asset) {
     error.value = ''
     try {
@@ -131,7 +94,6 @@ export function useAssetLibrary() {
       }
       edits++
       removed.value = { ...asset }
-      const reselect = deselect(asset)
       // 名前の無いものは、どれのことか分かるよう保存した日時を出す
       const name = asset.title || asset.filename || formatSavedAt(asset.created_at)
       show(deletedMessage(ASSET_KIND_LABELS[asset.kind], name), {
@@ -139,7 +101,6 @@ export function useAssetLibrary() {
           restoreItem<Asset>(`/api/assets/${asset.id}`, (item) => {
             edits++
             restored.value = item
-            reselect()
           }),
       })
     } catch {
@@ -152,9 +113,6 @@ export function useAssetLibrary() {
     loading,
     error,
     reload,
-    referenceNumber,
-    select,
-    unselect: removeAsset,
     rename,
     remove: (asset: Asset) => oneByOne(() => remove(asset)),
   }

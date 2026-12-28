@@ -1067,6 +1067,19 @@ main.page-project {
   margin-bottom: 1rem;
 }
 
+/* 見出しと、その右に並べる操作 */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.assets-beats {
+  margin-top: 2.5rem;
+}
+
 /* 素材のページ */
 .page-head {
   display: flex;

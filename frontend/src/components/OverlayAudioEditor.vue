@@ -128,7 +128,7 @@ onMounted(loadBeats)
         </button>
       </template>
 
-      <AssetGrid v-else :key="savedCount" action="pick" kind="audio" @pick="choose" />
+      <AssetGrid v-else :key="savedCount" kind="audio" @pick="choose" />
 
       <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Preparing the audio…', ja: '音声を準備中…' }) }}</p>
     </template>

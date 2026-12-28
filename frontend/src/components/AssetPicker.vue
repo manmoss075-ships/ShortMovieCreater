@@ -89,7 +89,7 @@ async function onFiles(event: Event) {
     </button>
     <details>
       <summary>{{ t({ en: 'Choose from assets', ja: '素材から選ぶ' }) }}</summary>
-      <AssetGrid action="pick" :kind="['image', 'video']" :marks="marks" searchable @pick="toggle" />
+      <AssetGrid :kind="['image', 'video']" :marks="marks" searchable @pick="toggle" />
     </details>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
   </div>

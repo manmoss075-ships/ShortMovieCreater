@@ -1,17 +1,21 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Localized } from '../modules/i18n.ts'
 import type { AudioClip } from '../modules/movie.ts'
 import type { Beat } from '../types/api.ts'
 import { useMovieEditor } from './useMovieEditor.ts'
 import { useNavigation } from './useNavigation.ts'
 
-// 作品の音楽にしたビートを Beat Editor で直し、戻ってきたら、作り直した音声に入れ替えるかを聞く。関数の外に1つだけ持つ
+// Beat Editor への行き帰り。開く前にいた画面（作品か素材）に戻れるようにする。
+// 作品の音楽にしたビートを直したなら、戻ってきたときに、作り直した音声に入れ替えるかを聞く。関数の外に1つだけ持つ
 
 const { session, audioClips, error, addBeat } = useMovieEditor()
-const { go } = useNavigation()
+const { tab, projectId, go, goProject } = useNavigation()
 
-// Beat Editor に開いてほしいビートのID。開いたら null に戻す
-const wanted = ref<string | null>(null)
+// Beat Editor に開いてほしいもの。id が null なら、新しいビート。開いたら null に戻す
+const wanted = ref<{ id: string | null } | null>(null)
+// Beat Editor を開く前にいた作品。素材の画面や URL から開いたなら null
+const cameFrom = ref<string | null>(null)
+const fromProject = computed(() => cameFrom.value !== null)
 // 直しに行っているビート。updatedAt は、行く前の日時
 type Visit = { session: number; clipKey: string; beatId: string; updatedAt: string }
 const visit = ref<Visit | null>(null)
@@ -33,6 +37,19 @@ async function fetchBeat(id: string): Promise<Beat | null> {
   }
 }
 
+// Beat Editor を開く。id が null なら、新しいビートを作る
+function openBeat(id: string | null) {
+  cameFrom.value = tab.value === 'project' ? projectId.value : null
+  wanted.value = { id }
+  go('beats')
+}
+
+// Beat Editor を開く前にいた画面に戻る
+function goBack() {
+  if (cameFrom.value === null) go('assets')
+  else goProject(cameFrom.value)
+}
+
 // clip のもとになったビートを、Beat Editor で開く。開けなければ、その理由を返す
 async function editBeat(clip: AudioClip): Promise<Localized | null> {
   if (!clip.beatId) return null
@@ -42,8 +59,7 @@ async function editBeat(clip: AudioClip): Promise<Localized | null> {
   if (!beat) return BEAT_GONE
   changed.value = null
   visit.value = { session: opened, clipKey: clip.key, beatId: beat.id, updatedAt: beat.updated_at }
-  wanted.value = beat.id
-  go('beats')
+  openBeat(beat.id)
   return null
 }
 
@@ -75,5 +91,5 @@ function keepOld() {
 }
 
 export function useBeatVisit() {
-  return { wanted, changed, editBeat, checkVisit, replaceChanged, keepOld }
+  return { wanted, changed, fromProject, openBeat, goBack, editBeat, checkVisit, replaceChanged, keepOld }
 }
