@@ -37,13 +37,25 @@ export const MOVIE_CANVAS: Record<MovieOrientation, { width: number; height: num
   vertical: { width: 1080, height: 1920 },
 }
 
-// 字幕の見た目と置き場所（できあがる動画のピクセル）。バックエンドの services/movie.py の CAPTIONS と同じ値。
+// 字幕の既定の大きさと置き場所（できあがる動画のピクセル）。バックエンドの services/movie.py の CAPTIONS と同じ値。
 // size は文字の大きさ、marginBottom は画面の下端からいちばん下の行の下端まで、paddingX は左右の余白。
-// 行の高さは文字の大きさの1.3倍で、白い太字の後ろに黒の 70% の帯を敷く（バックエンドの layout.render_caption）
+// 行の高さは文字の大きさの1.3倍（バックエンドの layout.render_caption）。色と帯は CaptionStyle で決める
 export const MOVIE_CAPTION: Record<MovieOrientation, { size: number; marginBottom: number; paddingX: number }> = {
   horizontal: { size: 60, marginBottom: 80, paddingX: 120 },
   vertical: { size: 56, marginBottom: 380, paddingX: 80 },
 }
+
+// 字幕の見た目。動画全体で1つ。size は文字の大きさ（できあがる動画のピクセル）で、null なら向きごとの既定（MOVIE_CAPTION）。
+// color は文字の色、band は文字の後ろに敷く帯の色（どちらも #rrggbb）。band が null なら帯なし。バックエンドの CaptionStyle と同じ形
+export type CaptionStyle = { size: number | null; color: string; band: string | null }
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { size: null, color: '#ffffff', band: '#000000' }
+// 帯を付け直したときの、はじめの色
+export const DEFAULT_CAPTION_BAND = '#000000'
+// 帯の濃さ（70%）。色を変えても同じにする。色の後ろに付ける2桁で、バックエンドの _CAPTION_BAND_ALPHA と同じ値
+const CAPTION_BAND_ALPHA = 'b3'
+// 字幕の文字の大きさの範囲。バックエンドの MIN_CAPTION_SIZE・MAX_CAPTION_SIZE と同じ値
+export const MIN_CAPTION_SIZE = 20
+export const MAX_CAPTION_SIZE = 120
 
 // 画像・動画のどこを映すか。画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
 // 左・上から x・y 割のところを映す（0.5 で真ん中）。バックエンドの ImageFraming と同じ形
@@ -329,6 +341,28 @@ export function clampCaptionPosition(position: CaptionPosition, half: { x: numbe
   }
 }
 
+// 字幕の文字の大きさ。決めていなければ、向きごとの既定
+export function captionSize(style: CaptionStyle, orientation: MovieOrientation): number {
+  return style.size ?? MOVIE_CAPTION[orientation].size
+}
+
+// 入れた文字の大きさを、範囲の中の整数にする。数でなければ null（向きごとの既定）
+export function captionSizeOf(value: number): number | null {
+  return Number.isFinite(value) ? Math.round(clamp(value, MIN_CAPTION_SIZE, MAX_CAPTION_SIZE)) : null
+}
+
+// 帯の色に、決まった濃さを付けた CSS の色。帯なしなら null
+export function captionBandColor(style: CaptionStyle): string | null {
+  return style.band === null ? null : style.band + CAPTION_BAND_ALPHA
+}
+
+// 字幕の見た目が既定のままか
+export function isDefaultCaptionStyle(style: CaptionStyle): boolean {
+  return (
+    style.size === DEFAULT_CAPTION_STYLE.size && style.color === DEFAULT_CAPTION_STYLE.color && style.band === DEFAULT_CAPTION_STYLE.band
+  )
+}
+
 // 字幕を at 秒目に動かす
 export function moveSubtitle(clip: SubtitleClip, at: number): SubtitleClip {
   return { ...clip, at: snap(clamp(at, 0, Math.max(0, MAX_MOVIE_SECONDS - clip.seconds))) }
@@ -453,6 +487,7 @@ export type MovieRequestBody = {
   }[]
   audio_clips: { asset_id: string; at_seconds: number; start_seconds: number; seconds: number; volume: number; repeat: number }[]
   subtitles: { text: string; at_seconds: number; seconds: number; position?: CaptionPosition }[]
+  caption_style: CaptionStyle
 }
 
 // 画面の状態を、POST /api/movies の依頼の形にする
@@ -463,6 +498,7 @@ export function movieRequestBody(
   videoClips: VideoClip[],
   audioClips: AudioClip[],
   subtitles: SubtitleClip[] = [],
+  captionStyle: CaptionStyle = DEFAULT_CAPTION_STYLE,
 ): MovieRequestBody {
   return {
     title,
@@ -501,6 +537,7 @@ export function movieRequestBody(
         seconds: clip.seconds,
         ...(clip.position ? { position: clip.position } : {}),
       })),
+    caption_style: captionStyle,
   }
 }
 
