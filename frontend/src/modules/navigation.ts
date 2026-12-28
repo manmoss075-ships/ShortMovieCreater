@@ -16,7 +16,6 @@ export type Tab =
   | 'narration'
   | 'vertical'
   | 'beats'
-  | 'videos'
   | 'jobs'
   | 'assets'
   | 'guide'
@@ -24,11 +23,11 @@ export type Tab =
 export type CreateTab = 'script' | 'youtube'
 
 // ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
-// Videos（作った動画）と Jobs（タスクの一覧）は中の項目を持たないので、MENUS のあとに直接のリンクとして並べる（HEADER_LINKS）。
+// 作品の一覧と Jobs（タスクの一覧）は中の項目を持たないので、MENUS のあとに直接のリンクとして並べる（HEADER_LINKS）。
 // 素材（assets）はメニューに入れず、ヘッダーの右のアイコンのボタンから開く。
 // description は、メニューの中で名前の下に出す短い説明（何ができる画面か）。
 // heading があれば、その項目の前に区切りの線を引き、この見出しを添える
-export type MenuItem = { label: string; tab: Exclude<Tab, 'project'>; createTab?: CreateTab; description?: Localized; heading?: Localized }
+export type MenuItem = { label: string | Localized; tab: Exclude<Tab, 'project'>; createTab?: CreateTab; description?: Localized; heading?: Localized }
 export type Menu = { label: string; items: MenuItem[] }
 
 const IMPORT_ITEM: MenuItem = {
@@ -63,7 +62,7 @@ export const MENUS: Menu[] = [
 
 // メニューの横に並べる、中の項目を持たない直接のリンク
 export const HEADER_LINKS: MenuItem[] = [
-  { label: 'Videos', tab: 'videos' },
+  { label: { en: 'Projects', ja: '作品' }, tab: 'projects' },
   { label: 'Jobs', tab: 'jobs' },
 ]
 
@@ -89,10 +88,10 @@ export function isSettingsTab(tab: Tab): boolean {
 }
 
 const CREATE_TABS: CreateTab[] = ['youtube', 'script']
-// 名前がそのまま URL になる画面（「#/videos」など）
-const PAGES: Exclude<Tab, 'project'>[] = ['script', 'narration', 'vertical', 'beats', 'videos', 'assets']
+// 名前がそのまま URL になる画面（「#/assets」など）
+const PAGES: Exclude<Tab, 'project'>[] = ['script', 'narration', 'vertical', 'beats', 'assets']
 // 作品の一覧にまとめた、前の画面の URL
-const MOVED_TO_PROJECTS = ['home', 'movie']
+const MOVED_TO_PROJECTS = ['home', 'movie', 'videos']
 
 // projectId は、開いている作品。作品の編集（project）のときだけ持つ
 export type Location = { tab: Tab; createTab: CreateTab; projectId: string | null }

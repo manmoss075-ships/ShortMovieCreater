@@ -81,13 +81,13 @@ onUnmounted(() => {
         @click="toggle(menu, $event)"
       >
         <!-- 画面の名前は、並べる幅が無ければ CSS で隠す -->
-        <span>{{ menu.label }}<span v-if="currentItem(menu)" class="menu-current"> / {{ currentItem(menu)?.label }}</span></span>
+        <span>{{ menu.label }}<span v-if="currentItem(menu)" class="menu-current"> / {{ t(currentItem(menu)?.label ?? '') }}</span></span>
         <svg class="caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </button>
       <ul v-show="opened === menu.label" :id="`menu-${menu.label}`" class="menu-panel">
-        <template v-for="item in menu.items" :key="item.label">
+        <template v-for="item in menu.items" :key="hrefOfItem(item, 'youtube')">
           <li v-if="item.heading" class="menu-heading">{{ t(item.heading) }}</li>
           <li>
             <a
@@ -96,23 +96,23 @@ onUnmounted(() => {
               :aria-current="isCurrent(item) ? 'page' : undefined"
               @click.prevent="select(item)"
             >
-              {{ item.label }}
+              {{ t(item.label) }}
               <small v-if="item.description">{{ t(item.description) }}</small>
             </a>
           </li>
         </template>
       </ul>
     </div>
-    <!-- 中の項目を持たない直接のリンク（Videos・Jobs） -->
+    <!-- 中の項目を持たない直接のリンク（作品・Jobs） -->
     <a
       v-for="item in HEADER_LINKS"
-      :key="item.label"
+      :key="item.tab"
       :href="hrefOfItem(item, createTab)"
       :class="['tab', { selected: isCurrent(item) }]"
       :aria-current="isCurrent(item) ? 'page' : undefined"
       @click.prevent="select(item)"
     >
-      {{ item.label }}
+      {{ t(item.label) }}
       <span v-if="item.tab === 'jobs' && runningCount > 0" class="badge" :title="t({ en: `${runningCount} running`, ja: `実行中 ${runningCount}件` })">{{
         runningCount
       }}</span>

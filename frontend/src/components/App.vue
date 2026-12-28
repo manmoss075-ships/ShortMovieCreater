@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
@@ -7,6 +7,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useMovieDraft } from '../composables/useMovieDraft.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjects } from '../composables/useProjects.ts'
+import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
@@ -15,23 +16,27 @@ import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
-import HomePage from './HomePage.vue'
 import NarrationPage from './NarrationPage.vue'
 import NotificationBell from './NotificationBell.vue'
 import ProjectPage from './ProjectPage.vue'
+import ProjectsPage from './ProjectsPage.vue'
 import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
 import UndoNotice from './UndoNotice.vue'
 import VerticalPage from './VerticalPage.vue'
-import VideosPage from './VideosPage.vue'
+import VideoDialog from './VideoDialog.vue'
 
 const { api, check } = useApiHealth()
 const { refresh } = useJobs()
-const { tab, go } = useNavigation()
+const { tab, projectId, go } = useNavigation()
 const { t, loadPreference } = useLocale()
 const { moveMovieDraft } = useMovieDraft()
 const { reload: reloadProjects } = useProjects()
+const { selected: selectedVideo, closeVideo } = useVideoLibrary()
+
+// 大きく再生している動画は、ほかの画面に移ったら閉じる
+watch([tab, projectId], closeVideo)
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
 const header = ref<HTMLElement | null>(null)
@@ -57,7 +62,7 @@ onMounted(() => {
           ShortMovieCreater
         </a>
       </h1>
-      <!-- 題字・メニュー（Videos・Jobs を含む）・素材・通知・設定を1段に並べる -->
+      <!-- 題字・メニュー（作品・Jobs を含む）・素材・通知・設定を1段に並べる -->
       <HeaderMenu />
       <!-- 素材 -->
       <a
@@ -103,7 +108,7 @@ onMounted(() => {
 
   <main :class="`page-${tab}`">
     <!-- 取り込みの入力（読み込んだ動画と範囲）は、ほかの画面を見ている間も残しておく -->
-    <HomePage v-show="tab === 'projects'" />
+    <ProjectsPage v-show="tab === 'projects'" />
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
     <!-- 書きかけの台本は、ほかの画面を見ている間も残しておく -->
@@ -116,7 +121,6 @@ onMounted(() => {
     <BeatMaker v-show="tab === 'beats'" />
     <!-- 開いている作品のタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
     <ProjectPage v-show="tab === 'project'" />
-    <VideosPage v-if="tab === 'videos'" />
     <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />
     <!-- 使い方は設定のページの中のタブ -->
@@ -124,6 +128,8 @@ onMounted(() => {
   </main>
 
   <AppFooter />
+  <!-- 作った動画を大きく再生する。別の動画を開いたら、書きかけの名前や指示を持ち越さない -->
+  <VideoDialog v-if="selectedVideo" :key="selectedVideo.id" :video="selectedVideo" @close="closeVideo" />
   <!-- 削除したあとの「元に戻す」。どの画面でも同じ場所に出す -->
   <UndoNotice />
 </template>

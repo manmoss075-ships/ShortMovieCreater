@@ -4,20 +4,22 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useYoutubeImport } from '../composables/useYoutubeImport.ts'
 import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
 import { formatLength, formatPreciseTime, formatTime, MAX_IMPORT_SECONDS, parseTime } from '../modules/youtube.ts'
+import type { YoutubeImportJob } from '../types/api.ts'
 
-const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport()
+// toProject なら、タスクの画面には移らず、始まったタスクを started で渡す（取り込み終わったら、使う側が作品にする）
+const props = defineProps<{ toProject?: boolean }>()
+// editing は、URL を読み込んで範囲を決めている間は true。使う側は、その間ほかの入口（取り込み済みの一覧など）を隠す
+const emit = defineEmits<{ editing: [editing: boolean]; started: [job: YoutubeImportJob] }>()
+
+const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport(
+  props.toProject ? (job) => emit('started', job) : undefined,
+)
 const { t, locale } = useLocale()
 
-// URL を読み込んで範囲を決めている間は true。使う側は、その間ほかの入口（取り込み済みの一覧など）を隠す
-const emit = defineEmits<{ editing: [editing: boolean] }>()
 watch(
   () => info.value !== null,
   (editing) => emit('editing', editing),
 )
-
-// 開いてすぐ貼れるよう、使う側から URL の欄に移れるようにする（範囲を決めている間は欄が無いので何もしない）
-const urlInput = ref<HTMLInputElement | null>(null)
-defineExpose({ focusUrl: () => urlInput.value?.focus({ preventScroll: true }) })
 
 const playerBox = ref<HTMLElement | null>(null)
 const videoId = computed(() => info.value?.video_id ?? null)
@@ -78,7 +80,6 @@ function useCurrent(handle: 'start' | 'end') {
     <!-- Enter で読み込む（フォームの中に置かれても、そのフォームの送信は走らせない） -->
     <div v-if="!info" class="youtube-url">
       <input
-        ref="urlInput"
         v-model="url"
         type="url"
         inputmode="url"
@@ -206,7 +207,15 @@ function useCurrent(handle: 'start' | 'end') {
 
     <!-- 取り込みの説明は、範囲を決めるときだけ出す（URL を入れる前の画面は、説明を1行にする） -->
     <small v-if="info">
-      <template v-if="locale === 'en'">
+      <template v-if="toProject">
+        {{
+          t({
+            en: `Downloads part of the video (up to ${MAX_IMPORT_SECONDS} seconds) in the best quality. It shows as "Importing" in the list and becomes a project when it finishes.`,
+            ja: `動画の一部（${MAX_IMPORT_SECONDS}秒まで）を最高画質でダウンロードします。取り込んでいる間は、一覧に「取り込み中」と出ます。終わると作品になります。`,
+          })
+        }}
+      </template>
+      <template v-else-if="locale === 'en'">
         Downloads part of the video (up to {{ MAX_IMPORT_SECONDS }} seconds) in the best quality and saves it as an mp4
         asset. Once the import starts you'll be taken to "Jobs". When it finishes, you can make a vertical video from
         that task's page.

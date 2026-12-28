@@ -7,11 +7,10 @@ import { videoName } from '../modules/video.ts'
 import type { Video } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
-import { useNavigation } from './useNavigation.ts'
 import { useUndoNotice } from './useUndoNotice.ts'
 
 // 作った動画の一覧。新しい順。
-// 作った動画の画面・ホーム・Movie Editor の「できあがった動画」・タスクの画面が同じ一覧を見るので、関数の外に1つだけ持つ
+// 作品の一覧・編集の画面の「できあがった動画」・タスクの画面が同じ一覧を見るので、関数の外に1つだけ持つ
 const videos = ref<Video[]>([])
 // 一覧を一度でも読めたか
 const loaded = ref(false)
@@ -27,7 +26,6 @@ let loads = 0
 let edits = 0
 
 const { jobs } = useJobs()
-const { go } = useNavigation()
 const { t } = useLocale()
 const { show, restoreItem, oneByOne } = useUndoNotice()
 
@@ -121,11 +119,10 @@ async function remove(video: Video, options: { note?: Localized; onGone?: () => 
   }
 }
 
-// 作った動画の画面で、その動画を大きく再生する
+// その動画を、今の画面の上に重ねて大きく再生する（App.vue の VideoDialog）
 function openVideo(id: string) {
   error.value = ''
   selectedId.value = id
-  go('videos')
 }
 
 function closeVideo() {
