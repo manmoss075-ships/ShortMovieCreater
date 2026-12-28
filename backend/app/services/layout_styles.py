@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from app import layout
 from app.config import get_settings
-from app.layout import TextStyles
+from app.layout import LayoutSettings, TextStyles
 from app.schemas.layout import LayoutStylesInfo
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,11 @@ def saved_styles() -> TextStyles | None:
         # 手で書き換えて壊れたときも、組み立ては動くようにする。直し方はログで伝える
         logger.warning("%s を読めないので、layout.toml の文字の見た目を使います: %s", path, exc)
         return None
+
+
+def default_layout() -> LayoutSettings:
+    """layout.toml の設定に、保存した見た目を重ねたもの。layout.toml の書き方が誤っていれば LayoutError。"""
+    return layout.with_styles(layout.load_settings(get_settings().layout_file), saved_styles())
 
 
 def get_styles_info() -> LayoutStylesInfo:

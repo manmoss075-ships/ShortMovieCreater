@@ -7,20 +7,23 @@ const initial = parseHash(window.location.hash)
 const tab = ref<Tab>(initial.tab)
 // 「動画を作成」の中のタブ。タスクを見に行って戻ったときに、同じタブを開く
 const createTab = ref<CreateTab>(initial.createTab)
+// 編集している作品のID。作品の編集（project）のタブのときだけ使う
+const projectId = ref<string | null>(initial.projectId)
 
 window.addEventListener('hashchange', () => {
   const next = parseHash(window.location.hash, createTab.value)
   tab.value = next.tab
   createTab.value = next.createTab
+  projectId.value = next.projectId
 })
 
 function update() {
-  const hash = hashOf({ tab: tab.value, createTab: createTab.value })
+  const hash = hashOf({ tab: tab.value, createTab: createTab.value, projectId: projectId.value })
   if (window.location.hash !== hash) window.location.hash = hash
 }
 
-// 画面を切り替える
-function go(next: Tab) {
+// 画面を切り替える（作品の編集は、どの作品かが要るので goProject で開く）
+function go(next: Exclude<Tab, 'project'>) {
   tab.value = next
   update()
 }
@@ -32,6 +35,13 @@ function goCreate(next: CreateTab) {
   update()
 }
 
+// 作品を開いて、編集の画面に移る
+function goProject(id: string) {
+  tab.value = 'project'
+  projectId.value = id
+  update()
+}
+
 // ヘッダーのメニューの項目を開く
 function goItem(item: MenuItem) {
   if (item.createTab) goCreate(item.createTab)
@@ -40,5 +50,5 @@ function goItem(item: MenuItem) {
 
 // タブの切り替え
 export function useNavigation() {
-  return { tab, createTab, go, goCreate, goItem }
+  return { tab, createTab, projectId, go, goCreate, goProject, goItem }
 }

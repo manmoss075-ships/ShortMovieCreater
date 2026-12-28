@@ -9,6 +9,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
+import { useProjectExport } from '../composables/useProjectExport.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
@@ -18,48 +19,47 @@ import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
   audioLength,
   canSplitAt,
-  captionSize,
-  captionSizeOf,
-  type CaptionStyle,
-  DEFAULT_CAPTION_BAND,
-  DEFAULT_CAPTION_STYLE,
   DEFAULT_FRAMING,
   fitZoomPercent,
   formatClock,
   imageSecondsOf,
-  isDefaultCaptionStyle,
   joinAt,
   joinSeconds,
   joinShortened,
   MAX_AUDIO_REPEAT,
-  MAX_CAPTION_SIZE,
   MAX_IMAGE_ZOOM,
   MAX_MOVIE_SECONDS,
   MAX_SUBTITLE_LENGTH,
   MAX_ZOOM_PERCENT,
-  MIN_CAPTION_SIZE,
   MIN_CLIP_SECONDS,
   MIN_ZOOM_PERCENT,
   repeatAudio,
   snap,
   SNAP_SECONDS,
-  subtitleAt,
+  SUBTITLE_TRACK_KINDS,
+  subtitlesAt,
+  type SubtitleTrack,
   timelineEnd,
+  trackIdOfKey,
   TRANSITION_GROUPS,
   TRANSITION_LENGTHS,
   transitionLengthLabel,
   type VideoClip,
   zoomFraming,
 } from '../modules/movie.ts'
+import { UNTITLED_PROJECT } from '../modules/project.ts'
 import { formatDuration } from '../modules/video.ts'
 import type { MovieTransition } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
 import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
+import ExportPanel from './ExportPanel.vue'
 import MovieTimeline from './MovieTimeline.vue'
+import ProjectSaveState from './ProjectSaveState.vue'
 import RangePicker from './RangePicker.vue'
 import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
+import SubtitleTrackFields from './SubtitleTrackFields.vue'
 
 const {
   videoClips,
@@ -68,12 +68,13 @@ const {
   title,
   orientation,
   originalVolume,
-  captionStyle,
+  subtitleTracks,
   selectedKey,
   addedKey,
   selectedVideo,
   selectedAudio,
   selectedSubtitle,
+  selectedTrack,
   selectedJoin,
   insertPlace,
   picking,
@@ -82,7 +83,6 @@ const {
   playhead,
   pxPerSecond,
   zoomPercent,
-  loading,
   busy,
   error,
   beats,
@@ -99,6 +99,10 @@ const {
   loadBeats,
   addBeat,
   addSubtitle,
+  addSubtitleTrack,
+  updateSubtitleTrack,
+  removeSubtitleTrack,
+  usePlaceForTrack,
   select,
   updateVideo,
   updateAudio,
@@ -112,19 +116,20 @@ const {
   seek,
   zoom,
   setZoom,
-  submit,
   clearAll,
   canUndo,
   canRedo,
   undo,
   redo,
   cutHistory,
-  missingSources,
+  missingUrls,
+  sourceUrls,
   checkSources,
 } = useMovieEditor()
-const { tab } = useNavigation()
-const { reload: reloadVideos } = useVideoLibrary()
-const { show: showUndo } = useUndoNotice()
+const { tab, go } = useNavigation()
+const { selected: playingVideo, reload: reloadVideos } = useVideoLibrary()
+const { notice, show: showUndo } = useUndoNotice()
+const { panelOpen: exportOpen, exporting, exported, start: startExport } = useProjectExport()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -135,15 +140,15 @@ const bottomPanelHeight = useElementHeight(bottomPanel)
 const panelOpen = ref(true)
 // パネルの上の縁を上下に引っ張って変えた高さ。閉じているあいだは使わない
 const panelResize = usePanelResize(bottomPanel)
-const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
+const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume, missingUrls)
 // 再生している間は、Timeline に並べるコマをゆっくり取る（再生が途切れないように）
 useFrameRest(() => preview.playing.value)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
 const framing = useClipFraming(preview.current, orientation, updateVideo, select)
 
-// 「使うところを選ぶ」画面を開いたら、後ろのプレビューは止める
-watch(picking, (pick) => {
-  if (pick) preview.pause()
+// 「使うところを選ぶ」画面や、作った動画を大きく再生する画面を開いたら、後ろのプレビューは止める
+watch([picking, playingVideo], ([pick, video]) => {
+  if (pick || video) preview.pause()
 })
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
@@ -190,29 +195,57 @@ function onHistoryKey(event: KeyboardEvent) {
 
 // ---- 字幕
 
-// プレビューに重ねる、再生位置の字幕。文字の無い字幕は出さない。掴んで動かすと、置く場所が変わる
-const caption = computed(() => {
-  const clip = subtitleAt(subtitles.value, playhead.value)
-  return clip && clip.text.trim() ? clip : null
-})
-const captionDrag = useCaptionDrag(caption, orientation, captionStyle, updateSubtitle, select)
+// プレビューに重ねる、再生位置の字幕（下の段から順に。段ごとに1つ）。掴んで動かすと、置く場所が変わる
+const captions = computed(() => subtitlesAt(subtitles.value, subtitleTracks.value, playhead.value))
+const captionDrag = useCaptionDrag(orientation, updateSubtitle, select)
+// 選んでいる字幕の段
+const subtitleTrack = computed(() => subtitleTracks.value.find((track) => track.id === selectedSubtitle.value?.track) ?? null)
 
-// 選んでいる字幕を、下寄りの真ん中（既定の場所）に戻す
+// 選んでいる字幕を、その段の場所に戻す
 function resetSubtitlePosition() {
   const clip = selectedSubtitle.value
   if (clip) updateSubtitle(clip.key, { ...clip, position: null })
 }
 
-// 選んでいる字幕の置く場所を、ほかのすべての字幕にも使う
-function applySubtitlePositionToAll() {
-  const position = selectedSubtitle.value?.position ?? null
-  for (const clip of subtitles.value) updateSubtitle(clip.key, { ...clip, position })
+function setSubtitleTrack(event: Event) {
+  const clip = selectedSubtitle.value
+  if (clip) updateSubtitle(clip.key, { ...clip, track: (event.target as HTMLSelectElement).value })
 }
+
+function trackName(track: SubtitleTrack): string {
+  return track.name.trim() || t(SUBTITLE_TRACK_KINDS.text.label)
+}
+
+// 段を、置いてある字幕ごと消す。知らせの「元に戻す」は、⌘Z と同じ履歴で戻す
+function deleteTrack(track: SubtitleTrack) {
+  const isLatest = removeSubtitleTrack(track.id)
+  if (!isLatest) return
+  showUndo(
+    { en: `Deleted the "${trackName(track)}" track`, ja: `字幕の段「${trackName(track)}」を削除しました` },
+    {
+      undo: () => {
+        onUndo()
+        return null
+      },
+      stale: () => !isLatest(),
+    },
+  )
+}
+
 const subtitleText = ref<HTMLTextAreaElement | null>(null)
 
-// 再生位置に字幕を入れて、文字の欄に移る
-async function onAddSubtitle(at?: number) {
-  if (!addSubtitle(at)) return
+// at 秒目（無ければ再生位置）に字幕を入れて、文字の欄に移る。track を決めなければ、空いている段に入れる
+async function onAddSubtitle(at?: number, track?: string) {
+  if (addSubtitle(at, track)) await focusSubtitleText()
+}
+
+// 字幕を選んで、文字の欄に移る
+async function onEditSubtitle(key: string) {
+  onSelect(key)
+  await focusSubtitleText()
+}
+
+async function focusSubtitleText() {
   panelOpen.value = true
   await nextTick()
   subtitleText.value?.focus()
@@ -234,27 +267,15 @@ function setSubtitleSeconds(event: Event) {
   updateSubtitle(clip.key, { ...clip, seconds: snap(Math.min(Math.max(numberOf(event), MIN_CLIP_SECONDS), MAX_MOVIE_SECONDS - clip.at)) })
 }
 
-// すべての字幕の見た目を変える
-function updateCaptionStyle(changes: Partial<CaptionStyle>) {
-  captionStyle.value = { ...captionStyle.value, ...changes }
-}
-
-// 字幕の文字の大きさ。空にすると、向きごとの既定に戻す
-function setCaptionSize(event: Event) {
-  const input = event.target as HTMLInputElement
-  updateCaptionStyle({ size: captionSizeOf(input.valueAsNumber) })
-  // 直した値が前と同じだと欄が書き換わらないので、使う大きさを入れ直す
-  input.value = String(captionSize(captionStyle.value, orientation.value))
-}
-
-function setCaptionBand(event: Event) {
-  updateCaptionStyle({ band: (event.target as HTMLInputElement).checked ? DEFAULT_CAPTION_BAND : null })
-}
-
-// ほかの画面に移ったら止める。戻ってきたら、まだ確かめられていない素材・動画があるかを確かめる
+// ほかの画面に移ったら止める。戻ってきたら、使っている素材・動画がまだあるかを確かめる
 watch(tab, (next) => {
-  if (next === 'movie') void checkSources()
+  if (next === 'project') void checkSources()
   else preview.pause()
+})
+
+// 削除した・元に戻したとき（下の知らせが変わる）と、使う素材・動画が変わったとき（⌘Z で戻ったものも）にも確かめる
+watch([() => notice.value?.id, () => sourceUrls.value.join('\n')], () => {
+  if (tab.value === 'project') void checkSources()
 })
 
 // タイムラインに落とされたもの（一覧の項目か、ファイル）を、落とした位置に足す
@@ -327,7 +348,7 @@ watch([mediaShown, source, () => panelResize.height.value === null], listScroll.
 // Timeline のクリップを押して選んだら、数値の欄を見せる。つなぎ目や空いたところには数値の欄が無いので動かさない
 function onSelect(key: string | null) {
   select(key)
-  if (selectedVideo.value || selectedAudio.value || selectedSubtitle.value) listScroll.showTop()
+  if (selectedVideo.value || selectedAudio.value || selectedSubtitle.value || selectedTrack.value) listScroll.showTop()
 }
 
 // ファイルを選ぶ欄。ブラウザーの標準のボタンは隠し、表示言語に合わせたボタンから開く
@@ -409,15 +430,15 @@ function setAudioVolume(event: Event) {
 
 // ---- Timeline の右クリックのメニュー
 
-// 開いているメニュー。押した位置（秒）と画面の位置、押したクリップのキー。閉じていれば null
-const contextMenu = ref<{ seconds: number; x: number; y: number; clipKey: string | null } | null>(null)
+// 開いているメニュー。押した位置（秒）と画面の位置、押したクリップのキー、押した字幕の段の id。閉じていれば null
+const contextMenu = ref<{ seconds: number; x: number; y: number; clipKey: string | null; trackId: string | null } | null>(null)
 // メニューを開いた位置がつなぎ目の上なら、その後ろのクリップ
 const contextJoin = computed(() => (contextMenu.value ? joinAt(videoClips.value, contextMenu.value.seconds) : null))
 
-function onContext(seconds: number, clipKey: string | null, x: number, y: number) {
+function onContext(seconds: number, clipKey: string | null, x: number, y: number, trackId: string | null) {
   seek(seconds)
   if (clipKey) select(clipKey)
-  contextMenu.value = { seconds: playhead.value, x, y, clipKey }
+  contextMenu.value = { seconds: playhead.value, x, y, clipKey, trackId }
 }
 
 // 足すものの一覧を開いて見せ、選んだものを at の位置に足すようにする
@@ -472,6 +493,13 @@ function onContextRemove() {
   if (contextMenu.value?.clipKey) remove(contextMenu.value.clipKey)
 }
 
+// 字幕の段の空いたところで開いたならその段に、ほかのところなら空いている段に入れる
+function onContextAddSubtitle() {
+  if (!contextMenu.value) return
+  const { seconds, clipKey, trackId } = contextMenu.value
+  void onAddSubtitle(seconds, clipKey ? undefined : (trackId ?? undefined))
+}
+
 function onContextPlay() {
   if (!preview.playing.value) preview.toggle()
 }
@@ -502,7 +530,7 @@ const ARROW_SHIFT_SECONDS = 1
 // S で再生位置で分ける、T で字幕を入れる、Esc で選ぶのをやめる。⌘・Ctrl との組み合わせは、元に戻す・やり直すだけに使う。
 // 入力欄・つまみ・選択欄にいるときは効かせない。ボタンにいるときは、←→ だけを効かせる
 function onKey(event: KeyboardEvent) {
-  if (tab.value !== 'movie' || event.defaultPrevented) return
+  if (tab.value !== 'project' || event.defaultPrevented) return
   if (event.ctrlKey || event.metaKey) {
     onHistoryKey(event)
     return
@@ -600,6 +628,8 @@ function onZoomInput(event: Event) {
 
 // 中身の終わりまでが一度に見える倍率にして、頭から見せる。パネルを閉じていれば、幅を測れるよう先に開く
 const timeline = ref<InstanceType<typeof MovieTimeline> | null>(null)
+// いまの内容で書き出せるか
+const canMake = computed(() => !exporting.value && !busy.value && problem.value === null)
 const contentEnd = computed(() => timelineEnd(videoClips.value, audioClips.value, subtitles.value))
 
 async function showAll() {
@@ -631,12 +661,16 @@ const ORIENTATION_LABELS = {
     :class="['movie-page', { 'panel-open': panelOpen }]"
     :style="{ '--movie-panel-height': `${bottomPanelHeight}px` }"
   >
-    <div :class="['movie-workspace', orientation]">
+    <div :class="['movie-workspace', orientation, { exporting: exportOpen }]">
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
+        <div class="project-head">
+          <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
+          <ProjectSaveState />
+        </div>
         <label>
           {{ t({ en: 'Title', ja: '名前' }) }}
-          <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
+          <input v-model="title" type="text" maxlength="200" :placeholder="t(UNTITLED_PROJECT)" />
         </label>
         <label>
           {{ t({ en: 'Orientation', ja: '向き' }) }}
@@ -656,21 +690,20 @@ const ORIENTATION_LABELS = {
           </button>
           <button type="button" class="link" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </p>
-        <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="submit">
-          {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
+        <button type="button" :disabled="!canMake" :aria-busy="exporting" @click="startExport">
+          {{ exporting ? t({ en: 'Exporting…', ja: '書き出し中…' }) : t({ en: 'Export', ja: '書き出す' }) }}
         </button>
+        <p v-if="!exportOpen && (exporting || exported.length > 0)">
+          <button type="button" class="link" @click="exportOpen = true">
+            {{
+              exporting
+                ? t({ en: 'See progress', ja: '進み具合を見る' })
+                : t({ en: `Exported videos (${exported.length})`, ja: `作った動画（${exported.length}本）` })
+            }}
+          </button>
+        </p>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <!-- 自動保存から戻したとき、無くなっていた素材・動画 -->
-        <p v-if="missingSources.length > 0" class="note" role="status">
-          {{
-            t({
-              en: `Removed clips whose files no longer exist: ${missingSources.join(', ')}`,
-              ja: `ファイルが無くなっているクリップを外しました: ${missingSources.join('、')}`,
-            })
-          }}
-          <button type="button" class="link" @click="missingSources = []">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
-        </p>
       </div>
 
       <div class="movie-stage">
@@ -678,7 +711,7 @@ const ORIENTATION_LABELS = {
         <div :class="['movie-preview', orientation]">
           <!-- 動画も写真も、掴んで動かすと映す位置が、ホイールで拡大率が変わる -->
           <video
-            v-show="preview.current.value && !preview.imageUrl.value"
+            v-show="preview.current.value && !preview.imageUrl.value && !preview.missing.value"
             ref="previewVideo"
             class="movie-preview-media"
             :style="framing.mediaStyle.value"
@@ -709,18 +742,20 @@ const ORIENTATION_LABELS = {
           />
           <!-- 字幕。できあがる動画と同じ位置・大きさになるよう、プレビューの大きさに対する割合で置く -->
           <p
-            v-if="caption"
-            :class="['movie-caption', { selected: caption.key === selectedKey }]"
-            :style="captionDrag.captionStyle.value"
+            v-for="{ clip, track } in captions"
+            :key="clip.key"
+            :class="['movie-caption', { selected: clip.key === selectedKey }]"
+            :style="captionDrag.captionStyle(clip, track)"
             :title="t({ en: 'Drag to move the subtitle', ja: '掴んで動かすと、字幕の場所を変えられます' })"
-            @pointerdown="captionDrag.onPointerDown"
-            @pointermove="captionDrag.onPointerMove"
+            @pointerdown="captionDrag.onPointerDown($event, clip)"
+            @pointermove="captionDrag.onPointerMove($event, clip)"
             @pointerup="captionDrag.onPointerUp"
             @pointercancel="captionDrag.onPointerUp"
           >
-            <span :style="captionDrag.bandStyle.value">{{ caption.text.trim() }}</span>
+            <span :style="captionDrag.bandStyle(clip, track)">{{ clip.text.trim() }}</span>
           </p>
-          <div v-if="!preview.current.value" class="movie-preview-empty">
+          <div v-if="preview.missing.value" class="movie-preview-empty">{{ t({ en: 'This file no longer exists', ja: 'この素材のファイルがありません' }) }}</div>
+          <div v-else-if="!preview.current.value" class="movie-preview-empty">
             <template v-if="videoClips.length === 0">
               {{ t({ en: 'No clips yet', ja: 'まだクリップがありません' }) }}
               <button type="button" class="quiet-button" @click="openSource('media')">{{ t({ en: 'Choose assets', ja: '素材を選ぶ' }) }}</button>
@@ -729,6 +764,9 @@ const ORIENTATION_LABELS = {
           </div>
         </div>
       </div>
+
+      <!-- 書き出しの欄。開いたまま編集を続けられる -->
+      <ExportPanel v-if="exportOpen" :can-make="canMake" />
     </div>
 
     <!-- 画面の下に貼り付けるパネル。再生・編集の操作、Timeline、選んでいるクリップの数値、タイムラインに足すもの。
@@ -910,7 +948,7 @@ const ORIENTATION_LABELS = {
           class="plain"
           :title="t({ en: 'Remove the selected clip (Delete)', ja: '選んだクリップを外す（Delete）' })"
           :aria-label="t({ en: 'Remove the selected clip', ja: '選んだクリップを外す' })"
-          :disabled="!selectedKey"
+          :disabled="!selectedKey || trackIdOfKey(selectedKey) !== null"
           @click="selectedKey && remove(selectedKey)"
         >
           <span aria-hidden="true">🗑</span>
@@ -996,11 +1034,13 @@ const ORIENTATION_LABELS = {
         :video-clips="videoClips"
         :audio-clips="audioClips"
         :subtitles="subtitles"
+        :subtitle-tracks="subtitleTracks"
         :px-per-second="pxPerSecond"
         :playhead="playhead"
         v-model:original-volume="originalVolume"
         :selected-key="selectedKey"
         :added-key="addedKey"
+        :missing-urls="missingUrls"
         @seek="onSeek"
         @select="onSelect"
         @update-video="updateVideo"
@@ -1009,6 +1049,9 @@ const ORIENTATION_LABELS = {
         @move-video="moveVideo"
         @drop="onDrop"
         @context="onContext"
+        @add-subtitle="onAddSubtitle"
+        @edit-subtitle="onEditSubtitle"
+        @add-track="addSubtitleTrack"
       />
       <!-- パネルやヘッダーに隠れないよう、ページのいちばん上に出す -->
       <Teleport to="body">
@@ -1020,15 +1063,15 @@ const ORIENTATION_LABELS = {
           :can-split="canSplitAt(videoClips, contextMenu.seconds)"
           :join-transition="contextJoin?.transition ?? null"
           :on-clip="contextMenu.clipKey !== null"
-          :can-make="!loading && !busy && problem === null"
+          :can-make="canMake"
           @play="onContextPlay"
           @insert-video="onContextInsertVideo"
           @place-audio="onContextPlaceAudio"
-          @add-subtitle="onAddSubtitle(contextMenu.seconds)"
+          @add-subtitle="onContextAddSubtitle"
           @split="splitAtPlayhead"
           @transition="onContextTransition"
           @remove="onContextRemove"
-          @make="submit"
+          @make="startExport"
           @close="contextMenu = null"
         />
       </Teleport>
@@ -1046,7 +1089,7 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
           </label>
-          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" @click="repickRange(selectedVideo)">
+          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" :disabled="missingUrls.has(selectedVideo.source.url)" @click="repickRange(selectedVideo)">
             {{ t({ en: 'Choose the part on a big screen', ja: '大きく開いて選び直す' }) }}
           </button>
           <!-- 写真・動画の映し方。プレビューで掴んで動かしても変わる -->
@@ -1141,6 +1184,12 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedSubtitle.seconds" @change="setSubtitleSeconds" />
           </label>
+          <label v-if="subtitleTracks.length > 1">
+            {{ t({ en: 'Track', ja: '段' }) }}
+            <select :value="selectedSubtitle.track" @change="setSubtitleTrack">
+              <option v-for="track in subtitleTracks" :key="track.id" :value="track.id">{{ trackName(track) }}</option>
+            </select>
+          </label>
           <span class="movie-subtitle-place">
             {{ t({ en: 'Place:', ja: '場所:' }) }}
             {{
@@ -1149,13 +1198,13 @@ const ORIENTATION_LABELS = {
                     en: `${Math.round(selectedSubtitle.position.x * 100)}% across, ${Math.round(selectedSubtitle.position.y * 100)}% down`,
                     ja: `横 ${Math.round(selectedSubtitle.position.x * 100)}%・縦 ${Math.round(selectedSubtitle.position.y * 100)}%`,
                   })
-                : t({ en: 'bottom (default)', ja: '下寄り（既定）' })
+                : t({ en: 'same as the track', ja: '段と同じ' })
             }}
             <button type="button" class="plain" :disabled="!selectedSubtitle.position" @click="resetSubtitlePosition">
-              {{ t({ en: 'Back to the bottom', ja: '下寄りに戻す' }) }}
+              {{ t({ en: 'Back to the track\'s place', ja: '段の場所に戻す' }) }}
             </button>
-            <button type="button" class="plain" :disabled="subtitles.length < 2" @click="applySubtitlePositionToAll">
-              {{ t({ en: 'Use this place for all subtitles', ja: 'この場所をすべての字幕に使う' }) }}
+            <button type="button" class="plain" :disabled="!selectedSubtitle.position" @click="usePlaceForTrack(selectedSubtitle)">
+              {{ t({ en: 'Use this place for the whole track', ja: 'この場所を段全体に使う' }) }}
             </button>
           </span>
           <span class="hint">{{
@@ -1164,50 +1213,26 @@ const ORIENTATION_LABELS = {
               ja: 'プレビューの字幕を掴んで動かすと、場所を変えられます。Timeline のクリップをドラッグすると、出す時間を変えられます。',
             })
           }}</span>
-          <!-- 見た目は字幕ごとではなく、動画全体で1つ -->
-          <fieldset class="movie-caption-style">
-            <legend>{{ t({ en: 'Look of all subtitles', ja: 'すべての字幕の見た目' }) }}</legend>
-            <label>
-              {{ t({ en: 'Text size', ja: '文字の大きさ' }) }}
-              <input
-                type="number"
-                :min="MIN_CAPTION_SIZE"
-                :max="MAX_CAPTION_SIZE"
-                step="1"
-                :value="captionSize(captionStyle, orientation)"
-                @change="setCaptionSize"
-              />
-            </label>
-            <label>
-              {{ t({ en: 'Text color', ja: '文字の色' }) }}
-              <input
-                type="color"
-                :value="captionStyle.color"
-                @input="updateCaptionStyle({ color: ($event.target as HTMLInputElement).value })"
-              />
-            </label>
-            <div class="band">
-              <label class="check">
-                <input type="checkbox" :checked="captionStyle.band !== null" @change="setCaptionBand" />
-                <span>{{ t({ en: 'Text background (band)', ja: '文字の背景（帯）' }) }}</span>
-              </label>
-              <input
-                v-if="captionStyle.band !== null"
-                type="color"
-                :value="captionStyle.band"
-                :aria-label="t({ en: 'Band color', ja: '帯の色' })"
-                @input="updateCaptionStyle({ band: ($event.target as HTMLInputElement).value })"
-              />
-            </div>
-            <button
-              type="button"
-              class="plain"
-              :disabled="isDefaultCaptionStyle(captionStyle)"
-              @click="updateCaptionStyle(DEFAULT_CAPTION_STYLE)"
-            >
-              {{ t({ en: 'Back to the default look', ja: '既定の見た目に戻す' }) }}
-            </button>
-          </fieldset>
+          <!-- 見た目は字幕ごとではなく、段ごとに1つ -->
+          <SubtitleTrackFields
+            v-if="subtitleTrack"
+            :track="subtitleTrack"
+            :name="trackName(subtitleTrack)"
+            :orientation="orientation"
+            :removable="subtitleTracks.length > 1"
+            @update="updateSubtitleTrack"
+            @remove="deleteTrack(subtitleTrack)"
+          />
+        </div>
+        <div v-else-if="panelOpen && selectedTrack" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected subtitle track', ja: '選んでいる字幕の段' })">
+          <SubtitleTrackFields
+            :track="selectedTrack"
+            :name="trackName(selectedTrack)"
+            :orientation="orientation"
+            :removable="subtitleTracks.length > 1"
+            @update="updateSubtitleTrack"
+            @remove="deleteTrack(selectedTrack)"
+          />
         </div>
         <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
           <strong>🎵 {{ selectedAudio.title }}</strong>
@@ -1376,7 +1401,7 @@ const ORIENTATION_LABELS = {
     <!-- 長い動画を足すときと、選び直すときの「使うところを選ぶ」画面。
          ほかの画面に移っている間は開かず（開くとその画面を押せなくなる）、戻ってきたら開く -->
     <RangePicker
-      v-if="picking && tab === 'movie'"
+      v-if="picking && tab === 'project'"
       :key="picking.id"
       :url="picking.url"
       :title="picking.title"

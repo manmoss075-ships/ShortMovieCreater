@@ -23,7 +23,7 @@ const { t } = useLocale()
           ja: 'このタスクは見つかりません。アプリを再起動すると、タスクの記録は消えます（できた動画と、取り込んだ素材は残っています）。',
         })
       }}
-      <a href="#/videos" @click.prevent="go('videos')">{{ t({ en: 'See finished videos →', ja: '作った動画を見る →' }) }}</a>
+      <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: 'See finished videos →', ja: '作った動画を見る →' }) }}</a>
     </p>
     <p v-else-if="jobs.length > 0" class="placeholder">
       {{

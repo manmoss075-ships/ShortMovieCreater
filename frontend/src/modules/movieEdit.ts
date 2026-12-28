@@ -1,16 +1,24 @@
 // Movie の編集の状態。元に戻す・やり直すで控えておき、ブラウザーに保存して、戻すもの。Vue も fetch も使わない
 
+import type { TextStyle } from '../types/api.ts'
 import {
   type AudioClip,
   type CaptionPosition,
   type CaptionStyle,
+  clamp,
   DEFAULT_CAPTION_STYLE,
+  type FixedText,
+  type FixedTextRole,
   type ImageFraming,
   MAX_AUDIO_REPEAT,
+  MAX_BOTTOM_TEXT_LENGTH,
   MAX_CAPTION_SIZE,
+  MAX_HEADING_LENGTH,
   MAX_IMAGE_ZOOM,
   MAX_MOVIE_SECONDS,
   MAX_SUBTITLE_LENGTH,
+  MAX_SUBTITLE_TRACK_NAME,
+  MAX_SUBTITLE_TRACKS,
   MIN_CAPTION_SIZE,
   MIN_CLIP_SECONDS,
   MOVIE_CANVAS,
@@ -18,11 +26,12 @@ import {
   newKey,
   SNAP_SECONDS,
   type SubtitleClip,
+  type SubtitleTrack,
   TRANSITION_DEFAULT_SECONDS,
   type VideoClip,
   type VideoSource,
 } from './movie.ts'
-import { isFileOf, isRecord, parseList, type Saved, within } from './savedDraft.ts'
+import { isFileOf, isRecord, parseList, parseTextStyle, type Saved, textOf, within } from './savedDraft.ts'
 
 // 選択・再生位置・倍率などの、画面の見え方だけのものは含めない。
 // 項目を足すときは、ここと、下の parseMovieEdit() と、useMovieEditor の readEdit()・writeEdit() に足す
@@ -30,10 +39,12 @@ export type MovieEdit = {
   title: string
   orientation: MovieOrientation
   originalVolume: number
-  captionStyle: CaptionStyle
   videoClips: VideoClip[]
   audioClips: AudioClip[]
   subtitles: SubtitleClip[]
+  // 字幕の段（上から順に）。必ず1つ以上ある
+  subtitleTracks: SubtitleTrack[]
+  fixedTexts: FixedText[]
 }
 
 // 中身が同じか。クリップの並びは変えるたびに作り直すので、同じ参照なら中身は比べない
@@ -41,9 +52,9 @@ export function sameMovieEdit(a: MovieEdit, b: MovieEdit): boolean {
   return (Object.keys(a) as (keyof MovieEdit)[]).every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]))
 }
 
-// 続きを編集するものがあるか（クリップか字幕が1つでもあるか）
+// 続きを編集するものがあるか（クリップか字幕か、ずっと出す文字が1つでもあるか）
 export function hasClips(edit: MovieEdit): boolean {
-  return edit.videoClips.length + edit.audioClips.length + edit.subtitles.length > 0
+  return edit.videoClips.length + edit.audioClips.length + edit.subtitles.length + edit.fixedTexts.length > 0
 }
 
 // ---- ブラウザーに保存する形
@@ -67,14 +78,16 @@ export function parseMovieEdit(text: string): MovieEdit | null {
   }
   if (!isRecord(saved) || saved.version !== VERSION || !isRecord(saved.edit)) return null
   const edit = saved.edit
+  const subtitleTracks = parseSubtitleTracks(edit)
   return {
     title: typeof edit.title === 'string' ? edit.title.slice(0, MAX_TITLE_LENGTH) : '',
     orientation: isOrientation(edit.orientation) ? edit.orientation : 'horizontal',
     originalVolume: within(edit.originalVolume, 0, 1) ? edit.originalVolume : 1,
-    captionStyle: parseCaptionStyle(edit.captionStyle),
     videoClips: parseList(edit.videoClips, parseVideoClip),
     audioClips: parseList(edit.audioClips, parseAudioClip),
-    subtitles: parseList(edit.subtitles, parseSubtitle),
+    subtitles: parseList(edit.subtitles, (value) => parseSubtitle(value, subtitleTracks)),
+    subtitleTracks,
+    fixedTexts: parseFixedTexts(edit.fixedTexts),
   }
 }
 
@@ -164,14 +177,56 @@ function parseAudioClip(value: Saved): AudioClip | null {
     seconds: seconds as number,
     volume,
     repeat,
+    fadeOut: value.fadeOut === true,
   }
 }
 
-function parseSubtitle(value: Saved): SubtitleClip | null {
+// 字幕の段。段が無い（段を分けられるようになる前に保存した）なら、すべての字幕の見た目を引き継いだ1段にする
+function parseSubtitleTracks(edit: Saved): SubtitleTrack[] {
+  const tracks = parseList(edit.subtitleTracks, parseSubtitleTrack)
+    .filter((track, index, all) => all.findIndex((other) => other.id === track.id) === index)
+    .slice(0, MAX_SUBTITLE_TRACKS)
+  return tracks.length > 0 ? tracks : [{ id: '1', name: '', position: null, look: parseCaptionStyle(edit.captionStyle) }]
+}
+
+function parseSubtitleTrack(value: Saved): SubtitleTrack | null {
+  if (typeof value.id !== 'string' || value.id === '') return null
+  return {
+    id: value.id,
+    name: textOf(value.name, MAX_SUBTITLE_TRACK_NAME),
+    position: parsePosition(value.position),
+    look: parseCaptionStyle(value.look),
+  }
+}
+
+// 段が分からない字幕は、いちばん上の段に入れる
+function parseSubtitle(value: Saved, tracks: SubtitleTrack[]): SubtitleClip | null {
   const { text, at, seconds } = value
   if (typeof text !== 'string' || text.length > MAX_SUBTITLE_LENGTH) return null
   if (!within(at, 0, MAX_MOVIE_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
-  return { key: newKey('subtitle'), text, at, seconds, position: parsePosition(value.position) }
+  const track = (tracks.find(({ id }) => id === value.track) ?? tracks[0])?.id ?? ''
+  return { key: newKey('subtitle'), track, text, at, seconds, position: parsePosition(value.position), style: parseSubtitleStyle(value.style) }
+}
+
+// 字幕1つの見た目。大きさは、すべての字幕の見た目と同じ範囲に収める（バックエンドの MovieSubtitle も同じ範囲だけを受け付ける）
+function parseSubtitleStyle(value: unknown): TextStyle | null {
+  const style = parseTextStyle(value)
+  return style && { ...style, size: clamp(style.size, MIN_CAPTION_SIZE, MAX_CAPTION_SIZE) }
+}
+
+const FIXED_TEXT_ROLES: readonly FixedTextRole[] = ['title', 'artist', 'bottom']
+
+// ずっと出す文字。1つの役割につき、はじめの1つだけを読む
+function parseFixedTexts(value: unknown): FixedText[] {
+  const texts = parseList(value, parseFixedText)
+  return texts.filter((text, index) => texts.findIndex((other) => other.role === text.role) === index)
+}
+
+function parseFixedText(value: Saved): FixedText | null {
+  const role = FIXED_TEXT_ROLES.find((item) => item === value.role)
+  if (!role || typeof value.text !== 'string') return null
+  const text = textOf(value.text, role === 'bottom' ? MAX_BOTTOM_TEXT_LENGTH : MAX_HEADING_LENGTH)
+  return { role, text, position: parsePosition(value.position), style: parseTextStyle(value.style) }
 }
 
 // 字幕の見た目。無い（前に保存した）・おかしいなら既定にする
@@ -200,13 +255,4 @@ export function editSources(edit: MovieEdit): Map<string, string> {
     ...edit.videoClips.map((clip): [string, string] => [clip.source.url, clip.source.title]),
     ...edit.audioClips.map((clip): [string, string] => [clip.url, clip.title]),
   ])
-}
-
-// urls のファイルを使うクリップを外す
-export function withoutSources(edit: MovieEdit, urls: Set<string>): MovieEdit {
-  return {
-    ...edit,
-    videoClips: edit.videoClips.filter((clip) => !urls.has(clip.source.url)),
-    audioClips: edit.audioClips.filter((clip) => !urls.has(clip.url)),
-  }
 }

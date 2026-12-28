@@ -44,16 +44,17 @@ function bandPaddingX(style: TextStyle): number {
   return Math.round(style.size * BAND_PAD_X)
 }
 
-// 文字を折り返す幅（px）。帯を敷くときは、帯が余白にはみ出さないよう、その分だけ狭くする（バックエンドの _text_width と同じ）
-export function textWidthOf(paddingX: number, style: TextStyle): number {
-  const width = CANVAS_WIDTH - paddingX * 2
+// 文字を折り返す幅（px）。帯を敷くときは、帯が余白にはみ出さないよう、その分だけ狭くする（バックエンドの _text_width と同じ）。
+// canvasWidth は動画の幅（Movie の横の動画では 1920）
+export function textWidthOf(paddingX: number, style: TextStyle, canvasWidth = CANVAS_WIDTH): number {
+  const width = canvasWidth - paddingX * 2
   return style.highlight ? width - bandPaddingX(style) * 2 : width
 }
 
 // 1つの文字のかたまりの見た目。行の高さは、文字の大きさ×行の高さの倍率を四捨五入した値（バックエンドと同じ）
-export function textCssOf(style: TextStyle, lineSpacing: number, paddingX: number): Record<string, string> {
+export function textCssOf(style: TextStyle, lineSpacing: number, paddingX: number, canvasWidth = CANVAS_WIDTH): Record<string, string> {
   return {
-    width: `${textWidthOf(paddingX, style)}px`,
+    width: `${textWidthOf(paddingX, style, canvasWidth)}px`,
     fontSize: `${style.size}px`,
     lineHeight: `${Math.round(style.size * lineSpacing)}px`,
     color: style.color,

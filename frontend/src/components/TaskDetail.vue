@@ -3,15 +3,16 @@ import { computed } from 'vue'
 import { useAssets } from '../composables/useAssets.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
-import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { useProjectEditor } from '../composables/useProjectEditor.ts'
+import { useProjectStart } from '../composables/useProjectStart.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
 import { formatCreatedAt, formatElapsed, kindLabel, STATUS_LABELS } from '../modules/job.ts'
-import { movieCandidateOf } from '../modules/movie.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Job } from '../types/api.ts'
+import NewProjectFromVideo from './NewProjectFromVideo.vue'
 import VideoEditForm from './VideoEditForm.vue'
 
 const props = defineProps<{ job: Job }>()
@@ -65,32 +66,20 @@ function openLayout() {
   go('vertical')
 }
 
-// できあがった動画なら、Movie の映像のトラックの最後に足して、Movie の画面を開ける。
-// タスクの記録は作り終えた時点の写しなので、名前は作った動画の一覧のものを使い、削除した動画（一覧に無い）は足せないようにする。
+// できあがった動画なら、その動画で新しい作品を作れる。
+// タスクの記録は作り終えた時点の写しなので、名前は作った動画の一覧のものを使い、削除した動画（一覧に無い）では作れないようにする。
 // 一覧を読めていない間は、タスクの記録のものを使う
-const { addCandidate, addAsset: addAssetToMovie } = useMovieEditor()
 const { videos, loaded: videosLoaded } = useVideoLibrary()
-const movieCandidate = computed(() => {
+const madeVideo = computed(() => {
   const made = 'video' in props.job ? props.job.video : null
   if (!made) return null
-  const video = videosLoaded.value ? videos.value.find((item) => item.id === made.id) : made
-  return video ? movieCandidateOf(video) : null
+  return videosLoaded.value ? (videos.value.find((item) => item.id === made.id) ?? null) : made
 })
 
-async function addToMovie() {
-  if (!movieCandidate.value) return
-  await addCandidate(movieCandidate.value)
-  go('movie')
-}
-
-// できあがったナレーションを、Movie の音声のトラックの再生位置に置いて、Movie の画面を開く
+// できあがったナレーションを、開いている作品の再生位置に置く。開いている作品が無ければ、新しい作品にする
+const { creating, startError, useAudio } = useProjectStart()
+const { phase } = useProjectEditor()
 const narrationAsset = computed(() => (props.job.kind === 'narration' && props.job.status === 'done' ? props.job.asset : null))
-
-async function addNarrationToMovie() {
-  if (!narrationAsset.value) return
-  await addAssetToMovie(narrationAsset.value)
-  go('movie')
-}
 </script>
 
 <template>
@@ -233,8 +222,8 @@ async function addNarrationToMovie() {
         <p class="note">
           {{
             t({
-              en: 'Choose it under "Narration audio" on the AI Video page to lay it over the video. The button below places it at the playhead on the Movie Editor audio track. It can also be used in Shorts.',
-              ja: 'AI Video の画面の「ナレーションの音声」で選ぶと、できた動画に重ねられます。下のボタンで、Movie Editor の音声のトラックの再生位置に置けます。Shorts でも使えます。',
+              en: 'Choose it under "Narration audio" on the AI Video page to lay it over the video. The button below puts it in a project. It can also be used in Shorts.',
+              ja: 'AI Video の画面の「ナレーションの音声」で選ぶと、できた動画に重ねられます。下のボタンで、作品に入れられます。Shorts でも使えます。',
             })
           }}
         </p>
@@ -304,16 +293,17 @@ async function addNarrationToMovie() {
     </template>
 
     <p v-if="narrationAsset" class="task-add-movie">
-      <button type="button" class="link" @click="addNarrationToMovie">
-        {{ t({ en: 'Add this narration to Movie Editor', ja: 'このナレーションを Movie Editor に追加する' }) }}
+      <button type="button" class="link" :disabled="creating" @click="useAudio(narrationAsset)">
+        {{
+          phase === 'ready'
+            ? t({ en: 'Add this narration to the open project', ja: 'このナレーションを、開いている作品に入れる' })
+            : t({ en: 'Start a new project with this narration', ja: 'このナレーションで新しい作品を作る' })
+        }}
       </button>
     </p>
+    <p v-if="narrationAsset && startError" class="error" role="alert">{{ t(startError) }}</p>
 
-    <p v-if="movieCandidate" class="task-add-movie">
-      <button type="button" class="link" @click="addToMovie">
-        {{ t({ en: 'Add this video to Movie Editor', ja: 'この動画を Movie Editor に追加する' }) }}
-      </button>
-    </p>
+    <NewProjectFromVideo v-if="madeVideo" class="task-add-movie" :video="madeVideo" />
 
     <div class="task-foot">
       <p class="task-id">{{ t({ en: 'Job ID', ja: 'ジョブID' }) }}: {{ job.id }}</p>

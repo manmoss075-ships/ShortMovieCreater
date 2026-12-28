@@ -31,12 +31,17 @@ async function refresh() {
   if (runningCount.value > 0) timer = setTimeout(refresh, POLL_INTERVAL_MS)
 }
 
-// 依頼したばかりのタスクを一覧に足し、タスクのページでそのタスクを開く。
-// タスクを始めたあと（進み具合と結果の扱い）は、どの種類もタスクの画面が受け持つ
-function addJob(job: Job) {
+// 依頼したばかりのタスクを一覧に足し、終わるまで状態を聞きに行く。画面は移らない（作品の画面から依頼したとき）
+function trackJob(job: Job) {
   jobs.value = upsertJob(jobs.value, job)
-  openJob(job.id)
   void refresh()
+}
+
+// 依頼したばかりのタスクを一覧に足し、タスクのページでそのタスクを開く。
+// タスクを始めたあと（進み具合と結果の扱い）は、タスクの画面が受け持つ
+function addJob(job: Job) {
+  trackJob(job)
+  openJob(job.id)
 }
 
 // タスクの削除に失敗したときの理由
@@ -80,6 +85,7 @@ export function useJobs() {
     runningCount,
     removeError,
     refresh,
+    trackJob,
     addJob,
     removeJob,
     openJob,

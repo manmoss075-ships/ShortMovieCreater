@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
     </button>
     <hr />
     <button type="button" role="menuitem" class="plain" :disabled="!canMake" @click="choose(() => emit('make'))">
-      🎞 {{ t({ en: 'Make video', ja: '動画を作る' }) }}
+      🎞 {{ t({ en: 'Export', ja: '書き出す' }) }}
     </button>
   </div>
 </template>

@@ -9,12 +9,14 @@
 """
 
 import tomllib
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app import emoji
 from app.media import Framing, framed_image_box
 
 # 動画全体の大きさ。Instagram のリールに合わせた 9:16
@@ -219,23 +221,28 @@ class LayoutSettings(BaseModel):
         return CANVAS_HEIGHT - self.bottom_y
 
 
+def override_style(base: TextStyle, override: TextStyleOverride) -> TextStyle:
+    """文字の見た目の、書いてある項目だけを上書きした写しを返す。"""
+    return base.model_copy(update=override.model_dump(exclude_none=True))
+
+
 def with_styles(settings: LayoutSettings, styles: TextStyles | None) -> LayoutSettings:
     """動画ごとの文字の見た目を、設定に上書きした写しを返す。styles が無ければ設定のまま。"""
     if styles is None:
         return settings
 
-    def merged(base: TextStyle, override: TextStyleOverride) -> TextStyle:
-        return base.model_copy(update=override.model_dump(exclude_none=True))
-
     top = settings.top.model_copy(
-        update={"title": merged(settings.top.title, styles.title), "artist": merged(settings.top.artist, styles.artist)}
+        update={
+            "title": override_style(settings.top.title, styles.title),
+            "artist": override_style(settings.top.artist, styles.artist),
+        }
     )
     bottom = settings.bottom.model_copy(
-        update={"text": merged(settings.bottom.text, styles.bottom)}
+        update={"text": override_style(settings.bottom.text, styles.bottom)}
         | ({"shift_y": styles.bottom_shift_y} if styles.bottom_shift_y is not None else {})
     )
     subtitle = settings.subtitle.model_copy(
-        update={"text": merged(settings.subtitle.text, styles.subtitle)}
+        update={"text": override_style(settings.subtitle.text, styles.subtitle)}
         | ({"position": styles.subtitle_position} if styles.subtitle_position else {})
     )
     return settings.model_copy(update={"top": top, "bottom": bottom, "subtitle": subtitle})
@@ -290,14 +297,55 @@ def render_top(settings: TopLayer, title: str, artist: str, *, transparent: bool
 
     transparent なら背景色を付けない（画面いっぱいの動画の上に重ねるとき）。
     """
-    width = CANVAS_WIDTH - settings.padding_x * 2
-    blocks = [
-        (_wrap(title, settings.title, _text_width(width, settings.title), "タイトル"), settings.title),
-        (_wrap(artist, settings.artist, _text_width(width, settings.artist), "アーティスト名"), settings.artist),
-    ]
-    blocks = [(lines, style) for lines, style in blocks if lines]
+    blocks = [(lines, style) for lines, style in _heading_blocks(settings, title, artist, CANVAS_WIDTH) if lines]
     background = None if transparent else settings.background
     return _render(CANVAS_WIDTH, settings.height, background, blocks, settings.line_spacing, settings.gap, "上部")
+
+
+def _heading_blocks(settings: TopLayer, title: str, artist: str, width: int) -> list[tuple[list[str], TextStyle]]:
+    """タイトルとアーティスト名を、幅 width の画面で折り返した行にする。"""
+    area = width - settings.padding_x * 2
+    return [
+        (_wrap(title, settings.title, _text_width(area, settings.title), "タイトル"), settings.title),
+        (_wrap(artist, settings.artist, _text_width(area, settings.artist), "アーティスト名"), settings.artist),
+    ]
+
+
+def render_heading(
+    canvas: tuple[int, int],
+    settings: TopLayer,
+    title: str,
+    artist: str,
+    *,
+    top: int | None = None,
+    show_title: bool = True,
+    show_artist: bool = True,
+) -> Image.Image:
+    """Movie のタイトルとアーティスト名を、透明な背景に描く。左上をそろえて重ねる。
+
+    アーティスト名はタイトルのいちばん下の行から gap だけ下に置くので、タイトルの行が増えても重ならない。
+    top が無ければ、render_top と同じく上部（height）の上下の真ん中に、あれば画面の上端から top のところに上端をそろえる。
+    show_title・show_artist が False なら、その分の場所を空けたまま描かない（片方だけを別のところに置いても、
+    残ったほうが動かないように）。
+    画面の modules/movie.ts の fixedTextPlace と同じ場所にする（変えるときは両方を直す）。
+    """
+    width, height = canvas
+    blocks = [
+        # 空の行は、高さだけを取って何も描かない
+        (lines if shown else [""] * len(lines), style)
+        for (lines, style), shown in zip(
+            _heading_blocks(settings, title, artist, width), (show_title, show_artist), strict=True
+        )
+        if lines
+    ]
+    name = "タイトルとアーティスト名"
+    if top is None:
+        return _render(width, settings.height, None, blocks, settings.line_spacing, settings.gap, name)
+    total = sum(round(style.size * settings.line_spacing) * len(lines) for lines, style in blocks)
+    total += settings.gap * max(len(blocks) - 1, 0)
+    # _render は上下の真ん中に置くので、上端が top になるようずらす
+    shift = top - (height - total) / 2
+    return _render(width, height, None, blocks, settings.line_spacing, settings.gap, name, shift_y=shift)
 
 
 def render_bottom(settings: LayoutSettings, text: str, *, transparent: bool = False) -> Image.Image:
@@ -456,30 +504,39 @@ class CaptionStyle(BaseModel):
         return f"#{red:02X}{green:02X}{blue:02X}{_CAPTION_BAND_ALPHA:02X}"
 
 
-def render_caption(
-    canvas: tuple[int, int],
-    caption: Caption,
-    text: str,
-    name: str,
-    center: tuple[float, float] | None = None,
-    look: CaptionStyle = CaptionStyle(),
-) -> Image.Image:
-    """Movie の字幕1つを、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
+def caption_text_style(caption: Caption, look: CaptionStyle) -> TextStyle:
+    """Movie の字幕の見た目（CaptionStyle）を、ほかの文字と同じ形にする。大きさを決めていなければ caption の大きさ。
 
-    center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
-    center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
-    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
-    look は文字の大きさ・色・帯。大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
-    折り返して max_lines を超えれば LayoutError。
+    画面の modules/movie.ts の subtitleTextStyle と同じ値にする（変えるときは両方を直す）。
     """
-    width, height = canvas
-    style = TextStyle(
+    return TextStyle(
         size=look.size or caption.size,
         color=look.color,
         bold=True,
         highlight=look.highlight(),
         max_lines=caption.max_lines,
     )
+
+
+def render_caption(
+    canvas: tuple[int, int],
+    caption: Caption,
+    text: str,
+    name: str,
+    center: tuple[float, float] | None = None,
+    look: CaptionStyle | TextStyle = CaptionStyle(),
+) -> Image.Image:
+    """Movie の文字1つ（字幕か、ずっと出す文字）を、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
+
+    center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
+    center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
+    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
+    look は文字の見た目。CaptionStyle で大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
+    TextStyle なら、大きさと最大の行数もそのまま使う。
+    折り返して最大の行数を超えるか、画面の高さに収まらなければ LayoutError。
+    """
+    width, height = canvas
+    style = look if isinstance(look, TextStyle) else caption_text_style(caption, look)
     lines = _wrap(text, style, _text_width(width - caption.padding_x * 2, style), name)
     blocks = [(lines, style)] if lines else []
     if center is None or not lines:
@@ -488,6 +545,8 @@ def render_caption(
         )
     # かたまりだけを描き（帯が行の上下に少しはみ出す分だけ余白を取る）、帯の左右の端で切り出す
     total = round(style.size * caption.line_spacing) * len(lines)
+    if total > height:
+        raise LayoutError(f"{name}が画面の高さに収まりません（必要な高さ{total}px）。文字を減らすか、文字を小さくしてください")
     pad = _band_padding(style)[1] * 2
     block = _render(width, total + pad * 2, None, blocks, caption.line_spacing, 0, name)
     left, _, right, _ = block.getbbox() or (0, 0, width, 0)
@@ -515,7 +574,7 @@ def _render(
     *,
     padding_y: int = 0,
     align: Literal["center", "bottom"] = "center",
-    shift_y: int = 0,
+    shift_y: float = 0,
 ) -> Image.Image:
     """背景を塗り（None なら透明のまま）、文字のかたまりを上から順に描く。収まらなければ LayoutError。
 
@@ -544,9 +603,7 @@ def _render(
         for line, line_height in zip(lines, heights, strict=True):
             # 行の高さの中央に、文字の縦の中央（anchor の "m"）を合わせる
             center = (width / 2, y + line_height / 2)
-            if style.highlight and line.strip():
-                _draw_band(draw, center, line, font, style)
-            draw.text(center, line, font=font, fill=style.color, anchor="mm")
+            _draw_line(image, draw, center, line, font, style)
             y += line_height
         y += gap
     return image
@@ -562,14 +619,88 @@ def _text_width(area_width: int, style: TextStyle) -> int:
     return area_width - _band_padding(style)[0] * 2 if style.highlight else area_width
 
 
-def _draw_band(
-    draw: ImageDraw.ImageDraw, center: tuple[float, float], line: str, font: ImageFont.FreeTypeFont, style: TextStyle
+def _draw_line(
+    image: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    center: tuple[float, float],
+    line: str,
+    font: ImageFont.FreeTypeFont,
+    style: TextStyle,
 ) -> None:
-    """1行の文字の後ろに、角の丸い帯を敷く。"""
-    left, top, right, bottom = draw.textbbox(center, line, font=font, anchor="mm")
+    """1行の文字を、真ん中が center に来るように描く。帯があれば先に敷く。"""
+    pieces = _pieces(line, style)
+    if not any(is_emoji for _, is_emoji in pieces):
+        if style.highlight and line.strip():
+            _draw_band(draw, draw.textbbox(center, line, font=font, anchor="mm"), style)
+        draw.text(center, line, font=font, fill=style.color, anchor="mm")
+        return
+
+    # 絵文字は文字と別に描くので、左から順に置く場所を決める。絵文字の縦の中央は、漢字の中央に合わせる
+    _, kanji_top, _, kanji_bottom = font.getbbox("国", anchor="lm")
+    middle = center[1] + (kanji_top + kanji_bottom) / 2
+    x = center[0] - _line_width(line, font, style) / 2
+    placed: list[tuple[float, str, Image.Image | None]] = []
+    boxes: list[tuple[float, float, float, float]] = []
+    for piece, is_emoji in pieces:
+        picture = emoji.picture(piece, style.size) if is_emoji else None
+        placed.append((x, piece, picture))
+        if picture:
+            top = middle - picture.height / 2
+            boxes.append((x, top, x + picture.width, top + picture.height))
+            x += picture.width
+        else:
+            if piece.strip():
+                boxes.append(draw.textbbox((x, center[1]), piece, font=font, anchor="lm"))
+            x += font.getlength(piece)
+    if style.highlight:
+        lefts, tops, rights, bottoms = zip(*boxes)
+        _draw_band(draw, (min(lefts), min(tops), max(rights), max(bottoms)), style)
+    for x, piece, picture in placed:
+        if picture:
+            image.alpha_composite(picture, (max(round(x), 0), max(round(middle - picture.height / 2), 0)))
+        else:
+            draw.text((x, center[1]), piece, font=font, fill=style.color, anchor="lm")
+
+
+def _draw_band(draw: ImageDraw.ImageDraw, box: tuple[float, float, float, float], style: TextStyle) -> None:
+    """1行の文字（box の範囲）の後ろに、角の丸い帯を敷く。"""
+    left, top, right, bottom = box
     pad_x, pad_y = _band_padding(style)
     draw.rounded_rectangle(
         (left - pad_x, top - pad_y, right + pad_x, bottom + pad_y), radius=round(style.size * 0.2), fill=style.highlight
+    )
+
+
+def _pieces(line: str, style: TextStyle) -> list[tuple[str, bool]]:
+    """1行を、続いた文字と、1つずつの絵文字に分ける。それぞれ (中身, 絵文字か) で返す。"""
+    pieces: list[tuple[str, bool]] = []
+    for part, is_emoji in _split(line, style):
+        if pieces and not is_emoji and not pieces[-1][1]:
+            pieces[-1] = (pieces[-1][0] + part, False)
+        else:
+            pieces.append((part, is_emoji))
+    return pieces
+
+
+def _split(text: str, style: TextStyle) -> list[tuple[str, bool]]:
+    try:
+        return emoji.split(text, lambda char: _has_glyph(char, style.family, style.bold))
+    except OSError as exc:
+        raise LayoutError("絵文字のフォントが見つかりません。「設定」の「困ったとき」を見て、アプリを作り直してください") from exc
+
+
+@lru_cache(maxsize=1024)
+def _has_glyph(char: str, family: FontFamily, bold: bool) -> bool:
+    """文字のフォントにその文字があるか。無い文字は、決して無い文字（U+10FFFF）と同じ「□」の絵になる。"""
+    font = _font(TextStyle(size=40, color="#FFFFFF", family=family, bold=bold))
+    return bytes(font.getmask(char)) != bytes(font.getmask("\U0010ffff"))
+
+
+def _line_width(line: str, font: ImageFont.FreeTypeFont, style: TextStyle) -> float:
+    """1行の幅。"""
+    return sum(
+        emoji.picture(piece, style.size).width if is_emoji else font.getlength(piece)
+        for piece, is_emoji in _pieces(line, style)
     )
 
 
@@ -577,6 +708,7 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
     """文字を、幅に収まるよう折り返した行にする。改行は保ち、行数が max_lines を超えれば LayoutError。
 
     日本語は単語の区切りが無いので、1文字ずつ足して幅を超えたところで折り返す。
+    絵文字は、いくつかの文字でできていても1つ分として扱い、途中で分けない。
     英語の単語は途中で切らないよう、空白の位置で折り返せるならそこで折り返す。
     句読点や閉じかっこなど行の頭に置かない文字は、次の行に送らず、行の末尾にはみ出して置く（ぶら下げ）。
     """
@@ -584,8 +716,8 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
     lines: list[str] = []
     for paragraph in text.strip().splitlines():
         line = ""
-        for char in paragraph.rstrip():
-            if font.getlength(line + char) <= max_width or (line and char in _NO_LINE_START):
+        for char, _ in _split(paragraph.rstrip(), style):
+            if _line_width(line + char, font, style) <= max_width or (line and char in _NO_LINE_START):
                 line += char
                 continue
             # 幅を超えた。空白があればそこで切り、続きは次の行に回す

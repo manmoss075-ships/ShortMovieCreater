@@ -40,7 +40,7 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
   }
 
   // ここで区切り、このあと何もしていないかを返す関数を渡す。
-  // 別の編集をしたり、元に戻したりすると false になる（rewrite は、戻る先が変わらないので数えない）
+  // 別の編集をしたり、元に戻したりすると false になる
   function markLatest(): () => boolean {
     cut()
     const marked = moves.value
@@ -60,13 +60,13 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     return true
   }
 
-  // 今の状態も、控えてあるものも、まとめて直す（無くなった素材のクリップを、戻しても出てこないように外すときなど）
-  function rewrite(change: (state: T) => T) {
-    note()
-    past.value = past.value.map(change)
-    future.value = future.value.map(change)
-    settled = change(settled)
-    write(settled)
+  // 控えを捨てて、今の状態から始め直す（別の作品を開いたとき）。前の作品の状態には戻らない
+  function reset() {
+    past.value = []
+    future.value = []
+    settled = read()
+    open = false
+    moves.value++
   }
 
   watch(read, note)
@@ -78,7 +78,7 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     markLatest,
     undo: () => step(past, future),
     redo: () => step(future, past),
-    rewrite,
+    reset,
   }
 }
 
