@@ -1,0 +1,84 @@
+// 画面のタブ（ページ）。ヘッダーのメニューから開く画面と、「動画を作成」の中の2つの画面
+// 「動画を作成」はふだん YouTube の画面を開き、AI の画面へは画面の下のリンクから移る
+
+import type { Localized } from './i18n.ts'
+
+// settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
+// 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
+export type Tab = 'create' | 'script' | 'narration' | 'vertical' | 'beats' | 'movie' | 'jobs' | 'assets' | 'guide' | 'settings'
+export type CreateTab = 'script' | 'youtube'
+
+// ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
+// Jobs（タスクの一覧）は中の項目を持たないので、MENUS のあとに直接のリンクとして並べる（HEADER_LINKS）。
+// 素材（assets）はメニューに入れず、ヘッダーの右のアイコンのボタンから開く
+export type MenuItem = { label: string; tab: Tab; createTab?: CreateTab }
+export type Menu = { label: string; items: MenuItem[] }
+
+export const MENUS: Menu[] = [
+  { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats' }] },
+  // Movie Editor はタイムラインで動画・画像・音声を並べて、1本の動画にする。
+  // Import で YouTube の動画を取り込み、Shorts（画面の中の名前は vertical）で縦型にする。
+  // Scenario（画面の中の名前は script）で台本を作って保存し、AI Video で保存した台本を選んで動画にする。
+  // Narration でナレーションの台本をAIに書かせて音声にし、AI Video でできた動画に重ねる
+  {
+    label: 'Movie',
+    items: [
+      { label: 'Movie Editor', tab: 'movie' },
+      { label: 'Import', tab: 'create', createTab: 'youtube' },
+      { label: 'Shorts', tab: 'vertical' },
+      { label: 'Scenario', tab: 'script' },
+      { label: 'Narration', tab: 'narration' },
+      { label: 'AI Video', tab: 'create', createTab: 'script' },
+    ],
+  },
+]
+
+// メニューの横に並べる、中の項目を持たない直接のリンク
+export const HEADER_LINKS: MenuItem[] = [{ label: 'Jobs', tab: 'jobs' }]
+
+// いま開いている画面が、メニューの項目の行き先か
+export function isCurrentItem(item: MenuItem, location: Location): boolean {
+  return item.tab === location.tab && (item.createTab === undefined || item.createTab === location.createTab)
+}
+
+// メニューの項目の URL。「動画を作成」の中の画面を指していない項目は、中の画面を今のままにする
+export function hrefOfItem(item: MenuItem, current: CreateTab): string {
+  return hashOf({ tab: item.tab, createTab: item.createTab ?? current })
+}
+
+// 設定のページの中のタブ
+export const SETTINGS_TABS: { id: Tab; label: Localized }[] = [
+  { id: 'settings', label: { en: 'General', ja: '全般' } },
+  { id: 'guide', label: { en: 'Guide', ja: '使い方' } },
+]
+
+// ヘッダーの設定（歯車）のボタンが受け持つタブ
+export function isSettingsTab(tab: Tab): boolean {
+  return tab === 'settings' || tab === 'guide'
+}
+
+const CREATE_TABS: CreateTab[] = ['youtube', 'script']
+
+export type Location = { tab: Tab; createTab: CreateTab }
+
+// URL の「#/create/youtube」「#/jobs」の部分から、開くタブを決める。
+// 「動画を作成」の中の画面は、ほかのタブを見ている間も覚えておけるよう、ほかのタブでは fallback を使う。
+// 「動画を作成」で画面の指定が無ければ（「#/create」や、「#」の無い最初の URL）、ふだんの YouTube の画面を開く
+export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Location {
+  const [first, second] = hash.replace(/^#\/?/, '').split('/')
+  if (first === 'settings') return { tab: second === 'guide' ? 'guide' : 'settings', createTab: fallback }
+  // 「#/guide」は、使い方が上部のタブだったころの URL
+  if (first === 'guide') return { tab: 'guide', createTab: fallback }
+  // 「#/tasks」は、Jobs がタスクという名前だったころの URL
+  if (first === 'jobs' || first === 'tasks') return { tab: 'jobs', createTab: fallback }
+  if (first === 'script' || first === 'narration' || first === 'vertical' || first === 'beats' || first === 'movie' || first === 'assets') {
+    return { tab: first, createTab: fallback }
+  }
+  const createTab = CREATE_TABS.some((id) => id === second) ? (second as CreateTab) : 'youtube'
+  return { tab: 'create', createTab }
+}
+
+export function hashOf(location: Location): string {
+  if (location.tab === 'guide') return '#/settings/guide'
+  return location.tab === 'create' ? `#/create/${location.createTab}` : `#/${location.tab}`
+}

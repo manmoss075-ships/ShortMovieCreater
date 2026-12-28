@@ -1,0 +1,585 @@
+import { computed, ref, toRaw } from 'vue'
+import { errorMessage } from '../modules/apiError.ts'
+import { assetName } from '../modules/asset.ts'
+import {
+  type AudioClip,
+  audioClipOf,
+  audioEnd,
+  type CaptionStyle,
+  clamp,
+  clampZoomPercent,
+  DEFAULT_CAPTION_STYLE,
+  DEFAULT_IMAGE_SECONDS,
+  joinClipKey,
+  joinKey,
+  MAX_MOVIE_AUDIO_CLIPS,
+  MAX_MOVIE_SUBTITLES,
+  MAX_MOVIE_VIDEO_CLIPS,
+  MIN_CLIP_SECONDS,
+  moveToSlot,
+  type MovieCandidate,
+  movieCandidates,
+  type MovieOrientation,
+  movieProblem,
+  movieRequestBody,
+  nearestSlot,
+  newSubtitleAt,
+  nextZoomPercent,
+  pxPerSecondAt,
+  splitVideoClip,
+  type SubtitleClip,
+  subtitleEnd,
+  videoAt,
+  type VideoClip,
+  videoClipOf,
+  videoStarts,
+  videoTotal,
+} from '../modules/movie.ts'
+import { editSources, type MovieEdit, sameMovieEdit, withoutSources } from '../modules/movieEdit.ts'
+import type { Asset, BeatSummary, MovieJob, MovieTransition } from '../types/api.ts'
+import { createEditHistory } from './useEditHistory.ts'
+import { useJobs } from './useJobs.ts'
+import { useLocale } from './useLocale.ts'
+import { autosaveMovieDraft, loadMovieDraft } from './useMovieDraft.ts'
+import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
+
+const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
+
+// 足す位置。タイムラインにドラッグして落としたときの、落とした位置（タイムラインの頭からの秒）。
+// 映像はその位置にいちばん近い境目に入れ、音声はその位置に置く。いくつも足すときは、足したものの後ろへ進める。
+// 指定が無ければ、映像はトラックの最後、音声は再生位置
+// split が true なら、映像は at の位置でクリップを分けてから、ちょうどそこに入れる（無ければいちばん近い境目に入れる）
+// transition があれば、入れた映像の前後のつなぎ目（入り・出）にその切り替えを入れる
+export type Place = { at: number; split?: boolean; transition?: MovieTransition }
+
+// Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
+const videoClips = ref<VideoClip[]>([])
+const audioClips = ref<AudioClip[]>([])
+const subtitles = ref<SubtitleClip[]>([])
+const title = ref('')
+const orientation = ref<MovieOrientation>('horizontal')
+// 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
+const originalVolume = ref(1)
+// 字幕の見た目（すべての字幕に使う）。変えるときは、中身を書き換えずに新しいオブジェクトに置き換える
+const captionStyle = ref<CaptionStyle>({ ...DEFAULT_CAPTION_STYLE })
+// 選んでいるクリップ（映像・音声・字幕）の key
+const selectedKey = ref<string | null>(null)
+// 最後に足したクリップ（映像・音声・字幕）の key。Timeline がそのクリップを見える位置に出す
+const addedKey = ref<string | null>(null)
+// 再生位置（タイムラインの頭からの秒）
+const playhead = ref(0)
+// Timeline の倍率（%）。100% が既定
+const zoomPercent = ref(100)
+// 1秒を何 px で描くか
+const pxPerSecond = computed(() => pxPerSecondAt(zoomPercent.value))
+// 右クリックのメニューで選んだ、足すものを入れる位置。null なら、映像は最後・音声は再生位置に足す
+const insertPlace = ref<Place | null>(null)
+// 画像を足すときに出す長さ（秒）。足すものの一覧で決める
+const imageSeconds = ref(DEFAULT_IMAGE_SECONDS)
+// 依頼中か・素材を足している途中か
+const loading = ref(false)
+const busy = ref(false)
+const error = ref('')
+// 保存したビートの一覧と、素材の一覧を作り直すための数（アップロードするたびに増やす）
+const beats = ref<BeatSummary[]>([])
+const uploadCount = ref(0)
+
+// ---- 編集の状態（元に戻す・やり直すと、自動保存の対象）
+
+// 今の編集の状態をまとめる
+function readEdit(): MovieEdit {
+  return {
+    title: title.value,
+    orientation: orientation.value,
+    originalVolume: originalVolume.value,
+    captionStyle: { ...captionStyle.value },
+    videoClips: toRaw(videoClips.value),
+    audioClips: toRaw(audioClips.value),
+    subtitles: toRaw(subtitles.value),
+  }
+}
+
+// 編集の状態を画面に戻す
+function writeEdit(edit: MovieEdit) {
+  title.value = edit.title
+  orientation.value = edit.orientation
+  originalVolume.value = edit.originalVolume
+  captionStyle.value = { ...edit.captionStyle }
+  videoClips.value = edit.videoClips
+  audioClips.value = edit.audioClips
+  subtitles.value = edit.subtitles
+}
+
+// 前に開いていたときの編集の状態を戻す。控え始める前に戻すので、元に戻すでこれより前には戻らない
+const draft = loadMovieDraft()
+if (draft) writeEdit(draft)
+autosaveMovieDraft(readEdit)
+
+// 戻したクリップが使う素材・動画のうち、まだあるか確かめていないものの URL
+const uncheckedUrls = new Set<string>(draft ? editSources(draft).keys() : [])
+// 無くなっていたのでクリップを外した、素材・動画の名前
+const missingSources = ref<string[]>([])
+
+const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
+
+// 動画・音声のファイルの長さ（秒）を、読み込んで確かめる。読めなければ null
+function measure(url: string, kind: 'video' | 'audio'): Promise<number | null> {
+  return new Promise((resolve) => {
+    const element = document.createElement(kind)
+    element.preload = 'metadata'
+    element.onloadedmetadata = () => resolve(Number.isFinite(element.duration) ? element.duration : null)
+    element.onerror = () => resolve(null)
+    element.src = url
+  })
+}
+
+// ファイルがあるか。バックエンドに届かないなど、分からなければ null
+async function fileExists(url: string): Promise<boolean | null> {
+  try {
+    // 中身は要らないので、先頭だけを頼む
+    const res = await fetch(url, { headers: { Range: 'bytes=0-0' } })
+    void res.body?.cancel().catch(() => {})
+    if (res.ok) return true
+    return res.status === 404 ? false : null
+  } catch {
+    return null
+  }
+}
+
+// タイムラインで動画を組み、1本の動画にするのを依頼する画面
+export function useMovieEditor() {
+  const { jobs, addJob } = useJobs()
+  const { t } = useLocale()
+
+  const total = computed(() => videoTotal(videoClips.value))
+  const candidates = computed(() => movieCandidates(jobs.value))
+  const problem = computed(() => movieProblem(videoClips.value, audioClips.value, subtitles.value))
+  const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  const selectedSubtitle = computed(() => subtitles.value.find((clip) => clip.key === selectedKey.value) ?? null)
+  // 選んでいるつなぎ目の後ろのクリップ（1本目の前はつなぎ目ではないので選べない）
+  const selectedJoin = computed(() => {
+    const key = joinClipKey(selectedKey.value)
+    const index = videoClips.value.findIndex((clip) => clip.key === key)
+    return index > 0 ? (videoClips.value[index] ?? null) : null
+  })
+
+  function videoFull(): boolean {
+    if (videoClips.value.length < MAX_MOVIE_VIDEO_CLIPS) return false
+    error.value = t({ en: `Up to ${MAX_MOVIE_VIDEO_CLIPS} clips on the video track.`, ja: `映像のトラックに置けるのは${MAX_MOVIE_VIDEO_CLIPS}個までです。` })
+    return true
+  }
+
+  function audioFull(): boolean {
+    if (audioClips.value.length < MAX_MOVIE_AUDIO_CLIPS) return false
+    error.value = t({ en: `Up to ${MAX_MOVIE_AUDIO_CLIPS} clips on the audio track.`, ja: `音声のトラックに置けるのは${MAX_MOVIE_AUDIO_CLIPS}個までです。` })
+    return true
+  }
+
+  function unreadable(name: string) {
+    error.value = t({ en: `Could not read the length of ${name}.`, ja: `${name}の長さを読み込めませんでした。` })
+  }
+
+  // ---- 足す
+
+  // できあがった動画を、映像のトラックに足す（place が無ければ最後）
+  async function addCandidate(candidate: MovieCandidate, place?: Place) {
+    error.value = ''
+    if (videoFull()) return
+    const seconds = (await measure(candidate.video.url, 'video')) ?? candidate.video.duration_seconds
+    pushVideo(
+      videoClipOf({ type: 'video', videoId: candidate.video.id, url: candidate.video.url, title: candidate.title, sourceSeconds: seconds }),
+      place,
+    )
+  }
+
+  // タスクのIDから、できあがった動画を足す（一覧からドラッグして落としたとき）
+  async function addCandidateById(jobId: string, place?: Place) {
+    const candidate = candidates.value.find((item) => item.jobId === jobId)
+    if (candidate) await addCandidate(candidate, place)
+  }
+
+  // 素材を足す。画像・動画は映像のトラックに（place が無ければ最後）、音声は音声のトラックに（place が無ければ再生位置）置く
+  async function addAsset(asset: Asset, place?: Place) {
+    error.value = ''
+    const name = t(assetName(asset))
+    if (asset.kind === 'image') {
+      if (videoFull()) return
+      pushVideo(
+        videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value),
+        place,
+      )
+      return
+    }
+    const seconds = await measure(asset.url, asset.kind)
+    if (seconds === null) {
+      unreadable(name)
+      return
+    }
+    if (asset.kind === 'video') {
+      if (videoFull()) return
+      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds }), place)
+      return
+    }
+    if (audioFull()) return
+    history.cut()
+    const clip = audioClipOf({ assetId: asset.id, url: asset.url, title: name, sourceSeconds: seconds }, place?.at ?? playhead.value)
+    audioClips.value = [...audioClips.value, clip]
+    selectedKey.value = clip.key
+    addedKey.value = clip.key
+    // 続けて足すものは、この音声の後ろに置く
+    if (place) place.at = audioEnd(clip)
+  }
+
+  // 映像のクリップを足す。place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
+  function pushVideo(clip: VideoClip, place?: Place) {
+    // 長さを読み終えてから足すので、そのあいだにした別の操作とまとめない
+    history.cut()
+    if (place?.split) splitAt(place.at)
+    const slot = place ? nearestSlot(videoClips.value, place.at) : videoClips.value.length
+    const next = [...videoClips.value]
+    const transition = place?.transition
+    if (transition) {
+      // 入り（前の映像からこの映像へ）と、出（この映像から後ろの映像へ）。1本目の前はつなぎ目ではないので使われない
+      next.splice(slot, 0, { ...clip, transition })
+      const after = next[slot + 1]
+      if (after) next[slot + 1] = { ...after, transition }
+    } else next.splice(slot, 0, clip)
+    videoClips.value = next
+    selectedKey.value = clip.key
+    addedKey.value = clip.key
+    // 続けて足すものは、このクリップの後ろに入れる
+    if (place) place.at = (videoStarts(next)[slot] ?? 0) + clip.seconds
+  }
+
+  // 字幕のトラックの at 秒目（無ければ再生位置）に空の字幕を入れて選ぶ。入れられなければ null
+  function addSubtitle(at = playhead.value): SubtitleClip | null {
+    error.value = ''
+    if (subtitles.value.length >= MAX_MOVIE_SUBTITLES) {
+      error.value = t({ en: `Up to ${MAX_MOVIE_SUBTITLES} subtitles.`, ja: `字幕は${MAX_MOVIE_SUBTITLES}個までです。` })
+      return null
+    }
+    history.cut()
+    const clip = newSubtitleAt(subtitles.value, at)
+    subtitles.value = [...subtitles.value, clip]
+    selectedKey.value = clip.key
+    addedKey.value = clip.key
+    return clip
+  }
+
+  // ファイルを素材として保存する。できなければ error に理由を出して null
+  async function saveFile(file: File): Promise<Asset | null> {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await fetch('/api/assets', { method: 'POST', body: form })
+    const body: unknown = await res.json().catch(() => null)
+    if (!res.ok) {
+      error.value = `${file.name}: ${t(errorMessage(body, res.status, { en: 'Uploading the file', ja: 'ファイル' }))}`
+      return null
+    }
+    return body as Asset
+  }
+
+  // 画像・動画・音声をアップロードして（素材としても残る）、タイムラインに足す
+  async function uploadFiles(files: File[], place?: Place) {
+    error.value = ''
+    busy.value = true
+    try {
+      for (const file of files) {
+        const asset = await saveFile(file)
+        if (!asset) return
+        await addAsset(asset, place)
+      }
+    } catch {
+      error.value = t(CANNOT_CONNECT)
+    } finally {
+      busy.value = false
+      uploadCount.value++
+    }
+  }
+
+  // Beat Editor で保存したビートの一覧を読む
+  async function loadBeats() {
+    try {
+      const res = await fetch('/api/beats')
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        error.value = t(errorMessage(body, res.status, { en: 'Loading the saved beats', ja: '保存したビートの一覧' }))
+        return
+      }
+      beats.value = body as BeatSummary[]
+    } catch {
+      error.value = t(CANNOT_CONNECT)
+    }
+  }
+
+  // 保存したビートのアレンジ全体を1回分だけ WAV に書き出し、音声の素材として保存して、再生位置に置く
+  async function addBeat(beatId: string, place?: Place) {
+    error.value = ''
+    if (audioFull()) return
+    busy.value = true
+    try {
+      const file = await renderSavedBeat(beatId, () => ({ mode: 'repeat', times: 1 }))
+      const asset = await saveFile(file)
+      if (!asset) return
+      uploadCount.value++
+      await addAsset(asset, place)
+    } catch (caught) {
+      error.value =
+        caught instanceof BeatLoadError
+          ? t(caught.reason)
+          : t({
+              en: 'Could not turn the beat into audio. Check that the backend is running and try again.',
+              ja: 'ビートを音声にできませんでした。バックエンドが動いているか確かめて、もう一度試してください。',
+            })
+    } finally {
+      busy.value = false
+    }
+  }
+
+  // ---- 直す
+
+  function select(key: string | null) {
+    selectedKey.value = key
+  }
+
+  // key のクリップを、直した next に入れ替える
+  function updateVideo(key: string, next: VideoClip) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? next : clip))
+  }
+
+  function updateAudio(key: string, next: AudioClip) {
+    audioClips.value = audioClips.value.map((clip) => (clip.key === key ? next : clip))
+  }
+
+  function updateSubtitle(key: string, next: SubtitleClip) {
+    subtitles.value = subtitles.value.map((clip) => (clip.key === key ? next : clip))
+  }
+
+  // 映像のトラックの from 番目を、境目 slot へ動かす
+  function moveVideo(from: number, slot: number) {
+    videoClips.value = moveToSlot(videoClips.value, from, slot)
+  }
+
+  // key のクリップの前のつなぎ目の切り替えの長さ（秒）を変える。null なら効果ごとの既定の長さ
+  function setTransitionSeconds(key: string, seconds: number | null) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transitionSeconds: seconds } : clip))
+  }
+
+  // つなぎ目の効果を変える。key はつなぎ目の後ろのクリップのキー
+  function setTransition(key: string, transition: MovieTransition) {
+    videoClips.value = videoClips.value.map((clip) => (clip.key === key ? { ...clip, transition } : clip))
+  }
+
+  // クリップを外す。つなぎ目を選んでいるなら、そのつなぎ目の効果を外す（カットに戻す）
+  function remove(key: string) {
+    const join = joinClipKey(key)
+    if (join !== null) {
+      setTransition(join, 'none')
+      return
+    }
+    videoClips.value = videoClips.value.filter((clip) => clip.key !== key)
+    audioClips.value = audioClips.value.filter((clip) => clip.key !== key)
+    subtitles.value = subtitles.value.filter((clip) => clip.key !== key)
+    if (selectedKey.value === key) selectedKey.value = null
+  }
+
+  // 映像のトラックの、再生位置にかかっているクリップを、再生位置で2つに分ける
+  function splitAtPlayhead() {
+    splitAt(playhead.value)
+  }
+
+  // 映像のトラックの、at 秒にかかっているクリップを、そこで2つに分ける。分けたら後ろのほうを選ぶ
+  function splitAt(at: number) {
+    const found = videoAt(videoClips.value, at)
+    if (!found) return
+    const clip = videoClips.value[found.index]
+    const parts = clip ? splitVideoClip(clip, found.offset) : null
+    if (!parts) return
+    const next = [...videoClips.value]
+    next.splice(found.index, 1, ...parts)
+    videoClips.value = next
+    selectedKey.value = parts[1].key
+  }
+
+  // 再生位置で映像を分け、できたつなぎ目に切り替えの効果を入れる。
+  // 再生位置がちょうどつなぎ目にあれば、分けずにそのつなぎ目に入れる。入れたつなぎ目を選んだ状態にする。
+  // seconds は切り替えの長さ（秒）。null なら効果ごとの既定の長さ
+  function splitWithTransition(transition: MovieTransition, seconds: number | null = null) {
+    const found = videoAt(videoClips.value, playhead.value)
+    if (!found) return
+    const clip = videoClips.value[found.index]
+    if (!clip) return
+    // つなぎ目の後ろのクリップ。再生位置がクリップの頭・終わりにあれば、そこのつなぎ目を使う
+    let after: VideoClip | undefined
+    if (found.offset < MIN_CLIP_SECONDS) after = found.index > 0 ? clip : undefined
+    else if (clip.seconds - found.offset < MIN_CLIP_SECONDS) after = videoClips.value[found.index + 1]
+    else {
+      const count = videoClips.value.length
+      splitAtPlayhead()
+      // 分けられなかったら（刻みにそろえると短すぎるなど）何もしない
+      if (videoClips.value.length === count) return
+      after = videoClips.value[found.index + 1]
+    }
+    if (!after) return
+    setTransition(after.key, transition)
+    setTransitionSeconds(after.key, seconds)
+    selectedKey.value = joinKey(after.key)
+  }
+
+  function seek(seconds: number) {
+    playhead.value = clamp(seconds, 0, Math.max(total.value, ...audioClips.value.map(audioEnd), ...subtitles.value.map(subtitleEnd), 0))
+  }
+
+  // ---- 元に戻す・やり直す
+
+  function undo() {
+    if (history.undo()) settleView()
+  }
+
+  function redo() {
+    if (history.redo()) settleView()
+  }
+
+  // クリップが入れ替わったあと、選んでいたもの（クリップかつなぎ目）が無ければ選択を外し、再生位置を範囲に収める
+  function settleView() {
+    if (!selectedVideo.value && !selectedAudio.value && !selectedSubtitle.value && !selectedJoin.value) selectedKey.value = null
+    seek(playhead.value)
+  }
+
+  // ---- 自動保存から戻したあと
+
+  // 戻したクリップの素材・動画がまだあるか確かめ、無くなっていればクリップを外して名前を知らせる。
+  // 確かめられなかったものは残し、次に呼んだときにもう一度確かめる
+  async function checkSources() {
+    const urls = [...uncheckedUrls]
+    uncheckedUrls.clear()
+    const gone = new Set<string>()
+    await Promise.all(
+      urls.map(async (url) => {
+        const exists = await fileExists(url)
+        if (exists === null) uncheckedUrls.add(url)
+        else if (!exists) gone.add(url)
+      }),
+    )
+    if (gone.size === 0) return
+    const names = [...editSources(readEdit())].filter(([url]) => gone.has(url)).map(([, name]) => name)
+    missingSources.value = [...missingSources.value, ...names]
+    history.rewrite((edit) => withoutSources(edit, gone))
+    settleView()
+  }
+
+  // − / + で、決まった段の次の倍率に移る
+  function zoom(direction: 1 | -1) {
+    zoomPercent.value = nextZoomPercent(zoomPercent.value, direction)
+  }
+
+  // 倍率（%）を入れて変える。範囲の外なら端に収める
+  function setZoom(percent: number) {
+    zoomPercent.value = clampZoomPercent(percent)
+  }
+
+  // ---- 依頼
+
+  // 1本の動画にするのを依頼する。依頼できたらタスクの画面に移る（組んだタイムラインは残す）
+  async function submit() {
+    if (problem.value) return
+    loading.value = true
+    error.value = ''
+    try {
+      const res = await fetch('/api/movies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          movieRequestBody(
+            title.value,
+            orientation.value,
+            originalVolume.value,
+            videoClips.value,
+            audioClips.value,
+            subtitles.value,
+            captionStyle.value,
+          ),
+        ),
+      })
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        error.value = t(errorMessage(body, res.status, { en: 'Making the movie', ja: '動画の作成' }))
+        return
+      }
+      addJob(body as MovieJob)
+    } catch {
+      error.value = t(CANNOT_CONNECT)
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // タイムラインを空にする
+  function clearAll() {
+    videoClips.value = []
+    audioClips.value = []
+    subtitles.value = []
+    selectedKey.value = null
+    playhead.value = 0
+    insertPlace.value = null
+  }
+
+  return {
+    videoClips,
+    audioClips,
+    subtitles,
+    title,
+    orientation,
+    originalVolume,
+    captionStyle,
+    selectedKey,
+    addedKey,
+    selectedVideo,
+    selectedAudio,
+    selectedSubtitle,
+    selectedJoin,
+    insertPlace,
+    imageSeconds,
+    playhead,
+    pxPerSecond,
+    zoomPercent,
+    loading,
+    busy,
+    error,
+    beats,
+    uploadCount,
+    total,
+    candidates,
+    problem,
+    addCandidate,
+    addCandidateById,
+    addAsset,
+    uploadFiles,
+    loadBeats,
+    addBeat,
+    addSubtitle,
+    select,
+    updateVideo,
+    updateAudio,
+    updateSubtitle,
+    moveVideo,
+    remove,
+    setTransition,
+    setTransitionSeconds,
+    splitWithTransition,
+    splitAtPlayhead,
+    seek,
+    zoom,
+    setZoom,
+    submit,
+    clearAll,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    undo,
+    redo,
+    cutHistory: history.cut,
+    missingSources,
+    checkSources,
+  }
+}

@@ -1,0 +1,895 @@
+"""Movie の画面のタイムラインから、1本の動画を作る機能を確かめる。AIは使わない機能なので、差し替えるものは無い。
+
+作るのには本物の ffmpeg を使う。
+"""
+
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import layout, media
+from app.config import Settings
+from app.main import app
+from app.services import asset as asset_service
+from app.services import movie
+from app.services import video as video_service
+from tests.test_layout import frame, loudness, near, rotated_video
+
+client = TestClient(app)
+
+RED, GREEN, BLUE = "#FF0000", "#00FF00", "#0000FF"
+# 無音とみなす大きさ（dB）と、鳴っているとみなす大きさ
+SILENT_DB = -60
+SOUNDING_DB = -40
+
+
+@pytest.fixture(autouse=True)
+def storage(monkeypatch, tmp_path):
+    """動画と素材の置き場を一時フォルダーにし、ジョブの記録を空にする。"""
+    settings = Settings(_env_file=None, asset_dir=tmp_path / "assets", video_dir=tmp_path / "videos")
+    monkeypatch.setattr(video_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(asset_service, "get_settings", lambda: settings)
+    movie.runner.clear()
+    yield settings
+    movie.runner.clear()
+
+
+def saved_video(settings: Settings, size: str, color: str, seconds: float = 1, *, audio: bool = True) -> str:
+    """ffmpeg で単色の動画を作り、作ってある動画として置く。動画のIDを返す。"""
+    video_id = uuid.uuid4().hex
+    settings.video_dir.mkdir(parents=True, exist_ok=True)
+    sound = ["-f", "lavfi", "-i", "sine=frequency=440", "-c:a", "aac"] if audio else []
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:size={size}:rate=10", *sound]
+        + ["-t", f"{seconds:g}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(settings.video_dir / f"{video_id}.mp4")],
+        check=True,
+    )
+    return video_id
+
+
+def saved_asset(settings: Settings, name: str, *args: str) -> str:
+    """ffmpeg で作ったファイルを、素材として置く（拡張子で種類が決まる）。素材のIDを返す。"""
+    asset_id = uuid.uuid4().hex
+    settings.asset_dir.mkdir(parents=True, exist_ok=True)
+    path = settings.asset_dir / f"{asset_id}{Path(name).suffix}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", *args, str(path)], check=True)
+    return asset_id
+
+
+def image_asset(settings: Settings, size: str, color: str) -> str:
+    return saved_asset(settings, "x.png", "-i", f"color=c={color}:size={size}", "-frames:v", "1")
+
+
+def audio_asset(settings: Settings, seconds: float, frequency: int = 440) -> str:
+    return saved_asset(settings, "x.mp3", "-i", f"sine=frequency={frequency}", "-t", f"{seconds:g}")
+
+
+def output_path(settings: Settings, job: dict) -> Path:
+    return settings.video_dir / f"{job['video']['id']}.mp4"
+
+
+def red_then_blue_video(settings: Settings) -> str:
+    """はじめの1秒が赤、次の1秒が青の、音の無い横長の動画を、作ってある動画として置く。動画のIDを返す。"""
+    video_id = uuid.uuid4().hex
+    settings.video_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-filter_complex"]
+        + [
+            f"color=c={RED}:size=192x108:rate=10:d=1[r];color=c={BLUE}:size=192x108:rate=10:d=1[b];[r][b]concat=n=2:v=1[v]",
+            "-map",
+            "[v]",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            str(settings.video_dir / f"{video_id}.mp4"),
+        ],
+        check=True,
+    )
+    return video_id
+
+
+def make_and_wait(body: dict) -> dict:
+    response = client.post("/api/movies", json=body)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    deadline = time.monotonic() + 60
+    while job["status"] == "running":
+        assert time.monotonic() < deadline, "ジョブが終わらない"
+        time.sleep(0.05)
+        job = client.get(f"/api/movies/jobs/{job['id']}").json()
+    return job
+
+
+def test_動画は使う範囲だけを切り出し_画像は決めた長さだけ出して_並びの順につなげる(storage):
+    video = red_then_blue_video(storage)
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                # 動画の1秒目から1秒（青のところ）だけ使う
+                {"video_id": video, "start_seconds": 1, "seconds": 1},
+                {"asset_id": image, "seconds": 1.5},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    assert job["kind"] == "movie"
+    assert job["title"] == "Movie（2本）"
+    assert job["video_clip_count"] == 2
+    assert job["audio_clip_count"] == 0
+    # 向きを指定しなければ横型
+    assert job["video"]["orientation"] == "horizontal"
+    path = output_path(storage, job)
+    assert media.video_size(path) == (1920, 1080)
+    assert media.video_seconds(path) == pytest.approx(2.5, abs=0.2)
+    assert near(frame(path, 0.5).getpixel((960, 540)), BLUE)
+    assert near(frame(path, 1.8).getpixel((960, 540)), GREEN)
+
+
+def test_つなぎ目ごとに効果を選べ_効果のつなぎ目だけ重ねた分短くなる(storage):
+    red = image_asset(storage, "192x108", RED)
+    blue = image_asset(storage, "192x108", BLUE)
+    green = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": red, "seconds": 2},
+                # 赤→青はフェード（0.5秒重ねる）、青→緑はカット、緑→赤はグリッチ（0.3秒重ねる）
+                {"asset_id": blue, "seconds": 2, "transition": "fade"},
+                {"asset_id": green, "seconds": 2},
+                {"asset_id": red, "seconds": 2, "transition": "glitch"},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    assert job["transitions"] == ["fade", "none", "glitch"]
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(8 - 0.5 - 0.3, abs=0.2)
+    assert near(frame(path, 0.5).getpixel((960, 540)), RED)
+    assert near(frame(path, 2.5).getpixel((960, 540)), BLUE)
+    # カットのつなぎ目（3.5秒）の直後から緑
+    assert near(frame(path, 3.7).getpixel((960, 540)), GREEN)
+    assert near(frame(path, 7.0).getpixel((960, 540)), RED)
+
+
+@pytest.mark.parametrize(
+    ("transition", "overlap"),
+    [
+        ("fade", 0.5),
+        ("fade_black", 0.6),
+        ("fade_white", 0.6),
+        ("slide_left", 0.4),
+        ("slide_right", 0.4),
+        ("slide_up", 0.4),
+        ("slide_down", 0.4),
+        ("whip_pan", 0.3),
+        ("glitch", 0.3),
+    ],
+)
+def test_どの効果も重ねた分だけ短くなり_前後の映像は残る(storage, transition, overlap):
+    red = saved_video(storage, "108x192", RED, 2)
+    blue = saved_video(storage, "108x192", BLUE, 2, audio=False)
+
+    job = make_and_wait(
+        {
+            "orientation": "vertical",
+            "video_clips": [{"video_id": red, "seconds": 2}, {"video_id": blue, "seconds": 2, "transition": transition}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(4 - overlap, abs=0.2)
+    assert near(frame(path, 0.5).getpixel((540, 960)), RED)
+    assert near(frame(path, 4 - overlap - 0.3).getpixel((540, 960)), BLUE)
+
+
+def test_フェードではつなぎ目で前後の映像が混ざる(storage):
+    red = image_asset(storage, "192x108", RED)
+    blue = image_asset(storage, "192x108", BLUE)
+
+    job = make_and_wait(
+        {"video_clips": [{"asset_id": red, "seconds": 2}, {"asset_id": blue, "seconds": 2, "transition": "fade"}]}
+    )
+
+    # 切り替えの真ん中（1.5〜2.0秒の間）では、赤と青が半々に混ざる
+    red_value, _, blue_value = frame(output_path(storage, job), 1.75).getpixel((960, 540))[:3]
+    assert 60 < red_value < 200 and 60 < blue_value < 200
+
+
+def test_つなぎ目の効果を選ばなければカット(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1}, {"asset_id": image, "seconds": 1}]})
+
+    assert job["transitions"] == ["none"]
+    assert media.video_seconds(output_path(storage, job)) == pytest.approx(2, abs=0.2)
+
+
+def test_切り替えの長さを指定すると_その分だけ重ねる(storage):
+    red = image_asset(storage, "192x108", RED)
+    blue = image_asset(storage, "192x108", BLUE)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": red, "seconds": 4},
+                {"asset_id": blue, "seconds": 4, "transition": "fade", "transition_seconds": 2},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(6, abs=0.2)
+    # 切り替えの真ん中（2〜4秒の間）では、赤と青が混ざる
+    red_value, _, blue_value = frame(path, 3).getpixel((960, 540))[:3]
+    assert 60 < red_value < 200 and 60 < blue_value < 200
+
+
+def test_切り替えの長さは_前後の映像の短いほうの半分までに縮める(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": image, "seconds": 2},
+                {"asset_id": image, "seconds": 6, "transition": "fade", "transition_seconds": 5},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    # 重ねるのは2秒の半分の1秒だけ
+    assert media.video_seconds(output_path(storage, job)) == pytest.approx(7, abs=0.2)
+
+
+@pytest.mark.parametrize("seconds", [0, 5.5])
+def test_切り替えの長さが範囲の外なら422を返す(seconds):
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [
+                {"asset_id": "a" * 32, "seconds": 1},
+                {"asset_id": "a" * 32, "seconds": 1, "transition": "fade", "transition_seconds": seconds},
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_知らないつなぎ目の効果は422を返す():
+    response = client.post(
+        "/api/movies",
+        json={"video_clips": [{"asset_id": "a" * 32, "seconds": 1}, {"asset_id": "a" * 32, "seconds": 1, "transition": "spin"}]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_縦を選ぶと縦型にする(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait({"orientation": "vertical", "video_clips": [{"asset_id": image, "seconds": 1}], "title": "縦"})
+
+    assert job["status"] == "done", job
+    assert job["title"] == "縦"
+    assert media.video_size(output_path(storage, job)) == (1080, 1920)
+
+
+def test_音声は置いた位置から決めた長さだけ鳴らす(storage):
+    silent = saved_video(storage, "192x108", RED, 3, audio=False)
+    sound = audio_asset(storage, 5)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 3}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 1, "start_seconds": 2, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    assert job["audio_clip_count"] == 1
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(3, abs=0.2)
+    assert loudness(path, 0.1, 0.7) < SILENT_DB
+    assert loudness(path, 1.2, 0.6) > SOUNDING_DB
+    assert loudness(path, 2.2, 0.6) < SILENT_DB
+
+
+def test_音声は1回分を決めた回数だけ続けて繰り返す(storage):
+    silent = saved_video(storage, "192x108", RED, 5, audio=False)
+    sound = audio_asset(storage, 1)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 5}],
+            # 1秒の音声の頭から0.5秒を、1秒目から3回（1〜2.5秒）鳴らす
+            "audio_clips": [{"asset_id": sound, "at_seconds": 1, "seconds": 0.5, "repeat": 3}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert loudness(path, 0.2, 0.6) < SILENT_DB
+    assert loudness(path, 1.1, 0.3) > SOUNDING_DB
+    assert loudness(path, 1.6, 0.3) > SOUNDING_DB
+    assert loudness(path, 2.1, 0.3) > SOUNDING_DB
+    assert loudness(path, 2.8, 1.5) < SILENT_DB
+
+
+def test_1回分が音声の長さを超えると400を返す(storage):
+    silent = saved_video(storage, "192x108", RED, 3, audio=False)
+    sound = audio_asset(storage, 1)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"video_id": silent, "seconds": 3}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 0, "seconds": 2, "repeat": 1}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "音声の1つ目は" in response.json()["detail"]
+
+
+def test_全体より後ろにはみ出す音声は切る(storage):
+    silent = saved_video(storage, "192x108", RED, 2, audio=False)
+    sound = audio_asset(storage, 5)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": 2}],
+            "audio_clips": [
+                {"asset_id": sound, "at_seconds": 1, "seconds": 4},
+                # 全体（2秒）より後ろから鳴らす音声は入れない
+                {"asset_id": sound, "at_seconds": 3, "seconds": 1},
+            ],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(2, abs=0.2)
+    assert loudness(path, 1.2, 0.6) > SOUNDING_DB
+
+
+def test_もとの音の音量を0にすると_動画の音を消す(storage):
+    with_sound = saved_video(storage, "192x108", RED, 2)
+
+    job = make_and_wait({"video_clips": [{"video_id": with_sound, "seconds": 2}], "original_volume": 0})
+
+    assert job["status"] == "done", job
+    assert loudness(output_path(storage, job), 0.2, 1.5) < SILENT_DB
+
+
+def test_使う範囲が動画の長さを超えると_ジョブにせず400を返す(storage):
+    video = saved_video(storage, "192x108", RED, 1)
+
+    response = client.post("/api/movies", json={"video_clips": [{"video_id": video, "start_seconds": 0.5, "seconds": 2}]})
+
+    assert response.status_code == 400
+    assert "映像の1本目の動画は" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+def test_音声を映像のトラックに置くと400を返す(storage):
+    sound = audio_asset(storage, 1)
+
+    response = client.post("/api/movies", json={"video_clips": [{"asset_id": sound, "seconds": 1}]})
+
+    assert response.status_code == 400
+    assert "音声なので" in response.json()["detail"]
+
+
+def test_画像を音声のトラックに置くと400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={"video_clips": [{"asset_id": image, "seconds": 1}], "audio_clips": [{"asset_id": image, "at_seconds": 0, "seconds": 1}]},
+    )
+
+    assert response.status_code == 400
+    assert "音声ではない" in response.json()["detail"]
+
+
+def test_見つからない動画は400を返す(storage):
+    response = client.post("/api/movies", json={"video_clips": [{"video_id": uuid.uuid4().hex, "seconds": 1}]})
+
+    assert response.status_code == 400
+    assert "見つかりません" in response.json()["detail"]
+
+
+def test_長さの合計が上限を超えると422を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post("/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 400}] * 2})
+
+    assert response.status_code == 422
+
+
+def test_もとの音の音量は100パーセントまで():
+    response = client.post(
+        "/api/movies", json={"video_clips": [{"asset_id": "a" * 32, "seconds": 1}], "original_volume": 1.5}
+    )
+
+    assert response.status_code == 422
+
+
+def test_映像のトラックが空なら422を返す():
+    response = client.post("/api/movies", json={"video_clips": []})
+
+    assert response.status_code == 422
+
+
+def test_タスクの一覧に出て_消せる(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    job = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1}]})
+
+    jobs = client.get("/api/jobs").json()
+    assert [item["kind"] for item in jobs if item["id"] == job["id"]] == ["movie"]
+
+    assert client.delete(f"/api/jobs/{job['id']}").status_code == 204
+    assert movie.list_movie_jobs() == []
+
+
+def red_blue_image(settings: Settings) -> str:
+    """左半分が赤・右半分が青の、横に長い画像（400×100）の素材。"""
+    graph = "color=c=red:size=200x100[l];color=c=blue:size=200x100[r];[l][r]hstack"
+    return saved_asset(settings, "x.png", "-i", graph, "-frames:v", "1")
+
+
+def test_画像の映す範囲を決めると_画面いっぱいに広げて決めたところを映す(storage):
+    image = red_blue_image(storage)
+
+    left = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1, "framing": {"zoom": 1, "x": 0, "y": 0.5}}]})
+    right = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1, "framing": {"zoom": 1, "x": 1, "y": 0.5}}]})
+
+    assert left["status"] == right["status"] == "done"
+    # 400×100 を 1920×1080 を覆うよう 4320×1080 に広げる。左端なら赤だけ、右端なら青だけが映り、黒い余白は無い
+    left_frame = frame(output_path(storage, left), 0.5)
+    right_frame = frame(output_path(storage, right), 0.5)
+    for point in ((10, 10), (960, 540), (1900, 1070)):
+        assert near(left_frame.getpixel(point), RED), point
+        assert near(right_frame.getpixel(point), BLUE), point
+
+
+def test_画像の映す範囲を決めなければ_全体を収めて余りを黒で埋める(storage):
+    image = red_blue_image(storage)
+
+    job = make_and_wait({"video_clips": [{"asset_id": image, "seconds": 1}]})
+
+    picture = frame(output_path(storage, job), 0.5)
+    # 1920×480 に収まり、上下は黒
+    assert near(picture.getpixel((960, 100)), "#000000")
+    assert near(picture.getpixel((400, 540)), RED)
+    assert near(picture.getpixel((1500, 540)), BLUE)
+
+
+def red_blue_video(folder: Path) -> str:
+    """はじめの1秒は緑、そのあとの2秒は左半分が赤・右半分が青の、横に長い動画（400×100）を置く。動画のIDを返す。"""
+    video_id = uuid.uuid4().hex
+    folder.mkdir(parents=True, exist_ok=True)
+    graph = (
+        f"color=c={GREEN}:size=400x100:rate=10:d=1[g];"
+        f"color=c={RED}:size=200x100:rate=10:d=2[l];color=c={BLUE}:size=200x100:rate=10:d=2[r];"
+        "[l][r]hstack[lr];[g][lr]concat=n=2:v=1[v]"
+    )
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-filter_complex", graph, "-map", "[v]"]
+        + ["-pix_fmt", "yuv420p", "-c:v", "libx264", str(folder / f"{video_id}.mp4")],
+        check=True,
+    )
+    return video_id
+
+
+@pytest.mark.parametrize("source", ["video_id", "asset_id"])
+def test_動画の映す範囲を決めると_画面いっぱいに広げて決めたところを映す(storage, source):
+    video = red_blue_video(storage.video_dir if source == "video_id" else storage.asset_dir)
+    clip = {source: video, "start_seconds": 1.5, "seconds": 1}
+
+    left = make_and_wait({"orientation": "vertical", "video_clips": [{**clip, "framing": {"zoom": 1, "x": 0, "y": 0.5}}]})
+    right = make_and_wait({"orientation": "vertical", "video_clips": [{**clip, "framing": {"zoom": 2, "x": 1, "y": 0.5}}]})
+
+    assert left["status"] == right["status"] == "done", (left, right)
+    # 縦の画面でも、左端なら赤だけ、右端なら青だけが映り、黒い余白は無い
+    left_frame = frame(output_path(storage, left), 0.5)
+    right_frame = frame(output_path(storage, right), 0.5)
+    assert left_frame.size == right_frame.size == (1080, 1920)
+    for point in ((10, 10), (540, 960), (1070, 1910)):
+        assert near(left_frame.getpixel(point), RED), point
+        assert near(right_frame.getpixel(point), BLUE), point
+
+
+def test_動画の映す範囲は_使う範囲や切り替えの効果と一緒に使える(storage):
+    video = red_blue_video(storage.video_dir)
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                # 緑の1秒を飛ばして、左端（赤）を映す
+                {"video_id": video, "start_seconds": 1, "seconds": 2, "framing": {"zoom": 1, "x": 0, "y": 0.5}},
+                # 同じ動画の右端（青）へ、0.5秒重ねて切り替える
+                {
+                    "video_id": video,
+                    "start_seconds": 1,
+                    "seconds": 2,
+                    "transition": "fade",
+                    "framing": {"zoom": 1.5, "x": 1, "y": 0},
+                },
+                {"asset_id": image, "seconds": 1},
+            ]
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(4.5, abs=0.2)
+    for at, color in ((0.2, RED), (1.2, RED), (2.4, BLUE), (3.2, BLUE), (4.0, GREEN)):
+        picture = frame(path, at)
+        for point in ((10, 10), (960, 540), (1910, 1070)):
+            assert near(picture.getpixel(point), color), (at, point)
+
+
+def test_動画の映す範囲を決めなければ_全体を収めて余りを黒で埋める(storage):
+    video = red_blue_video(storage.video_dir)
+
+    job = make_and_wait({"video_clips": [{"video_id": video, "start_seconds": 1.5, "seconds": 1}]})
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    assert near(picture.getpixel((960, 100)), "#000000")
+    assert near(picture.getpixel((400, 540)), RED)
+    assert near(picture.getpixel((1500, 540)), BLUE)
+
+
+@pytest.mark.parametrize("rotation", [90, -90, 180, 270])
+def test_回転の情報を持つ動画も_見える向きのまま決めたところを映す(storage, rotation):
+    asset_id = uuid.uuid4().hex
+    storage.asset_dir.mkdir(parents=True, exist_ok=True)
+    rotated_video(storage.asset_dir / f"{asset_id}.mp4", rotation)
+    clip = {"asset_id": asset_id, "seconds": 1}
+
+    top = make_and_wait({"video_clips": [{**clip, "framing": {"zoom": 1, "x": 0.5, "y": 0}}]})
+    bottom = make_and_wait({"video_clips": [{**clip, "framing": {"zoom": 1, "x": 0.5, "y": 1}}]})
+
+    assert top["status"] == bottom["status"] == "done", (top, bottom)
+    # 見える向き（180×320）を 1920×1080 を覆うよう 1920×3413 に広げる。上端なら赤だけ、下端なら青だけが映る。
+    # 幅と高さを取り違えると、全体がつぶれて収まり、赤と青の両方が映る
+    top_frame = frame(output_path(storage, top), 0.5)
+    bottom_frame = frame(output_path(storage, bottom), 0.5)
+    for point in ((10, 10), (960, 540), (1910, 1070)):
+        assert near(top_frame.getpixel(point), RED), point
+        assert near(bottom_frame.getpixel(point), BLUE), point
+
+
+@pytest.mark.parametrize("framing", [{"zoom": 0.5}, {"zoom": 5}, {"x": -0.1}, {"y": 1.1}])
+def test_映す範囲の値がおかしければ422を返す(storage, framing):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post("/api/movies", json={"video_clips": [{"asset_id": image, "seconds": 1, "framing": framing}]})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("image", "canvas", "framing", "expected"),
+    [
+        # 横に長い画像を横の画面に。高さで合わせ、はみ出した横の真ん中を映す
+        ((400, 100), (1920, 1080), media.Framing(), (4320, 1080, 1200, 0)),
+        # 2倍にして、右下を映す
+        ((400, 100), (1920, 1080), media.Framing(2, 1, 1), (8640, 2160, 6720, 1080)),
+        # 縦に長い画像を縦の画面に。幅で合わせ、上端を映す
+        ((1000, 3000), (1080, 1920), media.Framing(1, 0.5, 0), (1080, 3240, 0, 0)),
+    ],
+)
+def test_画像を広げる大きさと切り抜く位置(image, canvas, framing, expected):
+    assert media.framed_image_box(image, canvas, framing) == expected
+
+
+@pytest.mark.parametrize("rotation", [90, -90, 180, 270])
+def test_動画の大きさは_回転の情報を見て見える向きで返す(tmp_path, rotation):
+    path = tmp_path / "rotated.mp4"
+    rotated_video(path, rotation)
+
+    assert media.video_size(path) == (180, 320)
+
+
+# 横の字幕の帯の真ん中あたり（1行のとき）。画面の下端から margin_bottom 上に、1行の高さの半分だけ上
+CAPTION_POINT = (960, 1080 - 80 - 39)
+
+
+def test_字幕は決めた時間だけ画面の下寄りに出る(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 3}],
+            "subtitles": [{"text": "こんにちは", "at_seconds": 1, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert near(frame(path, 0.5).getpixel(CAPTION_POINT), GREEN)
+    assert not near(frame(path, 1.5).getpixel(CAPTION_POINT), GREEN)
+    assert near(frame(path, 2.5).getpixel(CAPTION_POINT), GREEN)
+    # 字幕の外は映像のまま
+    assert near(frame(path, 1.5).getpixel((960, 300)), GREEN)
+
+
+def test_つなぎ目を重ねて短くなった分だけ_字幕も前にずらす(storage):
+    green = image_asset(storage, "192x108", GREEN)
+    blue = image_asset(storage, "192x108", BLUE)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                {"asset_id": green, "seconds": 2},
+                {"asset_id": blue, "seconds": 2, "transition": "fade", "transition_seconds": 1},
+            ],
+            # 青の映像の頭から1.5秒。重ねた1秒だけ前にずれ、できあがる動画では1〜2.5秒目に出る
+            "subtitles": [{"text": "青", "at_seconds": 2, "seconds": 1.5}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(3, abs=0.2)
+    assert not near(frame(path, 2.2).getpixel(CAPTION_POINT), BLUE)
+    # ずらさなければ 3.5 秒目まで出ている
+    assert near(frame(path, 2.7).getpixel(CAPTION_POINT), BLUE)
+
+
+def test_縦の字幕は縦の画面に合わせて出す(storage):
+    image = image_asset(storage, "108x192", GREEN)
+
+    job = make_and_wait(
+        {
+            "orientation": "vertical",
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "縦の字幕", "at_seconds": 0, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert not near(frame(path, 0.5).getpixel((540, 1920 - 380 - 36)), GREEN)
+    assert near(frame(path, 0.5).getpixel((540, 960)), GREEN)
+
+
+def test_全体より後ろの字幕は出さずに作る(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "後ろ", "at_seconds": 5, "seconds": 1}],
+        }
+    )
+
+    assert job["status"] == "done", job
+
+
+def test_字幕の時間が重なると422を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 3}],
+            "subtitles": [
+                {"text": "1つ目", "at_seconds": 0, "seconds": 2},
+                {"text": "2つ目", "at_seconds": 1.5, "seconds": 1},
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert "重なっています" in response.text
+
+
+@pytest.mark.parametrize("text", ["", "   "])
+def test_字幕の文字が空なら422を返す(storage, text):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={"video_clips": [{"asset_id": image, "seconds": 1}], "subtitles": [{"text": text, "at_seconds": 0, "seconds": 1}]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_字幕が長すぎて収まらなければ_ジョブにせず400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "あ" * 150, "at_seconds": 0, "seconds": 1}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "字幕の1つ目が長すぎます" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+def test_字幕の場所を決めると_そこを真ん中にして出す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "上", "at_seconds": 0, "seconds": 1, "position": {"x": 0.5, "y": 0.2}}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    assert not near(picture.getpixel((960, 216)), GREEN)
+    # 決めなければ出す下寄りのところには出さない
+    assert near(picture.getpixel(CAPTION_POINT), GREEN)
+
+
+def test_字幕を画面の端に寄せても_はみ出さずに内側に収める(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "右下の字幕", "at_seconds": 0, "seconds": 1, "position": {"x": 1, "y": 1}}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    # 右下の隅のすぐ内側に帯がかかる
+    assert not near(picture.getpixel((1900, 1060)), GREEN)
+    assert near(picture.getpixel((960, 540)), GREEN)
+
+
+@pytest.mark.parametrize("position", [{"x": -0.1, "y": 0.5}, {"x": 0.5, "y": 1.5}])
+def test_字幕の場所が範囲の外なら422を返す(storage, position):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 1, "position": position}],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+# --- 字幕の見た目 ---
+
+HORIZONTAL, HORIZONTAL_CAPTION = (1920, 1080), movie.CAPTIONS[movie.VideoOrientation.HORIZONTAL]
+
+
+def caption_image(text: str, center: tuple[float, float] | None = None, **look):
+    """横の画面の字幕1つを描く。look は字幕の見た目（CaptionStyle）の項目。"""
+    return layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, text, "字幕", center, layout.CaptionStyle(**look))
+
+
+def test_字幕の見た目を指定しなければ_白い文字に黒の半透明の帯にする():
+    image = caption_image("こんにちは")
+
+    assert image.tobytes() == layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "こんにちは", "字幕").tobytes()
+    left, *_ = image.getbbox()
+    # 帯の左の余白（文字の無いところ）
+    assert image.getpixel((left + 5, CAPTION_POINT[1])) == (0, 0, 0, 0xB3)
+    assert (255, 255, 255, 255) in set(image.getdata())
+
+
+def test_字幕の大きさを変えると_帯ごと同じ割合で大きくなる():
+    left, _, right, _ = caption_image("こんにちは").getbbox()
+    big_left, _, big_right, _ = caption_image("こんにちは", size=120).getbbox()
+
+    assert big_right - big_left == pytest.approx((right - left) * 2, abs=6)
+
+
+def test_字幕の帯をなしにすると_文字だけを描く():
+    image = caption_image("こんにちは", color=RED, band=None)
+
+    banded_left, *_ = caption_image("こんにちは").getbbox()
+    assert image.getbbox()[0] > banded_left
+    assert (255, 0, 0, 255) in set(image.getdata())
+    assert not any(alpha == 0xB3 and red == 0 for red, _, _, alpha in image.getdata())
+
+
+def test_帯のない字幕は_場所を決めても行の真ん中がずれない():
+    # 「。」は右側が余白なので、描いたところの端だけで真ん中を決めると右にずれる
+    default = caption_image("です。", band=None).getbbox()
+    placed = caption_image("です。", (0.5, 0.5), band=None).getbbox()
+
+    assert (placed[0], placed[2]) == (default[0], default[2])
+
+
+def test_字幕の見た目を指定して動画を作る(storage):
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "こんにちは", "at_seconds": 0, "seconds": 1}],
+            "caption_style": {"size": 120, "color": RED, "band": BLUE},
+        }
+    )
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    # 帯の左の余白。既定の大きさなら帯がかからない高さで見る。緑の映像に青を 70% で重ねた色になる
+    assert near(picture.getpixel((633, 892)), "#004CB2")
+    assert any(near(pixel, RED) for pixel in picture.crop((660, 860, 1260, 980)).getdata())
+
+
+def test_文字を大きくして字幕が収まらなくなったら_小さくするよう伝えて400を返す(storage):
+    image = image_asset(storage, "192x108", GREEN)
+    body = {
+        "video_clips": [{"asset_id": image, "seconds": 1}],
+        # 既定の大きさなら2行、いちばん大きくすると4行になる
+        "subtitles": [{"text": "あ" * 45, "at_seconds": 0, "seconds": 1}],
+        "caption_style": {"size": layout.MAX_CAPTION_SIZE},
+    }
+
+    response = client.post("/api/movies", json=body)
+
+    assert response.status_code == 400
+    assert "文字の大きさを小さくしてください" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+@pytest.mark.parametrize("orientation", list(movie.CAPTIONS))
+@pytest.mark.parametrize("center", [None, (0.5, 0.5), (1, 1)])
+def test_いちばん大きい字幕も_3行まで描ける(orientation, center):
+    look = layout.CaptionStyle(size=layout.MAX_CAPTION_SIZE)
+    canvas = (orientation.width, orientation.height)
+
+    image = layout.render_caption(canvas, movie.CAPTIONS[orientation], "一行目\n二行目\n三行目", "字幕", center, look)
+
+    assert image.size == canvas
+    assert image.getbbox() is not None
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        {"color": "あか"},
+        {"color": "#GGGGGG"},
+        {"band": "#12"},
+        {"band": ""},
+        {"size": layout.MIN_CAPTION_SIZE - 1},
+        {"size": layout.MAX_CAPTION_SIZE + 1},
+    ],
+)
+def test_字幕の見た目がおかしければ422を返す(storage, style):
+    image = image_asset(storage, "192x108", GREEN)
+
+    response = client.post(
+        "/api/movies",
+        json={
+            "video_clips": [{"asset_id": image, "seconds": 1}],
+            "subtitles": [{"text": "字幕", "at_seconds": 0, "seconds": 1}],
+            "caption_style": style,
+        },
+    )
+
+    assert response.status_code == 422
