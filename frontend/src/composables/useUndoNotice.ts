@@ -9,6 +9,8 @@ const SHOW_MS = 8000
 const MIN_LEFT_MS = 3000
 // 時間が来たときにダイアログが開いていたら、閉じたかをこの間隔で見る（ミリ秒）
 const DIALOG_CHECK_MS = 250
+// 消したあと、次の削除を受け付けるまでの時間（ミリ秒）
+const DELETE_GAP_MS = 500
 
 // 元に戻せなかった理由。戻せたら null
 type Failure = Localized | string | null
@@ -107,6 +109,7 @@ function replace(next: UndoNotice | null) {
 
 function show(message: Localized, options: Options) {
   replace({ ...options, id: ++lastId, message, undoing: false, failure: null, byKeyboard })
+  shownAt = performance.now()
   run(SHOW_MS)
 }
 
@@ -147,6 +150,21 @@ watch(
   },
 )
 
+let deleting = false
+let shownAt = -Infinity
+
+// 削除を1つずつ行う。前の削除の途中か、終わってすぐなら何もしない。
+// 確認を出さないので、ダブルクリックの2回目で、詰まって同じ場所に来た次のものまで消してしまわないようにする
+async function oneByOne<T>(task: () => Promise<T>): Promise<T | undefined> {
+  if (deleting || performance.now() - shownAt < DELETE_GAP_MS) return undefined
+  deleting = true
+  try {
+    return await task()
+  } finally {
+    deleting = false
+  }
+}
+
 // 削除したもの（url）をバックエンドで元に戻す。戻せたら、戻したものを onRestored に渡す
 async function restoreItem<T>(url: string, onRestored: (item: T) => void | Promise<void>): Promise<Failure> {
   let body: unknown
@@ -163,5 +181,5 @@ async function restoreItem<T>(url: string, onRestored: (item: T) => void | Promi
 
 // 削除したことを知らせて、すぐ元に戻せるようにする
 export function useUndoNotice() {
-  return { notice, show, undo, hold, restoreItem }
+  return { notice, show, undo, hold, restoreItem, oneByOne }
 }

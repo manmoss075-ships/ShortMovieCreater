@@ -1,14 +1,21 @@
 import { ref, watch } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
+import { ASSET_KIND_LABELS, formatSavedAt } from '../modules/asset.ts'
+import { deletedMessage, putByDate } from '../modules/undo.ts'
 import type { Asset } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 import { useLocale } from './useLocale.ts'
+import { useUndoNotice } from './useUndoNotice.ts'
 import { useYoutubeWorkspace } from './useYoutubeWorkspace.ts'
 
 // 最後に名前を変えた素材。ほかの画面で開いたままの一覧（Movie など）にも新しい名前を出すため、関数の外に1つだけ持つ
 const renamed = ref<Asset | null>(null)
 // 最後に削除した素材。削除は素材の画面だけで行うので、ほかの画面で開いたままの一覧からも外す
 const removed = ref<Asset | null>(null)
+// 最後に元に戻した素材。ほかの画面で開いたままの一覧にも、もとの位置に出す
+const restored = ref<Asset | null>(null)
+// 削除した・元に戻した回数。古い応答で新しい一覧を上書きしないために使う
+let edits = 0
 
 // 保存してある素材（アップロードしたもの、YouTubeから取り込んだもの）の一覧。新しい順。
 // 参考に選ぶ・外すは、作成のページと同じ選択（useAssets）を変える
@@ -16,8 +23,9 @@ export function useAssetLibrary() {
   const library = ref<Asset[]>([])
   const loading = ref(false)
   const error = ref('')
-  const { assets: selected, addAsset, removeAsset } = useAssets()
+  const { assets: selected, addAsset, removeAsset, setAssets } = useAssets()
   const { target, clearVideo } = useYoutubeWorkspace()
+  const { show, restoreItem, oneByOne } = useUndoNotice()
   const { t } = useLocale()
 
   watch(renamed, (asset) => {
@@ -28,12 +36,22 @@ export function useAssetLibrary() {
     if (asset) library.value = library.value.filter((a) => a.id !== asset.id)
   })
 
+  watch(restored, (asset) => {
+    if (asset) library.value = putByDate(library.value, asset, (a) => a.created_at)
+  })
+
   async function reload() {
+    const editsBefore = edits
     loading.value = true
     error.value = ''
     try {
       const res = await fetch('/api/assets')
       const body: unknown = await res.json().catch(() => null)
+      // 待っている間に削除した・元に戻したなら、この応答には入っていないかもしれないので読み直す
+      if (editsBefore !== edits) {
+        await reload()
+        return
+      }
       if (!res.ok) {
         error.value = t(errorMessage(body, res.status, { en: 'Loading the asset list', ja: '素材の一覧' }))
         return
@@ -84,8 +102,23 @@ export function useAssetLibrary() {
     }
   }
 
-  // 素材を削除する。画面から見えなくなる（ファイルはバックエンドの backend/data/trash/assets/ に移る）。
-  // 参考に選んでいたり、縦型にする動画に選んでいたりしたら、その選択も外す
+  // 参考に選んでいたり、縦型にする動画に選んでいたりしたら、その選択を外す。返す関数は、外した選択を元に戻す。
+  // 外したあとに参考や縦型にする動画を選び直していたら、それを残して、元には戻さない
+  function deselect(asset: Asset): () => void {
+    const before = selected.value
+    const wasSelected = referenceNumber(asset) > 0
+    if (wasSelected) removeAsset(asset.id)
+    const after = selected.value
+    const opened = target.value?.asset.id === asset.id ? target.value : null
+    if (opened) clearVideo()
+    return () => {
+      if (wasSelected && selected.value === after) setAssets(before)
+      if (opened && !target.value) target.value = opened
+    }
+  }
+
+  // 素材を削除する。画面から見えなくなり（ファイルはバックエンドのごみ箱へ移る）、すぐなら知らせから元に戻せる。
+  // 選んでいたら選択も外し、元に戻したら選び直す
   async function remove(asset: Asset) {
     error.value = ''
     try {
@@ -96,13 +129,33 @@ export function useAssetLibrary() {
         error.value = t(errorMessage(body, res.status, { en: 'Deleting the asset', ja: '素材の削除' }))
         return
       }
+      edits++
       removed.value = { ...asset }
-      removeAsset(asset.id)
-      if (target.value?.asset.id === asset.id) clearVideo()
+      const reselect = deselect(asset)
+      // 名前の無いものは、どれのことか分かるよう保存した日時を出す
+      const name = asset.title || asset.filename || formatSavedAt(asset.created_at)
+      show(deletedMessage(ASSET_KIND_LABELS[asset.kind], name), {
+        undo: () =>
+          restoreItem<Asset>(`/api/assets/${asset.id}`, (item) => {
+            edits++
+            restored.value = item
+            reselect()
+          }),
+      })
     } catch {
       error.value = t(CANNOT_CONNECT)
     }
   }
 
-  return { library, loading, error, reload, referenceNumber, select, unselect: removeAsset, rename, remove }
+  return {
+    library,
+    loading,
+    error,
+    reload,
+    referenceNumber,
+    select,
+    unselect: removeAsset,
+    rename,
+    remove: (asset: Asset) => oneByOne(() => remove(asset)),
+  }
 }
