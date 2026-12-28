@@ -1,9 +1,34 @@
-import type { NarratorVoice, VideoOrientation } from '../types/api.ts'
+import type { NarratorVoice, Video, VideoKind, VideoOrientation } from '../types/api.ts'
+import { formatSavedAt } from './asset.ts'
 import type { Localized } from './i18n.ts'
 
 // 動画生成モデルが1回で作れる長さ（秒）。バックエンドの schemas/video.py と同じ値
 export const MIN_SECONDS = 3
 export const MAX_SECONDS = 15
+
+// 動画に付けられる名前の長さ。バックエンドの schemas/video.py と同じ値
+export const MAX_VIDEO_TITLE_LENGTH = 200
+
+// 作った動画の種類の表示名
+export const VIDEO_KIND_LABELS: Record<VideoKind, Localized> = {
+  ai: { en: 'AI video', ja: 'AI動画' },
+  ai_edit: { en: 'AI video (edited)', ja: 'AI動画（修正）' },
+  layout: { en: 'Shorts', ja: 'Shorts' },
+  movie: { en: 'Movie Editor', ja: 'Movie Editor' },
+  unknown: { en: 'Unknown type', ja: '種類不明' },
+}
+
+// 作った動画の名前。無ければ、保存した日時を名前の代わりにする
+export function videoName(video: Pick<Video, 'title' | 'created_at'>): string {
+  return video.title || formatSavedAt(video.created_at)
+}
+
+// 「AIで直す」を出すか。AIで作った動画だけに出す。
+// 種類の分からない動画は、AIが1回で作れる長さまでなら、AIで作ったものかもしれないので出す（長い動画を有料のAIに送らない）
+export function canEditWithAi(video: Pick<Video, 'kind' | 'duration_seconds'>): boolean {
+  if (video.kind === 'ai' || video.kind === 'ai_edit') return true
+  return video.kind === 'unknown' && video.duration_seconds <= MAX_SECONDS
+}
 
 // 画面で選べる動画の向き
 export const ORIENTATIONS: { value: VideoOrientation; label: Localized; size: string; use: Localized }[] = [

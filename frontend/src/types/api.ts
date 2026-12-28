@@ -105,6 +105,10 @@ export type VideoOrientation = 'vertical' | 'horizontal'
 // ナレーターの声。バックエンドの NarratorVoice と同じ値
 export type NarratorVoice = 'female' | 'male'
 
+// 動画の種類（どうやって作ったか）。ai は台本からAIで作った、ai_edit はAIで直した、layout は Shorts、movie は Movie Editor、
+// unknown は種類を残していなかったころに作ったもの。バックエンドの VideoKind と同じ値
+export type VideoKind = 'ai' | 'ai_edit' | 'layout' | 'movie' | 'unknown'
+
 export type Video = {
   id: string
   url: string
@@ -113,6 +117,11 @@ export type Video = {
   width: number
   height: number
   duration_seconds: number
+  // 動画の名前。作ったときのタスクの名前か、利用者が付けた名前。無ければ空
+  title: string
+  kind: VideoKind
+  // 保存した日時。ISO 8601
+  created_at: string
 }
 
 // 裏で進むジョブの状態。バックエンドの JobStatus と同じ値

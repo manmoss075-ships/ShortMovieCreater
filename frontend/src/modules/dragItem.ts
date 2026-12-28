@@ -5,8 +5,8 @@ import type { Asset } from '../types/api.ts'
 
 export const DRAG_TYPE = 'application/x-shortmoviecreater-item'
 
-// 素材・タスクの一覧のできあがった動画（タスクのID）・保存したビート（ビートのID）
-export type DragItem = { type: 'asset'; asset: Asset } | { type: 'video'; jobId: string } | { type: 'beat'; beatId: string }
+// 素材・作った動画（動画のID）・保存したビート（ビートのID）
+export type DragItem = { type: 'asset'; asset: Asset } | { type: 'video'; videoId: string } | { type: 'beat'; beatId: string }
 
 export function writeDragItem(transfer: DataTransfer, item: DragItem): void {
   transfer.setData(DRAG_TYPE, JSON.stringify(item))

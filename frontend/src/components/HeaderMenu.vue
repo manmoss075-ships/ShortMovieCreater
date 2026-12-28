@@ -18,9 +18,9 @@ function isCurrent(item: MenuItem): boolean {
   return isCurrentItem(item, { tab: tab.value, createTab: createTab.value })
 }
 
-// いま開いている画面を含むメニューに下線を引く
-function isCurrentMenu(menu: Menu): boolean {
-  return menu.items.some(isCurrent)
+// いま開いている画面が中にあるメニューには、下線を引き、その画面の名前を添える（「Movie / Shorts」）
+function currentItem(menu: Menu): MenuItem | undefined {
+  return menu.items.find(isCurrent)
 }
 
 // マウスでは重ねた時点で開いているので、押しても閉じない（閉じるのは外れたとき）。
@@ -75,29 +75,35 @@ onUnmounted(() => {
     >
       <button
         type="button"
-        :class="['tab', { selected: isCurrentMenu(menu), opened: opened === menu.label }]"
+        :class="['tab', { selected: currentItem(menu) !== undefined, opened: opened === menu.label }]"
         :aria-expanded="opened === menu.label"
         :aria-controls="`menu-${menu.label}`"
         @click="toggle(menu, $event)"
       >
-        {{ menu.label }}
+        <!-- 画面の名前は、並べる幅が無ければ CSS で隠す -->
+        <span>{{ menu.label }}<span v-if="currentItem(menu)" class="menu-current"> / {{ currentItem(menu)?.label }}</span></span>
         <svg class="caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </button>
       <ul v-show="opened === menu.label" :id="`menu-${menu.label}`" class="menu-panel">
-        <li v-for="item in menu.items" :key="item.label">
-          <a
-            :href="hrefOfItem(item, createTab)"
-            :class="{ selected: isCurrent(item) }"
-            :aria-current="isCurrent(item) ? 'page' : undefined"
-            @click.prevent="select(item)"
-            >{{ item.label }}</a
-          >
-        </li>
+        <template v-for="item in menu.items" :key="item.label">
+          <li v-if="item.heading" class="menu-heading">{{ t(item.heading) }}</li>
+          <li>
+            <a
+              :href="hrefOfItem(item, createTab)"
+              :class="{ selected: isCurrent(item) }"
+              :aria-current="isCurrent(item) ? 'page' : undefined"
+              @click.prevent="select(item)"
+            >
+              {{ item.label }}
+              <small v-if="item.description">{{ t(item.description) }}</small>
+            </a>
+          </li>
+        </template>
       </ul>
     </div>
-    <!-- 中の項目を持たない直接のリンク（Jobs） -->
+    <!-- 中の項目を持たない直接のリンク（Videos・Jobs） -->
     <a
       v-for="item in HEADER_LINKS"
       :key="item.label"

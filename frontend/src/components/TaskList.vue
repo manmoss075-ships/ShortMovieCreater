@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
 import { formatCreatedAt, kindLabel, STATUS_LABELS } from '../modules/job.ts'
 
 const { jobs, selectedJobId, openJob } = useJobs()
+const { go } = useNavigation()
 const { t, intl } = useLocale()
 </script>
 
@@ -28,6 +30,7 @@ const { t, intl } = useLocale()
                 ja: 'まだタスクはありません。動画を作ったり、YouTubeから取り込んだりすると、ここに並びます。',
               })
             }}
+            <a href="#/home" @click.prevent="go('home')">{{ t({ en: 'Make a video from Home →', ja: 'ホームで動画を作り始める →' }) }}</a>
           </td>
         </tr>
         <!-- 行のどこを押しても開く。キーボードでは、タスク名のボタンで開く -->
