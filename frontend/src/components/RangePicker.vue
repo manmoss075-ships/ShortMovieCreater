@@ -120,6 +120,8 @@ function finish(chosen: ClipRange[]) {
 let observer: ResizeObserver | undefined
 onMounted(() => {
   dialog.value?.showModal()
+  // 初めは「やめる」にフォーカスが当たり、スペースで再生せずに閉じてしまうので、dialog 自体に移す
+  dialog.value?.focus()
   if (!strip.value) return
   observer = new ResizeObserver(([entry]) => {
     stripWidth.value = entry?.contentRect.width ?? 0
