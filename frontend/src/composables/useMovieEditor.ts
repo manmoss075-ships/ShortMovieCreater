@@ -59,7 +59,8 @@ const videoClips = ref<VideoClip[]>([])
 const audioClips = ref<AudioClip[]>([])
 const subtitles = ref<SubtitleClip[]>([])
 const title = ref('')
-const orientation = ref<MovieOrientation>('horizontal')
+// 新しいタイムラインは縦で始める（作る動画のほとんどが縦のため）。前の続きを戻したら、そのときの向きになる
+const orientation = ref<MovieOrientation>('vertical')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
 // 字幕の見た目（すべての字幕に使う）。変えるときは、中身を書き換えずに新しいオブジェクトに置き換える
@@ -92,6 +93,8 @@ type RangePick = {
 const picking = shallowRef<RangePick | null>(null)
 // 続けて頼まれたら、前のものを選び終わってから開く
 let lastPick: Promise<unknown> = Promise.resolve()
+// 最後に足した、動画の向きと合わないクリップ
+const misfit = ref<{ key: string; media: MovieOrientation } | null>(null)
 // 依頼中か・素材を足している途中か
 const loading = ref(false)
 const busy = ref(false)
@@ -138,14 +141,33 @@ const missingSources = ref<string[]>([])
 
 const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
 
-// 動画・音声のファイルの長さ（秒）を、読み込んで確かめる。読めなければ null
-function measure(url: string, kind: 'video' | 'audio'): Promise<number | null> {
+// 幅と高さから、横か縦か。正方形と、大きさが分からないときは null
+function orientationOf(width: number, height: number): MovieOrientation | null {
+  if (width === height) return null
+  return width > height ? 'horizontal' : 'vertical'
+}
+
+// 動画・音声のファイルの長さ（秒）と、動画なら向き（回転の情報を当てたあと）を、読み込んで確かめる。読めなければ null
+function measure(url: string, kind: 'video' | 'audio'): Promise<{ seconds: number; media: MovieOrientation | null } | null> {
   return new Promise((resolve) => {
     const element = document.createElement(kind)
     element.preload = 'metadata'
-    element.onloadedmetadata = () => resolve(Number.isFinite(element.duration) ? element.duration : null)
+    element.onloadedmetadata = () => {
+      const media = element instanceof HTMLVideoElement ? orientationOf(element.videoWidth, element.videoHeight) : null
+      resolve(Number.isFinite(element.duration) ? { seconds: element.duration, media } : null)
+    }
     element.onerror = () => resolve(null)
     element.src = url
+  })
+}
+
+// 画像の向き。読めなければ null
+function measureImage(url: string): Promise<MovieOrientation | null> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => resolve(orientationOf(image.naturalWidth, image.naturalHeight))
+    image.onerror = () => resolve(null)
+    image.src = url
   })
 }
 
@@ -200,6 +222,16 @@ export function useMovieEditor() {
     return index > 0 ? (videoClips.value[index] ?? null) : null
   })
 
+  // 向きの合わないクリップの知らせ。向きを変えたか、外したか、画面いっぱいに広げたら消える
+  const misfitMedia = computed(() => {
+    const clip = videoClips.value.find((item) => item.key === misfit.value?.key)
+    return clip && !clip.framing && misfit.value && misfit.value.media !== orientation.value ? misfit.value.media : null
+  })
+
+  function dismissMisfit() {
+    misfit.value = null
+  }
+
   function videoFull(): boolean {
     if (videoClips.value.length < MAX_MOVIE_VIDEO_CLIPS) return false
     error.value = t({ en: `Up to ${MAX_MOVIE_VIDEO_CLIPS} clips on the video track.`, ja: `映像のトラックに置けるのは${MAX_MOVIE_VIDEO_CLIPS}個までです。` })
@@ -222,9 +254,11 @@ export function useMovieEditor() {
   async function addCandidate(candidate: MovieCandidate, place?: Place) {
     error.value = ''
     if (videoFull()) return
-    const seconds = (await measure(candidate.video.url, 'video')) ?? candidate.video.duration_seconds
+    const measured = await measure(candidate.video.url, 'video')
+    const seconds = measured?.seconds ?? candidate.video.duration_seconds
     pushVideos(
       [videoClipOf({ type: 'video', videoId: candidate.video.id, url: candidate.video.url, title: candidate.title, sourceSeconds: seconds })],
+      measured?.media ?? candidate.video.orientation,
       place,
     )
   }
@@ -242,27 +276,30 @@ export function useMovieEditor() {
     const name = t(assetName(asset))
     if (asset.kind === 'image') {
       if (videoFull()) return
+      const media = await measureImage(asset.url)
       pushVideos(
         [videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value)],
+        media,
         place,
       )
       return
     }
-    const seconds = await measure(asset.url, asset.kind)
-    if (seconds === null) {
+    const measured = await measure(asset.url, asset.kind)
+    if (measured === null) {
       unreadable(name)
       return
     }
+    const { seconds, media } = measured
     if (asset.kind === 'video') {
       if (videoFull()) return
       const whole = videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds })
       if (seconds <= PICK_RANGE_SECONDS) {
-        pushVideos([whole], place)
+        pushVideos([whole], media, place)
         return
       }
       const maxRanges = MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length
       const ranges = await pickRanges({ url: asset.url, title: name, seconds, initial: null, maxRanges })
-      if (ranges) pushVideos(ranges.map((range) => ({ ...rangedClip(whole, range), key: newKey('video') })), place)
+      if (ranges) pushVideos(ranges.map((range) => ({ ...rangedClip(whole, range), key: newKey('video') })), media, place)
       return
     }
     if (audioFull()) return
@@ -289,8 +326,8 @@ export function useMovieEditor() {
   }
 
   // 映像のクリップを、続けて足す（元に戻すときは1回で全部戻る）。
-  // place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
-  function pushVideos(clips: VideoClip[], place?: Place) {
+  // place があれば、その位置にいちばん近い境目に入れる（無ければ最後）。media は、もとの映像の向き
+  function pushVideos(clips: VideoClip[], media: MovieOrientation | null, place?: Place) {
     const first = clips[0]
     const last = clips.at(-1)
     if (!first || !last) return
@@ -309,6 +346,7 @@ export function useMovieEditor() {
     videoClips.value = next
     selectedKey.value = first.key
     addedKey.value = first.key
+    misfit.value = media && media !== orientation.value ? { key: first.key, media } : null
     // 続けて足すものは、このクリップの後ろに入れる
     if (place) place.at = (videoStarts(next)[slot + clips.length - 1] ?? 0) + last.seconds
   }
@@ -610,6 +648,7 @@ export function useMovieEditor() {
     selectedJoin,
     insertPlace,
     picking,
+    misfitMedia,
     imageSeconds,
     playhead,
     pxPerSecond,
@@ -626,6 +665,7 @@ export function useMovieEditor() {
     addCandidateById,
     addAsset,
     repickRange,
+    dismissMisfit,
     uploadFiles,
     loadBeats,
     addBeat,

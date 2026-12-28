@@ -77,6 +77,7 @@ const {
   selectedJoin,
   insertPlace,
   picking,
+  misfitMedia,
   imageSeconds,
   playhead,
   pxPerSecond,
@@ -93,6 +94,7 @@ const {
   addCandidateById,
   addAsset,
   repickRange,
+  dismissMisfit,
   uploadFiles,
   loadBeats,
   addBeat,
@@ -642,6 +644,18 @@ const ORIENTATION_LABELS = {
             <option v-for="(label, value) in ORIENTATION_LABELS" :key="value" :value="value">{{ t(label) }}</option>
           </select>
         </label>
+        <!-- 足した動画・画像の向きが合わないときの知らせ。向きは勝手に変えない -->
+        <p v-if="misfitMedia" class="note" role="status">
+          {{
+            misfitMedia === 'horizontal'
+              ? t({ en: 'This is horizontal. In a vertical frame, the top and bottom stay empty.', ja: '横の映像です。縦の画面では上下が空きます。' })
+              : t({ en: 'This is vertical. In a horizontal frame, the left and right stay empty.', ja: '縦の映像です。横の画面では左右が空きます。' })
+          }}
+          <button type="button" class="link" @click="orientation = misfitMedia">
+            {{ misfitMedia === 'horizontal' ? t({ en: 'Switch to horizontal', ja: '横にする' }) : t({ en: 'Switch to vertical', ja: '縦にする' }) }}
+          </button>
+          <button type="button" class="link" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+        </p>
         <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="submit">
           {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
         </button>
