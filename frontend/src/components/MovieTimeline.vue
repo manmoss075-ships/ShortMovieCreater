@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useClipThumbnails } from '../composables/useClipThumbnails.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
@@ -37,6 +38,7 @@ import {
 // 時間の重なる字幕は赤い枠で知らせる）を並べる。
 // クリップは押すと選んで、押した位置に再生位置を置き、ドラッグで動かし（映像は並べ替え）、左右の端のドラッグで使う範囲を変える。
 // クリップの間のつなぎ目の印（◆）を押すと、そのつなぎ目を選ぶ（効果はツールバーの ✂ の横の ▾ で選ぶ）。
+// 映像のクリップの背景には、画像ならその画像を、動画なら使い始めの位置のコマを横に繰り返して出す。
 // 目盛りや空いたところを押すと、そこに再生位置を置く。
 // 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を
 // context で知らせる（その位置のメニューを出す）。左クリックではメニューを出さない。
@@ -146,6 +148,14 @@ let drag: Drag | null = null
 const movingKey = ref<string | null>(null)
 const moveOffset = ref(0)
 const dropSlot = ref<number | null>(null)
+// 映像の左端（使い始めの位置）を掴んでいる間は true。離すまで、クリップの絵を取り直さない
+const trimmingStart = ref(false)
+const { thumbnails } = useClipThumbnails(() => props.videoClips, trimmingStart)
+
+// 映像のクリップの背景に出す絵。画像はもとの画像、動画は使い始めの位置のコマ（取れていなければ無し）
+function clipPicture(clip: VideoClip): string | undefined {
+  return clip.source.sourceSeconds === null ? clip.source.url : thumbnails.value.get(clip.key)
+}
 
 function startVideo(event: PointerEvent, kind: DragKind, index: number) {
   const clip = props.videoClips[index]
@@ -173,6 +183,7 @@ function startSubtitle(event: PointerEvent, kind: DragKind, index: number) {
 
 function begin(next: Drag) {
   drag = next
+  trimmingStart.value = next.kind === 'video-start'
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onUp)
@@ -225,6 +236,7 @@ function onUp(event?: Event) {
   // 動かさずに押して離したら、その位置に再生位置を置く（ドラッグしたときは動かさない）
   if (drag && !drag.moved && event instanceof PointerEvent && event.type === 'pointerup') emit('seek', secondsAt(event.clientX))
   drag = null
+  trimmingStart.value = false
   movingKey.value = null
   moveOffset.value = 0
   dropSlot.value = null
@@ -465,13 +477,18 @@ function videoTitle(clip: VideoClip): string {
             :class="[
               'movie-clip',
               'video',
-              { image: clip.source.sourceSeconds === null, selected: clip.key === selectedKey, moving: clip.key === movingKey },
+              {
+                image: clip.source.sourceSeconds === null,
+                pictured: clipPicture(clip) !== undefined,
+                selected: clip.key === selectedKey,
+                moving: clip.key === movingKey,
+              },
             ]"
             :style="{
               left: px(starts[index] ?? 0),
               width: px(clip.seconds),
               transform: clip.key === movingKey ? `translateX(${moveOffset}px)` : undefined,
-              backgroundImage: clip.source.sourceSeconds === null ? `url(${clip.source.url})` : undefined,
+              backgroundImage: clipPicture(clip) ? `url(${clipPicture(clip)})` : undefined,
             }"
             :title="videoTitle(clip)"
             @pointerdown="startVideo($event, 'video-move', index)"
