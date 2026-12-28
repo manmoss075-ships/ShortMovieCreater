@@ -91,14 +91,15 @@ const canSplit = computed(() => {
       </button>
       <button type="button" class="link" :disabled="missing" @click="repickRange(clip)">{{ t({ en: 'Open large and choose again', ja: '大きく開いて選び直す' }) }}</button>
     </template>
+    <!-- 再生位置が場面の境目を越えると、この欄は描き直される。打っている途中の数字が消えないよう、場面が変わったときだけ入れ直す -->
     <div class="side-row">
       <label v-if="source !== null">
         {{ t({ en: 'From (s)', ja: 'もとの何秒目から' }) }}
-        <input type="number" min="0" step="0.1" :value="clip.start" @change="setStart" />
+        <input v-memo="[clip]" type="number" min="0" step="0.1" :value="clip.start" @change="setStart" />
       </label>
       <label>
         {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
-        <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="clip.seconds" @change="setSeconds" />
+        <input v-memo="[clip]" type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="clip.seconds" @change="setSeconds" />
       </label>
     </div>
   </div>
