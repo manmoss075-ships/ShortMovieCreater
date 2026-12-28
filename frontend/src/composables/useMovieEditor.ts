@@ -39,11 +39,10 @@ import {
   videoTotal,
 } from '../modules/movie.ts'
 import { editSources, type MovieEdit, sameMovieEdit, withoutSources } from '../modules/movieEdit.ts'
+import { emptyEdit } from '../modules/project.ts'
 import type { Asset, BeatSummary, MovieJob, MovieTransition } from '../types/api.ts'
 import { createEditHistory } from './useEditHistory.ts'
-import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
-import { autosaveMovieDraft, loadMovieDraft } from './useMovieDraft.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
 import { useVideoLibrary } from './useVideoLibrary.ts'
 
@@ -54,12 +53,12 @@ import { useVideoLibrary } from './useVideoLibrary.ts'
 // transition があれば、入れた映像の前後のつなぎ目（入り・出）にその切り替えを入れる
 export type Place = { at: number; split?: boolean; transition?: MovieTransition }
 
-// Movie の画面の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ
+// いま開いている作品の編集の状態。ほかの画面を見に行っても組んだタイムラインが残るよう、関数の外に1つだけ持つ。
+// 作品を開くときは openMovieEdit() でまるごと入れ替える
 const videoClips = ref<VideoClip[]>([])
 const audioClips = ref<AudioClip[]>([])
 const subtitles = ref<SubtitleClip[]>([])
 const title = ref('')
-// 新しいタイムラインは縦で始める（作る動画のほとんどが縦のため）。前の続きを戻したら、そのときの向きになる
 const orientation = ref<MovieOrientation>('vertical')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
@@ -103,6 +102,10 @@ const error = ref('')
 const beats = ref<BeatSummary[]>([])
 const uploadCount = ref(0)
 
+// 作品を開くたびに増える番号。時間のかかる処理は、始めたときの番号と比べて、変わっていたら結果を捨てる
+// （前の作品のために待っていたものを、次の作品に入れないため）
+const session = ref(0)
+
 // ---- 編集の状態（元に戻す・やり直すと、自動保存の対象）
 
 // 今の編集の状態をまとめる
@@ -129,17 +132,42 @@ function writeEdit(edit: MovieEdit) {
   subtitles.value = edit.subtitles
 }
 
-// 前に開いていたときの編集の状態を戻す。控え始める前に戻すので、元に戻すでこれより前には戻らない
-const draft = loadMovieDraft()
-if (draft) writeEdit(draft)
-autosaveMovieDraft(readEdit)
-
-// 戻したクリップが使う素材・動画（と、開いている間に削除した動画）のうち、まだあるか確かめていないものの URL
-const uncheckedUrls = new Set<string>(draft ? editSources(draft).keys() : [])
+// 開いた作品のクリップが使う素材・動画（と、開いている間に削除した動画）のうち、まだあるか確かめていないものの URL
+const uncheckedUrls = new Set<string>()
 // 無くなっていたのでクリップを外した、素材・動画の名前
 const missingSources = ref<string[]>([])
 
 const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
+
+// 今の編集の状態（保存する中身）
+export function currentMovieEdit(): MovieEdit {
+  return readEdit()
+}
+
+// 編集の状態を edit に入れ替える。元に戻す履歴・選択・再生位置も新しくし、前の作品の続きは何も残さない。
+// 作品を閉じるときは、空の状態（emptyEdit）を渡す
+export function openMovieEdit(edit: MovieEdit) {
+  session.value++
+  // 前の作品のために「使うところを選ぶ」画面を開いていたら、何も選ばずに閉じる
+  picking.value?.done(null)
+  lastPick = Promise.resolve()
+  writeEdit(edit)
+  selectedKey.value = null
+  addedKey.value = null
+  playhead.value = 0
+  zoomPercent.value = 100
+  insertPlace.value = null
+  misfit.value = null
+  loading.value = false
+  busy.value = false
+  error.value = ''
+  missingSources.value = []
+  uncheckedUrls.clear()
+  for (const url of editSources(edit).keys()) uncheckedUrls.add(url)
+  history.reset()
+}
+writeEdit(emptyEdit())
+history.reset()
 
 // 幅と高さから、横か縦か。正方形と、大きさが分からないときは null
 function orientationOf(width: number, height: number): MovieOrientation | null {
@@ -148,7 +176,7 @@ function orientationOf(width: number, height: number): MovieOrientation | null {
 }
 
 // 動画・音声のファイルの長さ（秒）と、動画なら向き（回転の情報を当てたあと）を、読み込んで確かめる。読めなければ null
-function measure(url: string, kind: 'video' | 'audio'): Promise<{ seconds: number; media: MovieOrientation | null } | null> {
+export function measure(url: string, kind: 'video' | 'audio'): Promise<{ seconds: number; media: MovieOrientation | null } | null> {
   return new Promise((resolve) => {
     const element = document.createElement(kind)
     element.preload = 'metadata'
@@ -171,13 +199,30 @@ function measureImage(url: string): Promise<MovieOrientation | null> {
   })
 }
 
-// 「使うところを選ぶ」画面を開き、選んだ範囲を返す。やめたら null。
+const { t } = useLocale()
+
+// ファイルを素材として保存する。できなければ、その理由を返す
+export async function uploadAsset(file: File): Promise<{ asset: Asset } | { problem: string }> {
+  const form = new FormData()
+  form.append('file', file)
+  try {
+    const res = await fetch('/api/assets', { method: 'POST', body: form })
+    const body: unknown = await res.json().catch(() => null)
+    if (res.ok) return { asset: body as Asset }
+    return { problem: `${file.name}: ${t(errorMessage(body, res.status, { en: 'Uploading the file', ja: 'ファイル' }))}` }
+  } catch {
+    return { problem: t(CANNOT_CONNECT) }
+  }
+}
+
+// 「使うところを選ぶ」画面を開き、選んだ範囲を返す。やめたら（待っている間に別の作品を開いたときも）null。
 // maxRanges は、前のものを選び終わって開くときに数える（前のものでクリップが増えるため）。1つも選べなければ開かずに null
 function pickRanges(pick: Omit<RangePick, 'id' | 'done' | 'maxRanges'>, maxRanges: () => number): Promise<ClipRange[] | null> {
+  const opened = session.value
   const chosen = lastPick.then(
     () =>
       new Promise<ClipRange[] | null>((resolve) => {
-        const max = maxRanges()
+        const max = opened === session.value ? maxRanges() : 0
         if (max < 1) {
           resolve(null)
           return
@@ -212,9 +257,7 @@ async function fileExists(url: string): Promise<boolean | null> {
 
 // タイムラインで動画を組み、1本の動画にするのを依頼する画面
 export function useMovieEditor() {
-  const { addJob } = useJobs()
   const { videos } = useVideoLibrary()
-  const { t } = useLocale()
 
   const total = computed(() => videoTotal(videoClips.value))
   const candidates = computed(() => movieCandidates(videos.value))
@@ -261,7 +304,9 @@ export function useMovieEditor() {
   async function addCandidate(candidate: MovieCandidate, place?: Place) {
     error.value = ''
     if (videoFull()) return
+    const opened = session.value
     const measured = await measure(candidate.video.url, 'video')
+    if (opened !== session.value) return
     const seconds = measured?.seconds ?? candidate.video.duration_seconds
     pushVideos(
       [videoClipOf({ type: 'video', videoId: candidate.video.id, url: candidate.video.url, title: candidate.title, sourceSeconds: seconds })],
@@ -280,10 +325,12 @@ export function useMovieEditor() {
   // 長い動画は、使うところを選んでもらってから、選んだ数だけのクリップにして足す（やめたら足さない）
   async function addAsset(asset: Asset, place?: Place) {
     error.value = ''
+    const opened = session.value
     const name = t(assetName(asset))
     if (asset.kind === 'image') {
       if (videoFull()) return
       const media = await measureImage(asset.url)
+      if (opened !== session.value) return
       pushVideos(
         [videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value)],
         media,
@@ -292,6 +339,7 @@ export function useMovieEditor() {
       return
     }
     const measured = await measure(asset.url, asset.kind)
+    if (opened !== session.value) return
     if (measured === null) {
       unreadable(name)
       return
@@ -307,7 +355,7 @@ export function useMovieEditor() {
       const ranges = await pickRanges({ url: asset.url, title: name, seconds, initial: null }, () =>
         videoFull() ? 0 : MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length,
       )
-      if (ranges) pushVideos(ranges.map((range) => ({ ...rangedClip(whole, range), key: newKey('video') })), media, place)
+      if (ranges && opened === session.value) pushVideos(ranges.map((range) => ({ ...rangedClip(whole, range), key: newKey('video') })), media, place)
       return
     }
     if (audioFull()) return
@@ -374,33 +422,29 @@ export function useMovieEditor() {
     return clip
   }
 
-  // ファイルを素材として保存する。できなければ error に理由を出して null
-  async function saveFile(file: File): Promise<Asset | null> {
-    const form = new FormData()
-    form.append('file', file)
-    const res = await fetch('/api/assets', { method: 'POST', body: form })
-    const body: unknown = await res.json().catch(() => null)
-    if (!res.ok) {
-      error.value = `${file.name}: ${t(errorMessage(body, res.status, { en: 'Uploading the file', ja: 'ファイル' }))}`
-      return null
-    }
-    return body as Asset
+  // ファイルを素材として保存する。できなければ error に理由を出して null。
+  // 待っている間に別の作品を開いていたら（opened が今の番号と違えば）、素材には残すが、足さないよう null
+  async function saveFile(file: File, opened: number): Promise<Asset | null> {
+    const result = await uploadAsset(file)
+    if (opened !== session.value) return null
+    if ('asset' in result) return result.asset
+    error.value = result.problem
+    return null
   }
 
   // 画像・動画・音声をアップロードして（素材としても残る）、タイムラインに足す
   async function uploadFiles(files: File[], place?: Place) {
     error.value = ''
     busy.value = true
+    const opened = session.value
     try {
       for (const file of files) {
-        const asset = await saveFile(file)
+        const asset = await saveFile(file, opened)
         if (!asset) return
         await addAsset(asset, place)
       }
-    } catch {
-      error.value = t(CANNOT_CONNECT)
     } finally {
-      busy.value = false
+      if (opened === session.value) busy.value = false
       uploadCount.value++
     }
   }
@@ -425,13 +469,16 @@ export function useMovieEditor() {
     error.value = ''
     if (audioFull()) return
     busy.value = true
+    const opened = session.value
     try {
       const file = await renderSavedBeat(beatId, () => ({ mode: 'repeat', times: 1 }))
-      const asset = await saveFile(file)
+      if (opened !== session.value) return
+      const asset = await saveFile(file, opened)
       if (!asset) return
       uploadCount.value++
       await addAsset(asset, place)
     } catch (caught) {
+      if (opened !== session.value) return
       error.value =
         caught instanceof BeatLoadError
           ? t(caught.reason)
@@ -440,7 +487,7 @@ export function useMovieEditor() {
               ja: 'ビートを音声にできませんでした。Docker が動いているか確かめて、もう一度試してください。',
             })
     } finally {
-      busy.value = false
+      if (opened === session.value) busy.value = false
     }
   }
 
@@ -554,29 +601,31 @@ export function useMovieEditor() {
     seek(playhead.value)
   }
 
-  // ---- 自動保存から戻したあと
+  // ---- 作品を開いたあと
 
-  // 戻したクリップの素材・動画がまだあるか確かめ、無くなっていればクリップを外して名前を知らせる。
+  // 開いた作品のクリップの素材・動画がまだあるか確かめ、無くなっていればクリップを外して名前を知らせる。
   // 確かめられなかったものは残し、次に呼んだときにもう一度確かめる
   async function checkSources() {
+    const opened = session.value
     const urls = [...uncheckedUrls]
     uncheckedUrls.clear()
     const gone = new Set<string>()
     await Promise.all(
       urls.map(async (url) => {
         const exists = await fileExists(url)
+        if (opened !== session.value) return
         if (exists === null) uncheckedUrls.add(url)
         else if (!exists) gone.add(url)
       }),
     )
-    if (gone.size === 0) return
+    if (opened !== session.value || gone.size === 0) return
     const names = [...editSources(readEdit())].filter(([url]) => gone.has(url)).map(([, name]) => name)
     missingSources.value = [...missingSources.value, ...names]
     history.rewrite((edit) => withoutSources(edit, gone))
     settleView()
   }
 
-  // 開いている間に削除した動画（元に戻されなかったもの）の URL を、次に Movie の画面を開いたときに確かめる
+  // 開いている間に削除した動画（元に戻されなかったもの）の URL を、次に編集の画面を開いたときに確かめる
   // （使っていたクリップを外して知らせる）
   function checkAgain(url: string) {
     uncheckedUrls.add(url)
@@ -594,17 +643,18 @@ export function useMovieEditor() {
 
   // ---- 依頼
 
-  // 1本の動画にするのを依頼する。依頼できたらタスクの画面に移る（組んだタイムラインは残す）
-  async function submit() {
-    if (problem.value) return
+  // 作品（projectId）を1本の動画にするのを依頼し、始まったタスクを返す。依頼できなければ、error に理由を出して null
+  async function submit(projectId: string): Promise<MovieJob | null> {
+    if (problem.value) return null
+    const opened = session.value
     loading.value = true
     error.value = ''
     try {
       const res = await fetch('/api/movies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          movieRequestBody(
+        body: JSON.stringify({
+          ...movieRequestBody(
             title.value,
             orientation.value,
             originalVolume.value,
@@ -613,19 +663,18 @@ export function useMovieEditor() {
             subtitles.value,
             captionStyle.value,
           ),
-        ),
+          project_id: projectId,
+        }),
       })
       const body: unknown = await res.json().catch(() => null)
-      if (!res.ok) {
-        error.value = t(errorMessage(body, res.status, { en: 'Making the movie', ja: '動画の作成' }))
-        return
-      }
-      addJob(body as MovieJob)
+      if (res.ok) return body as MovieJob
+      if (opened === session.value) error.value = t(errorMessage(body, res.status, { en: 'Making the movie', ja: '動画の作成' }))
     } catch {
-      error.value = t(CANNOT_CONNECT)
+      if (opened === session.value) error.value = t(CANNOT_CONNECT)
     } finally {
-      loading.value = false
+      if (opened === session.value) loading.value = false
     }
+    return null
   }
 
   // タイムラインを空にする。返す関数は、「元に戻す」1回で空にする前に戻せる間だけ true を返す
@@ -641,6 +690,7 @@ export function useMovieEditor() {
   }
 
   return {
+    session,
     videoClips,
     audioClips,
     subtitles,

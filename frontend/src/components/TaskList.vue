@@ -30,7 +30,7 @@ const { t, intl } = useLocale()
                 ja: 'まだタスクはありません。動画を作ったり、YouTubeから取り込んだりすると、ここに並びます。',
               })
             }}
-            <a href="#/home" @click.prevent="go('home')">{{ t({ en: 'Make a video from Home →', ja: 'ホームで動画を作り始める →' }) }}</a>
+            <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: 'Make a video from Projects →', ja: '「作品」で動画を作り始める →' }) }}</a>
           </td>
         </tr>
         <!-- 行のどこを押しても開く。キーボードでは、タスク名のボタンで開く -->

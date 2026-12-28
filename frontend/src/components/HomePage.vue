@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
-import { savedMovieEdit } from '../composables/useMovieDraft.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import type { Localized } from '../modules/i18n.ts'
-import { timelineEnd } from '../modules/movie.ts'
-import { hasClips } from '../modules/movieEdit.ts'
 import type { Tab } from '../modules/navigation.ts'
-import { formatDuration } from '../modules/video.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import VideoGrid from './VideoGrid.vue'
 import YoutubeImport from './YoutubeImport.vue'
@@ -17,12 +13,7 @@ import YoutubeImport from './YoutubeImport.vue'
 const RECENT_COUNT = 4
 
 // YouTube のほかの始め方
-const STARTS: { tab: Tab; title: Localized; note: Localized }[] = [
-  {
-    tab: 'movie',
-    title: { en: 'Edit videos you have', ja: '手元の動画を編集する' },
-    note: { en: 'Join videos and images, and add music and subtitles', ja: '動画・画像をつないで、音楽や字幕を入れる' },
-  },
+const STARTS: { tab: Exclude<Tab, 'project'>; title: Localized; note: Localized }[] = [
   {
     tab: 'vertical',
     title: { en: 'Make it vertical', ja: '縦型にする' },
@@ -53,24 +44,11 @@ async function onOpen() {
 }
 
 onMounted(() => {
-  if (tab.value === 'home') void onOpen()
+  if (tab.value === 'projects') void onOpen()
 })
 watch(tab, (next) => {
-  if (next === 'home') void onOpen()
+  if (next === 'projects') void onOpen()
 })
-
-// Movie Editor に自動保存してある編集。クリップも字幕も無ければ出さない
-const draft = computed(() => (savedMovieEdit.value && hasClips(savedMovieEdit.value) ? savedMovieEdit.value : null))
-
-function draftSummary(): string {
-  if (!draft.value) return ''
-  const { videoClips, audioClips, subtitles } = draft.value
-  const length = formatDuration(timelineEnd(videoClips, audioClips, subtitles))
-  return t({
-    en: `Video ${videoClips.length} · audio ${audioClips.length} · subtitles ${subtitles.length} · ${length}`,
-    ja: `映像${videoClips.length}・音声${audioClips.length}・字幕${subtitles.length}・${length}`,
-  })
-}
 </script>
 
 <template>
@@ -95,14 +73,6 @@ function draftSummary(): string {
             </a>
           </li>
         </ul>
-      </section>
-
-      <section v-if="draft">
-        <h3>{{ t({ en: 'Pick up where you left off', ja: '編集の続き' }) }}</h3>
-        <a href="#/movie" class="home-card" @click.prevent="go('movie')">
-          <strong>{{ draft.title || t({ en: 'Untitled movie', ja: '名前のない編集' }) }}</strong>
-          <small>Movie Editor{{ t({ en: ' · ', ja: '・' }) }}{{ draftSummary() }}</small>
-        </a>
       </section>
 
       <section v-if="recent.length > 0">

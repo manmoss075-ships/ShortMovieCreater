@@ -4,11 +4,13 @@ import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useClipFraming } from '../composables/useClipFraming.ts'
 import { isTextField, useEditCuts } from '../composables/useEditHistory.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
+import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { usePanelResize } from '../composables/usePanelResize.ts'
+import { useProjectEditor } from '../composables/useProjectEditor.ts'
 import { useSourceListScroll } from '../composables/useSourceListScroll.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
@@ -51,6 +53,7 @@ import {
   type VideoClip,
   zoomFraming,
 } from '../modules/movie.ts'
+import { UNTITLED_PROJECT } from '../modules/project.ts'
 import { formatDuration } from '../modules/video.ts'
 import type { MovieTransition } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
@@ -58,6 +61,7 @@ import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
 import MovieTimeline from './MovieTimeline.vue'
+import ProjectSaveState from './ProjectSaveState.vue'
 import RangePicker from './RangePicker.vue'
 import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
 
@@ -122,9 +126,11 @@ const {
   missingSources,
   checkSources,
 } = useMovieEditor()
-const { tab } = useNavigation()
+const { tab, go } = useNavigation()
 const { reload: reloadVideos } = useVideoLibrary()
 const { show: showUndo } = useUndoNotice()
+const { openId, saveNow } = useProjectEditor()
+const { addJob } = useJobs()
 const { t } = useLocale()
 
 const previewVideo = ref<HTMLVideoElement | null>(null)
@@ -145,6 +151,14 @@ const framing = useClipFraming(preview.current, orientation, updateVideo, select
 watch(picking, (pick) => {
   if (pick) preview.pause()
 })
+
+// 今の内容を保存してから、1本の動画にするのを依頼する
+async function onMake() {
+  const id = openId.value
+  if (id === null || !(await saveNow()) || openId.value !== id) return
+  const job = await submit(id)
+  if (job) addJob(job)
+}
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
 function onSeek(seconds: number) {
@@ -253,7 +267,7 @@ function setCaptionBand(event: Event) {
 
 // ほかの画面に移ったら止める。戻ってきたら、まだ確かめられていない素材・動画があるかを確かめる
 watch(tab, (next) => {
-  if (next === 'movie') void checkSources()
+  if (next === 'project') void checkSources()
   else preview.pause()
 })
 
@@ -502,7 +516,7 @@ const ARROW_SHIFT_SECONDS = 1
 // S で再生位置で分ける、T で字幕を入れる、Esc で選ぶのをやめる。⌘・Ctrl との組み合わせは、元に戻す・やり直すだけに使う。
 // 入力欄・つまみ・選択欄にいるときは効かせない。ボタンにいるときは、←→ だけを効かせる
 function onKey(event: KeyboardEvent) {
-  if (tab.value !== 'movie' || event.defaultPrevented) return
+  if (tab.value !== 'project' || event.defaultPrevented) return
   if (event.ctrlKey || event.metaKey) {
     onHistoryKey(event)
     return
@@ -634,9 +648,13 @@ const ORIENTATION_LABELS = {
     <div :class="['movie-workspace', orientation]">
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
+        <div class="project-head">
+          <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
+          <ProjectSaveState />
+        </div>
         <label>
           {{ t({ en: 'Title', ja: '名前' }) }}
-          <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
+          <input v-model="title" type="text" maxlength="200" :placeholder="t(UNTITLED_PROJECT)" />
         </label>
         <label>
           {{ t({ en: 'Orientation', ja: '向き' }) }}
@@ -656,12 +674,12 @@ const ORIENTATION_LABELS = {
           </button>
           <button type="button" class="link" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </p>
-        <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="submit">
+        <button type="button" :disabled="loading || busy || problem !== null" :aria-busy="loading" @click="onMake">
           {{ loading ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Make video', ja: '動画を作る' }) }}
         </button>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <!-- 自動保存から戻したとき、無くなっていた素材・動画 -->
+        <!-- 作品を開いたとき、無くなっていた素材・動画 -->
         <p v-if="missingSources.length > 0" class="note" role="status">
           {{
             t({
@@ -1028,7 +1046,7 @@ const ORIENTATION_LABELS = {
           @split="splitAtPlayhead"
           @transition="onContextTransition"
           @remove="onContextRemove"
-          @make="submit"
+          @make="onMake"
           @close="contextMenu = null"
         />
       </Teleport>
@@ -1376,7 +1394,7 @@ const ORIENTATION_LABELS = {
     <!-- 長い動画を足すときと、選び直すときの「使うところを選ぶ」画面。
          ほかの画面に移っている間は開かず（開くとその画面を押せなくなる）、戻ってきたら開く -->
     <RangePicker
-      v-if="picking && tab === 'movie'"
+      v-if="picking && tab === 'project'"
       :key="picking.id"
       :url="picking.url"
       :title="picking.title"

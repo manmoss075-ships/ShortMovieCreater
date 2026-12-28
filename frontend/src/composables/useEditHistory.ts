@@ -69,6 +69,15 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     write(settled)
   }
 
+  // 控えを捨てて、今の状態から始め直す（別の作品を開いたとき）。前の作品の状態には戻らない
+  function reset() {
+    past.value = []
+    future.value = []
+    settled = read()
+    open = false
+    moves.value++
+  }
+
   watch(read, note)
 
   return {
@@ -79,6 +88,7 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     undo: () => step(past, future),
     redo: () => step(future, past),
     rewrite,
+    reset,
   }
 }
 

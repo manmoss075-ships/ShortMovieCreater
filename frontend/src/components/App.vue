@@ -4,7 +4,9 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
+import { useMovieDraft } from '../composables/useMovieDraft.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { useProjects } from '../composables/useProjects.ts'
 import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
@@ -14,9 +16,9 @@ import BeatMaker from './BeatMaker.vue'
 import CreatePage from './CreatePage.vue'
 import HeaderMenu from './HeaderMenu.vue'
 import HomePage from './HomePage.vue'
-import MoviePage from './MoviePage.vue'
 import NarrationPage from './NarrationPage.vue'
 import NotificationBell from './NotificationBell.vue'
+import ProjectPage from './ProjectPage.vue'
 import ScriptForm from './ScriptForm.vue'
 import SettingsPage from './SettingsPage.vue'
 import TasksPage from './TasksPage.vue'
@@ -28,6 +30,8 @@ const { api, check } = useApiHealth()
 const { refresh } = useJobs()
 const { tab, go } = useNavigation()
 const { t, loadPreference } = useLocale()
+const { moveMovieDraft } = useMovieDraft()
+const { reload: reloadProjects } = useProjects()
 
 // ヘッダーはスクロールしても上に残すので、その高さを測ってほかの要素の位置合わせに使う
 const header = ref<HTMLElement | null>(null)
@@ -38,6 +42,9 @@ onMounted(() => {
   void loadPreference()
   void check()
   void refresh()
+  void reloadProjects()
+  // 作品ができる前の編集が残っていれば、作品にして移す
+  void moveMovieDraft()
 })
 </script>
 
@@ -45,8 +52,8 @@ onMounted(() => {
   <header ref="header" class="app-header">
     <div class="app-title">
       <h1>
-        <!-- 題字を押すと、ホームに戻る -->
-        <a href="#/home" class="home-link" :title="t({ en: 'Home', ja: 'ホームへ' })" @click.prevent="go('home')">
+        <!-- 題字を押すと、作品の一覧に戻る -->
+        <a href="#/projects" class="home-link" :title="t({ en: 'Projects', ja: '作品へ' })" @click.prevent="go('projects')">
           ShortMovieCreater
         </a>
       </h1>
@@ -96,7 +103,7 @@ onMounted(() => {
 
   <main :class="`page-${tab}`">
     <!-- 取り込みの入力（読み込んだ動画と範囲）は、ほかの画面を見ている間も残しておく -->
-    <HomePage v-show="tab === 'home'" />
+    <HomePage v-show="tab === 'projects'" />
     <!-- 作成の入力と台本は、タスクを見ている間も残しておく -->
     <CreatePage v-show="tab === 'create'" />
     <!-- 書きかけの台本は、ほかの画面を見ている間も残しておく -->
@@ -107,8 +114,8 @@ onMounted(() => {
     <VerticalPage v-show="tab === 'vertical'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />
-    <!-- 組んでいるタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
-    <MoviePage v-show="tab === 'movie'" />
+    <!-- 開いている作品のタイムラインとプレビューは、ほかのタブを見ている間も残しておく -->
+    <ProjectPage v-show="tab === 'project'" />
     <VideosPage v-if="tab === 'videos'" />
     <TasksPage v-if="tab === 'jobs'" />
     <AssetsPage v-if="tab === 'assets'" />

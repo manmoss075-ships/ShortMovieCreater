@@ -36,7 +36,7 @@ onUnmounted(closeVideo)
           ja: 'まだ動画がありません。Movie Editor・Shorts・AI Video で作った動画が、ここに並びます。',
         })
       }}
-      <a href="#/home" @click.prevent="go('home')">{{ t({ en: 'Make a video from Home →', ja: 'ホームで動画を作り始める →' }) }}</a>
+      <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: 'Make a video from Projects →', ja: '「作品」で動画を作り始める →' }) }}</a>
     </p>
 
     <VideoGrid :videos="videos" @pick="openVideo($event.id)" />

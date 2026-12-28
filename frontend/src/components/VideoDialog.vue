@@ -5,9 +5,9 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { formatSavedAt } from '../modules/asset.ts'
-import { movieCandidateOf } from '../modules/movie.ts'
 import { canEditWithAi, formatDuration, MAX_VIDEO_TITLE_LENGTH, VIDEO_KIND_LABELS, videoName } from '../modules/video.ts'
 import type { Video } from '../types/api.ts'
+import NewProjectFromVideo from './NewProjectFromVideo.vue'
 import VideoEditForm from './VideoEditForm.vue'
 
 // 作った動画を、一覧の上に重ねて大きく再生する。閉じると一覧の同じ位置に戻る
@@ -15,8 +15,8 @@ const props = defineProps<{ video: Video }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { error, rename, remove } = useVideoLibrary()
-const { videoClips, addCandidate, checkAgain, checkSources } = useMovieEditor()
-const { tab, go } = useNavigation()
+const { videoClips, checkAgain, checkSources } = useMovieEditor()
+const { tab } = useNavigation()
 const { t } = useLocale()
 
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -27,15 +27,6 @@ function meta(): string {
   const parts = [t(VIDEO_KIND_LABELS[props.video.kind]), formatDuration(props.video.duration_seconds)]
   if (props.video.title) parts.push(formatSavedAt(props.video.created_at))
   return parts.join(t({ en: ' · ', ja: '・' }))
-}
-
-// Movie の映像のトラックの最後に足して、Movie の画面を開く
-const adding = ref(false)
-
-async function addToMovie() {
-  adding.value = true
-  await addCandidate(movieCandidateOf(props.video))
-  go('movie')
 }
 
 // ---- 名前を変える
@@ -105,11 +96,11 @@ async function removeVideo() {
   const used = videoClips.value.some((clip) => clip.source.url === url)
   removing.value = true
   await remove(props.video, {
-    note: used ? { en: 'Its clips in Movie Editor will be removed too', ja: 'Movie Editor で使っているクリップも外れます' } : undefined,
+    note: used ? { en: 'Its clips in the open project will be removed too', ja: '開いている作品で使っているクリップも外れます' } : undefined,
     // すぐ元に戻したときにクリップが残っているよう、戻せる間は外さず、知らせが消えてから確かめる
     onGone: () => {
       checkAgain(url)
-      if (tab.value === 'movie') void checkSources()
+      if (tab.value === 'project') void checkSources()
     },
   })
   removing.value = false
@@ -136,10 +127,9 @@ async function removeVideo() {
         </div>
         <p class="note">{{ meta() }}</p>
 
+        <NewProjectFromVideo :video="video" />
+
         <div class="video-dialog-actions">
-          <button type="button" class="quiet-button" :disabled="adding" @click="addToMovie">
-            {{ t({ en: 'Add to Movie Editor', ja: 'Movie Editor に追加する' }) }}
-          </button>
           <a :href="video.url" download class="quiet-button">{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
           <button ref="renameButton" type="button" class="quiet-button" :disabled="renaming" @click="startRename">
             {{ t({ en: 'Rename', ja: '名前を変える' }) }}
