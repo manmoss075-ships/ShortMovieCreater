@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { DEFAULT_NARRATION_SECONDS, lineAfter, narrationProblem, sortedLines } from '../modules/narration.ts'
 import type { NarrationJob, NarrationScript, NarrationVoice } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
@@ -47,7 +47,7 @@ export function useNarration() {
       }
       return result
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
       return null
     }
   }

@@ -13,6 +13,7 @@ const { t } = useLocale()
 const mode = ref<'upload' | 'existing'>('upload')
 
 // ファイルを選ぶ欄。ブラウザーの標準のボタンはブラウザーの言語で出るので隠し、表示言語に合わせたボタンから開く
+// visually-hidden で隠すと、フォームの入力欄の幅（100%）が勝って画面の右にはみ出すので、hidden で隠す
 const fileInput = ref<HTMLInputElement | null>(null)
 
 function onChange(event: Event) {
@@ -65,11 +66,9 @@ function onChange(event: Event) {
     <template v-if="mode === 'upload'">
       <input
         ref="fileInput"
-        class="visually-hidden"
         type="file"
         multiple
-        tabindex="-1"
-        aria-hidden="true"
+        hidden
         :accept="ACCEPT"
         :disabled="uploading || assets.length >= MAX_ASSETS"
         @change="onChange"

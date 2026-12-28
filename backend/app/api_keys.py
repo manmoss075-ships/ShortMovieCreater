@@ -50,7 +50,7 @@ def _find_api_key(provider: Provider) -> str:
     except (BotoCoreError, ClientError) as exc:
         raise ApiKeyUnavailableError(
             f"{provider} のAPIキーがありません。backend/.env の {provider.upper()}_API_KEY に"
-            f"書いてバックエンドを再起動するか、Secrets Manager（{secret_id}）に登録してください: {exc}"
+            f"書いてアプリを再起動するか、Secrets Manager（{secret_id}）に登録してください: {exc}"
         ) from exc
 
     # シークレットの値は、APIキーそのものを文字列で入れておく想定

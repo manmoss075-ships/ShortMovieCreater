@@ -218,7 +218,7 @@ def overlay_audio(audio: OverlayAudio) -> media.BackgroundAudio:
     """重ねる音声の素材を探して確かめ、ffmpeg で重ねる形にする。見つからない・読めないなら AssetError。"""
     path = find_asset_file(audio.asset_id)
     if path is None:
-        raise AssetError("重ねる音声が見つかりません（backend/data/assets/ から消えています）")
+        raise AssetError("重ねる音声が見つかりません。削除されたか、移動されています")
     if asset_kind(path) is not AssetKind.AUDIO:
         raise AssetError("重ねる音声には、音声の素材を選んでください")
     try:

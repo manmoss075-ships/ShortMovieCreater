@@ -1,5 +1,5 @@
 import { computed, onMounted, type Ref, ref, toRaw } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
 import { DEFAULT_FRAMING, type ImageFraming, MAX_IMAGE_ZOOM, zoomFraming } from '../modules/movie.ts'
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
@@ -9,8 +9,6 @@ import { useJobs } from './useJobs.ts'
 import type { LayoutPlayer } from './useLayoutPlayer.ts'
 import { useLocale } from './useLocale.ts'
 import { useOverlayAudio } from './useOverlayAudio.ts'
-
-const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // 取り込んだ動画を縦型（9:16）のレイアウトに組み立てるフォームの入力値と、組み立てを依頼する処理。
 // 組み立ては裏で進むので、依頼できたら新しいタスクを開く。

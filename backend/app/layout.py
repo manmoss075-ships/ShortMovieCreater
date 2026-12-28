@@ -620,4 +620,4 @@ def _font(style: TextStyle) -> ImageFont.FreeTypeFont:
         # どのファイルも index 0 が日本語（Noto Sans / Serif CJK JP）
         return ImageFont.truetype(str(_FONT_DIR / name), style.size, index=0)
     except OSError as exc:
-        raise LayoutError(f"フォント（{name}）が見つかりません。docker compose up --build で作り直してください") from exc
+        raise LayoutError(f"フォント（{name}）が見つかりません。「設定」の「困ったとき」を見て、アプリを作り直してください") from exc

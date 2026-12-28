@@ -1,10 +1,9 @@
 import { computed, ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import type { AppSettings, Provider, ScriptLanguage, UiLocale } from '../types/api.ts'
 import { useLocale } from './useLocale.ts'
 
 const WHAT = { en: 'Loading the settings', ja: '設定' }
-const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // 「設定」の画面の入力値と、読み込み・保存の処理。保存先はバックエンド（backend/data/settings.json）
 export function useAppSettings() {

@@ -222,7 +222,7 @@ def test_取り込めない動画は理由を400で返す(monkeypatch):
     assert response.json() == {"detail": "非公開の動画は取り込めません"}
 
 
-def test_見分けられない失敗はログを見るよう案内する(monkeypatch, caplog):
+def test_見分けられない失敗は困ったときを見るよう案内する(monkeypatch, caplog):
     def fetch_info(video_id):
         raise RuntimeError("想定外")
 
@@ -230,7 +230,7 @@ def test_見分けられない失敗はログを見るよう案内する(monkeyp
     response = client.get("/api/assets/youtube/info", params={"url": URL})
 
     assert response.status_code == 400
-    assert "docker compose logs backend" in response.json()["detail"]
+    assert "「設定」の「困ったとき」" in response.json()["detail"]
     assert "想定外" in caplog.text
 
 
@@ -302,7 +302,7 @@ def test_想定外の失敗は文面を見せずログに残す(fake_youtube, mo
 
     assert job["status"] == "failed"
     assert "内部の詳細" not in job["error"]
-    assert "docker compose logs backend" in job["error"]
+    assert "「設定」の「困ったとき」" in job["error"]
     assert "YouTube取り込みのジョブで想定外のエラー" in caplog.text
     assert "内部の詳細" in caplog.text
 

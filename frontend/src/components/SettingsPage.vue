@@ -4,8 +4,9 @@ import { useApiHealth } from '../composables/useApiHealth.ts'
 import { useAppSettings } from '../composables/useAppSettings.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { API_STATE_LABELS } from '../modules/apiHealth.ts'
-import { LOCALES } from '../modules/i18n.ts'
+import { LOCALES, type Localized } from '../modules/i18n.ts'
 import { hashOf, SETTINGS_TABS } from '../modules/navigation.ts'
 import type { Provider, ScriptLanguage } from '../types/api.ts'
 import GuidePage from './GuidePage.vue'
@@ -23,6 +24,25 @@ const PROVIDERS: { id: Provider; label: string; key: string }[] = [
 const LANGUAGES: { id: ScriptLanguage; label: string }[] = [
   { id: 'en', label: 'English' },
   { id: 'ja', label: '日本語' },
+]
+
+// 「困ったとき」に出すコマンド。画面のほかの場所には書かず、ここだけに置く
+const COMMANDS: { command: string; text: Localized }[] = [
+  {
+    command: 'docker compose ps',
+    text: {
+      en: 'Shows what is running. If backend (the app itself) is not listed, it has stopped.',
+      ja: '動いているか確かめます。一覧に backend（アプリの本体）が無ければ、止まっています。',
+    },
+  },
+  {
+    command: 'docker compose up --build -d',
+    text: { en: 'Rebuilds and starts the app.', ja: 'アプリを作り直して、起動します。' },
+  },
+  {
+    command: 'docker compose logs backend',
+    text: { en: 'Shows the log, where you can find why something failed.', ja: 'ログを出します。失敗した原因を調べられます。' },
+  },
 ]
 
 // 開くたびに、保存してある値を読み直す
@@ -50,7 +70,7 @@ onMounted(load)
 
     <template v-else>
       <section class="settings-section">
-        <h3>{{ t({ en: 'Backend connection', ja: 'バックエンドとの接続' }) }}</h3>
+        <h3>{{ t({ en: 'App status', ja: 'アプリの状態' }) }}</h3>
         <p class="connection">
           <span :class="['status', api]">{{ t(API_STATE_LABELS[api]) }}</span>
           <button type="button" class="link" :disabled="api === 'checking'" @click="check">
@@ -58,10 +78,38 @@ onMounted(load)
           </button>
         </p>
         <p v-if="api === 'error'" class="note">
+          {{ t(CANNOT_CONNECT) }}
           {{
             t({
-              en: 'The backend is not running or is still starting. Check its state with docker compose ps and its logs with docker compose logs backend.',
-              ja: 'バックエンドが動いていないか、起動の途中です。docker compose ps で状態を、docker compose logs backend でログを確認してください。',
+              en: 'If you have just started it, wait a moment and click "Check again".',
+              ja: '起動したばかりなら、少し待ってから「確認し直す」を押してください。',
+            })
+          }}
+        </p>
+      </section>
+
+      <!-- ほかの画面のエラーの文から案内するので、つながっているときも出しておく -->
+      <section class="settings-section">
+        <h3>{{ t({ en: 'Troubleshooting', ja: '困ったとき' }) }}</h3>
+        <p>
+          {{
+            t({
+              en: 'Check that Docker is running, then run these commands in a terminal, in the folder that contains compose.yaml.',
+              ja: 'Docker が動いているか確かめてから、compose.yaml のあるフォルダーで、ターミナルから次のコマンドを実行します。',
+            })
+          }}
+        </p>
+        <ul>
+          <li v-for="item in COMMANDS" :key="item.command">
+            <code>{{ item.command }}</code><br />
+            {{ t(item.text) }}
+          </li>
+        </ul>
+        <p>
+          {{
+            t({
+              en: 'To restore a deleted asset, move its file and the .json file with the same name from backend/data/trash/assets/ back to backend/data/assets/.',
+              ja: '削除した素材を戻すには、backend/data/trash/assets/ にあるファイルを、同じ名前の .json のファイルと一緒に backend/data/assets/ へ移します。',
             })
           }}
         </p>
@@ -102,8 +150,7 @@ onMounted(load)
         </fieldset>
 
         <button type="submit" :disabled="loading || saving || !changed" :aria-busy="loading || saving">
-          <!-- 表示言語を選ぶボタンなので、どちらの言語の人にも分かるよう英語で固定する -->
-          {{ saving ? 'Saving…' : 'Save' }}
+          {{ saving ? t({ en: 'Saving…', ja: '保存中…' }) : t({ en: 'Save', ja: '保存' }) }}
         </button>
       </form>
 

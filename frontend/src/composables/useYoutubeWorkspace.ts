@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import type { Asset } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
@@ -48,7 +48,7 @@ async function uploadAndUse(file: File, t: ReturnType<typeof useLocale>['t']) {
     }
     useVideo(body as Asset)
   } catch {
-    uploadError.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+    uploadError.value = t(CANNOT_CONNECT)
   } finally {
     uploading.value = false
   }

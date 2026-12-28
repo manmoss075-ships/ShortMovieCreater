@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import {
   appendClip,
   arrangementStepsWith,
@@ -558,7 +558,7 @@ export function useBeatMaker() {
       }
       await placeAudio(trackId, asset)
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     }
   }
 
@@ -610,7 +610,7 @@ export function useBeatMaker() {
       }
       beats.value = body as BeatSummary[]
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     }
   }
 
@@ -627,7 +627,7 @@ export function useBeatMaker() {
       replace(fromInput(saved), saved.id)
       view.value = 'arrangement'
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     }
   }
 
@@ -664,7 +664,7 @@ export function useBeatMaker() {
       notice.value = t({ en: 'Saved.', ja: '保存しました。' })
       await refresh()
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     } finally {
       saving.value = false
     }
@@ -686,7 +686,7 @@ export function useBeatMaker() {
       }
       await refresh()
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     }
   }
 
@@ -739,8 +739,8 @@ export function useBeatMaker() {
       }
     } catch {
       error.value = t({
-        en: 'Could not export. Check that the backend is running and try again.',
-        ja: '書き出せませんでした。バックエンドが動いているか確かめて、もう一度試してください。',
+        en: 'Could not export. Check that Docker is running and try again.',
+        ja: '書き出せませんでした。Docker が動いているか確かめて、もう一度試してください。',
       })
     } finally {
       exporting.value = false

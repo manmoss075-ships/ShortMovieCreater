@@ -1,5 +1,5 @@
 import { computed, onMounted, ref, watch } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { totalSeconds as sumSeconds } from '../modules/script.ts'
 import { videoReferenceProblem } from '../modules/asset.ts'
 import { canGenerate } from '../modules/video.ts'
@@ -82,7 +82,7 @@ export function useVideoForm(
       }
       addJob(body as VideoJob)
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     } finally {
       loading.value = false
     }

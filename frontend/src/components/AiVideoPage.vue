@@ -10,7 +10,7 @@ import VideoForm from './VideoForm.vue'
 // 台本は Scenario の画面で作って保存し、ここでは保存した台本を選んで動画にする
 const { selectedId, selected, assets, missing, assetError, problem, select } = useAiVideo()
 const { script, saved, open } = useScriptForm()
-const { go, goCreate } = useNavigation()
+const { go } = useNavigation()
 const { t } = useLocale()
 
 // 選んだ台本を Scenario の画面で開いて直す
@@ -35,10 +35,7 @@ function editSelected() {
 
 <template>
   <section>
-    <p class="create-back">
-      <a href="#/create/youtube" @click.prevent="goCreate('youtube')">← {{ t({ en: 'Back to editing a YouTube video', ja: 'YouTubeの動画を加工に戻る' }) }}</a>
-    </p>
-    <h2>{{ t({ en: 'Make an AI video', ja: 'AI動画を作る' }) }}</h2>
+    <h2>AI Video</h2>
 
     <h3>{{ t({ en: 'Choose a script', ja: '台本を選ぶ' }) }}</h3>
     <SavedScriptList :selected-id="selectedId" :action-label="t({ en: 'Choose', ja: '選ぶ' })" @choose="(item) => select(item.id)" />

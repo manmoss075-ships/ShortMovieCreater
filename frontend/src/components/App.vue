@@ -5,6 +5,7 @@ import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
 import AssetsIcon from './AssetsIcon.vue'
@@ -68,14 +69,10 @@ onMounted(() => {
         :aria-current="isSettingsTab(tab) ? 'page' : undefined"
         :aria-label="
           api === 'error'
-            ? t({ en: 'Settings (cannot connect to the backend)', ja: '設定（バックエンドに接続できません）' })
+            ? `${t({ en: 'Settings', ja: '設定' })}: ${t(CANNOT_CONNECT)}`
             : t({ en: 'Settings', ja: '設定' })
         "
-        :title="
-          api === 'error'
-            ? t({ en: 'Cannot connect to the backend', ja: 'バックエンドに接続できません' })
-            : t({ en: 'Settings', ja: '設定' })
-        "
+        :title="api === 'error' ? t(CANNOT_CONNECT) : t({ en: 'Settings', ja: '設定' })"
         @click.prevent="go('settings')"
       >
         <!-- 歯車 -->
