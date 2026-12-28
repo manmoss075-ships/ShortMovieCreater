@@ -318,7 +318,7 @@ def test_モデルが動画を返さなければジョブが失敗し理由が�
     assert list(tmp_path.iterdir()) == []
 
 
-def test_想定外の失敗は中身を見せずログの確認を促す(fake_generate, monkeypatch):
+def test_想定外の失敗は中身を見せず調べ方の場所を知らせる(fake_generate, monkeypatch):
     def generate_video(prompt, **kwargs):
         raise RuntimeError("内部の詳細")
 
@@ -328,7 +328,8 @@ def test_想定外の失敗は中身を見せずログの確認を促す(fake_ge
 
     assert job["status"] == "failed"
     assert "内部の詳細" not in job["error"]
-    assert "docker compose logs backend" in job["error"]
+    assert "「設定」の「困ったとき」" in job["error"]
+    assert "docker" not in job["error"]
 
 
 def test_作った動画を指示のとおりに直し新しい動画として保存する(fake_edit, tmp_path):

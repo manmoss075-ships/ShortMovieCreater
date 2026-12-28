@@ -97,7 +97,7 @@ def edit_video(source: Video, request: VideoEditRequest) -> Video:
 
     path = find_video_file(source.id)
     if path is None:
-        raise VideoGenerationError("もとの動画のファイルが見つかりません（backend/data/videos/ から消えています）")
+        raise VideoGenerationError("もとの動画が見つかりません。削除されたか、移動されています。")
 
     result = video_editor.invoke(
         {"source": path, "orientation": source.orientation, "instructions": request.instructions}
