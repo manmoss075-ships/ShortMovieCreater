@@ -7,7 +7,7 @@ import { useProjectAiState } from '../composables/useProjectAiState.ts'
 import { useSpeechVoice } from '../composables/useSpeechVoice.ts'
 import type { SubtitleClip } from '../modules/movie.ts'
 import { NARRATION_VOICES } from '../modules/narration.ts'
-import { speechProblem, voiceDiffers, voiceOf, voiceOverrun } from '../modules/voice.ts'
+import { speechProblem, VOICE_TONE_LABELS, VOICE_TONES, voiceDiffers, voiceOf, voiceOverrun } from '../modules/voice.ts'
 import AiAction from './AiAction.vue'
 import AiWaiting from './AiWaiting.vue'
 
@@ -17,7 +17,7 @@ const props = defineProps<{ targets: SubtitleClip[] }>()
 const { title, audioClips, extendSubtitles } = useMovieEditor()
 const { askVoice } = useProjectAi()
 const { voiceWait } = useProjectAiState()
-const { voice } = useSpeechVoice()
+const { voice, tone } = useSpeechVoice()
 const { t } = useLocale()
 
 const wait = computed(() => voiceWait(props.targets.map((clip) => clip.key)))
@@ -25,7 +25,7 @@ const problem = computed(() => speechProblem(props.targets))
 const spoken = computed(() => props.targets.filter((clip) => voiceOf(clip.spoken, audioClips.value) !== null))
 const differs = computed(() => props.targets.some((clip) => voiceDiffers(clip, audioClips.value)))
 const long = computed(() => props.targets.filter((clip) => voiceOverrun(clip, audioClips.value) > 0))
-const signature = computed(() => JSON.stringify([voice.value, props.targets.map(({ key, text, at }) => [key, text, at])]))
+const signature = computed(() => JSON.stringify([voice.value, tone.value, props.targets.map(({ key, text, at }) => [key, text, at])]))
 
 const letters = computed(() => props.targets.reduce((sum, clip) => sum + clip.text.trim().length, 0))
 const what = computed(() => ({
@@ -39,7 +39,7 @@ const label = computed(() => {
 
 function run() {
   const only = props.targets.length === 1 ? props.targets[0]?.text.trim().replace(/\s+/g, ' ').slice(0, 40) : ''
-  return askVoice(props.targets, voice.value, only || title.value || t({ en: 'Voice for subtitles', ja: '字幕の読み上げ' }))
+  return askVoice(props.targets, voice.value, tone.value, only || title.value || t({ en: 'Voice for subtitles', ja: '字幕の読み上げ' }))
 }
 </script>
 
@@ -55,6 +55,12 @@ function run() {
       <span class="side-label">{{ t({ en: 'AI voice', ja: 'AIの声' }) }}</span>
       <select v-model="voice">
         <option v-for="option in NARRATION_VOICES" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+      </select>
+    </label>
+    <label class="side-field">
+      <span class="side-label">{{ t({ en: 'Tone of voice', ja: '声の調子' }) }}</span>
+      <select v-model="tone">
+        <option v-for="option in VOICE_TONES" :key="option" :value="option">{{ t(VOICE_TONE_LABELS[option]) }}</option>
       </select>
     </label>
     <AiAction purpose="speech" :label="label" :what="what" :signature="signature" :problem="problem" :run="run" />

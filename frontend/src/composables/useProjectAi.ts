@@ -4,7 +4,7 @@ import type { Localized } from '../modules/i18n.ts'
 import { movieCandidateOf, type SubtitleClip } from '../modules/movie.ts'
 import { type AiWait, movieParts, newTicket, sceneScript } from '../modules/projectAi.ts'
 import { videoName } from '../modules/video.ts'
-import { speechScript, voiceOverrun } from '../modules/voice.ts'
+import { speechScript, voiceOverrun, type VoiceTone } from '../modules/voice.ts'
 import type { AiResult, Asset, NarrationVoice, NarrationJob, Video, VideoJob } from '../types/api.ts'
 import type { AiReason } from './useAiConfirm.ts'
 import { useEditorPanels } from './useEditorPanels.ts'
@@ -122,8 +122,8 @@ function askScene(key: string, text: string, seconds: number): Promise<AiReason 
 }
 
 // 字幕（時間の順）の読み上げを、1本の音声にするよう頼む
-function askVoice(targets: SubtitleClip[], voice: NarrationVoice, title: string): Promise<AiReason | null> {
-  const script = speechScript(title, targets)
+function askVoice(targets: SubtitleClip[], voice: NarrationVoice, tone: VoiceTone, title: string): Promise<AiReason | null> {
+  const script = speechScript(title, targets, tone)
   const waiting = targets.map((clip, index) => ({ key: clip.key, text: clip.text.trim(), start: script.lines[index]?.start_seconds ?? 0 }))
   return ask({ ...newWait(), kind: 'voice', targets: waiting }, '/api/narrations', { script, voice }, { en: 'Reading the subtitles', ja: '読み上げの音声' })
 }
