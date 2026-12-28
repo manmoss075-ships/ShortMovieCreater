@@ -1270,6 +1270,13 @@ button.link {
     box-shadow 0.15s;
 }
 
+/* 見た目には出さない欄（ファイルの選択）まで幅いっぱいに広げると、ページが横にはみ出すので、1px に戻す */
+.script-form input.visually-hidden {
+  width: 1px;
+  padding: 0;
+  border: 0;
+}
+
 .script-form textarea:focus,
 .script-form input:focus,
 .script-form select:focus {
