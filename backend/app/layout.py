@@ -9,12 +9,14 @@
 """
 
 import tomllib
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app import emoji
 from app.media import Framing, framed_image_box
 
 # 動画全体の大きさ。Instagram のリールに合わせた 9:16
@@ -601,9 +603,7 @@ def _render(
         for line, line_height in zip(lines, heights, strict=True):
             # 行の高さの中央に、文字の縦の中央（anchor の "m"）を合わせる
             center = (width / 2, y + line_height / 2)
-            if style.highlight and line.strip():
-                _draw_band(draw, center, line, font, style)
-            draw.text(center, line, font=font, fill=style.color, anchor="mm")
+            _draw_line(image, draw, center, line, font, style)
             y += line_height
         y += gap
     return image
@@ -619,14 +619,88 @@ def _text_width(area_width: int, style: TextStyle) -> int:
     return area_width - _band_padding(style)[0] * 2 if style.highlight else area_width
 
 
-def _draw_band(
-    draw: ImageDraw.ImageDraw, center: tuple[float, float], line: str, font: ImageFont.FreeTypeFont, style: TextStyle
+def _draw_line(
+    image: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    center: tuple[float, float],
+    line: str,
+    font: ImageFont.FreeTypeFont,
+    style: TextStyle,
 ) -> None:
-    """1行の文字の後ろに、角の丸い帯を敷く。"""
-    left, top, right, bottom = draw.textbbox(center, line, font=font, anchor="mm")
+    """1行の文字を、真ん中が center に来るように描く。帯があれば先に敷く。"""
+    pieces = _pieces(line, style)
+    if not any(is_emoji for _, is_emoji in pieces):
+        if style.highlight and line.strip():
+            _draw_band(draw, draw.textbbox(center, line, font=font, anchor="mm"), style)
+        draw.text(center, line, font=font, fill=style.color, anchor="mm")
+        return
+
+    # 絵文字は文字と別に描くので、左から順に置く場所を決める。絵文字の縦の中央は、漢字の中央に合わせる
+    _, kanji_top, _, kanji_bottom = font.getbbox("国", anchor="lm")
+    middle = center[1] + (kanji_top + kanji_bottom) / 2
+    x = center[0] - _line_width(line, font, style) / 2
+    placed: list[tuple[float, str, Image.Image | None]] = []
+    boxes: list[tuple[float, float, float, float]] = []
+    for piece, is_emoji in pieces:
+        picture = emoji.picture(piece, style.size) if is_emoji else None
+        placed.append((x, piece, picture))
+        if picture:
+            top = middle - picture.height / 2
+            boxes.append((x, top, x + picture.width, top + picture.height))
+            x += picture.width
+        else:
+            if piece.strip():
+                boxes.append(draw.textbbox((x, center[1]), piece, font=font, anchor="lm"))
+            x += font.getlength(piece)
+    if style.highlight:
+        lefts, tops, rights, bottoms = zip(*boxes)
+        _draw_band(draw, (min(lefts), min(tops), max(rights), max(bottoms)), style)
+    for x, piece, picture in placed:
+        if picture:
+            image.alpha_composite(picture, (max(round(x), 0), max(round(middle - picture.height / 2), 0)))
+        else:
+            draw.text((x, center[1]), piece, font=font, fill=style.color, anchor="lm")
+
+
+def _draw_band(draw: ImageDraw.ImageDraw, box: tuple[float, float, float, float], style: TextStyle) -> None:
+    """1行の文字（box の範囲）の後ろに、角の丸い帯を敷く。"""
+    left, top, right, bottom = box
     pad_x, pad_y = _band_padding(style)
     draw.rounded_rectangle(
         (left - pad_x, top - pad_y, right + pad_x, bottom + pad_y), radius=round(style.size * 0.2), fill=style.highlight
+    )
+
+
+def _pieces(line: str, style: TextStyle) -> list[tuple[str, bool]]:
+    """1行を、続いた文字と、1つずつの絵文字に分ける。それぞれ (中身, 絵文字か) で返す。"""
+    pieces: list[tuple[str, bool]] = []
+    for part, is_emoji in _split(line, style):
+        if pieces and not is_emoji and not pieces[-1][1]:
+            pieces[-1] = (pieces[-1][0] + part, False)
+        else:
+            pieces.append((part, is_emoji))
+    return pieces
+
+
+def _split(text: str, style: TextStyle) -> list[tuple[str, bool]]:
+    try:
+        return emoji.split(text, lambda char: _has_glyph(char, style.family, style.bold))
+    except OSError as exc:
+        raise LayoutError("絵文字のフォントが見つかりません。「設定」の「困ったとき」を見て、アプリを作り直してください") from exc
+
+
+@lru_cache(maxsize=1024)
+def _has_glyph(char: str, family: FontFamily, bold: bool) -> bool:
+    """文字のフォントにその文字があるか。無い文字は、決して無い文字（U+10FFFF）と同じ「□」の絵になる。"""
+    font = _font(TextStyle(size=40, color="#FFFFFF", family=family, bold=bold))
+    return bytes(font.getmask(char)) != bytes(font.getmask("\U0010ffff"))
+
+
+def _line_width(line: str, font: ImageFont.FreeTypeFont, style: TextStyle) -> float:
+    """1行の幅。"""
+    return sum(
+        emoji.picture(piece, style.size).width if is_emoji else font.getlength(piece)
+        for piece, is_emoji in _pieces(line, style)
     )
 
 
@@ -634,6 +708,7 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
     """文字を、幅に収まるよう折り返した行にする。改行は保ち、行数が max_lines を超えれば LayoutError。
 
     日本語は単語の区切りが無いので、1文字ずつ足して幅を超えたところで折り返す。
+    絵文字は、いくつかの文字でできていても1つ分として扱い、途中で分けない。
     英語の単語は途中で切らないよう、空白の位置で折り返せるならそこで折り返す。
     句読点や閉じかっこなど行の頭に置かない文字は、次の行に送らず、行の末尾にはみ出して置く（ぶら下げ）。
     """
@@ -641,8 +716,8 @@ def _wrap(text: str, style: TextStyle, max_width: int, name: str) -> list[str]:
     lines: list[str] = []
     for paragraph in text.strip().splitlines():
         line = ""
-        for char in paragraph.rstrip():
-            if font.getlength(line + char) <= max_width or (line and char in _NO_LINE_START):
+        for char, _ in _split(paragraph.rstrip(), style):
+            if _line_width(line + char, font, style) <= max_width or (line and char in _NO_LINE_START):
                 line += char
                 continue
             # 幅を超えた。空白があればそこで切り、続きは次の行に回す
