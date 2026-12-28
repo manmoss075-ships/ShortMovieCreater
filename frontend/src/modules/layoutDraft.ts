@@ -1,12 +1,26 @@
 // Shorts の書きかけ（選んだ素材と、縦型のフォームの入力のすべて）を、ブラウザーに残す形。Vue も fetch も使わない
 
-import type { Asset, Subtitle, SubtitlePosition, TextStyle, TextStyles } from '../types/api.ts'
+import type { Asset, Subtitle, SubtitlePosition, TextStyles } from '../types/api.ts'
 import { DEFAULT_LAYOUT_IMAGE_SECONDS, MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from './layoutPreview.ts'
-import { MAX_SHIFT_Y, MAX_TEXT_SIZE, MIN_SHIFT_Y, MIN_TEXT_SIZE, SUBTITLE_POSITIONS } from './layoutStyle.ts'
+import { MAX_SHIFT_Y, MIN_SHIFT_Y, SUBTITLE_POSITIONS } from './layoutStyle.ts'
 import type { ImageFraming } from './movie.ts'
 import { parseFraming } from './movieEdit.ts'
 import { defaultOverlayAudioSettings, MAX_AUDIO_VOLUME_PERCENT, type OverlayAudioSettings } from './overlayAudio.ts'
-import { choiceOr, isRecord, numberOr, openDraft, parseAsset, parseList, plainCopy, type Saved, serializeDraft, textOf, within } from './savedDraft.ts'
+import {
+  choiceOr,
+  isRecord,
+  numberOr,
+  openDraft,
+  parseAsset,
+  parseList,
+  parseTextStyle,
+  plainCopy,
+  type Saved,
+  serializeDraft,
+  textOf,
+  wholeNumber,
+  within,
+} from './savedDraft.ts'
 import { MAX_SUBTITLES } from './subtitles.ts'
 
 // フォームの入力。項目を足すときは、ここと、下の parseForm() と、useLayoutForm の readForm() に足す
@@ -78,10 +92,10 @@ function parseSubtitle(value: Saved): Subtitle | null {
 // 文字の見た目。どれか1つの文字の見た目でも読めなければ null（既定の見た目を読み直して入れる）
 function parseStyles(value: unknown): TextStyles | null {
   if (!isRecord(value)) return null
-  const title = parseStyle(value.title)
-  const artist = parseStyle(value.artist)
-  const bottom = parseStyle(value.bottom)
-  const subtitle = parseStyle(value.subtitle)
+  const title = parseTextStyle(value.title)
+  const artist = parseTextStyle(value.artist)
+  const bottom = parseTextStyle(value.bottom)
+  const subtitle = parseTextStyle(value.subtitle)
   if (!title || !artist || !bottom || !subtitle) return null
   return {
     title,
@@ -91,24 +105,6 @@ function parseStyles(value: unknown): TextStyles | null {
     subtitle,
     subtitle_position: choiceOr<SubtitlePosition>(value.subtitle_position, SUBTITLE_POSITIONS.map((position) => position.id), 'center_lower'),
   }
-}
-
-function parseStyle(value: unknown): TextStyle | null {
-  if (!isRecord(value)) return null
-  const { color, highlight } = value
-  const size = wholeNumber(value.size, MIN_TEXT_SIZE, MAX_TEXT_SIZE)
-  if (size === null || !isColor(color) || !(highlight === '' || isColor(highlight))) return null
-  return { size, color, family: choiceOr(value.family, ['gothic', 'mincho'], 'gothic'), bold: value.bold === true, highlight }
-}
-
-// 数なら、範囲の中の整数にそろえる（入力の途中の「0」や「1000」のために、ほかの見た目まで捨てないように）
-function wholeNumber(value: unknown, low: number, high: number): number | null {
-  return typeof value === 'number' ? Math.min(Math.max(Math.round(value), low), high) : null
-}
-
-// 色。画面で選ぶと #rrggbb だが、layout.toml には #rgb や色の名前でも書ける
-function isColor(value: unknown): value is string {
-  return typeof value === 'string' && /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(value)
 }
 
 function parseAudio(value: unknown): OverlayAudioDraft | null {

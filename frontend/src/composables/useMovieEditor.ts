@@ -11,6 +11,7 @@ import {
   clampZoomPercent,
   DEFAULT_CAPTION_STYLE,
   DEFAULT_IMAGE_SECONDS,
+  type FixedText,
   joinClipKey,
   joinKey,
   MAX_MOVIE_AUDIO_CLIPS,
@@ -65,6 +66,8 @@ const orientation = ref<MovieOrientation>('vertical')
 const originalVolume = ref(1)
 // 字幕の見た目（すべての字幕に使う）。変えるときは、中身を書き換えずに新しいオブジェクトに置き換える
 const captionStyle = ref<CaptionStyle>({ ...DEFAULT_CAPTION_STYLE })
+// 動画の間ずっと出す文字（タイトル・アーティスト名・下の文字）
+const fixedTexts = ref<FixedText[]>([])
 // 選んでいるクリップ（映像・音声・字幕）の key
 const selectedKey = ref<string | null>(null)
 // 最後に足したクリップ（映像・音声・字幕）の key。Timeline がそのクリップを見える位置に出す
@@ -115,6 +118,7 @@ function readEdit(): MovieEdit {
     videoClips: toRaw(videoClips.value),
     audioClips: toRaw(audioClips.value),
     subtitles: toRaw(subtitles.value),
+    fixedTexts: toRaw(fixedTexts.value),
   }
 }
 
@@ -127,6 +131,7 @@ function writeEdit(edit: MovieEdit) {
   videoClips.value = edit.videoClips
   audioClips.value = edit.audioClips
   subtitles.value = edit.subtitles
+  fixedTexts.value = edit.fixedTexts
 }
 
 // 前に開いていたときの編集の状態を戻す。控え始める前に戻すので、元に戻すでこれより前には戻らない
@@ -603,17 +608,7 @@ export function useMovieEditor() {
       const res = await fetch('/api/movies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          movieRequestBody(
-            title.value,
-            orientation.value,
-            originalVolume.value,
-            videoClips.value,
-            audioClips.value,
-            subtitles.value,
-            captionStyle.value,
-          ),
-        ),
+        body: JSON.stringify(movieRequestBody(readEdit())),
       })
       const body: unknown = await res.json().catch(() => null)
       if (!res.ok) {

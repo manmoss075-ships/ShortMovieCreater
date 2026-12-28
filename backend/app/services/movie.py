@@ -2,14 +2,16 @@
 
 映像のトラックの動画・画像を並びの順に隙間なくつなげ（動画は使う範囲だけを切り出す）、
 音声のトラックの音声を、それぞれ決めた位置から重ねる。つなげる仕組みは media.concat_videos。
-字幕は、字幕1つごとに透明な絵に描き（layout.render_caption）、決めた時間だけ映像の上に重ねる。
+ずっと出す文字（タイトル・アーティスト名・下の文字）と字幕は、透明な絵に描いて映像の上に重ねる（字幕は決めた時間だけ）。
+重ねる順は、映像 → ずっと出す文字 → 字幕。
 
 時間がかかるので、ジョブにして裏のスレッドで進める。できた動画は新しい動画として backend/data/videos/ に置く。
 """
 
 import logging
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import accumulate
@@ -21,7 +23,9 @@ from app import layout, media
 from app.progress import log_progress
 from app.schemas.asset import AssetKind
 from app.schemas.movie import (
+    FixedTextRole,
     MovieAudioClip,
+    MovieFixedText,
     MovieJob,
     MovieRequest,
     MovieSubtitle,
@@ -31,6 +35,7 @@ from app.schemas.movie import (
 from app.schemas.video import Video, VideoKind, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
 from app.services.job_runner import Job, JobRunner
+from app.services.layout_styles import default_layout
 from app.services.project import project_edited_at
 from app.services.video import find_video_file, save_video_file
 
@@ -45,6 +50,26 @@ CAPTIONS = {
     VideoOrientation.HORIZONTAL: layout.Caption(size=60, margin_bottom=80, padding_x=120),
     VideoOrientation.VERTICAL: layout.Caption(size=56, margin_bottom=380, padding_x=80),
 }
+
+# 横の画面の、ずっと出す文字の決まった場所（ピクセル）。縦は Shorts と同じ場所（layout.toml）に置く。
+# タイトルの上端は、画面の上から 8%。下の文字の下端は、既定の大きさの字幕2行（下端から 80px に78px ずつ）に重ならない高さ。
+# 画面のプレビュー（frontend の modules/movie.ts の HORIZONTAL_FIXED_TEXT）と同じ値にする
+HORIZONTAL_HEADING_TOP = 86
+HORIZONTAL_BOTTOM_MARGIN = 260
+
+_FIXED_TEXT_NAMES = {
+    FixedTextRole.TITLE: "タイトル",
+    FixedTextRole.ARTIST: "アーティスト名",
+    FixedTextRole.BOTTOM: "下の文字",
+}
+
+
+@dataclass(frozen=True)
+class _FixedText:
+    """描いた、ずっと出す文字と、重ねる位置の上端の y。"""
+
+    image: Image.Image
+    y: int = 0
 
 
 @dataclass(frozen=True)
@@ -132,6 +157,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
     placed = [audio for audio in placed if audio.at < total]
 
     joins = [_media_transition(clip, request.orientation.width) for clip in request.video_clips[1:]]
+    fixed_texts = _fixed_texts(request)
     captions = _captions(request, joins)
 
     title = request.title.strip() or f"Movie（{len(clips)}本）"
@@ -142,7 +168,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         transitions=request.transitions(),
         project_id=request.project_id,
         project_edited_at=edited_at,
-        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, joins, captions),
+        work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, joins, fixed_texts, captions),
     )
     return runner.start(
         job,
@@ -150,6 +176,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         タイトル=title,
         映像=len(clips),
         音声=len(placed),
+        ずっと出す文字=len(request.fixed_texts),
         字幕=len(captions),
         向き=request.orientation.value,
         つなぎ目=",".join(transition.value for transition in request.transitions()) or "なし",
@@ -199,7 +226,13 @@ def _audio_clip(number: int, clip: MovieAudioClip) -> media.PlacedAudio:
     length = _length(path, media.audio_seconds, f"音声の{number}つ目")
     _check_range(clip.start_seconds, clip.seconds, length, f"音声の{number}つ目")
     return media.PlacedAudio(
-        path, at=clip.at_seconds, start=clip.start_seconds, seconds=clip.seconds, volume=clip.volume, repeat=clip.repeat
+        path,
+        at=clip.at_seconds,
+        start=clip.start_seconds,
+        seconds=clip.seconds,
+        volume=clip.volume,
+        repeat=clip.repeat,
+        fade_out=clip.fade_out,
     )
 
 
@@ -217,6 +250,83 @@ def _check_range(start: float, seconds: float, length: float, name: str) -> None
         raise MovieError(
             f"{name}は{length:.1f}秒しかありません。{start:.1f}秒目から{seconds:.1f}秒は使えません"
         )
+
+
+def _fixed_texts(request: MovieRequest) -> list[_FixedText]:
+    """ずっと出す文字を絵にする。収まらなければ MovieError。
+
+    場所を決めていない文字は、縦なら Shorts と同じ場所、横なら HORIZONTAL_ の場所に置く。
+    見た目は、Shorts と同じく、画面で保存した見た目（無ければ layout.toml）に、文字ごとの style を上書きする。
+    """
+    if not request.fixed_texts:
+        return []
+    texts = {fixed.role: fixed for fixed in request.fixed_texts}
+    styles = {role.value: fixed.style for role, fixed in texts.items() if fixed.style is not None}
+    try:
+        settings = layout.with_styles(default_layout(), layout.TextStyles(**styles))
+    except layout.LayoutError as exc:
+        raise MovieError(str(exc)) from exc
+
+    images = []
+    canvas = (request.orientation.width, request.orientation.height)
+    vertical = request.orientation is VideoOrientation.VERTICAL
+    title, artist, bottom = (texts.get(role) for role in FixedTextRole)
+    show_title = title is not None and title.position is None
+    show_artist = artist is not None and artist.position is None
+    if show_title or show_artist:
+        shown = [_FIXED_TEXT_NAMES[fixed.role] for fixed in (title, artist) if fixed is not None]
+        with _fits("と".join(shown)):
+            image = layout.render_heading(
+                canvas,
+                settings.top,
+                title.text if title else "",
+                artist.text if artist else "",
+                top=None if vertical else HORIZONTAL_HEADING_TOP,
+                show_title=show_title,
+                show_artist=show_artist,
+            )
+        images.append(_FixedText(image))
+    if bottom is not None and bottom.position is None:
+        with _fits(_FIXED_TEXT_NAMES[bottom.role]):
+            if vertical:
+                image = layout.render_bottom(settings, bottom.text, transparent=True)
+                images.append(_FixedText(image, settings.bottom_y))
+            else:
+                images.append(_FixedText(_placed_text(canvas, settings, bottom)))
+    for fixed in (title, artist, bottom):
+        if fixed is not None and fixed.position is not None:
+            with _fits(_FIXED_TEXT_NAMES[fixed.role]):
+                images.append(_FixedText(_placed_text(canvas, settings, fixed)))
+    return images
+
+
+def _placed_text(canvas: tuple[int, int], settings: layout.LayoutSettings, fixed: MovieFixedText) -> Image.Image:
+    """ずっと出す文字1つを、字幕と同じ描き方で、決めた場所（無ければ下端から HORIZONTAL_BOTTOM_MARGIN）に描く。"""
+    match fixed.role:
+        case FixedTextRole.TITLE:
+            layer, style = settings.top, settings.top.title
+        case FixedTextRole.ARTIST:
+            layer, style = settings.top, settings.top.artist
+        case FixedTextRole.BOTTOM:
+            layer, style = settings.bottom, settings.bottom.text
+    caption = layout.Caption(
+        size=style.size,
+        margin_bottom=HORIZONTAL_BOTTOM_MARGIN,
+        padding_x=layer.padding_x,
+        line_spacing=layer.line_spacing,
+        max_lines=style.max_lines,
+    )
+    center = None if fixed.position is None else (fixed.position.x, fixed.position.y)
+    return layout.render_caption(canvas, caption, fixed.text, _FIXED_TEXT_NAMES[fixed.role], center, style)
+
+
+@contextmanager
+def _fits(name: str) -> Iterator[None]:
+    """文字が収まらないとき（LayoutError）の文面を、Movie の画面でできる直し方にする。"""
+    try:
+        yield
+    except layout.LayoutError as exc:
+        raise MovieError(f"{name}が収まりません。文字を減らすか、文字の大きさを小さくしてください") from exc
 
 
 def _captions(request: MovieRequest, joins: list[media.Transition | None]) -> list[_Caption]:
@@ -254,7 +364,10 @@ def _caption_image(
 ) -> Image.Image:
     try:
         center = None if subtitle.position is None else (subtitle.position.x, subtitle.position.y)
-        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center, look)
+        style = layout.caption_text_style(caption, look)
+        if subtitle.style is not None:
+            style = layout.override_style(style, subtitle.style)
+        return layout.render_caption(canvas, caption, subtitle.text, f"字幕の{number}つ目", center, style)
     except layout.LayoutError as exc:
         raise MovieError(
             f"字幕の{number}つ目が長すぎます。折り返して{caption.max_lines}行に収まるよう、"
@@ -279,11 +392,17 @@ def _render(
     orientation: VideoOrientation,
     original_volume: float,
     joins: list[media.Transition | None],
+    fixed_texts: list[_FixedText],
     captions: list[_Caption],
 ) -> Video:
     with tempfile.TemporaryDirectory() as work_dir:
         output = Path(work_dir) / "movie.mp4"
         overlays = []
+        # 後に重ねるものほど上に出る。字幕が読めるよう、ずっと出す文字を先に重ねる
+        for number, fixed in enumerate(fixed_texts, start=1):
+            path = Path(work_dir) / f"fixed{number}.png"
+            fixed.image.save(path)
+            overlays.append(media.Overlay(image=path, y=fixed.y))
         for number, caption in enumerate(captions, start=1):
             path = Path(work_dir) / f"caption{number}.png"
             caption.image.save(path)

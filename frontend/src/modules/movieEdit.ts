@@ -1,13 +1,19 @@
 // Movie の編集の状態。元に戻す・やり直すで控えておき、ブラウザーに保存して、戻すもの。Vue も fetch も使わない
 
+import type { TextStyle } from '../types/api.ts'
 import {
   type AudioClip,
   type CaptionPosition,
   type CaptionStyle,
+  clamp,
   DEFAULT_CAPTION_STYLE,
+  type FixedText,
+  type FixedTextRole,
   type ImageFraming,
   MAX_AUDIO_REPEAT,
+  MAX_BOTTOM_TEXT_LENGTH,
   MAX_CAPTION_SIZE,
+  MAX_HEADING_LENGTH,
   MAX_IMAGE_ZOOM,
   MAX_MOVIE_SECONDS,
   MAX_SUBTITLE_LENGTH,
@@ -22,7 +28,7 @@ import {
   type VideoClip,
   type VideoSource,
 } from './movie.ts'
-import { isFileOf, isRecord, parseList, type Saved, within } from './savedDraft.ts'
+import { isFileOf, isRecord, parseList, parseTextStyle, type Saved, textOf, within } from './savedDraft.ts'
 
 // 選択・再生位置・倍率などの、画面の見え方だけのものは含めない。
 // 項目を足すときは、ここと、下の parseMovieEdit() と、useMovieEditor の readEdit()・writeEdit() に足す
@@ -34,6 +40,7 @@ export type MovieEdit = {
   videoClips: VideoClip[]
   audioClips: AudioClip[]
   subtitles: SubtitleClip[]
+  fixedTexts: FixedText[]
 }
 
 // 中身が同じか。クリップの並びは変えるたびに作り直すので、同じ参照なら中身は比べない
@@ -41,9 +48,9 @@ export function sameMovieEdit(a: MovieEdit, b: MovieEdit): boolean {
   return (Object.keys(a) as (keyof MovieEdit)[]).every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]))
 }
 
-// 続きを編集するものがあるか（クリップか字幕が1つでもあるか）
+// 続きを編集するものがあるか（クリップか字幕か、ずっと出す文字が1つでもあるか）
 export function hasClips(edit: MovieEdit): boolean {
-  return edit.videoClips.length + edit.audioClips.length + edit.subtitles.length > 0
+  return edit.videoClips.length + edit.audioClips.length + edit.subtitles.length + edit.fixedTexts.length > 0
 }
 
 // ---- ブラウザーに保存する形
@@ -75,6 +82,7 @@ export function parseMovieEdit(text: string): MovieEdit | null {
     videoClips: parseList(edit.videoClips, parseVideoClip),
     audioClips: parseList(edit.audioClips, parseAudioClip),
     subtitles: parseList(edit.subtitles, parseSubtitle),
+    fixedTexts: parseFixedTexts(edit.fixedTexts),
   }
 }
 
@@ -164,6 +172,7 @@ function parseAudioClip(value: Saved): AudioClip | null {
     seconds: seconds as number,
     volume,
     repeat,
+    fadeOut: value.fadeOut === true,
   }
 }
 
@@ -171,7 +180,28 @@ function parseSubtitle(value: Saved): SubtitleClip | null {
   const { text, at, seconds } = value
   if (typeof text !== 'string' || text.length > MAX_SUBTITLE_LENGTH) return null
   if (!within(at, 0, MAX_MOVIE_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
-  return { key: newKey('subtitle'), text, at, seconds, position: parsePosition(value.position) }
+  return { key: newKey('subtitle'), text, at, seconds, position: parsePosition(value.position), style: parseSubtitleStyle(value.style) }
+}
+
+// 字幕1つの見た目。大きさは、すべての字幕の見た目と同じ範囲に収める（バックエンドの MovieSubtitle も同じ範囲だけを受け付ける）
+function parseSubtitleStyle(value: unknown): TextStyle | null {
+  const style = parseTextStyle(value)
+  return style && { ...style, size: clamp(style.size, MIN_CAPTION_SIZE, MAX_CAPTION_SIZE) }
+}
+
+const FIXED_TEXT_ROLES: readonly FixedTextRole[] = ['title', 'artist', 'bottom']
+
+// ずっと出す文字。1つの役割につき、はじめの1つだけを読む
+function parseFixedTexts(value: unknown): FixedText[] {
+  const texts = parseList(value, parseFixedText)
+  return texts.filter((text, index) => texts.findIndex((other) => other.role === text.role) === index)
+}
+
+function parseFixedText(value: Saved): FixedText | null {
+  const role = FIXED_TEXT_ROLES.find((item) => item === value.role)
+  if (!role || typeof value.text !== 'string') return null
+  const text = textOf(value.text, role === 'bottom' ? MAX_BOTTOM_TEXT_LENGTH : MAX_HEADING_LENGTH)
+  return { role, text, position: parsePosition(value.position), style: parseTextStyle(value.style) }
 }
 
 // 字幕の見た目。無い（前に保存した）・おかしいなら既定にする
