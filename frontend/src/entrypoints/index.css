@@ -5996,14 +5996,28 @@ main.page-projects {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 0.5rem 1.5rem;
   min-height: 2.6rem;
   margin-top: 2rem;
 }
 
-.projects-head input {
+/* 作品を名前で探す欄。虫眼鏡は欄の中の左端に重ねる */
+.project-search {
+  position: relative;
   width: 15rem;
+}
+
+.project-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.projects-head input {
+  width: 100%;
+  padding-left: 2.25rem;
 }
 
 .project-grid {
@@ -6201,7 +6215,7 @@ main.page-projects {
 }
 
 @media (max-width: 30rem) {
-  .projects-head input {
+  .project-search {
     width: 100%;
   }
 

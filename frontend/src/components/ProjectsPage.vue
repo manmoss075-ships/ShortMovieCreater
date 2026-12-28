@@ -159,13 +159,19 @@ function onAi() {
 
     <div class="projects-head">
       <h2>{{ t({ en: 'Projects', ja: '作品' }) }}</h2>
-      <input
-        v-if="projects.length > 0"
-        v-model="query"
-        type="search"
-        :placeholder="t({ en: 'Search by name', ja: '名前で探す' })"
-        :aria-label="t({ en: 'Search projects by name', ja: '作品を名前で探す' })"
-      />
+      <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
+      <label v-if="projects.length > 0" class="project-search">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <input
+          v-model="query"
+          type="search"
+          :placeholder="t({ en: 'Search by name', ja: '名前で探す' })"
+          :aria-label="t({ en: 'Search projects by name', ja: '作品を名前で探す' })"
+        />
+      </label>
     </div>
     <p v-if="moveError" class="error" role="alert">
       {{ t({ en: 'Your earlier edit in this browser could not be turned into a project. It is still kept.', ja: 'このブラウザーに残っている前の編集を、作品に移せませんでした。編集は残っています。' }) }}
