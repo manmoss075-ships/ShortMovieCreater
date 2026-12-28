@@ -150,6 +150,7 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
 
 def _video_clip(number: int, clip: MovieVideoClip) -> media.Clip:
     """映像のトラックの1本を、つなげる1本にする。見つからない・使えない・範囲が長さを超えるなら MovieError。"""
+    framing = None if clip.framing is None else media.Framing(clip.framing.zoom, clip.framing.x, clip.framing.y)
     if clip.video_id is not None:
         path = find_video_file(clip.video_id)
         if path is None:
@@ -160,17 +161,14 @@ def _video_clip(number: int, clip: MovieVideoClip) -> media.Clip:
             raise MovieError(f"映像の{number}本目の素材が見つかりません（backend/data/assets/ から消えています）")
         match asset_kind(path):
             case AssetKind.IMAGE:
-                framing = None if clip.framing is None else media.Framing(clip.framing.zoom, clip.framing.x, clip.framing.y)
                 return media.Clip(path, still_seconds=clip.seconds, framing=framing)
             case AssetKind.AUDIO:
                 raise MovieError(f"映像の{number}本目は音声なので、映像のトラックには置けません")
             case AssetKind.VIDEO:
                 pass
-    if clip.framing is not None:
-        raise MovieError(f"映像の{number}本目は動画なので、映す範囲（framing）は決められません。画像だけに使えます")
     length = _length(path, media.video_seconds, f"映像の{number}本目の動画")
     _check_range(clip.start_seconds, clip.seconds, length, f"映像の{number}本目の動画")
-    return media.Clip(path, start=clip.start_seconds, seconds=clip.seconds)
+    return media.Clip(path, start=clip.start_seconds, seconds=clip.seconds, framing=framing)
 
 
 def _audio_clip(number: int, clip: MovieAudioClip) -> media.PlacedAudio:

@@ -3,6 +3,8 @@ import { type AudioClip, audioEnd, audioSourceAt, type VideoClip, videoAt, video
 
 // 再生中に、要素の再生位置がこれよりずれたら合わせ直す（秒）
 const DRIFT_SECONDS = 0.25
+// 止まっているときに、要素の再生位置がこれよりずれていたら合わせ直す（秒）
+const PAUSED_DRIFT_SECONDS = 0.001
 
 // Movie の画面のプレビュー。タイムラインの再生位置（playhead）にある映像のクリップを video（画像なら画像）で見せ、
 // 置いた音声を一緒に鳴らす。再生中は playhead を進め、止まっていれば playhead のコマを見せる
@@ -46,7 +48,8 @@ export function useMoviePreview(
     const url = clip.source.url
     if (!element.src.endsWith(url)) element.src = url
     const target = clip.start + offset
-    if (!play || Math.abs(element.currentTime - target) > DRIFT_SECONDS) element.currentTime = target
+    // 止まっていて位置が同じなら何もしない（掴んで映す位置を変えている間、同じコマを読み直し続けないように）
+    if (Math.abs(element.currentTime - target) > (play ? DRIFT_SECONDS : PAUSED_DRIFT_SECONDS)) element.currentTime = target
     element.volume = Math.min(1, originalVolume.value)
     element.muted = originalVolume.value <= 0
     if (play && element.paused) void element.play().catch(() => {})

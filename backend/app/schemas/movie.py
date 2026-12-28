@@ -40,12 +40,12 @@ class MovieTransition(StrEnum):
     GLITCH = "glitch"  # 色ずれとノイズで乱れさせて切り替える
 
 
-# 画像を拡大できる上限（画面いっぱいに広げた大きさの何倍まで）
+# 画像・動画を拡大できる上限（画面いっぱいに広げた大きさの何倍まで）
 MAX_IMAGE_ZOOM = 4
 
 
 class ImageFraming(BaseModel):
-    """画像のどこを映すか。画像を画面いっぱいに（余白なく）広げ、さらに zoom 倍にして、はみ出した分のどこを映すかを決める。
+    """画像・動画のどこを映すか。画面いっぱいに（余白なく）広げ、さらに zoom 倍にして、はみ出した分のどこを映すかを決める。
 
     x・y は、はみ出した幅・高さのうち、左・上から何割のところを映すか（0 で左端・上端、0.5 で真ん中、1 で右端・下端）。
     計算は media.framed_image_box と、画面の modules/movie.ts の framedImageBox の両方にある（変えるときは両方を直す）。
@@ -78,7 +78,7 @@ class MovieVideoClip(BaseModel):
     )
     framing: ImageFraming | None = Field(
         default=None,
-        description="画像のどこを映すか（画像だけ）。null なら、画像全体を縦横比を保って収め、余りを黒で埋める",
+        description="画像・動画のどこを映すか。null なら、全体を縦横比を保って収め、余りを黒で埋める",
     )
     transition_seconds: float | None = Field(
         default=None,

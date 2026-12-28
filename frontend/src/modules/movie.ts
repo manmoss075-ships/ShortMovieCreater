@@ -45,12 +45,12 @@ export const MOVIE_CAPTION: Record<MovieOrientation, { size: number; marginBotto
   vertical: { size: 56, marginBottom: 380, paddingX: 80 },
 }
 
-// 画像のどこを映すか。画像を画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
+// 画像・動画のどこを映すか。画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
 // 左・上から x・y 割のところを映す（0.5 で真ん中）。バックエンドの ImageFraming と同じ形
 export type ImageFraming = { zoom: number; x: number; y: number }
 // 拡大の上限。バックエンドの MAX_IMAGE_ZOOM と同じ値
 export const MAX_IMAGE_ZOOM = 4
-// 初めて動かしたときの映し方（画面いっぱいに広げて真ん中）
+// 初めて動かしたときと、「画面いっぱいに広げる」を押したときの映し方（画面いっぱいに広げて真ん中）
 export const DEFAULT_FRAMING: ImageFraming = { zoom: 1, x: 0.5, y: 0.5 }
 
 // 映像のクリップのもと。作ってある動画か、素材の画像・動画。
@@ -63,7 +63,7 @@ export type VideoSource =
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
 // transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない。
 // transitionSeconds は、その切り替えの長さ（秒）。null なら効果ごとの既定の長さ（TRANSITION_DEFAULT_SECONDS）
-// framing は画像のどこを映すか（画像だけ）。null なら、画像全体を縦横比を保って収め、余りを黒で埋める
+// framing は画像・動画のどこを映すか。null なら、全体を縦横比を保って収め、余りを黒で埋める
 export type VideoClip = {
   key: string
   source: VideoSource
@@ -478,8 +478,8 @@ export function movieRequestBody(
       ...(index > 0 && clip.transition !== 'none' && clip.transitionSeconds !== null
         ? { transition_seconds: clip.transitionSeconds }
         : {}),
-      // 映す範囲は画像だけ
-      ...(clip.framing && clip.source.sourceSeconds === null ? { framing: clip.framing } : {}),
+      // 映す範囲は決めたときだけ送る（送らなければ、全体を収める）
+      ...(clip.framing ? { framing: clip.framing } : {}),
     })),
     // 全体より後ろから鳴らし始める音声は鳴らないので送らない
     audio_clips: audioClips
@@ -681,10 +681,10 @@ export function movieCandidates(jobs: Job[]): MovieCandidate[] {
   )
 }
 
-// ---- 画像の映す範囲
+// ---- 画像・動画の映す範囲
 
-// framing で画像を置くときの、広げた画像の大きさと、そこから切り抜く左上の位置（どれも画面の px）。
-// 画像を、画面（canvas）を余白なく覆う大きさにし、さらに zoom 倍にする。はみ出した幅・高さのうち、
+// framing で画像・動画を置くときの、広げた大きさと、そこから切り抜く左上の位置（どれも画面の px）。
+// image（もとの大きさ）を、画面（canvas）を余白なく覆う大きさにし、さらに zoom 倍にする。はみ出した幅・高さのうち、
 // framing.x・y 割のところから画面の大きさだけ切り抜く。バックエンドの media.framed_image_box と同じ計算（変えるときは両方を直す）
 export function framedImageBox(
   image: { width: number; height: number },
@@ -703,8 +703,8 @@ export function framedImageBox(
   }
 }
 
-// 画像を掴んで動かしたあとの framing。dx・dy は、動かした量をプレビューの幅・高さに対する割合で表したもの
-// （右・下へ動かすと、画像が右・下へずれて、左・上の部分が見えてくる）
+// 画像・動画を掴んで動かしたあとの framing。dx・dy は、動かした量をプレビューの幅・高さに対する割合で表したもの
+// （右・下へ動かすと、絵が右・下へずれて、左・上の部分が見えてくる）
 export function dragFraming(
   framing: ImageFraming,
   image: { width: number; height: number },
