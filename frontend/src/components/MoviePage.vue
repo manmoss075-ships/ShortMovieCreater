@@ -58,6 +58,7 @@ import AssetsIcon from './AssetsIcon.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
 import MovieTimeline from './MovieTimeline.vue'
+import RangePicker from './RangePicker.vue'
 import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
 
 const {
@@ -75,6 +76,7 @@ const {
   selectedSubtitle,
   selectedJoin,
   insertPlace,
+  picking,
   imageSeconds,
   playhead,
   pxPerSecond,
@@ -90,6 +92,7 @@ const {
   addCandidate,
   addCandidateById,
   addAsset,
+  repickRange,
   uploadFiles,
   loadBeats,
   addBeat,
@@ -135,6 +138,11 @@ const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, 
 useFrameRest(() => preview.playing.value)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
 const framing = useClipFraming(preview.current, orientation, updateVideo, select)
+
+// 「使うところを選ぶ」画面を開いたら、後ろのプレビューは止める
+watch(picking, (pick) => {
+  if (pick) preview.pause()
+})
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
 function onSeek(seconds: number) {
@@ -1024,6 +1032,9 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
           </label>
+          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" @click="repickRange(selectedVideo)">
+            {{ t({ en: 'Choose the part on a big screen', ja: '大きく開いて選び直す' }) }}
+          </button>
           <!-- 写真・動画の映し方。プレビューで掴んで動かしても変わる -->
           <label>
             {{ t({ en: 'Zoom', ja: '拡大' }) }}
@@ -1347,5 +1358,18 @@ const ORIENTATION_LABELS = {
         </div>
       </div>
     </div>
+
+    <!-- 長い動画を足すときと、選び直すときの「使うところを選ぶ」画面。
+         ほかの画面に移っている間は開かず（開くとその画面を押せなくなる）、戻ってきたら開く -->
+    <RangePicker
+      v-if="picking && tab === 'movie'"
+      :key="picking.id"
+      :url="picking.url"
+      :title="picking.title"
+      :seconds="picking.seconds"
+      :initial="picking.initial"
+      :max-ranges="picking.maxRanges"
+      @close="picking.done"
+    />
   </section>
 </template>
