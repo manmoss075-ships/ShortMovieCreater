@@ -193,7 +193,7 @@ function splitText(text: string): string[] {
   return parts.filter(Boolean)
 }
 
-export function movedNarration(draft: NarrationDraft): Moved {
+export function movedNarration(draft: NarrationDraft, nameOf: (text: Localized) => string): Moved {
   const lines = (draft.script?.lines ?? []).filter((line) => line.text.trim() !== '').sort((a, b) => a.start_seconds - b.start_seconds)
   const edit = emptyEdit(titleFrom(draft.script?.title || draft.theme))
   const track = edit.subtitleTracks[0]?.id ?? ''
@@ -216,7 +216,7 @@ export function movedNarration(draft: NarrationDraft): Moved {
     { label: { en: 'Instructions', ja: '指示' }, text: draft.instructions.trim() },
     { label: { en: 'Tone of voice', ja: '声の調子' }, text: draft.script?.voice_style.trim() ?? '' },
     { label: { en: 'How to read each line', ja: '行ごとの読み方' }, text: deliveries.join('\n') },
-    { label: { en: 'Voice', ja: '声' }, text: voice?.label.en ?? '' },
+    { label: { en: 'Voice', ja: '声' }, text: voice ? nameOf(voice.label) : '' },
   ]
   const written = edit.subtitles.length > 0
   return {

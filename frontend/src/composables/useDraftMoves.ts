@@ -102,7 +102,7 @@ const MOVES: { key: string; convert: (text: string) => Promise<Moved | null> | M
     key: 'narration-draft',
     convert: (text) => {
       const draft = parseNarrationDraft(text)
-      return draft && movedNarration(draft)
+      return draft && movedNarration(draft, t)
     },
   },
 ]
