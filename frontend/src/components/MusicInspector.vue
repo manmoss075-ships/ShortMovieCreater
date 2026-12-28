@@ -132,7 +132,7 @@ async function onEditBeat() {
 </script>
 
 <template>
-  <h2>{{ t({ en: 'Music', ja: '音楽' }) }}</h2>
+  <h2>{{ clip.speech ? t({ en: 'Voice', ja: '声' }) : t({ en: 'Music', ja: '音楽' }) }}</h2>
   <div class="music-head">
     <button type="button" class="music-play" :disabled="missing" :aria-label="playing ? t({ en: 'Stop', ja: '止める' }) : t({ en: 'Listen', ja: '聴く' })" @click="toggle">
       <span aria-hidden="true">{{ playing ? '■' : '▶' }}</span>
@@ -181,12 +181,12 @@ async function onEditBeat() {
     <input type="checkbox" :checked="clip.fadeOut" @change="change({ fadeOut: ($event.target as HTMLInputElement).checked })" />
     {{ t({ en: 'Fade out at the end', ja: '終わりは、だんだん小さくする' }) }}
   </label>
-  <label v-if="total > 0 && (clip.repeat > 1 || !fillsMovie(clip, total))" class="side-check">
+  <label v-if="!clip.speech && total > 0 && (clip.repeat > 1 || !fillsMovie(clip, total))" class="side-check">
     <input type="checkbox" :checked="fillsMovie(clip, total)" @change="onFill" />
     {{ t({ en: 'Repeat to the end of the video', ja: '動画の終わりまで繰り返す' }) }}
   </label>
 
-  <button type="button" class="quiet-button wide" @click="openMusic(clip.key)">{{ t({ en: 'Change the music', ja: '別の曲にする' }) }}</button>
+  <button v-if="!clip.speech" type="button" class="quiet-button wide" @click="openMusic(clip.key)">{{ t({ en: 'Change the music', ja: '別の曲にする' }) }}</button>
   <button v-if="clip.beatId" type="button" class="quiet-button wide" @click="onEditBeat">{{ t({ en: 'Edit this beat', ja: 'このビートを直す' }) }}</button>
 
   <details>
