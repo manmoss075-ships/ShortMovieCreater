@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
-import { MAX_IMPORT_SECONDS } from '../modules/youtube.ts'
+import { MAX_IMPORT_SECONDS, SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { Asset } from '../types/api.ts'
 import AssetGrid from './AssetGrid.vue'
 import YoutubeImport from './YoutubeImport.vue'
@@ -37,7 +37,7 @@ function makeVertical(asset: Asset) {
   <section class="youtube-page">
     <div class="youtube-picker">
       <h2>Import</h2>
-      <p class="note">
+      <p v-if="SHOW_YOUTUBE_IMPORT" class="note">
         {{
           t({
             en: `Import part of a YouTube video. No AI is used, so it's free (up to ${MAX_IMPORT_SECONDS} seconds at a time).`,
@@ -47,7 +47,7 @@ function makeVertical(asset: Asset) {
       </p>
 
       <div class="script-form">
-        <YoutubeImport @editing="editing = $event" />
+        <YoutubeImport v-if="SHOW_YOUTUBE_IMPORT" @editing="editing = $event" />
 
         <AssetGrid
           v-if="!editing"

@@ -1,11 +1,14 @@
-// 画面のタブ（ページ）。ヘッダーのメニューから開く画面と、「動画を作成」の中の2つの画面
+// 画面のタブ（ページ）。最初に開くホームと、ヘッダーのメニューから開く画面と、「動画を作成」の中の2つの画面
 // 「動画を作成」はふだん YouTube の画面を開き、AI の画面へは画面の下のリンクから移る
 
 import type { Localized } from './i18n.ts'
+import { SHOW_YOUTUBE_IMPORT } from './youtube.ts'
 
+// home（ホーム）はメニューには出さず、ヘッダーの題字から開く。
 // settings（設定）と guide（使い方）はメニューには出さず、ヘッダーの設定（歯車）のボタンから開く。
 // 使い方は設定のページの中のタブ（URL は「#/settings/guide」）
 export type Tab =
+  | 'home'
   | 'create'
   | 'script'
   | 'narration'
@@ -27,6 +30,13 @@ export type CreateTab = 'script' | 'youtube'
 export type MenuItem = { label: string; tab: Tab; createTab?: CreateTab; description?: Localized; heading?: Localized }
 export type Menu = { label: string; items: MenuItem[] }
 
+const IMPORT_ITEM: MenuItem = {
+  label: 'Import',
+  tab: 'create',
+  createTab: 'youtube',
+  description: { en: 'Bring in videos from YouTube', ja: 'YouTubeから取り込む' },
+}
+
 export const MENUS: Menu[] = [
   { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats', description: { en: 'Make beats', ja: 'ビートを作る' } }] },
   // Movie Editor はタイムラインで動画・画像・音声を並べて、1本の動画にする。
@@ -37,7 +47,7 @@ export const MENUS: Menu[] = [
     label: 'Movie',
     items: [
       { label: 'Movie Editor', tab: 'movie', description: { en: 'Join and edit videos', ja: '動画をつないで編集する' } },
-      { label: 'Import', tab: 'create', createTab: 'youtube', description: { en: 'Bring in videos from YouTube', ja: 'YouTubeから取り込む' } },
+      ...(SHOW_YOUTUBE_IMPORT ? [IMPORT_ITEM] : []),
       { label: 'Shorts', tab: 'vertical', description: { en: 'Make it vertical and add text', ja: '縦型にして文字を入れる' } },
       {
         label: 'Scenario',
@@ -86,9 +96,11 @@ export type Location = { tab: Tab; createTab: CreateTab }
 
 // URL の「#/create/youtube」「#/jobs」の部分から、開くタブを決める。
 // 「動画を作成」の中の画面は、ほかのタブを見ている間も覚えておけるよう、ほかのタブでは fallback を使う。
-// 「動画を作成」で画面の指定が無ければ（「#/create」や、「#」の無い最初の URL）、ふだんの YouTube の画面を開く
+// 「動画を作成」で画面の指定が無ければ（「#/create」）、ふだんの YouTube の画面を開く。
+// 何も付かない最初の URL ではホームを開く
 export function parseHash(hash: string, fallback: CreateTab = 'youtube'): Location {
   const [first, second] = hash.replace(/^#\/?/, '').split('/')
+  if (!first || first === 'home') return { tab: 'home', createTab: fallback }
   if (first === 'settings') return { tab: second === 'guide' ? 'guide' : 'settings', createTab: fallback }
   // 「#/guide」は、使い方が上部のタブだったころの URL
   if (first === 'guide') return { tab: 'guide', createTab: fallback }

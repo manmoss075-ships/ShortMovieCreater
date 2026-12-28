@@ -15,6 +15,10 @@ watch(
   (editing) => emit('editing', editing),
 )
 
+// 開いてすぐ貼れるよう、使う側から URL の欄に移れるようにする（範囲を決めている間は欄が無いので何もしない）
+const urlInput = ref<HTMLInputElement | null>(null)
+defineExpose({ focusUrl: () => urlInput.value?.focus({ preventScroll: true }) })
+
 const playerBox = ref<HTMLElement | null>(null)
 const videoId = computed(() => info.value?.video_id ?? null)
 const player = useYoutubePlayer(playerBox, videoId)
@@ -74,6 +78,7 @@ function useCurrent(handle: 'start' | 'end') {
     <!-- Enter で読み込む（フォームの中に置かれても、そのフォームの送信は走らせない） -->
     <div v-if="!info" class="youtube-url">
       <input
+        ref="urlInput"
         v-model="url"
         type="url"
         inputmode="url"
