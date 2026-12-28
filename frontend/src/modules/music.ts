@@ -24,6 +24,16 @@ export function musicOf(clip: AudioClip, total: number): AudioClip {
   return fillMovie({ ...clip, at: 0, fadeOut: true }, total)
 }
 
+// 音楽の終わりを小さくする長さ（秒）。バックエンドの media.py と同じ
+const FADE_SECONDS = 1
+
+// at 秒目に鳴らす大きさ。終わり（動画より長ければ動画の終わり）の1秒で消していく
+export function musicVolumeAt(clip: AudioClip, at: number, total: number): number {
+  if (!clip.fadeOut) return clip.volume
+  const end = total > 0 ? Math.min(audioEnd(clip), total) : audioEnd(clip)
+  return clip.volume * clamp((end - at) / FADE_SECONDS, 0, 1)
+}
+
 // clip の曲を、next の曲に入れ替える。置いた位置・大きさ・終わり方は残し、動画の終わりまで鳴っていたなら、次の曲もそうする
 export function replaceMusic(clip: AudioClip, next: AudioClip, total: number): AudioClip {
   const replaced = { ...next, key: clip.key, at: clip.at, volume: clip.volume, fadeOut: clip.fadeOut }
@@ -37,7 +47,7 @@ export function heardRange(clip: AudioClip, total: number): { start: number; end
 }
 
 // 使うところを、もとの音声の range の間にする。動画の終わりまで鳴っていたなら、鳴り続けるよう繰り返す回数を合わせる
-export function useMusicRange(clip: AudioClip, range: { start: number; end: number }, total: number): AudioClip {
+export function withMusicRange(clip: AudioClip, range: { start: number; end: number }, total: number): AudioClip {
   const start = snap(clamp(range.start, 0, clip.sourceSeconds - MIN_CLIP_SECONDS))
   const seconds = snap(clamp(range.end - start, MIN_CLIP_SECONDS, clip.sourceSeconds - start))
   const next = { ...clip, start, seconds }
@@ -51,7 +61,7 @@ export function slideMusic(clip: AudioClip, start: number, total: number): Audio
   const next = snap(clamp(start, 0, Math.max(0, clip.sourceSeconds - length)))
   // もとの終わりまで使っていたなら、動かしても終わりまで使う（あとで場面を足したときに、続きが鳴るように）
   const toEnd = clip.start + clip.seconds >= clip.sourceSeconds - 0.15
-  return useMusicRange(clip, { start: next, end: toEnd ? clip.sourceSeconds : next + Math.min(clip.seconds, clip.sourceSeconds - next) }, total)
+  return withMusicRange(clip, { start: next, end: toEnd ? clip.sourceSeconds : next + Math.min(clip.seconds, clip.sourceSeconds - next) }, total)
 }
 
 // 音の大きさを、count 本の棒の高さ（0〜1）にする。samples は1つのチャンネルの波形

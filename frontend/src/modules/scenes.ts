@@ -1,6 +1,6 @@
 // 場面（映像のクリップ）と字幕を、いっしょに扱うための計算。Vue も fetch も使わない。
 // 字幕の時間は、タイムラインの頭からの秒で持つ（つなぎ目を重ねて短くなる分は、書き出すときにバックエンドが引く）。
-// 字幕は、始まりの時刻に映っている場面のものとする
+// 字幕は、始まりの時刻に映っている場面のものとする。別の段の字幕は同じ時間に出せるので、重なりは同じ段の中だけで見る
 
 import {
   DEFAULT_SUBTITLE_SECONDS,
@@ -50,8 +50,9 @@ function headCut(before: VideoClip, after: VideoClip): number {
   return overlaps ? after.start - before.start : 0
 }
 
+// 同じ段で、出ている時間が重なっているか
 function overlap(a: SubtitleClip, b: SubtitleClip): boolean {
-  return a.at < subtitleEnd(b) - EPSILON && b.at < subtitleEnd(a) - EPSILON
+  return a.track === b.track && a.at < subtitleEnd(b) - EPSILON && b.at < subtitleEnd(a) - EPSILON
 }
 
 // 場面の並びを before から after に変えたときの、字幕の新しい並び。
@@ -92,12 +93,13 @@ export function followScenes(before: VideoClip[], after: VideoClip[], subtitles:
   return settled.length === subtitles.length && settled.every((subtitle, index) => subtitle === subtitles[index]) ? subtitles : settled
 }
 
-// 動かした結果、新しく時間が重なった字幕を離す。前の字幕を、後ろの字幕の始まりまでに縮める。
+// 動かした結果、同じ段の中で新しく時間が重なった字幕を離す。前の字幕を、後ろの字幕の始まりまでに縮める。
 // もとから重なっていたものは、直すのを利用者に任せて、そのままにする
 function keepApart(before: SubtitleClip[], moved: SubtitleClip[]): SubtitleClip[] {
   const original = new Map(before.map((subtitle) => [subtitle.key, subtitle]))
   const fixed = new Map(moved.map((subtitle) => [subtitle.key, subtitle]))
-  const order = [...moved].sort((a, b) => a.at - b.at).map((subtitle) => subtitle.key)
+  // 段ごとに、時間の順
+  const order = [...moved].sort((a, b) => (a.track === b.track ? a.at - b.at : a.track < b.track ? -1 : 1)).map((subtitle) => subtitle.key)
   for (const [index, key] of order.entries()) {
     const first = fixed.get(key)
     const second = fixed.get(order[index + 1] ?? '')
@@ -149,20 +151,23 @@ function slotWithin(from: number, until: number): SubtitleSlot | null {
   return { at, seconds: snap(Math.min(DEFAULT_SUBTITLE_SECONDS, room)) }
 }
 
-// index 番目の場面の、いちばん後ろに書き足す字幕の時間。前の字幕のすぐ後ろから2秒で、場面に収まらなければ縮める。
+// index 番目の場面の、いちばん後ろに書き足す、段 track の字幕の時間。前の字幕のすぐ後ろから2秒で、場面に収まらなければ縮める。
 // 入るところが無ければ null（次の場面に書く）
-export function slotInScene(clips: VideoClip[], subtitles: SubtitleClip[], index: number): SubtitleSlot | null {
+export function slotInScene(clips: VideoClip[], subtitles: SubtitleClip[], track: string, index: number): SubtitleSlot | null {
   const scene = clips[index]
   if (!scene) return null
   const start = videoStarts(clips)[index] ?? 0
   const end = start + scene.seconds
-  const from = subtitles.reduce((latest, subtitle) => (subtitle.at < end - EPSILON ? Math.max(latest, subtitleEnd(subtitle)) : latest), start)
+  const from = subtitles.reduce(
+    (latest, subtitle) => (subtitle.track === track && subtitle.at < end - EPSILON ? Math.max(latest, subtitleEnd(subtitle)) : latest),
+    start,
+  )
   return slotWithin(from, end)
 }
 
-// from 秒目より後ろで、はじめに空いているところ。場面をまたがず、ほかの字幕にもぶつからないようにする。無ければ null
-export function nextSlot(clips: VideoClip[], subtitles: SubtitleClip[], from: number): SubtitleSlot | null {
-  const ordered = [...subtitles].sort((a, b) => a.at - b.at)
+// 段 track の、from 秒目より後ろで、はじめに空いているところ。場面をまたがず、同じ段の字幕にもぶつからないようにする。無ければ null
+export function nextSlot(clips: VideoClip[], subtitles: SubtitleClip[], track: string, from: number): SubtitleSlot | null {
+  const ordered = subtitles.filter((subtitle) => subtitle.track === track).sort((a, b) => a.at - b.at)
   const starts = videoStarts(clips)
   for (const [index, scene] of clips.entries()) {
     const start = starts[index] ?? 0
@@ -189,11 +194,12 @@ export function subtitleLines(text: string): string[] {
     .filter((line) => line !== '')
 }
 
-// lines を、from 秒目より後ろの空いているところに、1行ずつ字幕にして入れる。make は、文字と時間から字幕を作る。
+// lines を、段 track の from 秒目より後ろの空いているところに、1行ずつ字幕にして入れる。make は、文字と時間から（同じ段の）字幕を作る。
 // 入りきらなかった行の数を left で返す
 export function insertLines(
   clips: VideoClip[],
   subtitles: SubtitleClip[],
+  track: string,
   from: number,
   lines: string[],
   make: (text: string, slot: SubtitleSlot) => SubtitleClip,
@@ -202,7 +208,7 @@ export function insertLines(
   const added: SubtitleClip[] = []
   let at = from
   for (const line of lines) {
-    const slot = subtitles.length + added.length < limit ? nextSlot(clips, [...subtitles, ...added], at) : null
+    const slot = subtitles.length + added.length < limit ? nextSlot(clips, [...subtitles, ...added], track, at) : null
     if (!slot) break
     added.push(make(line, slot))
     at = slot.at + slot.seconds
@@ -210,7 +216,13 @@ export function insertLines(
   return { subtitles: [...subtitles, ...added], added, left: lines.length - added.length }
 }
 
-// 字幕 second を、前の字幕 first につなぐ。同じ場面の字幕なら、second の終わりまで出す。長すぎてつなげなければ null
+// 同じ段の、clip のすぐ前（direction が -1）か後ろ（1）の字幕。無ければ null
+export function neighborSubtitle(subtitles: SubtitleClip[], clip: SubtitleClip, direction: 1 | -1): SubtitleClip | null {
+  const ordered = subtitles.filter((subtitle) => subtitle.track === clip.track).sort((a, b) => a.at - b.at)
+  return ordered[ordered.findIndex((subtitle) => subtitle.key === clip.key) + direction] ?? null
+}
+
+// 字幕 second を、同じ段の前の字幕 first につなぐ。同じ場面の字幕なら、second の終わりまで出す。長すぎてつなげなければ null
 export function joinSubtitles(clips: VideoClip[], first: SubtitleClip, second: SubtitleClip): SubtitleClip | null {
   const text = first.text + second.text
   if (text.length > MAX_SUBTITLE_LENGTH) return null

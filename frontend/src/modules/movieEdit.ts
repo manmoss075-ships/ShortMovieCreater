@@ -8,7 +8,7 @@ import {
   clamp,
   DEFAULT_CAPTION_STYLE,
   type FixedText,
-  type FixedTextRole,
+  FIXED_TEXT_ROLES,
   type ImageFraming,
   MAX_AUDIO_REPEAT,
   MAX_BOTTOM_TEXT_LENGTH,
@@ -217,7 +217,6 @@ function parseSubtitleStyle(value: unknown): TextStyle | null {
   return style && { ...style, size: clamp(style.size, MIN_CAPTION_SIZE, MAX_CAPTION_SIZE) }
 }
 
-const FIXED_TEXT_ROLES: readonly FixedTextRole[] = ['title', 'artist', 'bottom']
 
 // ずっと出す文字。1つの役割につき、はじめの1つだけを読む
 function parseFixedTexts(value: unknown): FixedText[] {

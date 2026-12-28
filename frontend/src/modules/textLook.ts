@@ -4,18 +4,24 @@ import type { TextStyle, TextStyles } from '../types/api.ts'
 import type { Localized } from './i18n.ts'
 import { MAX_TEXT_SIZE, MIN_TEXT_SIZE, toColorInput } from './layoutStyle.ts'
 import {
+  captionBandColor,
+  type CaptionPosition,
+  captionSize,
   type CaptionStyle,
   clamp,
-  DEFAULT_CAPTION_STYLE,
   type FixedText,
   type FixedTextRole,
   fixedTextStyle,
+  MAX_BOTTOM_TEXT_LENGTH,
   MAX_CAPTION_SIZE,
+  MAX_HEADING_LENGTH,
+  MAX_SUBTITLE_LENGTH,
   MIN_CAPTION_SIZE,
   MOVIE_CAPTION,
   type MovieOrientation,
   type SubtitleClip,
   subtitleTextStyle,
+  type SubtitleTrack,
 } from './movie.ts'
 
 // 見た目を選べる文字。字幕か、ずっと出す文字の役割
@@ -57,6 +63,12 @@ export function withBandColor(style: TextStyle, color: string): TextStyle {
   return { ...style, highlight: color + alpha }
 }
 
+// 帯を付ける・外す。外すと映像に埋もれるので、代わりに影を付ける
+export function toggleBand(style: TextStyle): TextStyle {
+  const { shadow: _, ...rest } = style
+  return style.highlight === '' ? { ...rest, highlight: '#000000b3' } : { ...rest, highlight: '', shadow: true }
+}
+
 // ---- 大きさ
 
 // 既定の大きさの何倍か
@@ -91,17 +103,62 @@ export function stepSize(kind: TextKind, size: number, direction: 1 | -1): numbe
 
 // ---- 選んでいる文字
 
-// 字幕と、ずっと出す文字を、同じように扱うための形。key は selectedKey と同じ
-export type StageText = { kind: 'subtitle'; key: string; subtitle: SubtitleClip } | { kind: FixedTextRole; key: string; fixed: FixedText }
+// 字幕と、ずっと出す文字を、同じように扱うための形。key は selectedKey と同じ。track は、その字幕の段
+export type StageText =
+  | { kind: 'subtitle'; key: string; subtitle: SubtitleClip; track: SubtitleTrack }
+  | { kind: FixedTextRole; key: string; fixed: FixedText }
 
 // 文字の今の見た目
-export function lookOf(text: StageText, caption: CaptionStyle, orientation: MovieOrientation, styles: TextStyles): TextStyle {
-  return text.kind === 'subtitle' ? subtitleTextStyle(text.subtitle, caption, orientation) : fixedTextStyle(text.fixed, styles)
+export function lookOf(text: StageText, orientation: MovieOrientation, styles: TextStyles): TextStyle {
+  return text.kind === 'subtitle' ? subtitleTextStyle(text.subtitle, text.track.look, orientation) : fixedTextStyle(text.fixed, styles)
 }
 
-// 決まった見た目に戻したときの style。字幕は、作品全体の見た目を変えてあるなら、はじめの見た目を1つずつ持つ
-export function defaultLook(text: StageText, caption: CaptionStyle, orientation: MovieOrientation): TextStyle | null {
-  if (text.kind !== 'subtitle') return null
-  const plain = subtitleTextStyle({ ...text.subtitle, style: null }, DEFAULT_CAPTION_STYLE, orientation)
-  return JSON.stringify(plain) === JSON.stringify(subtitleTextStyle({ ...text.subtitle, style: null }, caption, orientation)) ? null : plain
+export function contentOf(text: StageText): string {
+  return text.kind === 'subtitle' ? text.subtitle.text : text.fixed.text
+}
+
+export function placeOf(text: StageText): CaptionPosition | null {
+  return text.kind === 'subtitle' ? text.subtitle.position : text.fixed.position
+}
+
+// 文字数の上限
+export function maxLengthOf(kind: TextKind): number {
+  return kind === 'subtitle' ? MAX_SUBTITLE_LENGTH : kind === 'bottom' ? MAX_BOTTOM_TEXT_LENGTH : MAX_HEADING_LENGTH
+}
+
+// ---- 字幕の段の見た目
+
+// 見た目 style を、段の見た目（大きさ・色・帯だけ）で表したもの。影・細字・明朝・ほかの濃さの帯は、段では持てないので null
+function trackLookOf(style: TextStyle): CaptionStyle | null {
+  if (style.shadow || !style.bold || style.family !== 'gothic') return null
+  const look = { size: style.size, color: style.color, band: style.highlight === '' ? null : style.highlight.slice(0, 7) }
+  return (captionBandColor(look) ?? '') === style.highlight ? look : null
+}
+
+// 見た目 style を、段 track のすべての字幕に使う。段の見た目で表せれば段に、表せなければ字幕1つずつに持たせる
+export function lookForTrack(
+  subtitles: SubtitleClip[],
+  track: SubtitleTrack,
+  style: TextStyle,
+): { subtitles: SubtitleClip[]; track: SubtitleTrack } {
+  const look = trackLookOf(style)
+  return {
+    track: look ? { ...track, look } : track,
+    subtitles: subtitles.map((clip) => (clip.track === track.id ? { ...clip, style: look ? null : style } : clip)),
+  }
+}
+
+// 段の見た目を before から after に変えたとき、自分の見た目を持つ字幕にも、変えたところ（大きさ・色・帯）だけを当てる
+export function followTrackLook(
+  subtitles: SubtitleClip[],
+  before: SubtitleTrack,
+  after: SubtitleTrack,
+  orientation: MovieOrientation,
+): SubtitleClip[] {
+  const changes: Partial<TextStyle> = {}
+  if (before.look.size !== after.look.size) changes.size = captionSize(after.look, orientation)
+  if (before.look.color !== after.look.color) changes.color = after.look.color
+  if (before.look.band !== after.look.band) changes.highlight = captionBandColor(after.look) ?? ''
+  if (Object.keys(changes).length === 0) return subtitles
+  return subtitles.map((clip) => (clip.track === after.id && clip.style ? { ...clip, style: { ...clip.style, ...changes } } : clip))
 }

@@ -145,6 +145,7 @@ export type SubtitleTrack = { id: string; name: string; position: CaptionPositio
 // 動画の間ずっと出す文字。1つの役割につき1つまで。position が null なら役割ごとの決まった場所、
 // style が null なら決まった見た目（Shorts と同じく、保存した見た目か layout.toml）。バックエンドの MovieFixedText と同じ形
 export type FixedTextRole = 'title' | 'artist' | 'bottom'
+export const FIXED_TEXT_ROLES: FixedTextRole[] = ['title', 'artist', 'bottom']
 export type FixedText = { role: FixedTextRole; text: string; position: CaptionPosition | null; style: TextStyle | null }
 
 let counter = 0
@@ -375,6 +376,10 @@ export const SUBTITLE_TRACK_KINDS: Record<SubtitleTrackKind, { label: Localized;
   aside: { label: { en: 'Aside', ja: 'ツッコミ' }, y: 0.62, look: { size: null, color: '#000000', band: '#ffff00' } },
   text: { label: { en: 'Subtitles', ja: '字幕' }, y: 0.62, look: DEFAULT_CAPTION_STYLE },
 }
+// 段の名前。付けていなければ「字幕」
+export function trackNameOf(track: SubtitleTrack): string | Localized {
+  return track.name.trim() || SUBTITLE_TRACK_KINDS.text.label
+}
 // 決まった高さをほかの段が使っているときに、代わりに使う高さ
 const TRACK_HEIGHTS = [0.62, 0.5, 0.38, 0.26, 0.14]
 
@@ -426,7 +431,6 @@ export function captionBandColor(style: CaptionStyle): string | null {
   return style.band === null ? null : style.band + CAPTION_BAND_ALPHA
 }
 
-// 字幕の見た目が既定のままか
 // 字幕1つの見た目を、ほかの文字と同じ形（TextStyle）にする。その字幕の style が無ければ、段の見た目（style）。
 // バックエンドの layout.caption_text_style と同じ値にする（変えるときは両方を直す）
 export function subtitleTextStyle(clip: SubtitleClip, style: CaptionStyle, orientation: MovieOrientation): TextStyle {
@@ -799,6 +803,11 @@ const FIXED_PREFIX = 'fixed:'
 
 export function fixedKey(role: FixedTextRole): string {
   return FIXED_PREFIX + role
+}
+
+// selectedKey がずっと出す文字なら、その役割。違えば null
+export function fixedRoleOf(key: string | null): FixedTextRole | null {
+  return FIXED_TEXT_ROLES.find((role) => fixedKey(role) === key) ?? null
 }
 
 // ---- つなぎ目の効果
