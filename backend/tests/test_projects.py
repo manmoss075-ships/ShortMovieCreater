@@ -1,22 +1,28 @@
 """作品の保存と、作品から作った動画とのつながりを確かめる。動画を作るのには本物の ffmpeg を使う。"""
 
 import json
+import os
 import threading
+import time
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import media
 from app.config import Settings
 from app.main import app
+from app.services import movie
 from app.services import project as project_service
 from app.services import video as video_service
+from tests.test_video_library import make_mp4
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def storage(monkeypatch, tmp_path):
-    """作品・動画・ごみ箱を一時フォルダーにする。"""
+    """作品・動画・ごみ箱を一時フォルダーにし、ジョブの記録を空にする。"""
     settings = Settings(
         _env_file=None,
         project_dir=tmp_path / "projects",
@@ -25,7 +31,9 @@ def storage(monkeypatch, tmp_path):
     )
     for module in (project_service, video_service):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
-    return settings
+    movie.runner.clear()
+    yield settings
+    movie.runner.clear()
 
 
 # 画面の MovieEdit の代わり。バックエンドは中を見ないので、知らない項目も入れておく
@@ -283,3 +291,154 @@ def test_無い作品は404(storage, project_id):
     assert client.post(f"{url}/copy").status_code == 404
     assert client.delete(url).status_code == 404
     assert (storage.project_dir / "memo.json").is_file()
+
+
+# --- 動画とのつながり ---
+
+
+@pytest.fixture
+def source(storage) -> str:
+    """書き出しの材料にする、作ってある動画。情報のファイルは無い（作品が無かったころの動画と同じ）。"""
+    video_id = uuid.uuid4().hex
+    make_mp4(storage.video_dir / f"{video_id}.mp4", seconds=1)
+    return video_id
+
+
+def export(source: str, project_id: str | None) -> dict:
+    """作品を書き出し、できた動画を返す。"""
+    body = {"video_clips": [{"video_id": source, "seconds": 0.5}], "project_id": project_id}
+    response = client.post("/api/movies", json=body)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    deadline = time.monotonic() + 60
+    while job["status"] == "running":
+        assert time.monotonic() < deadline, "ジョブが終わらない"
+        time.sleep(0.02)
+        job = client.get(f"/api/movies/jobs/{job['id']}").json()
+    assert job["status"] == "done", job["error"]
+    return job["video"]
+
+
+def export_state(project_id: str) -> tuple[list[str], bool]:
+    """一覧に出る書き出しの状態。1件で読んでも同じことも確かめる。"""
+    [listed] = [item for item in client.get("/api/projects").json() if item["id"] == project_id]
+    detail = client.get(f"/api/projects/{project_id}").json()
+    assert (detail["exports"], detail["changed"]) == (listed["exports"], listed["changed"])
+    return listed["exports"], listed["changed"]
+
+
+def test_書き出すと_動画に作品と依頼の時点の日時が残る(source):
+    saved = create()
+    assert export_state(saved["id"]) == ([], False)
+
+    video = export(source, saved["id"])
+
+    assert (video["project_id"], video["project_edited_at"]) == (saved["id"], saved["edited_at"])
+    assert export_state(saved["id"]) == ([video["id"]], False)
+    # 動画の名前を変えても、つながりは残る
+    client.patch(f"/api/videos/{video['id']}", json={"title": "完成"})
+    assert export_state(saved["id"]) == ([video["id"]], False)
+
+
+def test_書き出したあとに_中身を直すと変更あり_名前だけなら変更なし(source):
+    saved = create()
+    first = export(source, saved["id"])
+
+    renamed = put(saved, title="夜の歌").json()
+    assert (renamed["exports"], renamed["changed"]) == ([first["id"]], False)
+    edited = put(renamed, edit={"videoClips": []}).json()
+    assert (edited["exports"], edited["changed"]) == ([first["id"]], True)
+    assert export_state(saved["id"]) == ([first["id"]], True)
+
+    second = export(source, saved["id"])
+    assert export_state(saved["id"]) == ([second["id"], first["id"]], False)
+
+
+def test_書き出している間に直したら変更あり(source, monkeypatch):
+    saved = create()
+    original = media.concat_videos
+
+    def concat_videos(*args, **kwargs):
+        # 動画を作っている途中で、画面が作品を保存した、という形にする
+        assert put(saved, edit={"videoClips": []}).status_code == 200
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(media, "concat_videos", concat_videos)
+
+    video = export(source, saved["id"])
+
+    assert video["project_edited_at"] == saved["edited_at"]
+    assert export_state(saved["id"]) == ([video["id"]], True)
+
+
+def test_書き出した動画は新しい順で_ほかの作品の動画と削除した動画は入らない(storage, source):
+    saved, other = create(), create(title="ほか")
+    videos = [export(source, project_id)["id"] for project_id in (saved["id"], saved["id"], other["id"])]
+    for video_id, timestamp in zip(videos, (2000, 1000, 3000), strict=True):
+        os.utime(storage.video_dir / f"{video_id}.mp4", (timestamp, timestamp))
+    assert export_state(saved["id"])[0] == [videos[0], videos[1]]
+
+    client.delete(f"/api/videos/{videos[0]}")
+
+    assert export_state(saved["id"])[0] == [videos[1]]
+    assert export_state(other["id"])[0] == [videos[2]]
+
+
+def test_複製した作品には_もとの作品の動画を引き継がない(source):
+    saved = create()
+    export(source, saved["id"])
+
+    copied = client.post(f"/api/projects/{saved['id']}/copy").json()
+
+    assert (copied["exports"], copied["changed"]) == ([], False)
+
+
+def test_作品を消しても動画は残り_戻すとまたつながる(source):
+    saved = create()
+    video = export(source, saved["id"])
+
+    client.delete(f"/api/projects/{saved['id']}")
+
+    assert video in client.get("/api/videos").json()
+    assert client.get(video["url"]).status_code == 200
+    restored = client.post(f"/api/projects/{saved['id']}/restore").json()
+    assert (restored["exports"], restored["changed"]) == ([video["id"]], False)
+
+
+@pytest.mark.parametrize(("project_id", "status"), [("0" * 32, 400), ("../secret", 422)])
+def test_無い作品の書き出しは_始める前に断る(source, project_id, status):
+    body = {"video_clips": [{"video_id": source, "seconds": 0.5}], "project_id": project_id}
+
+    response = client.post("/api/movies", json=body)
+
+    assert response.status_code == status
+    if status == 400:
+        assert "作品が見つかりません" in response.json()["detail"]
+    assert movie.list_movie_jobs() == []
+
+
+def test_作品でない動画と_項目の無い前の動画も読める(storage, source):
+    made = export(source, None)
+    assert (made["project_id"], made["project_edited_at"]) == (None, None)
+    # 作品が無かったころに残した情報
+    old = {"title": "前の動画", "kind": "movie", "orientation": "vertical", "duration_seconds": 1}
+    info = storage.video_dir / f"{source}.json"
+    info.write_text(json.dumps(old), encoding="utf-8")
+
+    videos = {video["id"]: video for video in client.get("/api/videos").json()}
+
+    assert (videos[source]["title"], videos[source]["kind"]) == ("前の動画", "movie")
+    assert (videos[source]["project_id"], videos[source]["project_edited_at"]) == (None, None)
+    # 読むだけでは、前のファイルを書き換えない
+    assert json.loads(info.read_text(encoding="utf-8")) == old
+
+
+def test_作品を読んでも_情報の無い前の動画のファイルは調べない(source, monkeypatch):
+    calls = []
+    monkeypatch.setattr(media, "video_size", lambda path: calls.append(path))
+
+    saved = create()
+    put(saved, title="夜の歌")
+    client.get("/api/projects")
+
+    assert calls == []

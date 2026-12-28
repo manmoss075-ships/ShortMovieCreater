@@ -64,6 +64,10 @@ class ProjectSummary(BaseModel):
     created_at: datetime = Field(description="作った日時")
     updated_at: datetime = Field(description="最後に保存した日時")
     edited_at: datetime = Field(description="edit の中身が最後に変わった日時。名前だけの変更では進まない")
+    exports: list[str] = Field(description="この作品から作った動画のID。新しい順。削除した動画は含めない")
+    changed: bool = Field(
+        description="最後に書き出したあと（書き出している間を含む）に edit が変わったか。書き出した動画が無ければ false"
+    )
 
 
 class Project(ProjectSummary):

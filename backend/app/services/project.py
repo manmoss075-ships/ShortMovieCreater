@@ -25,7 +25,9 @@ from app.schemas.project import (
     ProjectUpdate,
     SavedProject,
 )
+from app.schemas.video import Video
 from app.services.trash import AlreadyExistsError, move_to_trash, restore_from_trash
+from app.services.video import list_project_videos
 
 logger = logging.getLogger(__name__)
 
@@ -99,20 +101,33 @@ def list_projects() -> list[ProjectSummary]:
         return []
     projects = [project for path in folder.glob("*.json") if (project := _read(path)) is not None]
     projects.sort(key=lambda project: project.updated_at, reverse=True)
-    return [_summary(project) for project in projects]
+    videos = list_project_videos()
+    return [_summary(project, videos) for project in projects]
 
 
-def _summary(project: SavedProject) -> ProjectSummary:
-    return ProjectSummary(**project.model_dump(exclude={"edit"}))
+def _summary(project: SavedProject, videos: list[Video]) -> ProjectSummary:
+    """作品に、書き出しの状態を付ける。videos は、作品から作った動画の新しい順の一覧。"""
+    exports = [video for video in videos if video.project_id == project.id]
+    return ProjectSummary(
+        **project.model_dump(exclude={"edit"}),
+        exports=[video.id for video in exports],
+        changed=bool(exports) and exports[0].project_edited_at != project.edited_at,
+    )
 
 
 def _detail(project: SavedProject) -> Project:
-    return Project(**_summary(project).model_dump(), edit=project.edit)
+    return Project(**_summary(project, list_project_videos()).model_dump(), edit=project.edit)
 
 
 def get_project(project_id: str) -> Project | None:
     project = _load(project_id)
     return None if project is None else _detail(project)
+
+
+def project_edited_at(project_id: str) -> datetime | None:
+    """編集の中身が最後に変わった日時。作品が無ければ None。"""
+    project = _load(project_id)
+    return None if project is None else project.edited_at
 
 
 def create_project(content: ProjectInput) -> Project:
@@ -199,4 +214,4 @@ def restore_project(project_id: str) -> ProjectSummary | None:
             return None
         restore_from_trash(trashed, path.parent)
     logger.info("削除した作品を戻しました: 作品ID=%s", project_id)
-    return _summary(project)
+    return _summary(project, list_project_videos())
