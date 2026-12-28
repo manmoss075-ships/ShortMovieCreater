@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app import layout, media
 from app.config import Settings
@@ -893,3 +894,69 @@ def test_字幕の見た目がおかしければ422を返す(storage, style):
     )
 
     assert response.status_code == 422
+
+
+# --- 字幕の見た目を、ほかの文字と同じ形（TextStyle）でも描く ---
+
+
+def old_render_caption(canvas, caption, text, name, center=None, look=layout.CaptionStyle()):
+    """TextStyle でも描けるように広げる前（17b8a1d）の layout.render_caption の写し。絵が変わっていないことを見比べる。"""
+    width, height = canvas
+    style = layout.TextStyle(
+        size=look.size or caption.size,
+        color=look.color,
+        bold=True,
+        highlight=look.highlight(),
+        max_lines=caption.max_lines,
+    )
+    lines = layout._wrap(text, style, layout._text_width(width - caption.padding_x * 2, style), name)
+    blocks = [(lines, style)] if lines else []
+    if center is None or not lines:
+        return layout._render(
+            width, height, None, blocks, caption.line_spacing, 0, name, padding_y=caption.margin_bottom, align="bottom"
+        )
+    total = round(style.size * caption.line_spacing) * len(lines)
+    pad = layout._band_padding(style)[1] * 2
+    block = layout._render(width, total + pad * 2, None, blocks, caption.line_spacing, 0, name)
+    left, _, right, _ = block.getbbox() or (0, 0, width, 0)
+    if not style.highlight:
+        half = max(width // 2 - left, right - width // 2)
+        left, right = max(width // 2 - half, 0), min(width // 2 + half, width)
+    block = block.crop((left, 0, right, block.height))
+    x = min(max(round(center[0] * width - block.width / 2), 0), width - block.width)
+    y = min(max(round(center[1] * height - total / 2), 0), height - total)
+    image = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    image.paste(block, (x, y - pad))
+    return image
+
+
+@pytest.mark.parametrize("orientation", list(movie.CAPTIONS))
+@pytest.mark.parametrize("center", [None, (0.5, 0.5), (0.2, 0.8), (1, 1)])
+@pytest.mark.parametrize("look", [{}, {"size": 100, "color": RED, "band": BLUE}, {"band": None}])
+@pytest.mark.parametrize("text", ["字幕です。", "折り返して2行より長くなる字幕を描いて確かめる"])
+def test_今までの字幕の絵は1ピクセルも変わらない(orientation, center, look, text):
+    canvas, caption = (orientation.width, orientation.height), movie.CAPTIONS[orientation]
+    style = layout.CaptionStyle(**look)
+
+    before = old_render_caption(canvas, caption, text, "字幕", center, style)
+
+    assert layout.render_caption(canvas, caption, text, "字幕", center, style).tobytes() == before.tobytes()
+    # 同じ見た目を TextStyle で渡しても、同じ絵になる
+    as_text = layout.caption_text_style(caption, style)
+    assert layout.render_caption(canvas, caption, text, "字幕", center, as_text).tobytes() == before.tobytes()
+
+
+def test_TextStyleの書体と太字で描ける():
+    def draw(**style):
+        look = layout.TextStyle(size=60, color="#FFFFFF", **style)
+        return layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "書体", "字幕", None, look).tobytes()
+
+    assert len({draw(), draw(bold=True), draw(family="mincho"), draw(family="mincho", bold=True)}) == 4
+
+
+def test_画面の高さに収まらない文字は_切らずにLayoutErrorにする():
+    look = layout.TextStyle(size=300, color="#FFFFFF", max_lines=3)
+
+    # 1行が390px なので、3行（1170px）は横の画面に入らない
+    with pytest.raises(layout.LayoutError, match="収まりません"):
+        layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "一\n二\n三", "字幕", (0.5, 0.5), look)

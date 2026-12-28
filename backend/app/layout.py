@@ -219,23 +219,28 @@ class LayoutSettings(BaseModel):
         return CANVAS_HEIGHT - self.bottom_y
 
 
+def override_style(base: TextStyle, override: TextStyleOverride) -> TextStyle:
+    """文字の見た目の、書いてある項目だけを上書きした写しを返す。"""
+    return base.model_copy(update=override.model_dump(exclude_none=True))
+
+
 def with_styles(settings: LayoutSettings, styles: TextStyles | None) -> LayoutSettings:
     """動画ごとの文字の見た目を、設定に上書きした写しを返す。styles が無ければ設定のまま。"""
     if styles is None:
         return settings
 
-    def merged(base: TextStyle, override: TextStyleOverride) -> TextStyle:
-        return base.model_copy(update=override.model_dump(exclude_none=True))
-
     top = settings.top.model_copy(
-        update={"title": merged(settings.top.title, styles.title), "artist": merged(settings.top.artist, styles.artist)}
+        update={
+            "title": override_style(settings.top.title, styles.title),
+            "artist": override_style(settings.top.artist, styles.artist),
+        }
     )
     bottom = settings.bottom.model_copy(
-        update={"text": merged(settings.bottom.text, styles.bottom)}
+        update={"text": override_style(settings.bottom.text, styles.bottom)}
         | ({"shift_y": styles.bottom_shift_y} if styles.bottom_shift_y is not None else {})
     )
     subtitle = settings.subtitle.model_copy(
-        update={"text": merged(settings.subtitle.text, styles.subtitle)}
+        update={"text": override_style(settings.subtitle.text, styles.subtitle)}
         | ({"position": styles.subtitle_position} if styles.subtitle_position else {})
     )
     return settings.model_copy(update={"top": top, "bottom": bottom, "subtitle": subtitle})
@@ -456,30 +461,39 @@ class CaptionStyle(BaseModel):
         return f"#{red:02X}{green:02X}{blue:02X}{_CAPTION_BAND_ALPHA:02X}"
 
 
-def render_caption(
-    canvas: tuple[int, int],
-    caption: Caption,
-    text: str,
-    name: str,
-    center: tuple[float, float] | None = None,
-    look: CaptionStyle = CaptionStyle(),
-) -> Image.Image:
-    """Movie の字幕1つを、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
+def caption_text_style(caption: Caption, look: CaptionStyle) -> TextStyle:
+    """Movie の字幕の見た目（CaptionStyle）を、ほかの文字と同じ形にする。大きさを決めていなければ caption の大きさ。
 
-    center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
-    center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
-    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
-    look は文字の大きさ・色・帯。大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
-    折り返して max_lines を超えれば LayoutError。
+    画面の modules/movie.ts の subtitleTextStyle と同じ値にする（変えるときは両方を直す）。
     """
-    width, height = canvas
-    style = TextStyle(
+    return TextStyle(
         size=look.size or caption.size,
         color=look.color,
         bold=True,
         highlight=look.highlight(),
         max_lines=caption.max_lines,
     )
+
+
+def render_caption(
+    canvas: tuple[int, int],
+    caption: Caption,
+    text: str,
+    name: str,
+    center: tuple[float, float] | None = None,
+    look: CaptionStyle | TextStyle = CaptionStyle(),
+) -> Image.Image:
+    """Movie の文字1つ（字幕か、ずっと出す文字）を、画面と同じ大きさの透明な絵に描く。左上をそろえて重ねる。
+
+    center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
+    center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
+    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
+    look は文字の見た目。CaptionStyle で大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
+    TextStyle なら、大きさと最大の行数もそのまま使う。
+    折り返して最大の行数を超えるか、画面の高さに収まらなければ LayoutError。
+    """
+    width, height = canvas
+    style = look if isinstance(look, TextStyle) else caption_text_style(caption, look)
     lines = _wrap(text, style, _text_width(width - caption.padding_x * 2, style), name)
     blocks = [(lines, style)] if lines else []
     if center is None or not lines:
@@ -488,6 +502,8 @@ def render_caption(
         )
     # かたまりだけを描き（帯が行の上下に少しはみ出す分だけ余白を取る）、帯の左右の端で切り出す
     total = round(style.size * caption.line_spacing) * len(lines)
+    if total > height:
+        raise LayoutError(f"{name}が画面の高さに収まりません（必要な高さ{total}px）。文字を減らすか、文字を小さくしてください")
     pad = _band_padding(style)[1] * 2
     block = _render(width, total + pad * 2, None, blocks, caption.line_spacing, 0, name)
     left, _, right, _ = block.getbbox() or (0, 0, width, 0)
