@@ -2,14 +2,18 @@ from datetime import datetime
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 # 1回の依頼に付けられる素材の数。動画生成モデルが受け取れる上限（画像6＋動画3）に合わせている
 MAX_ASSETS = 9
 
 # 素材のIDの形。ファイル名に使うので、これ以外は受け付けない
 ASSET_ID_PATTERN = r"^[0-9a-f]{32}$"
+
+# 素材に付けられる名前の長さ（文字数）
+MAX_ASSET_TITLE_LENGTH = 200
 
 
 class AssetKind(StrEnum):
@@ -28,9 +32,17 @@ class Asset(BaseModel):
     mime_type: str = Field(description="ファイルの種類。image/jpeg など")
     url: str = Field(description="素材ファイルのURL")
     created_at: datetime = Field(description="保存した日時（YouTube の動画なら取り込んだ日時）")
-    title: str = Field(default="", description="もとの動画のタイトル（YouTube から取り込んだ動画だけ）。無ければ空")
+    title: str = Field(default="", description="素材の名前。もとの動画のタイトルか、利用者が付けた名前。無ければ空")
     artist: str = Field(default="", description="もとの動画のチャンネル名（YouTube から取り込んだ動画だけ）。無ければ空")
     filename: str = Field(default="", description="アップロードしたときのファイル名。無ければ空")
+
+
+class AssetUpdate(BaseModel):
+    """素材の名前の変更の依頼。"""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_ASSET_TITLE_LENGTH)] = Field(
+        description="付ける名前。前後の空白は除く。空なら名前を消し、ファイル名の表示に戻す"
+    )
 
 
 # ここから下は、エージェントに渡す形。番号（number）は依頼に付けた順の 1, 2, …。

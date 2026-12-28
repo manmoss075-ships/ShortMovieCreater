@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 
-from app.schemas.asset import Asset
-from app.services.asset import delete_asset, find_asset_file, get_asset, list_assets, save_asset
+from app.schemas.asset import Asset, AssetUpdate
+from app.services.asset import delete_asset, find_asset_file, get_asset, list_assets, rename_asset, save_asset
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
 
@@ -32,6 +32,14 @@ def get_asset_file(asset_id: str) -> FileResponse:
     if path is None or asset is None:
         raise HTTPException(status_code=404, detail="素材が見つかりません")
     return FileResponse(path, media_type=asset.mime_type)
+
+
+@router.patch("/{asset_id}")
+def patch_asset(asset_id: str, update: AssetUpdate) -> Asset:
+    asset = rename_asset(asset_id, update.title)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="素材が見つかりません")
+    return asset
 
 
 @router.delete("/{asset_id}", status_code=204)

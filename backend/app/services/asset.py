@@ -176,6 +176,21 @@ def list_assets() -> list[Asset]:
     return [_to_schema(path) for path in paths]
 
 
+def rename_asset(asset_id: str, title: str) -> Asset | None:
+    """素材に名前を付ける。title が空なら名前を消し、ファイル名の表示に戻す。素材が無ければ None。"""
+    path = find_asset_file(asset_id)
+    if path is None:
+        return None
+    # 情報のファイルは丸ごと書き換わるので、ほかの項目（チャンネル名・ファイル名）を読んでから足す
+    info = _read_info(path)
+    info.pop("title", None)
+    if title:
+        info["title"] = title
+    _write_info(path, info)
+    logger.info("素材の名前を変更: 素材ID=%s", asset_id)
+    return _to_schema(path)
+
+
 def delete_asset(asset_id: str) -> bool:
     """素材を画面から見えなくする。無ければ False。
 
@@ -302,7 +317,7 @@ def asset_kind(path: Path) -> AssetKind:
 
 
 def _info_file(path: Path) -> Path:
-    """素材の横に置く、もとの情報（動画のタイトル・チャンネル名、アップロードしたファイル名）のファイル。"""
+    """素材の横に置く、素材の情報（もとの動画のタイトルか利用者が付けた名前、チャンネル名、アップロードしたファイル名）のファイル。"""
     return path.with_suffix(".json")
 
 
