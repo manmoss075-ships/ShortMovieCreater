@@ -10,7 +10,7 @@ import { fetchProject, reasonOf } from './useProjects.ts'
 import { change, flush, flushAll, isDirty, type ProjectSaver, retry, saverOf, startSaver, stopSaver } from './useProjectSaver.ts'
 
 // 開いている作品。編集の状態（useMovieEditor）は1つだけなので、開く作品も1つだけにする。
-// ほかの画面（素材・Jobs など）を見に行っても開いたままにし、別の作品を開いたときに入れ替える
+// ほかの画面（素材・Beat Editor など）を見に行っても開いたままにし、別の作品を開いたときに入れ替える
 const openId = ref<string | null>(null)
 const phase = ref<'closed' | 'loading' | 'ready' | 'failed'>('closed')
 // 開けなかった理由

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
+import { useVideoEdit } from '../composables/useVideoEdit.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { removeVideo } from '../composables/useVideoRemoval.ts'
 import { formatSavedAt } from '../modules/asset.ts'
@@ -15,6 +16,8 @@ const emit = defineEmits<{ close: [] }>()
 
 const { error, rename } = useVideoLibrary()
 const { t } = useLocale()
+// AIに直してもらった（失敗した・途中の）動画なら、その欄を開いておく
+const edited = useVideoEdit(props.video.id).latest.value !== null
 
 const dialog = ref<HTMLDialogElement | null>(null)
 onMounted(() => dialog.value?.showModal())
@@ -150,9 +153,9 @@ async function onRemove() {
         <p v-if="error" class="error" role="alert">{{ error }}</p>
 
         <!-- 料金がかかるので、ふだんは畳んでおく -->
-        <details v-if="canEditWithAi(video)" class="video-dialog-edit">
+        <details v-if="canEditWithAi(video)" class="video-dialog-edit" :open="edited">
           <summary>{{ t({ en: 'Edit with AI (costs money)', ja: 'AIで直す（料金がかかります）' }) }}</summary>
-          <VideoEditForm :video-id="video.id" />
+          <VideoEditForm :video="video" />
         </details>
       </div>
     </div>

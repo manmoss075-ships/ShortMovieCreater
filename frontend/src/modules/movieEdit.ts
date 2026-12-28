@@ -155,7 +155,7 @@ function parseVideoClip(value: Saved): VideoClip | null {
   }
 }
 
-// 写真・動画の映し方。Shorts の書きかけ（layoutDraft.ts）でも使う
+// 写真・動画の映し方。前の画面の縦型の書きかけ（layoutDraft.ts）でも使う
 export function parseFraming(value: unknown): ImageFraming | null {
   if (!isRecord(value)) return null
   const { zoom, x, y } = value

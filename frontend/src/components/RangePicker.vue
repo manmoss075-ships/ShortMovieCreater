@@ -133,7 +133,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <!-- Esc でも閉じる（何も足さない）。何もないところを押してもフォーカスが外れないよう、dialog 自体にもフォーカスできるようにする
-       （外れると、スペースや Delete が後ろの Movie Editor に効く） -->
+       （外れると、スペースや Delete が後ろの編集画面に効く） -->
   <dialog ref="dialog" class="range-picker" tabindex="-1" aria-labelledby="range-picker-title" @close="emit('close', result)" @keydown="onKey">
     <header class="range-picker-head">
       <button type="button" class="link" @click="dialog?.close()">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>

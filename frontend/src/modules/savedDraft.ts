@@ -25,11 +25,6 @@ export function openDraft(text: string): Saved | null {
   return isRecord(saved) && saved.version === VERSION && isRecord(saved.draft) ? saved.draft : null
 }
 
-// Vue の reactive なものも含めて、中身だけの写しを作る。JSON にできる値だけに使う
-export function plainCopy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
 export function isRecord(value: unknown): value is Saved {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

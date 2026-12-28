@@ -1,28 +1,30 @@
-import { ref, watch } from 'vue'
+import { type Ref, ref, watch } from 'vue'
 import { NARRATION_VOICES } from '../modules/narration.ts'
+import { VOICE_TONES, type VoiceTone } from '../modules/voice.ts'
 import type { NarrationVoice } from '../types/api.ts'
 
-// 字幕を読み上げる声。次も同じ声にするよう、ブラウザーに残す
-const KEY = 'speech-voice'
-
-function readVoice(): NarrationVoice {
+// 字幕を読み上げる声と、その調子。次も同じにするよう、ブラウザーに残す
+function remembered<T extends string>(key: string, choices: readonly T[], first: T): Ref<T> {
+  let saved: string | null = null
   try {
-    const saved = localStorage.getItem(KEY)
-    return NARRATION_VOICES.find(({ value }) => value === saved)?.value ?? 'kore'
+    saved = localStorage.getItem(key)
   } catch {
-    return 'kore'
+    // 読めなければ、はじめの値にする
   }
+  const chosen = ref(choices.find((value) => value === saved) ?? first) as Ref<T>
+  watch(chosen, (next) => {
+    try {
+      localStorage.setItem(key, next)
+    } catch {
+      // 残せなくても、選べる
+    }
+  })
+  return chosen
 }
 
-const voice = ref<NarrationVoice>(readVoice())
-watch(voice, (next) => {
-  try {
-    localStorage.setItem(KEY, next)
-  } catch {
-    // 残せなくても、選べる
-  }
-})
+const voice = remembered<NarrationVoice>('speech-voice', NARRATION_VOICES.map(({ value }) => value), 'kore')
+const tone = remembered<VoiceTone>('speech-tone', VOICE_TONES, 'normal')
 
 export function useSpeechVoice() {
-  return { voice }
+  return { voice, tone }
 }

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useBeatVisit } from '../composables/useBeatVisit.ts'
 import { useEditorPanels } from '../composables/useEditorPanels.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
-import { renderSavedBeat } from '../composables/useOverlayAudio.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
+import { renderSavedBeat } from '../composables/useSavedBeat.ts'
 import { useSceneImport } from '../composables/useSceneImport.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT, ACCEPT_AUDIO } from '../modules/asset.ts'
@@ -25,6 +27,8 @@ const { candidates, insertPlace, imageSeconds, busy, error, beats, uploadCount, 
 const { source, closeSource } = useEditorPanels()
 const { reload: reloadVideos } = useVideoLibrary()
 const { imports, importScene, dismiss } = useSceneImport()
+const { openBeat } = useBeatVisit()
+const { tab } = useNavigation()
 const { t } = useLocale()
 
 const list = computed(() => source.value?.list ?? 'media')
@@ -47,10 +51,16 @@ watch(
   },
   { immediate: true },
 )
+// Beat Editor でビートを作って戻ってきたら、一覧に出す
+watch(tab, (next) => {
+  if (next === 'project' && isAudio.value) void loadBeats()
+})
 
 // ---- 足す
 
 const place = computed(() => insertPlace.value ?? undefined)
+// 右クリックで決めた位置は、一覧を閉じたら忘れる。次に開いた一覧で、前の位置に足してしまわないように
+onBeforeUnmount(() => (insertPlace.value = null))
 
 // 音楽は1つ選べば終わりなので、足せたら中身に戻る。場面と音声は、続けて足せるよう開いたままにする
 async function chooseAudio(asset: Asset) {
@@ -173,7 +183,7 @@ onBeforeUnmount(stopListening)
       <input ref="fileInput" class="visually-hidden" type="file" :multiple="!music" tabindex="-1" aria-hidden="true" :accept="isAudio ? ACCEPT_AUDIO : ACCEPT" @change="onFiles" />
     </div>
     <div v-if="youtubeOpen && !isAudio" class="source-youtube script-form">
-      <YoutubeImport to-scene @started="onImportStarted" />
+      <YoutubeImport use="scene" @started="onImportStarted" />
     </div>
     <ul v-if="!isAudio && imports.length > 0" class="source-imports">
       <li v-for="job in imports" :key="job.id">
@@ -212,12 +222,15 @@ onBeforeUnmount(stopListening)
           />
           {{ t({ en: 'seconds', ja: '秒' }) }}
         </label>
-        <AssetGrid :key="`media-${uploadCount}`" action="pick" draggable :kind="['image', 'video']" @pick="addAsset($event, place)" />
+        <AssetGrid :key="`media-${uploadCount}`" draggable :kind="['image', 'video']" @pick="addAsset($event, place)" />
       </template>
     </template>
 
     <template v-else>
-      <h3>{{ t({ en: 'Beats', ja: '自分で作ったビート' }) }}</h3>
+      <div class="section-head">
+        <h3>{{ t({ en: 'Your beats', ja: '自分で作ったビート' }) }}</h3>
+        <button type="button" class="link" @click="openBeat(null)">{{ t({ en: 'Make a beat', ja: 'ビートを作る' }) }}</button>
+      </div>
       <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
       <ul v-else class="movie-beats">
         <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
@@ -234,7 +247,7 @@ onBeforeUnmount(stopListening)
         </li>
       </ul>
       <h3>{{ t({ en: 'Audio in assets', ja: '素材の音声' }) }}</h3>
-      <AssetGrid :key="`audio-${uploadCount}`" action="pick" draggable kind="audio" @pick="chooseAudio" />
+      <AssetGrid :key="`audio-${uploadCount}`" draggable kind="audio" @pick="chooseAudio" />
     </template>
   </section>
 </template>
