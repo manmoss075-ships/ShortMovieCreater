@@ -15,18 +15,26 @@ import { type DragItem, writeDragItem } from '../modules/dragItem.ts'
 import {
   audioLength,
   canSplitAt,
+  captionSize,
+  captionSizeOf,
+  type CaptionStyle,
+  DEFAULT_CAPTION_BAND,
+  DEFAULT_CAPTION_STYLE,
   DEFAULT_FRAMING,
   fitZoomPercent,
   formatClock,
   imageSecondsOf,
+  isDefaultCaptionStyle,
   joinAt,
   joinSeconds,
   joinShortened,
   MAX_AUDIO_REPEAT,
+  MAX_CAPTION_SIZE,
   MAX_IMAGE_ZOOM,
   MAX_MOVIE_SECONDS,
   MAX_SUBTITLE_LENGTH,
   MAX_ZOOM_PERCENT,
+  MIN_CAPTION_SIZE,
   MIN_CLIP_SECONDS,
   MIN_ZOOM_PERCENT,
   repeatAudio,
@@ -55,6 +63,7 @@ const {
   title,
   orientation,
   originalVolume,
+  captionStyle,
   selectedKey,
   addedKey,
   selectedVideo,
@@ -128,7 +137,7 @@ const caption = computed(() => {
   const clip = subtitleAt(subtitles.value, playhead.value)
   return clip && clip.text.trim() ? clip : null
 })
-const captionDrag = useCaptionDrag(caption, orientation, updateSubtitle, select)
+const captionDrag = useCaptionDrag(caption, orientation, captionStyle, updateSubtitle, select)
 
 // 選んでいる字幕を、下寄りの真ん中（既定の場所）に戻す
 function resetSubtitlePosition() {
@@ -165,6 +174,23 @@ function setSubtitleSeconds(event: Event) {
   const clip = selectedSubtitle.value
   if (!clip) return
   updateSubtitle(clip.key, { ...clip, seconds: snap(Math.min(Math.max(numberOf(event), MIN_CLIP_SECONDS), MAX_MOVIE_SECONDS - clip.at)) })
+}
+
+// すべての字幕の見た目を変える
+function updateCaptionStyle(changes: Partial<CaptionStyle>) {
+  captionStyle.value = { ...captionStyle.value, ...changes }
+}
+
+// 字幕の文字の大きさ。空にすると、向きごとの既定に戻す
+function setCaptionSize(event: Event) {
+  const input = event.target as HTMLInputElement
+  updateCaptionStyle({ size: captionSizeOf(input.valueAsNumber) })
+  // 直した値が前と同じだと欄が書き換わらないので、使う大きさを入れ直す
+  input.value = String(captionSize(captionStyle.value, orientation.value))
+}
+
+function setCaptionBand(event: Event) {
+  updateCaptionStyle({ band: (event.target as HTMLInputElement).checked ? DEFAULT_CAPTION_BAND : null })
 }
 
 // ほかの画面に移ったら止める
@@ -577,7 +603,7 @@ const ORIENTATION_LABELS = {
             @pointerup="captionDrag.onPointerUp"
             @pointercancel="captionDrag.onPointerUp"
           >
-            <span>{{ caption.text.trim() }}</span>
+            <span :style="captionDrag.bandStyle.value">{{ caption.text.trim() }}</span>
           </p>
           <span v-if="!preview.current.value" class="movie-preview-empty">
             {{ videoClips.length === 0 ? t({ en: 'No clips yet', ja: 'まだクリップがありません' }) : t({ en: 'End', ja: '終わり' }) }}
@@ -991,6 +1017,50 @@ const ORIENTATION_LABELS = {
               ja: 'プレビューの字幕を掴んで動かすと、場所を変えられます。Timeline のクリップをドラッグすると、出す時間を変えられます。',
             })
           }}</span>
+          <!-- 見た目は字幕ごとではなく、動画全体で1つ -->
+          <fieldset class="movie-caption-style">
+            <legend>{{ t({ en: 'Look of all subtitles', ja: 'すべての字幕の見た目' }) }}</legend>
+            <label>
+              {{ t({ en: 'Text size', ja: '文字の大きさ' }) }}
+              <input
+                type="number"
+                :min="MIN_CAPTION_SIZE"
+                :max="MAX_CAPTION_SIZE"
+                step="1"
+                :value="captionSize(captionStyle, orientation)"
+                @change="setCaptionSize"
+              />
+            </label>
+            <label>
+              {{ t({ en: 'Text color', ja: '文字の色' }) }}
+              <input
+                type="color"
+                :value="captionStyle.color"
+                @input="updateCaptionStyle({ color: ($event.target as HTMLInputElement).value })"
+              />
+            </label>
+            <div class="band">
+              <label class="check">
+                <input type="checkbox" :checked="captionStyle.band !== null" @change="setCaptionBand" />
+                <span>{{ t({ en: 'Text background (band)', ja: '文字の背景（帯）' }) }}</span>
+              </label>
+              <input
+                v-if="captionStyle.band !== null"
+                type="color"
+                :value="captionStyle.band"
+                :aria-label="t({ en: 'Band color', ja: '帯の色' })"
+                @input="updateCaptionStyle({ band: ($event.target as HTMLInputElement).value })"
+              />
+            </div>
+            <button
+              type="button"
+              class="plain"
+              :disabled="isDefaultCaptionStyle(captionStyle)"
+              @click="updateCaptionStyle(DEFAULT_CAPTION_STYLE)"
+            >
+              {{ t({ en: 'Back to the default look', ja: '既定の見た目に戻す' }) }}
+            </button>
+          </fieldset>
         </div>
         <div v-else-if="panelOpen && selectedAudio" class="movie-inspector" role="group" :aria-label="t({ en: 'Selected clip', ja: '選んでいるクリップ' })">
           <strong>🎵 {{ selectedAudio.title }}</strong>

@@ -5,8 +5,10 @@ import {
   type AudioClip,
   audioClipOf,
   audioEnd,
+  type CaptionStyle,
   clamp,
   clampZoomPercent,
+  DEFAULT_CAPTION_STYLE,
   DEFAULT_IMAGE_SECONDS,
   joinClipKey,
   joinKey,
@@ -55,6 +57,8 @@ const title = ref('')
 const orientation = ref<MovieOrientation>('horizontal')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
+// 字幕の見た目（すべての字幕に使う）。変えるときは、中身を書き換えずに新しいオブジェクトに置き換える
+const captionStyle = ref<CaptionStyle>({ ...DEFAULT_CAPTION_STYLE })
 // 選んでいるクリップ（映像・音声・字幕）の key
 const selectedKey = ref<string | null>(null)
 // 最後に足したクリップ（映像・音声・字幕）の key。Timeline がそのクリップを見える位置に出す
@@ -391,7 +395,15 @@ export function useMovieEditor() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          movieRequestBody(title.value, orientation.value, originalVolume.value, videoClips.value, audioClips.value, subtitles.value),
+          movieRequestBody(
+            title.value,
+            orientation.value,
+            originalVolume.value,
+            videoClips.value,
+            audioClips.value,
+            subtitles.value,
+            captionStyle.value,
+          ),
         ),
       })
       const body: unknown = await res.json().catch(() => null)
@@ -424,6 +436,7 @@ export function useMovieEditor() {
     title,
     orientation,
     originalVolume,
+    captionStyle,
     selectedKey,
     addedKey,
     selectedVideo,

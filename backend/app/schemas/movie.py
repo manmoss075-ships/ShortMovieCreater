@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.layout import CaptionStyle
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.job import JobStatus
 from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoOrientation
@@ -157,6 +158,9 @@ class MovieRequest(BaseModel):
     )
     subtitles: list[MovieSubtitle] = Field(
         default=[], max_length=MAX_MOVIE_SUBTITLES, description="字幕のトラックに置いた字幕。時間が重なってはいけない"
+    )
+    caption_style: CaptionStyle | None = Field(
+        default=None, description="字幕の見た目（大きさ・色・帯）。すべての字幕に使う。null なら既定の見た目"
     )
 
     @model_validator(mode="after")

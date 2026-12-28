@@ -4306,17 +4306,18 @@ main.page-movie > * {
   cursor: grabbing;
 }
 
-/* 字幕。できあがる動画（layout.render_caption）と同じく、下からそろえた白い太字の後ろに、行ごとに黒の 70% の帯を敷く。
-   位置と大きさは、画面の MOVIE_CAPTION から style で決める */
+/* 字幕。できあがる動画（layout.render_caption）と同じく、下からそろえた太字の後ろに、行ごとに半透明の帯を敷く。
+   位置・大きさ・色と帯の色は、useCaptionDrag が style で決める。句読点を行の頭に置かないのも、できあがる動画と同じ */
 .movie-caption {
   position: absolute;
   margin: 0;
-  color: #fff;
   font-weight: bold;
   line-height: 1.3;
   text-align: center;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  line-break: strict;
+  hanging-punctuation: allow-end;
   cursor: move;
   touch-action: none;
   user-select: none;
@@ -4339,7 +4340,6 @@ main.page-movie > * {
 .movie-caption span {
   padding: 0.15em 0.35em;
   border-radius: 0.2em;
-  background: #000000b3;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -4930,6 +4930,46 @@ main.page-movie > * {
   padding: 0 0.3rem;
   color: #7d9bb3;
   font-size: 0.8rem;
+}
+
+/* すべての字幕の見た目（大きさ・色・帯）の欄。1行に並べ、狭ければ折り返す */
+.movie-caption-style {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: end;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid #2d5275;
+  border-radius: 6px;
+}
+
+.movie-caption-style legend {
+  padding: 0 0.3rem;
+  color: #7d9bb3;
+  font-size: 0.8rem;
+}
+
+.movie-caption-style input[type='color'] {
+  width: 3rem;
+  height: 2rem;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+.movie-caption-style .band {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+.movie-caption-style .check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
 }
 
 .movie-join-row {
