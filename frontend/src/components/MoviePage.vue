@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
 import { useImageFraming } from '../composables/useImageFraming.ts'
+import { useLeaveWarning } from '../composables/useLeaveWarning.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
@@ -109,6 +110,9 @@ const panelResize = usePanelResize(bottomPanel)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
 // プレビューの写真を掴んで、映す位置と拡大率を決める
 const framing = useImageFraming(preview.current, orientation, updateVideo, select)
+
+// 組んだタイムラインは保存していないので、何か置いてあるあいだは、画面を離れるときに確認を出す
+useLeaveWarning(computed(() => videoClips.value.length > 0 || audioClips.value.length > 0 || subtitles.value.length > 0))
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
 function onSeek(seconds: number) {
