@@ -6,13 +6,14 @@ import { useYoutubePlayer } from '../composables/useYoutubePlayer.ts'
 import { formatLength, formatPreciseTime, formatTime, MAX_IMPORT_SECONDS, parseTime } from '../modules/youtube.ts'
 import type { YoutubeImportJob } from '../types/api.ts'
 
-// toProject なら、タスクの画面には移らず、始まったタスクを started で渡す（取り込み終わったら、使う側が作品にする）
-const props = defineProps<{ toProject?: boolean }>()
+// toProject なら、タスクの画面には移らず、始まったタスクを started で渡す（取り込み終わったら、使う側が作品にする）。
+// toScene も同じで、使う側が、開いている作品の場面にする
+const props = defineProps<{ toProject?: boolean; toScene?: boolean }>()
 // editing は、URL を読み込んで範囲を決めている間は true。使う側は、その間ほかの入口（取り込み済みの一覧など）を隠す
 const emit = defineEmits<{ editing: [editing: boolean]; started: [job: YoutubeImportJob] }>()
 
 const { url, info, range, loading, starting, error, load, move, submit, cancel } = useYoutubeImport(
-  props.toProject ? (job) => emit('started', job) : undefined,
+  props.toProject || props.toScene ? (job) => emit('started', job) : undefined,
 )
 const { t, locale } = useLocale()
 
@@ -212,6 +213,14 @@ function useCurrent(handle: 'start' | 'end') {
           t({
             en: `Downloads part of the video (up to ${MAX_IMPORT_SECONDS} seconds) in the best quality. It shows as "Importing" in the list and becomes a project when it finishes.`,
             ja: `動画の一部（${MAX_IMPORT_SECONDS}秒まで）を最高画質でダウンロードします。取り込んでいる間は、一覧に「取り込み中」と出ます。終わると作品になります。`,
+          })
+        }}
+      </template>
+      <template v-else-if="toScene">
+        {{
+          t({
+            en: `Downloads part of the video (up to ${MAX_IMPORT_SECONDS} seconds) in the best quality. It is added as a scene when it finishes.`,
+            ja: `動画の一部（${MAX_IMPORT_SECONDS}秒まで）を最高画質でダウンロードします。終わると、場面に足します。`,
           })
         }}
       </template>
