@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBeatMaker } from '../composables/useBeatMaker.ts'
+import { useBeatVisit } from '../composables/useBeatVisit.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import {
@@ -311,6 +312,14 @@ function canDiscard(): boolean {
 function openBeat(id: string) {
   if (canDiscard()) void open(id)
 }
+
+// 作品の「このビートを直す」から来たら、そのビートを開く（もう開いていれば、そのまま）
+const { wanted } = useBeatVisit()
+watch(wanted, (id) => {
+  if (id === null) return
+  wanted.value = null
+  if (beatId.value !== id) openBeat(id)
+})
 
 // ジャンルを選ぶと、パターンとアレンジがそのジャンルの見本に入れ替わる。やめたら選ぶ欄を元に戻す
 function chooseGenre(select: HTMLSelectElement) {

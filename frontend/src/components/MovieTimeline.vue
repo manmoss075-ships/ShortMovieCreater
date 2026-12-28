@@ -26,6 +26,7 @@ import {
   timelineSeconds,
   trackIdOfKey,
   trackKey,
+  trackNameOf,
   transitionLabel,
   trimAudioEnd,
   trimAudioStart,
@@ -338,7 +339,7 @@ function onAddTrack(event: Event) {
 }
 
 function trackName(track: SubtitleTrack): string {
-  return track.name.trim() || t(SUBTITLE_TRACK_KINDS.text.label)
+  return t(trackNameOf(track))
 }
 
 // 動かしている映像のクリップの真ん中の位置（秒）

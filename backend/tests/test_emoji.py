@@ -1,6 +1,7 @@
 """文字の中の絵文字を、「□」にせずに描けることを確かめる。"""
 
 import pytest
+from PIL import Image
 
 from app import emoji, layout
 
@@ -76,3 +77,30 @@ def test_いちばん大きい絵文字を端に寄せても描ける(center):
     image = layout.render_caption(CANVAS, CAPTION, "🍅🍅", "字幕", center, look)
 
     assert has_color(image)
+
+
+@pytest.mark.parametrize("text", ["畑🍅畑", "🍅", "畑の畑"])
+@pytest.mark.parametrize("highlight", ["", "#00FF00"])
+def test_影は絵文字のある行にも付き_文字と絵文字は変えない(text, highlight):
+    plain, shadowed = draw(text, highlight=highlight), draw(text, highlight=highlight, shadow=True)
+
+    assert plain.tobytes() == draw(text, highlight=highlight, shadow=False).tobytes()
+    assert plain.tobytes() != shadowed.tobytes()
+    # 透けていないところ（文字と絵文字）は、影を付けても同じ色のまま。帯があれば、帯の上に影が付く
+    if not highlight:
+        solid = plain.getchannel("A").point(lambda alpha: 255 if alpha == 255 else 0)
+        empty = Image.new("RGBA", plain.size)
+        assert Image.composite(plain, empty, solid).tobytes() == Image.composite(shadowed, empty, solid).tobytes()
+
+
+def test_絵文字の影は_絵の輪郭の形で絵の周りに付く():
+    plain, shadowed = draw("🍅"), draw("🍅", shadow=True)
+
+    left, top, right, bottom = plain.getbbox()
+    wide = shadowed.getbbox()
+    assert wide[0] < left and wide[1] < top and wide[2] > right and wide[3] > bottom
+    # 影は左右で同じだけ広がる（位置がずれていない）
+    assert left - wide[0] == pytest.approx(wide[2] - right, abs=3)
+    # 絵の外にあるのは、色の無い黒い影だけ
+    outside = shadowed.crop((wide[0], wide[1], left, wide[3]))
+    assert {tuple(rgb) for *rgb, alpha in outside.get_flattened_data() if alpha} == {(0, 0, 0)}

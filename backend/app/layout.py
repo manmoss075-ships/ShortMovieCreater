@@ -9,11 +9,12 @@
 """
 
 import tomllib
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from PIL import Image, ImageColor, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app import emoji
@@ -67,6 +68,7 @@ class TextStyle(BaseModel):
     family: FontFamily = Field(default="gothic", description="書体: gothic（ゴシック体）か mincho（明朝体）")
     bold: bool = Field(default=False, description="太字にするか")
     highlight: str = Field(default="", description="文字の後ろに敷く帯の色。空なら帯なし")
+    shadow: bool = Field(default=False, description="文字の周りに黒い影を付けるか（帯が無くても、明るい映像の上で読めるように）")
     max_lines: int = Field(default=2, ge=1, le=30, description="折り返したときの最大の行数")
 
     @field_validator("color")
@@ -90,6 +92,7 @@ class TextStyleOverride(BaseModel):
     family: FontFamily | None = Field(default=None, description="書体: gothic か mincho")
     bold: bool | None = Field(default=None, description="太字にするか")
     highlight: str | None = Field(default=None, description="文字の後ろに敷く帯の色。空文字なら帯なし")
+    shadow: bool | None = Field(default=None, description="文字の周りに黒い影を付けるか")
 
     @field_validator("color")
     @classmethod
@@ -253,7 +256,12 @@ def current_styles(settings: LayoutSettings) -> TextStyles:
 
     def pick(style: TextStyle) -> TextStyleOverride:
         return TextStyleOverride(
-            size=style.size, color=style.color, family=style.family, bold=style.bold, highlight=style.highlight
+            size=style.size,
+            color=style.color,
+            family=style.family,
+            bold=style.bold,
+            highlight=style.highlight,
+            shadow=style.shadow,
         )
 
     return TextStyles(
@@ -530,7 +538,7 @@ def render_caption(
 
     center が無ければ、行を下からそろえ、いちばん下の行の下端を、画面の下端から margin_bottom だけ上にする。
     center があれば、文字のかたまり（帯を含む幅と、行の高さの合計）の真ん中を、画面の幅・高さの (x, y) 割の
-    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/movie.ts の captionBox と同じ計算。
+    ところに置く。画面からはみ出すなら、内側に寄せる。画面の modules/stageText.ts の placedCss と同じ計算。
     look は文字の見た目。CaptionStyle で大きさを決めていなければ、caption（向きごとの既定）の大きさにする。
     TextStyle なら、大きさと最大の行数もそのまま使う。
     折り返して最大の行数を超えるか、画面の高さに収まらなければ LayoutError。
@@ -548,7 +556,9 @@ def render_caption(
     if total > height:
         raise LayoutError(f"{name}が画面の高さに収まりません（必要な高さ{total}px）。文字を減らすか、文字を小さくしてください")
     pad = _band_padding(style)[1] * 2
-    block = _render(width, total + pad * 2, None, blocks, caption.line_spacing, 0, name)
+    # 影は置く場所の計算に入れず、文字と帯の大きさだけで決める（画面のプレビューと同じ）
+    plain = [(lines, style.model_copy(update={"shadow": False})) for lines, style in blocks]
+    block = _render(width, total + pad * 2, None, plain, caption.line_spacing, 0, name)
     left, _, right, _ = block.getbbox() or (0, 0, width, 0)
     if not style.highlight:
         # 帯が無いと、描いた文字の端は句読点の余白などで左右にかたよる。行の真ん中がずれないよう、左右を同じ幅で切り出す
@@ -556,6 +566,12 @@ def render_caption(
         left, right = max(width // 2 - half, 0), min(width // 2 + half, width)
     block = block.crop((left, 0, right, block.height))
     x = min(max(round(center[0] * width - block.width / 2), 0), width - block.width)
+    if style.shadow:
+        # 影が切れないよう、描く範囲を文字の外まで広げて描き直す（文字の位置は同じ）
+        spread = _shadow_spread(style)
+        block = _render(width, total + (pad + spread) * 2, None, blocks, caption.line_spacing, 0, name)
+        block = block.crop((left - spread, 0, right + spread, block.height))
+        x, pad = x - spread, pad + spread
     y = min(max(round(center[1] * height - total / 2), 0), height - total)
     image = Image.new("RGBA", canvas, (0, 0, 0, 0))
     # 透明な絵の上に1つだけ置くので、重ね合わせずにそのまま写す（帯の半透明を保つ）
@@ -627,11 +643,19 @@ def _draw_line(
     font: ImageFont.FreeTypeFont,
     style: TextStyle,
 ) -> None:
-    """1行の文字を、真ん中が center に来るように描く。帯があれば先に敷く。"""
+    """1行の文字を、真ん中が center に来るように描く。帯、影の順に先に敷く。"""
     pieces = _pieces(line, style)
     if not any(is_emoji for _, is_emoji in pieces):
         if style.highlight and line.strip():
             _draw_band(draw, draw.textbbox(center, line, font=font, anchor="mm"), style)
+        if style.shadow and line.strip():
+            _draw_shadow(
+                image,
+                style,
+                lambda shape, shift: ImageDraw.Draw(shape).text(
+                    (center[0], center[1] + shift), line, font=font, fill=255, anchor="mm"
+                ),
+            )
         draw.text(center, line, font=font, fill=style.color, anchor="mm")
         return
 
@@ -655,6 +679,18 @@ def _draw_line(
     if style.highlight:
         lefts, tops, rights, bottoms = zip(*boxes)
         _draw_band(draw, (min(lefts), min(tops), max(rights), max(bottoms)), style)
+    if style.shadow:
+
+        def draw_shape(shape: Image.Image, shift: float) -> None:
+            # 絵文字の影は、画面のプレビュー（CSS の text-shadow）と同じく、絵の輪郭の形にする
+            for x, piece, picture in placed:
+                if picture:
+                    at = (max(round(x), 0), max(round(middle - picture.height / 2 + shift), 0))
+                    shape.paste(255, at, picture.getchannel("A"))
+                else:
+                    ImageDraw.Draw(shape).text((x, center[1] + shift), piece, font=font, fill=255, anchor="lm")
+
+        _draw_shadow(image, style, draw_shape)
     for x, piece, picture in placed:
         if picture:
             image.alpha_composite(picture, (max(round(x), 0), max(round(middle - picture.height / 2), 0)))
@@ -669,6 +705,32 @@ def _draw_band(draw: ImageDraw.ImageDraw, box: tuple[float, float, float, float]
     draw.rounded_rectangle(
         (left - pad_x, top - pad_y, right + pad_x, bottom + pad_y), radius=round(style.size * 0.2), fill=style.highlight
     )
+
+
+# 文字の影。(下へのずれ, ぼかしの広がり) を、文字の大きさの何倍かで書く。まわりを薄く囲む影と、すぐ下の濃い影の2つを重ねる。
+# 画面の modules/layoutPreview.ts の SHADOWS と同じ値（CSS の text-shadow のぼかしは、ガウスぼかしの標準偏差の2倍）
+_SHADOWS = ((0, 0.25), (0.04, 0.125))
+_SHADOW_COLOR = (0, 0, 0)
+
+
+def _shadow_spread(style: TextStyle) -> int:
+    """影が、文字の外に広がる幅（ピクセル）。これより外では、ほとんど見えない。"""
+    return round(style.size * 0.45)
+
+
+def _draw_shadow(image: Image.Image, style: TextStyle, draw_shape: Callable[[Image.Image, float], None]) -> None:
+    """1行の文字の下に、ぼかした黒い影を敷く。
+
+    draw_shape(型, ずれ) は、影の形を、文字を描くところからずれの分だけ下げて、型（白黒の絵）に白く描く関数。
+    """
+    clear = Image.new("L", image.size, 0)
+    for shift, blur in _SHADOWS:
+        shape = clear.copy()
+        draw_shape(shape, style.size * shift)
+        shape = shape.filter(ImageFilter.GaussianBlur(style.size * blur / 2))
+        shadow = Image.new("RGBA", image.size, (*_SHADOW_COLOR, 0))
+        shadow.putalpha(shape)
+        image.alpha_composite(shadow)
 
 
 def _pieces(line: str, style: TextStyle) -> list[tuple[str, bool]]:

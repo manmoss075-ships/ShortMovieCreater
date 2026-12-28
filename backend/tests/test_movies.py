@@ -1310,6 +1310,100 @@ def test_字幕ごとの見た目がおかしければ422を返す(style):
     assert client.post("/api/movies", json=body).status_code == 422
 
 
+# --- 文字の影 ---
+
+
+def alpha_box(image: Image.Image, floor: int) -> tuple[int, int, int, int]:
+    """不透明度が floor より濃いところの範囲。"""
+    return image.getchannel("A").point(lambda value: 255 if value > floor else 0).getbbox()
+
+
+def same_letters(plain: Image.Image, shadowed: Image.Image) -> bool:
+    """文字の濃いところ（縁を除く）が、同じ場所に同じ色で残っているか。"""
+    solid = plain.getchannel("A").point(lambda value: 255 if value == 255 else 0)
+    empty = Image.new("RGBA", plain.size)
+    return solid.getbbox() is not None and (
+        Image.composite(plain, empty, solid).tobytes() == Image.composite(shadowed, empty, solid).tobytes()
+    )
+
+
+@pytest.mark.parametrize("center", [None, (0.5, 0.5), (0, 0), (1, 1)])
+def test_影は文字の後ろに黒く付き_文字の位置は変えない(center):
+    def draw(**style) -> Image.Image:
+        look = layout.TextStyle(size=100, color="#FFFFFF", bold=True, **style)
+        return layout.render_caption(HORIZONTAL, HORIZONTAL_CAPTION, "影の字", "字幕", center, look)
+
+    plain, shadowed = draw(), draw(shadow=True)
+
+    # 書かないことと、付けないことは同じ絵
+    assert plain.tobytes() == draw(shadow=False).tobytes()
+    assert same_letters(plain, shadowed)
+    # 文字の外には、黒い影がある
+    left, top, right, bottom = alpha_box(plain, 0)
+    around = shadowed.copy()
+    around.paste((0, 0, 0, 0), (left, top, right, bottom))
+    assert around.getchannel("A").getextrema()[1] > 40
+    assert all(high == 0 for _, high in around.convert("RGB").getextrema())
+
+
+def test_影の付いた字幕は_影の無い字幕と同じところに出る():
+    """場所を決めない（下寄り）ときも、決めたときも、影で文字がずれない。"""
+    style = {"highlight": "", "color": RED}
+    for position in ({}, {"position": {"x": 0.3, "y": 0.4}}):
+        plain, shadowed = caption_images(
+            {"text": "字幕", "style": style, **position}, {"text": "字幕", "style": {**style, "shadow": True}, **position}
+        )
+        assert same_letters(plain, shadowed)
+        assert plain.tobytes() != shadowed.tobytes()
+
+
+def test_影は帯と一緒にも_ずっと出す文字にも付けられる():
+    plain, shadowed = (
+        fixed_images("vertical", {"role": "title", "text": "題", "style": {"highlight": GREEN, "shadow": shadow}})[0].image
+        for shadow in (False, True)
+    )
+
+    assert plain.tobytes() != shadowed.tobytes()
+    assert (0, 255, 0, 255) in {color for _, color in shadowed.getcolors(maxcolors=1 << 20)}
+
+
+# --- 映像の1本ごとの音量 ---
+
+
+def test_もとの音の音量を_1本ごとに決められる(storage):
+    video = saved_video(storage, "192x108", RED, 2)
+    clip = {"video_id": video, "seconds": 2}
+
+    job = make_and_wait({"video_clips": [clip, {**clip, "volume": 0}, {**clip, "volume": 1}], "original_volume": 0.1})
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    # 決めていない1本目は全体の音量（0.1 = -20dB）、2本目は無音、3本目はそのまま
+    whole, silent, own = (loudness(path, at + 0.3, 1.4) for at in (0, 2, 4))
+    assert silent < SILENT_DB
+    assert own - whole == pytest.approx(20, abs=1)
+
+
+def test_1本ごとの音量を決めなければ_つなぐ仕組みは今までと同じ(monkeypatch, storage):
+    video = storage.video_dir / f"{saved_video(storage, '192x108', RED, 1)}.mp4"
+    commands = []
+    monkeypatch.setattr(media, "_run", lambda command, **_: commands.append(command))
+    monkeypatch.setattr(media, "stream_starts", lambda path: {"audio": 0.0})
+
+    media.concat_videos([media.Clip(video, seconds=1)] * 2, Path("x.mp4"), canvas=(192, 108), original_volume=0.5)
+
+    graph = commands[0][commands[0].index("-filter_complex") + 1]
+    assert graph.count("volume=") == 1
+    assert "[joineda]volume=0.500[origa]" in graph
+
+
+@pytest.mark.parametrize("volume", [-0.1, 1.1])
+def test_1本ごとの音量は0から100パーセントまで(volume):
+    body = {"video_clips": [{"asset_id": "0" * 32, "seconds": 1, "volume": volume}]}
+
+    assert client.post("/api/movies", json=body).status_code == 422
+
+
 # --- 音楽の終わり ---
 
 

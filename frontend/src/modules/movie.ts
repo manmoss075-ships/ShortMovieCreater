@@ -90,7 +90,8 @@ export type VideoSource =
 // 映像のトラックの1本。もとの start 秒目から seconds 秒だけ使う（画像は seconds 秒だけ出す）
 // transition は、この1本の前のつなぎ目（前の1本からこの1本への切り替わり）の効果。1本目では使わない。
 // transitionSeconds は、その切り替えの長さ（秒）。null なら効果ごとの既定の長さ（TRANSITION_DEFAULT_SECONDS）
-// framing は画像・動画のどこを映すか。null なら、全体を縦横比を保って収め、余りを黒で埋める
+// framing は画像・動画のどこを映すか。null なら、全体を縦横比を保って収め、余りを黒で埋める。
+// volume は、この1本のもとの音の大きさ（0〜1）。null なら、全体の大きさ（MovieEdit の originalVolume）
 export type VideoClip = {
   key: string
   source: VideoSource
@@ -99,11 +100,13 @@ export type VideoClip = {
   transition: MovieTransition
   transitionSeconds: number | null
   framing: ImageFraming | null
+  volume: number | null
 }
 
 // 音声のトラックの1つ。できあがる動画の at 秒目から、音声の start 秒目を seconds 秒だけ鳴らす。
 // 1回分（seconds）は、もとの音声の長さを超えられない。repeat 回だけ、その1回分を続けて繰り返す。
-// fadeOut なら、鳴り終わり（動画より長ければ動画の終わり）の1秒で消していく
+// fadeOut なら、鳴り終わり（動画より長ければ動画の終わり）の1秒で消していく。
+// beatId は、保存したビートを書き出した音声なら、そのビートのID（あとからビートを直せるように）
 export type AudioClip = {
   key: string
   assetId: string
@@ -116,6 +119,7 @@ export type AudioClip = {
   volume: number
   repeat: number
   fadeOut: boolean
+  beatId: string | null
 }
 
 // 字幕を置く場所。文字のかたまりの真ん中を、画面の幅・高さの x・y 割のところに置く。バックエンドの CaptionPosition と同じ形
@@ -141,6 +145,7 @@ export type SubtitleTrack = { id: string; name: string; position: CaptionPositio
 // 動画の間ずっと出す文字。1つの役割につき1つまで。position が null なら役割ごとの決まった場所、
 // style が null なら決まった見た目（Shorts と同じく、保存した見た目か layout.toml）。バックエンドの MovieFixedText と同じ形
 export type FixedTextRole = 'title' | 'artist' | 'bottom'
+export const FIXED_TEXT_ROLES: FixedTextRole[] = ['title', 'artist', 'bottom']
 export type FixedText = { role: FixedTextRole; text: string; position: CaptionPosition | null; style: TextStyle | null }
 
 let counter = 0
@@ -161,7 +166,7 @@ export function clamp(value: number, low: number, high: number): number {
 // もとを、映像のトラックに置くクリップにする。動画は全体を使い、画像は imageSeconds 秒だけ出す
 export function videoClipOf(source: VideoSource, imageSeconds = DEFAULT_IMAGE_SECONDS): VideoClip {
   const seconds = source.sourceSeconds === null ? imageSecondsOf(imageSeconds) : Math.max(MIN_CLIP_SECONDS, source.sourceSeconds)
-  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', transitionSeconds: null, framing: null }
+  return { key: newKey('video'), source, start: 0, seconds: snapDown(seconds), transition: 'none', transitionSeconds: null, framing: null, volume: null }
 }
 
 // 動画のクリップの使うところを、もとの range の間にする
@@ -171,7 +176,7 @@ export function rangedClip(clip: VideoClip, range: { start: number; end: number 
 
 // 音声を、at 秒目に置くクリップにする。音声全体を使う
 export function audioClipOf(asset: { assetId: string; url: string; title: string; sourceSeconds: number }, at: number): AudioClip {
-  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1, fadeOut: false }
+  return { key: newKey('audio'), ...asset, at: snap(Math.max(0, at)), start: 0, seconds: snapDown(asset.sourceSeconds), volume: 1, repeat: 1, fadeOut: false, beatId: null }
 }
 
 // 画像を出す長さ（秒）を、置ける範囲と刻みにそろえる。数でなければ既定の長さ
@@ -181,7 +186,7 @@ export function imageSecondsOf(seconds: number): number {
 }
 
 // 刻みに切り捨てる（もとの長さを超えないように）
-function snapDown(seconds: number): number {
+export function snapDown(seconds: number): number {
   return Math.max(MIN_CLIP_SECONDS, Math.floor(seconds / SNAP_SECONDS + 1e-6) * SNAP_SECONDS)
 }
 
@@ -211,6 +216,11 @@ export function videoAt(clips: VideoClip[], at: number): { index: number; offset
     start += clip.seconds
   }
   return null
+}
+
+// 場面のもとの音の大きさ。場面ごとに決めていなければ、全体の大きさ
+export function clipVolume(clip: VideoClip, originalVolume: number): number {
+  return clip.volume ?? originalVolume
 }
 
 // クリップの左端を delta 秒だけ動かす（使い始めの位置を変える）。右端（使い終わりの位置）は動かさない。
@@ -366,6 +376,10 @@ export const SUBTITLE_TRACK_KINDS: Record<SubtitleTrackKind, { label: Localized;
   aside: { label: { en: 'Aside', ja: 'ツッコミ' }, y: 0.62, look: { size: null, color: '#000000', band: '#ffff00' } },
   text: { label: { en: 'Subtitles', ja: '字幕' }, y: 0.62, look: DEFAULT_CAPTION_STYLE },
 }
+// 段の名前。付けていなければ「字幕」
+export function trackNameOf(track: SubtitleTrack): string | Localized {
+  return track.name.trim() || SUBTITLE_TRACK_KINDS.text.label
+}
 // 決まった高さをほかの段が使っているときに、代わりに使う高さ
 const TRACK_HEIGHTS = [0.62, 0.5, 0.38, 0.26, 0.14]
 
@@ -417,7 +431,6 @@ export function captionBandColor(style: CaptionStyle): string | null {
   return style.band === null ? null : style.band + CAPTION_BAND_ALPHA
 }
 
-// 字幕の見た目が既定のままか
 // 字幕1つの見た目を、ほかの文字と同じ形（TextStyle）にする。その字幕の style が無ければ、段の見た目（style）。
 // バックエンドの layout.caption_text_style と同じ値にする（変えるときは両方を直す）
 export function subtitleTextStyle(clip: SubtitleClip, style: CaptionStyle, orientation: MovieOrientation): TextStyle {
@@ -514,27 +527,6 @@ export function fixedTextPlace(role: FixedTextRole, orientation: MovieOrientatio
     : { top: headingTop, height: height - headingTop, align: 'start', ...base }
 }
 
-// 高さ blockHeight の文字のかたまりを place に置くときの、上端の y。バックエンドの layout._render と同じ計算
-export function textBlockTop(place: TextPlace, blockHeight: number): number {
-  const room = place.height - blockHeight
-  const offset = place.align === 'start' ? 0 : place.align === 'center' ? room / 2 : room
-  return place.top + offset + place.shiftY
-}
-
-// 場所を決めた文字のかたまり（字幕・ずっと出す文字）の左上の位置。真ん中を position に置き、画面からはみ出すなら
-// 内側に寄せる。バックエンドの layout.render_caption と同じ計算（変えるときは両方を直す）
-export function captionBox(
-  position: CaptionPosition,
-  block: { width: number; height: number },
-  orientation: MovieOrientation,
-): { left: number; top: number } {
-  const canvas = MOVIE_CANVAS[orientation]
-  return {
-    left: clamp(Math.round(position.x * canvas.width - block.width / 2), 0, Math.max(canvas.width - block.width, 0)),
-    top: clamp(Math.round(position.y * canvas.height - block.height / 2), 0, Math.max(canvas.height - block.height, 0)),
-  }
-}
-
 // ずっと出す文字の見た目。決めていなければ、役割ごとの決まった見た目（styles は LayoutStylesInfo の styles）
 export function fixedTextStyle(text: FixedText, styles: TextStyles): TextStyle {
   return text.style ?? styles[text.role]
@@ -622,6 +614,7 @@ export type MovieRequestBody = {
     transition: MovieTransition
     transition_seconds?: number
     framing?: ImageFraming
+    volume?: number
   }[]
   audio_clips: {
     asset_id: string
@@ -655,6 +648,8 @@ export function movieRequestBody(edit: MovieEdit): MovieRequestBody {
         : {}),
       // 映す範囲は決めたときだけ送る（送らなければ、全体を収める）
       ...(clip.framing ? { framing: clip.framing } : {}),
+      // 音の大きさは場面ごとに決めたときだけ送る（送らなければ、全体の大きさ）
+      ...(clip.volume !== null ? { volume: clip.volume } : {}),
     })),
     // 全体より後ろから鳴らし始める音声は鳴らないので送らない
     audio_clips: audioClips
@@ -778,6 +773,20 @@ export function canSplitAt(clips: VideoClip[], at: number): boolean {
   const found = videoAt(clips, at)
   const clip = found ? clips[found.index] : undefined
   return clip !== undefined && found !== null && splitVideoClip(clip, found.offset) !== null
+}
+
+// ---- ずっと出す文字の選択
+
+// ずっと出す文字を選んでいるときの selectedKey。1つの役割に1つなので、役割で表す
+const FIXED_PREFIX = 'fixed:'
+
+export function fixedKey(role: FixedTextRole): string {
+  return FIXED_PREFIX + role
+}
+
+// selectedKey がずっと出す文字なら、その役割。違えば null
+export function fixedRoleOf(key: string | null): FixedTextRole | null {
+  return FIXED_TEXT_ROLES.find((role) => fixedKey(role) === key) ?? null
 }
 
 // ---- つなぎ目の効果
