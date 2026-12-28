@@ -11,8 +11,9 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
 
 # ffmpeg は、参考にする素材（画像・動画）を縮めたり、動画からコマを抜き出したりするのに使う
 # fonts-noto-cjk（Noto Sans JP を含む）は、縦型レイアウトの動画に日本語の文字を描くのに使う
+# fonts-noto-color-emoji は、その文字の中の絵文字を描くのに使う
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
