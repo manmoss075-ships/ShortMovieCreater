@@ -6,7 +6,6 @@
 import json
 import logging
 import re
-import shutil
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -16,6 +15,7 @@ from pydantic import ValidationError
 
 from app.config import get_settings
 from app.schemas.saved_script import SAVED_SCRIPT_ID_PATTERN, SavedScript, SavedScriptInput
+from app.services.trash import AlreadyExistsError, move_to_trash, restore_from_trash
 
 logger = logging.getLogger(__name__)
 
@@ -129,14 +129,31 @@ def update_saved_script(script_id: str, content: SavedScriptInput) -> SavedScrip
 def delete_saved_script(script_id: str) -> bool:
     """台本を一覧から消す。無ければ False。
 
-    ファイルは消さず、trash_dir の scripts/ へ移す（戻したいときは script_dir へ戻せば、また一覧に出る）。
+    ファイルは消さず、trash_dir の scripts/ へ移す（restore_saved_script() で戻せる）。
     """
     path = _path(script_id)
-    if path is None or not path.is_file():
-        return False
     trash = get_settings().trash_dir / "scripts"
-    trash.mkdir(parents=True, exist_ok=True)
     with _lock:
-        shutil.move(path, trash / path.name)
+        if path is None or not path.is_file():
+            return False
+        move_to_trash(path, trash)
     logger.info("台本を削除（%s へ移動）: 台本ID=%s", trash, script_id)
     return True
+
+
+def restore_saved_script(script_id: str) -> SavedScript | None:
+    """削除した台本を戻す。ごみ箱に無い・読めないなら None、もう戻っていれば AlreadyExistsError。"""
+    path = _path(script_id)
+    if path is None:
+        return None
+    trashed = get_settings().trash_dir / "scripts" / path.name
+    with _lock:
+        if path.is_file():
+            raise AlreadyExistsError("この台本は、もう一覧にあります。画面を再読み込みしてください")
+        # 読めない台本は、戻しても一覧に出ない
+        content = _read(trashed) if trashed.is_file() else None
+        if content is None:
+            return None
+        restore_from_trash(trashed, path.parent)
+    logger.info("削除した台本を戻しました: 台本ID=%s", script_id)
+    return content

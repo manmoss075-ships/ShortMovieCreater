@@ -24,6 +24,7 @@ from app.services.asset import AssetError
 from app.services.beat import BeatError
 from app.services.movie import MovieError
 from app.services.narration import NarrationError
+from app.services.trash import AlreadyExistsError
 from app.youtube import YoutubeError
 
 settings = get_settings()
@@ -57,6 +58,11 @@ def api_key_unavailable(_: Request, exc: ApiKeyUnavailableError) -> JSONResponse
 @app.exception_handler(AssetError)
 def asset_error(_: Request, exc: AssetError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(AlreadyExistsError)
+def already_exists(_: Request, exc: AlreadyExistsError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.exception_handler(YoutubeError)

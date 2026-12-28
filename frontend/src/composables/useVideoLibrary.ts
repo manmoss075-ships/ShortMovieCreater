@@ -1,10 +1,14 @@
 import { computed, ref, watch } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { finishedVideoIds } from '../modules/job.ts'
+import { deletedMessage, putByDate } from '../modules/undo.ts'
+import { videoName } from '../modules/video.ts'
 import type { Video } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { useNavigation } from './useNavigation.ts'
+import { useUndoNotice } from './useUndoNotice.ts'
 
 // 作った動画の一覧。新しい順。
 // 作った動画の画面・ホーム・Movie Editor の「できあがった動画」・タスクの画面が同じ一覧を見るので、関数の外に1つだけ持つ
@@ -18,13 +22,14 @@ const error = ref('')
 // 大きく再生している動画のID
 const selectedId = ref<string | null>(null)
 const selected = computed(() => videos.value.find((video) => video.id === selectedId.value) ?? null)
-// 読み込みの回数と、名前を変えた・削除した回数。古い応答で新しい一覧を上書きしないために使う
+// 読み込みの回数と、名前を変えた・削除した・元に戻した回数。古い応答で新しい一覧を上書きしないために使う
 let loads = 0
 let edits = 0
 
 const { jobs } = useJobs()
 const { go } = useNavigation()
 const { t } = useLocale()
+const { show, restoreItem, oneByOne } = useUndoNotice()
 
 async function reload() {
   const load = ++loads
@@ -35,7 +40,7 @@ async function reload() {
     const body: unknown = await res.json().catch(() => null)
     // 待っている間に、もう一度読み始めていたら、そちらに任せる
     if (load !== loads) return
-    // 待っている間に名前の変更・削除が済んでいたら、この応答には入っていないかもしれないので読み直す
+    // 待っている間に名前の変更・削除・元に戻すが済んでいたら、この応答には入っていないかもしれないので読み直す
     if (editsBefore !== edits) {
       void reload()
       return
@@ -86,8 +91,10 @@ async function rename(id: string, title: string): Promise<boolean> {
   }
 }
 
-// 動画を削除する。画面から見えなくなる（ファイルはバックエンドのごみ箱へ移る）。消せたら true
-async function remove(id: string): Promise<boolean> {
+// 動画を削除する。画面から見えなくなり（ファイルはバックエンドのごみ箱へ移る）、すぐなら知らせから元に戻せる。
+// note は知らせに添える文、onGone は元に戻されないまま知らせが消えたときの処理
+async function remove(video: Video, options: { note?: Localized; onGone?: () => void } = {}) {
+  const { id } = video
   error.value = ''
   try {
     const res = await fetch(`/api/videos/${id}`, { method: 'DELETE' })
@@ -95,14 +102,22 @@ async function remove(id: string): Promise<boolean> {
     if (!res.ok && res.status !== 404) {
       const body: unknown = await res.json().catch(() => null)
       error.value = t(errorMessage(body, res.status, { en: 'Deleting the video', ja: '動画の削除' }))
-      return false
+      return
     }
     edits++
-    videos.value = videos.value.filter((video) => video.id !== id)
-    return true
+    videos.value = videos.value.filter((item) => item.id !== id)
+    // 元に戻したときに、また大きく開いて再生が始まらないようにする
+    if (selectedId.value === id) closeVideo()
+    show(deletedMessage({ en: 'Video', ja: '動画' }, videoName(video), options.note), {
+      undo: () =>
+        restoreItem<Video>(`/api/videos/${id}`, (restored) => {
+          edits++
+          videos.value = putByDate(videos.value, restored, (item) => item.created_at)
+        }),
+      onGone: options.onGone,
+    })
   } catch {
     error.value = t(CANNOT_CONNECT)
-    return false
   }
 }
 
@@ -119,5 +134,17 @@ function closeVideo() {
 
 // 作った動画の一覧と、大きく再生している動画
 export function useVideoLibrary() {
-  return { videos, loaded, loading, loadError, error, selected, reload, rename, remove, openVideo, closeVideo }
+  return {
+    videos,
+    loaded,
+    loading,
+    loadError,
+    error,
+    selected,
+    reload,
+    rename,
+    remove: (...args: Parameters<typeof remove>) => oneByOne(() => remove(...args)),
+    openVideo,
+    closeVideo,
+  }
 }

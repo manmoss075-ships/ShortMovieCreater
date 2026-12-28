@@ -39,6 +39,8 @@ const revisionHistory = ref<string[]>([])
 const savedId = ref<string | null>(null)
 // 最後に保存（開き直し）してから、台本を書き換えていないか
 const saved = ref(false)
+// 開いている台本を一覧から消したとき、その台本のID。元に戻したら、また上書き保存できるようにつなぎ直す
+let forgottenId: string | null = null
 
 // 台本・向き・参考素材を変えたら、保存していない状態にする。保存・開き直しの直後に戻せるよう、変えたその場で動かす
 watch([script, orientation, useAssets().assets], () => (saved.value = false), { deep: true, flush: 'sync' })
@@ -167,6 +169,7 @@ export function useScriptForm() {
       revisionHistory.value = []
       sceneRevision.value = null
       savedId.value = null
+      forgottenId = null
     }
   }
 
@@ -303,8 +306,23 @@ export function useScriptForm() {
       const untouched = !draft.hasContent()
       savedId.value = null
       saved.value = false
+      forgottenId = id
       if (untouched) draft.finish()
     }
+  }
+
+  // 消された台本が元に戻ったら、開いている台本をつなぎ直す。
+  // その間に別の台本として保存した・別の台本を開いた・新しく作ったなら、何もしない
+  function relink(item: SavedScript) {
+    if (!script.value || savedId.value !== null || forgottenId !== item.id) return
+    // 消す前から直していなければ、つなぎ直しただけのものを書きかけとして残さない
+    const untouched = !draft.hasContent()
+    savedId.value = item.id
+    saved.value =
+      JSON.stringify(script.value) === JSON.stringify(item.script) &&
+      orientation.value === item.orientation &&
+      assetIds().join() === item.asset_ids.join()
+    if (untouched) draft.finish()
   }
 
   return {
@@ -338,5 +356,6 @@ export function useScriptForm() {
     save,
     open,
     forget,
+    relink,
   }
 }

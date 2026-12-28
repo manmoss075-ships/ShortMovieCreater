@@ -6,6 +6,7 @@ from app.services.saved_script import (
     delete_saved_script,
     get_saved_script,
     list_saved_scripts,
+    restore_saved_script,
     update_saved_script,
 )
 
@@ -43,3 +44,11 @@ def remove_saved_script(script_id: str) -> Response:
     if not delete_saved_script(script_id):
         raise HTTPException(status_code=404, detail="台本が見つかりません")
     return Response(status_code=204)
+
+
+@router.post("/{script_id}/restore")
+def post_saved_script_restore(script_id: str) -> SavedScript:
+    restored = restore_saved_script(script_id)
+    if restored is None:
+        raise HTTPException(status_code=404, detail="台本がごみ箱に見つからないので、元に戻せません")
+    return restored

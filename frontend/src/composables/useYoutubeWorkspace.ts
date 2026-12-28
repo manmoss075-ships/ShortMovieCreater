@@ -84,6 +84,12 @@ function useVideo(asset: Asset) {
   window.scrollTo({ top: 0 })
 }
 
+// 縦型にしている素材と、今の入力。素材の削除を元に戻したときに、入力ごと開き直すために控える
+function currentTarget(): LayoutTarget | null {
+  const now = readDraft()
+  return now?.asset ? { ...now, asset: now.asset } : null
+}
+
 // 選ぶ画面に戻る。書きかけも捨てる
 function clearVideo() {
   target.value = null
@@ -120,5 +126,5 @@ async function uploadAndUse(file: File, t: ReturnType<typeof useLocale>['t']) {
 // 「Vertical」の画面で、取り込み済みの動画から選んで縦型にする動画
 export function useYoutubeWorkspace() {
   const { t } = useLocale()
-  return { target, useVideo, clearVideo, draft, carried, missing, keepForm, uploading, uploadError, upload: (file: File) => uploadAndUse(file, t) }
+  return { target, currentTarget, useVideo, clearVideo, draft, carried, missing, keepForm, uploading, uploadError, upload: (file: File) => uploadAndUse(file, t) }
 }

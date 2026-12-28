@@ -51,10 +51,12 @@ import {
   type StepRange,
 } from '../modules/beat.ts'
 import { type BeatDraft, parseBeatDraft, serializeBeatDraft } from '../modules/beatDraft.ts'
+import { deletedMessage } from '../modules/undo.ts'
 import type { Asset, Beat, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
 import { loadAudioBuffer, useBeatAudio } from './useBeatAudio.ts'
 import { type DraftFormat, keepDraft } from './useDraft.ts'
 import { useLocale } from './useLocale.ts'
+import { useUndoNotice } from './useUndoNotice.ts'
 
 // ブラウザーに残す、保存していないビート
 const BEAT_DRAFT: DraftFormat<BeatDraft> = { key: 'beat-draft', parse: parseBeatDraft, serialize: serializeBeatDraft }
@@ -67,6 +69,7 @@ export type BeatView = 'arrangement' | 'pattern'
 // 「ビートを作る」の画面の状態。打ち込み・パターンとアレンジ・再生・保存・書き出し
 export function useBeatMaker() {
   const { t, locale } = useLocale()
+  const { show, restoreItem, oneByOne } = useUndoNotice()
   // 保存する形。名前が空なら、今の言語の「名前のないビート」にする
   const content = (value: BeatState) => toInput(value, t(UNTITLED_BEAT_NAME))
   const beat = ref<BeatState>(defaultBeat(t(NEW_BEAT_NAME), undefined, t))
@@ -742,7 +745,8 @@ export function useBeatMaker() {
     }
   }
 
-  async function remove(id: string) {
+  // 一覧から消す（ファイルはバックエンドのごみ箱へ移る）。すぐなら知らせから元に戻せる
+  async function remove(id: string, name: string) {
     clearMessages()
     try {
       const res = await fetch(`/api/beats/${id}`, { method: 'DELETE' })
@@ -752,11 +756,23 @@ export function useBeatMaker() {
         return
       }
       // 開いているビートを消したら、画面の中身は残して「まだ保存していない」扱いにする
-      if (beatId.value === id) {
+      const opened = beatId.value === id ? { beat: beat.value, savedContent: savedContent.value } : null
+      if (opened) {
         beatId.value = null
         savedContent.value = ''
       }
       await refresh()
+      show(deletedMessage({ en: 'Beat', ja: 'ビート' }, name), {
+        undo: () =>
+          restoreItem(`/api/beats/${id}`, () => {
+            // 開いたままなら、また上書き保存できるようにつなぎ直す（別のビートを開いた・別のビートとして保存したなら、そのまま）
+            if (opened && beatId.value === null && beat.value === opened.beat) {
+              beatId.value = id
+              savedContent.value = opened.savedContent
+            }
+            return refresh()
+          }),
+      })
     } catch {
       error.value = t(CANNOT_CONNECT)
     }
@@ -895,7 +911,7 @@ export function useBeatMaker() {
     refresh,
     open,
     save,
-    remove,
+    remove: (id: string, name: string) => oneByOne(() => remove(id, name)),
     exportAudio,
   }
 }

@@ -45,6 +45,14 @@ const COMMANDS: { command: string; text: Localized }[] = [
   },
 ]
 
+// 削除したもののファイルの移し先と、もとの場所（backend/data/ の中のフォルダー）
+const TRASH_FOLDERS: { folder: string; label: Localized }[] = [
+  { folder: 'assets', label: { en: 'Assets', ja: '素材' } },
+  { folder: 'videos', label: { en: 'Videos', ja: '作った動画' } },
+  { folder: 'scripts', label: { en: 'Scripts', ja: '台本' } },
+  { folder: 'beats', label: { en: 'Beats', ja: 'ビート' } },
+]
+
 // 開くたびに、保存してある値を読み直す
 onMounted(load)
 </script>
@@ -108,8 +116,22 @@ onMounted(load)
         <p>
           {{
             t({
-              en: 'To restore a deleted asset, move its file and the .json file with the same name from backend/data/trash/assets/ back to backend/data/assets/.',
-              ja: '削除した素材を戻すには、backend/data/trash/assets/ にあるファイルを、同じ名前の .json のファイルと一緒に backend/data/assets/ へ移します。',
+              en: 'Right after you delete something, you can bring it back with "Undo" at the bottom of the screen. Once that message is gone, move the file from the trash folder back to where it was, then reload this page.',
+              ja: '削除したものは、直後なら画面の下に出る「元に戻す」で戻せます。知らせが消えたあとは、ごみ箱のフォルダーのファイルをもとの場所へ移してから、画面を再読み込みします。',
+            })
+          }}
+        </p>
+        <ul>
+          <li v-for="item in TRASH_FOLDERS" :key="item.folder">
+            {{ t(item.label) }}: <code>backend/data/trash/{{ item.folder }}/</code> →
+            <code>backend/data/{{ item.folder }}/</code>
+          </li>
+        </ul>
+        <p>
+          {{
+            t({
+              en: 'For assets and videos, move the .json file with the same name too, if there is one. File names are IDs, so to find the right one, open the .json file; it contains the name you see on screen.',
+              ja: '素材と作った動画は、同じ名前の .json のファイルがあれば、一緒に移します。ファイル名は番号なので、どれか分からないときは .json を開くと、画面に出ていた名前が書いてあります。',
             })
           }}
         </p>
