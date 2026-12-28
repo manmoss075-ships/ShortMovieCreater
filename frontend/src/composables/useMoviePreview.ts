@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, type Ref, ref, watch } from 'vue'
-import { type AudioClip, audioEnd, audioSourceAt, type VideoClip, videoAt, videoTotal } from '../modules/movie.ts'
+import { type AudioClip, audioEnd, audioSourceAt, clipVolume, type VideoClip, videoAt, videoTotal } from '../modules/movie.ts'
+import { musicVolumeAt } from '../modules/music.ts'
 
 // 再生中に、要素の再生位置がこれよりずれたら合わせ直す（秒）
 const DRIFT_SECONDS = 0.25
@@ -7,9 +8,9 @@ const DRIFT_SECONDS = 0.25
 const PAUSED_DRIFT_SECONDS = 0.001
 
 // Movie の画面のプレビュー。タイムラインの再生位置（playhead）にある映像のクリップを video（画像なら画像）で見せ、
-// 置いた音声を一緒に鳴らす。再生中は playhead を進め、止まっていれば playhead のコマを見せる
+// 置いた音声を一緒に鳴らす。再生中は playhead を進め、止まっていれば playhead のコマを見せる。
+// 再生中にほかのところが playhead を変えたら、そこから鳴らし直す。返す video に、見せる video の要素を入れる
 export function useMoviePreview(
-  videoElement: Ref<HTMLVideoElement | null>,
   playhead: Ref<number>,
   videoClips: Ref<VideoClip[]>,
   audioClips: Ref<AudioClip[]>,
@@ -17,13 +18,15 @@ export function useMoviePreview(
   // ファイルが無くなっている素材・動画の URL。その間は何も見せず、鳴らさない
   missingUrls: Ref<ReadonlySet<string>>,
 ) {
+  const videoElement = ref<HTMLVideoElement | null>(null)
   const playing = ref(false)
   // 鳴らす音声の要素（音声のクリップごと）
   const audioElements = new Map<string, HTMLAudioElement>()
   let frame: number | null = null
-  // 再生を始めた時刻（performance.now()）と、そのときの再生位置
+  // 再生を始めた時刻（performance.now()）と、そのときの再生位置、最後に進めた再生位置
   let startedAt = 0
   let startedFrom = 0
+  let reached = 0
 
   // 再生位置にある映像のクリップ。どれにもかからなければ null
   const current = computed(() => {
@@ -36,8 +39,10 @@ export function useMoviePreview(
   const missing = computed(() => current.value !== null && missingUrls.value.has(current.value.clip.source.url))
   // 再生位置にあるのが画像なら、その URL
   const imageUrl = computed(() => (!missing.value && current.value?.clip.source.sourceSeconds === null ? current.value.clip.source.url : null))
-  // 鳴らし終わる位置（映像と音声のいちばん後ろ）
-  const end = computed(() => Math.max(videoTotal(videoClips.value), ...audioClips.value.map(audioEnd), 0))
+  // 映像の長さ。できあがる動画は、ここで終わる
+  const total = computed(() => videoTotal(videoClips.value))
+  // 鳴らし終わる位置。映像の終わりより後ろの音声は、できあがる動画に入らないので鳴らさない（映像がまだ無ければ、音声の終わりまで）
+  const end = computed(() => (total.value > 0 ? total.value : Math.max(...audioClips.value.map(audioEnd), 0)))
 
   // video 要素を、再生位置のコマに合わせる。play なら鳴らし、そうでなければ止める
   function syncVideo(play: boolean) {
@@ -60,8 +65,9 @@ export function useMoviePreview(
     const target = clip.start + offset
     // 止まっていて位置が同じなら何もしない（掴んで映す位置を変えている間、同じコマを読み直し続けないように）
     if (Math.abs(element.currentTime - target) > (play ? DRIFT_SECONDS : PAUSED_DRIFT_SECONDS)) element.currentTime = target
-    element.volume = Math.min(1, originalVolume.value)
-    element.muted = originalVolume.value <= 0
+    const volume = clipVolume(clip, originalVolume.value)
+    element.volume = Math.min(1, volume)
+    element.muted = volume <= 0
     if (play && element.paused) void element.play().catch(() => {})
     if (!play && !element.paused) element.pause()
   }
@@ -90,13 +96,22 @@ export function useMoviePreview(
         continue
       }
       if (element.paused || Math.abs(element.currentTime - target) > DRIFT_SECONDS) element.currentTime = target
-      element.volume = Math.min(1, clip.volume)
+      element.volume = Math.min(1, musicVolumeAt(clip, playhead.value, total.value))
       if (element.paused) void element.play().catch(() => {})
     }
   }
 
+  function startFrom(seconds: number) {
+    startedAt = performance.now()
+    startedFrom = seconds
+    reached = seconds
+  }
+
   function tick() {
+    // 進めたところと違えば、目盛りを押すなどで動かされている
+    if (playhead.value !== reached) startFrom(playhead.value)
     playhead.value = startedFrom + (performance.now() - startedAt) / 1000
+    reached = playhead.value
     if (playhead.value >= end.value) {
       playhead.value = end.value
       pause()
@@ -112,8 +127,7 @@ export function useMoviePreview(
     // 終わりまで鳴らしたあとなら、頭から鳴らす
     if (playhead.value >= end.value - 0.05) playhead.value = 0
     playing.value = true
-    startedAt = performance.now()
-    startedFrom = playhead.value
+    startFrom(playhead.value)
     frame = requestAnimationFrame(tick)
   }
 
@@ -128,14 +142,6 @@ export function useMoviePreview(
   function toggle() {
     if (playing.value) pause()
     else play()
-  }
-
-  // 再生中に位置を変えたら（目盛りを押したなど）、そこから鳴らし直す
-  function restartFrom(seconds: number) {
-    playhead.value = seconds
-    if (!playing.value) return
-    startedAt = performance.now()
-    startedFrom = seconds
   }
 
   // 止まっているときは、再生位置やクリップが変わるたびに、そのコマを見せる
@@ -153,5 +159,7 @@ export function useMoviePreview(
     audioElements.clear()
   })
 
-  return { playing, imageUrl, missing, current, play, pause, toggle, restartFrom }
+  return { video: videoElement, playing, imageUrl, missing, current, play, pause, toggle }
 }
+
+export type MoviePreview = ReturnType<typeof useMoviePreview>
