@@ -77,7 +77,7 @@ SUBTITLES = {
     False: "Off. Do not render any subtitles or captions.",
 }
 
-# ナレーションの音声を別に重ねるときの、ナレーターの指示
+# 読み上げさせないとき（ナレーションの音声を別に重ねるなど）の、ナレーターの指示
 EXTERNAL_NARRATION = "None. A separate narration track is added afterwards; do not generate any speech."
 
 # ナレーションの言語の名前
@@ -116,14 +116,16 @@ def build_user_prompt(request: VideoRequest, references: list[VideoReference] | 
     # 場面を「[開始-終了s] 映像のプロンプト / ナレーション / 字幕」の形に並べる（モデルが解釈できる時刻の書き方）
     # 言語の指定が無い依頼（サービスを通さない呼び出し）は、設定の既定と同じ英語にする
     script = request.script
+    # ナレーションの音声を別に重ねるときと、声の無い動画を頼まれたときは、AIに読み上げさせない
+    speaks = request.narration_asset_id is None and request.voice_over
     language = LANGUAGE_NAMES[request.language or "en"]
     blocks = []
     start = 0.0
     for scene in script.scenes:
         end = start + scene.seconds
         block = f"[{start:g}-{end:g}s] Shot: {scene.video_prompt.strip()}"
-        # ナレーションの音声を別に重ねるときは、読み上げる文を渡さない（AIが読み上げてしまわないように）
-        if request.narration_asset_id is None:
+        # 読み上げさせないときは、読み上げる文を渡さない（AIが読み上げてしまわないように）
+        if speaks:
             block += f'\nVoice-over ({language}): "{scene.narration.strip()}"'
         if request.subtitles:
             block += f'\nSubtitle: "{scene.subtitle.strip()}"'
@@ -142,7 +144,7 @@ def build_user_prompt(request: VideoRequest, references: list[VideoReference] | 
         framing=FRAMING[request.orientation],
         duration_seconds=request.duration_seconds,
         language=language,
-        narrator=EXTERNAL_NARRATION if request.narration_asset_id else NARRATOR[request.narrator_voice],
+        narrator=NARRATOR[request.narrator_voice] if speaks else EXTERNAL_NARRATION,
         subtitles=SUBTITLES[request.subtitles],
         timeline="\n\n".join(blocks),
     )

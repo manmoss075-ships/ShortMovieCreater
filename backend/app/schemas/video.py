@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.schemas.app_settings import ScriptLanguage
 from app.schemas.asset import ASSET_ID_PATTERN, MAX_ASSETS
-from app.schemas.job import JobStatus
+from app.schemas.job import REQUEST_ID_PATTERN, JobStatus
 from app.schemas.orientation import VideoOrientation
 from app.schemas.script import Script
 
@@ -49,6 +49,14 @@ class VideoRequest(BaseModel):
         default_factory=list,
         max_length=MAX_ASSETS,
         description="参考にする素材（画像・動画）のID。台本を作ったときと同じ並びで渡すと、台本の「参考1」が同じ素材を指す",
+    )
+    voice_over: bool = Field(
+        default=True, description="動画を作るAIに読み上げさせるか。false なら声の無い動画にする（BGM・環境音は入る）"
+    )
+    request_id: str | None = Field(
+        default=None,
+        pattern=REQUEST_ID_PATTERN,
+        description="画面が付ける、この依頼の番号。できた動画の情報にも残し、あとから結果を受け取れるようにする",
     )
 
     @property
