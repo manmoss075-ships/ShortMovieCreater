@@ -3,7 +3,7 @@ import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
 import type { Localized } from '../modules/i18n.ts'
 import { emptyDetails } from '../modules/scenarioExample.ts'
-import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
+import { emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { emptyScriptDraft, parseScriptDraft, type ScriptDraft, serializeScriptDraft } from '../modules/scriptDraft.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 import type { SavedScript, SavedScriptInput, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
@@ -196,15 +196,6 @@ export function useScriptForm() {
     sceneRevision.value = sceneRevision.value?.index === index ? null : { index, text: '' }
   }
 
-  // 人物の共通設定を足す・消す
-  function addCharacter() {
-    script.value?.characters.push(emptyCharacter())
-  }
-
-  function removeCharacter(index: number) {
-    script.value?.characters.splice(index, 1)
-  }
-
   // index 番目の場面の後ろに、空の場面を足す
   function addScene(index: number) {
     script.value?.scenes.splice(index + 1, 0, emptyScene())
@@ -349,8 +340,6 @@ export function useScriptForm() {
     revise,
     reviseScene,
     toggleSceneRevision,
-    addCharacter,
-    removeCharacter,
     addScene,
     removeScene,
     save,

@@ -4,15 +4,17 @@ import { assetName } from '../modules/asset.ts'
 import { audioClipOf, videoClipOf } from '../modules/movie.ts'
 import type { MovieEdit } from '../modules/movieEdit.ts'
 import { emptyEdit, projectInputOf, titleOfFile } from '../modules/project.ts'
+import { newProjectScript, type ProjectScript, savedAi } from '../modules/projectAi.ts'
 import { videoName } from '../modules/video.ts'
 import type { Asset, Video, YoutubeImportJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { measure, uploadAsset, useMovieEditor } from './useMovieEditor.ts'
 import { useNavigation } from './useNavigation.ts'
+import { checkAi } from './useAiConfirm.ts'
 import { useProjectEditor } from './useProjectEditor.ts'
+import { useProjectScript } from './useProjectScript.ts'
 import { createProject, reasonOf } from './useProjects.ts'
-import { useScriptForm } from './useScriptForm.ts'
 
 // 新しい作品の始め方。どの画面から始めても同じものを使うので、関数の外に1つだけ持つ
 
@@ -24,7 +26,8 @@ const { t } = useLocale()
 const { openId, phase, openProject } = useProjectEditor()
 const { addAsset, error: editorError } = useMovieEditor()
 const { jobs, trackJob, removeJob } = useJobs()
-const { tab, go } = useNavigation()
+const { tab } = useNavigation()
+const { autoConfirm } = useProjectScript()
 
 // 素材を、まるごと1つのクリップにして足した編集の状態。長さを読めなければ、足さずに返す。
 // 編集の画面を開かずに作品を作るときに使う（開いているなら addAsset）
@@ -41,9 +44,9 @@ async function withAsset(edit: MovieEdit, asset: Asset): Promise<MovieEdit> {
 }
 
 // 作品を作り、そのIDを返す。できなければ、理由を出して null
-async function create(edit: MovieEdit): Promise<string | null> {
+async function create(edit: MovieEdit, script: ProjectScript | null = null): Promise<string | null> {
   try {
-    return (await createProject(projectInputOf(edit))).id
+    return (await createProject({ ...projectInputOf(edit), ...savedAi({ script, waits: [] }, edit) })).id
   } catch (caught) {
     startError.value = reasonOf(caught)
     return null
@@ -133,14 +136,31 @@ watch(imports, async (list) => {
 
 // ---- AI から
 
-// 書いた文をテーマにして、Scenario で新しい台本を書き始める。今の書きかけは捨てる（使う側で確かめる）
-function startWithAi(theme: string) {
-  const script = useScriptForm()
-  if (theme) {
-    script.startOver()
-    script.theme.value = theme
+// 書いた文から付ける、作品の名前の長さ
+const THEME_TITLE_LENGTH = 40
+
+// 書いた文から、作品を作って開き、右の欄で台本を作る前の確かめ（料金の目安）を出す。ここではまだAIを呼ばない。
+// APIキーが無ければ、作品を作らずに、その場で入れる場所を伝える。始められたら true
+async function startWithAi(theme: string): Promise<boolean> {
+  if (creating.value) return false
+  creating.value = true
+  startError.value = null
+  try {
+    const checked = await checkAi('script')
+    if ('reason' in checked) {
+      startError.value = checked.reason
+      return false
+    }
+    const edit = emptyEdit(theme.replace(/\s+/g, ' ').slice(0, THEME_TITLE_LENGTH))
+    const id = await create(edit, newProjectScript(theme, edit.orientation))
+    if (id === null) return false
+    autoConfirm.value = id
+    // 待つ間にほかの画面へ移っていたら、画面は動かさない
+    if (tab.value === 'projects') void openProject(id)
+    return true
+  } finally {
+    creating.value = false
   }
-  go('script')
 }
 
 // ---- 作ったものから
