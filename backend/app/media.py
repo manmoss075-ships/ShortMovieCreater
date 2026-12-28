@@ -297,6 +297,7 @@ class PlacedAudio:
     """つなげた動画の at 秒目から鳴らす音声。音声の start 秒目から seconds 秒だけ、volume 倍の音量で鳴らす。
 
     repeat 回だけ、その seconds 秒を続けて繰り返す。
+    fade_out なら、鳴り終わり（全体より長ければ全体の終わり）の _AUDIO_FADE_OUT_SECONDS 秒で消していく。
     """
 
     path: Path
@@ -305,6 +306,7 @@ class PlacedAudio:
     seconds: float
     volume: float = 1.0
     repeat: int = 1
+    fade_out: bool = False
 
 
 @dataclass(frozen=True)
@@ -323,7 +325,7 @@ class BackgroundAudio:
     start: float = 0
 
 
-# 重ねた音声を、動画の終わりで消していく長さ（秒）
+# 重ねた音声を、動画の終わり（置いた音声は、その鳴り終わり）で消していく長さ（秒）
 _AUDIO_FADE_OUT_SECONDS = 1.0
 # 置いた音声の頭と終わりを絞る長さ（秒）。切れ目でプツッと鳴らないようにする
 _PLACED_AUDIO_FADE_SECONDS = 0.02
@@ -389,7 +391,9 @@ def concat_videos(
         filters.append(f"{joined}volume={original_volume:.3f}[origa]")
         joined = "[origa]"
     if placed_audio:
-        filters += _placed_audio_filters(joined, len(clips), placed_audio)
+        # つなぎ目を重ねた分だけ、全体は短くなる
+        total = sum(durations) - sum(transition_overlaps(durations, joins))
+        filters += _placed_audio_filters(joined, len(clips), placed_audio, total)
         inputs += [arg for placed in placed_audio for arg in _placed_audio_input(placed)]
         joined = "[placeda]"
 
@@ -443,10 +447,12 @@ def _placed_audio_input(placed: PlacedAudio) -> list[str]:
     return [*seek, "-t", f"{placed.seconds:.3f}", "-i", str(placed.path)]
 
 
-def _placed_audio_filters(original: str, first_index: int, placed_audio: list[PlacedAudio]) -> list[str]:
+def _placed_audio_filters(
+    original: str, first_index: int, placed_audio: list[PlacedAudio], total: float
+) -> list[str]:
     """first_index 番目から並べた入力の音声を、それぞれの位置から鳴らして original に重ね、[placeda] にするフィルター。
 
-    長さは original に合わせる（はみ出す分は切る）。
+    長さは original（total 秒）に合わせる（はみ出す分は切る）。
     """
     filters, labels = [], []
     for number, placed in enumerate(placed_audio):
@@ -462,12 +468,25 @@ def _placed_audio_filters(original: str, first_index: int, placed_audio: list[Pl
             f"[{first_index + number}:a]{_CONCAT_AUDIO},volume={placed.volume:.3f},"
             f"atrim=duration={placed.seconds:.3f},asetpts=PTS-STARTPTS,"
             f"afade=t=in:d={_PLACED_AUDIO_FADE_SECONDS},afade=t=out:st={fade_out:.3f}:d={_PLACED_AUDIO_FADE_SECONDS},"
-            f"{repeat}adelay={delay}:all=1[pa{number}]"
+            f"{repeat}{_ending_fade(placed, total)}adelay={delay}:all=1[pa{number}]"
         )
         labels.append(f"[pa{number}]")
     # normalize=0 で、重ねても互いの音量を下げない。duration=first で、長さはもとの音声（全体の長さ）に合わせる
     filters.append(f"{original}{''.join(labels)}amix=inputs={len(labels) + 1}:duration=first:normalize=0[placeda]")
     return filters
+
+
+def _ending_fade(placed: PlacedAudio, total: float) -> str:
+    """置いた音声の鳴り終わりを消していくフィルター（後ろにカンマを付ける）。消さないなら空。
+
+    繰り返しをつなげたあと、置く位置までずらす前にかけるので、時間は鳴り始めからの秒。
+    """
+    sounding = min(placed.seconds * placed.repeat, total - placed.at)
+    if not placed.fade_out or sounding <= 0:
+        return ""
+    # 1秒より短い音声は、鳴っている間ずっとかけて消す
+    fade = min(_AUDIO_FADE_OUT_SECONDS, sounding)
+    return f"afade=t=out:st={sounding - fade:.3f}:d={fade:.3f},"
 
 
 def _audio_input(audio: BackgroundAudio) -> list[str]:

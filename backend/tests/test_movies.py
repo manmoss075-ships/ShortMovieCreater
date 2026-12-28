@@ -1193,6 +1193,12 @@ def test_新しい項目の無い依頼では_重ねるものも音も今まで�
     (call,) = calls
     # 重ねるのは字幕だけで、時間を指定してある
     assert [(overlay.y, overlay.start, overlay.end) for overlay in call["overlays"]] == [(0, 0, 0.5)]
+    # 音声のフィルターは、fade_out を足す前と同じ文字列
+    assert media._placed_audio_filters("[joineda]", 1, call["placed_audio"], 1) == [
+        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=1.000,"
+        "atrim=duration=0.500,asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=0.480:d=0.02,adelay=0:all=1[pa0]",
+        "[joineda][pa0]amix=inputs=2:duration=first:normalize=0[placeda]",
+    ]
 
 
 # --- 字幕ごとの見た目 ---
@@ -1263,3 +1269,79 @@ def test_字幕ごとの見た目がおかしければ422を返す(style):
     }
 
     assert client.post("/api/movies", json=body).status_code == 422
+
+
+# --- 音楽の終わり ---
+
+
+def movie_with_sound(storage: Settings, seconds: float, sound_seconds: float, **clip) -> Path:
+    """音の無い映像 seconds 秒に、長さ sound_seconds 秒の音声を置いた動画を作る。"""
+    silent = saved_video(storage, "192x108", RED, seconds, audio=False)
+    sound = audio_asset(storage, sound_seconds)
+    job = make_and_wait(
+        {
+            "video_clips": [{"video_id": silent, "seconds": seconds}],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 0, "seconds": sound_seconds, **clip}],
+        }
+    )
+    assert job["status"] == "done", job
+    return output_path(storage, job)
+
+
+def test_終わりを消していく音声は_鳴り終わりの1秒で小さくなる(storage):
+    plain = movie_with_sound(storage, 4, 3)
+    faded = movie_with_sound(storage, 4, 3, fade_out=True)
+
+    # 消し始める前は同じ大きさ
+    assert loudness(faded, 1, 0.8) == pytest.approx(loudness(plain, 1, 0.8), abs=1)
+    assert loudness(plain, 2.8, 0.15) == pytest.approx(loudness(plain, 1, 0.8), abs=2)
+    assert loudness(faded, 2.8, 0.15) < loudness(plain, 2.8, 0.15) - 10
+
+
+def test_動画より長い音声は_動画の終わりで消していく(storage):
+    path = movie_with_sound(storage, 3, 6, fade_out=True)
+
+    assert loudness(path, 2.8, 0.15) < loudness(path, 1, 0.8) - 10
+
+
+def test_つなぎ目を重ねて短くなった動画でも_動画の終わりで消していく(storage):
+    red, blue = image_asset(storage, "192x108", RED), image_asset(storage, "192x108", BLUE)
+    sound = audio_asset(storage, 6)
+
+    job = make_and_wait(
+        {
+            # 4秒から、重ねた1秒だけ短い3秒になる
+            "video_clips": [
+                {"asset_id": red, "seconds": 2},
+                {"asset_id": blue, "seconds": 2, "transition": "fade", "transition_seconds": 1},
+            ],
+            "audio_clips": [{"asset_id": sound, "at_seconds": 0, "seconds": 6, "fade_out": True}],
+        }
+    )
+
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert loudness(path, 2.8, 0.15) < loudness(path, 1, 0.8) - 10
+
+
+def test_繰り返す音声は_最後の回だけ消していく(storage):
+    path = movie_with_sound(storage, 6, 1.5, repeat=3, fade_out=True)
+
+    usual = loudness(path, 0.2, 0.8)
+    # 1回目と2回目の終わりは、そのままの大きさ
+    assert loudness(path, 1.3, 0.15) == pytest.approx(usual, abs=2)
+    assert loudness(path, 2.8, 0.15) == pytest.approx(usual, abs=2)
+    # 3回目の終わり（4.5秒）で消えていく
+    assert loudness(path, 4.3, 0.15) < usual - 10
+    assert loudness(path, 4.7, 1) < SILENT_DB
+
+
+def test_1秒より短い音声は_鳴っている間ずっとかけて消す():
+    def fade(at: float, seconds: float, repeat: int = 1) -> str:
+        return media._ending_fade(media.PlacedAudio(Path("x.mp3"), at, 0, seconds, repeat=repeat, fade_out=True), 10)
+
+    assert fade(0, 0.4) == "afade=t=out:st=0.000:d=0.400,"
+    assert fade(2, 3) == "afade=t=out:st=2.000:d=1.000,"
+    assert fade(2, 3, repeat=5) == "afade=t=out:st=7.000:d=1.000,"
+    # つなぎ目を重ねて短くなり、鳴り始める前に終わる動画では、かけない
+    assert fade(11, 3) == ""

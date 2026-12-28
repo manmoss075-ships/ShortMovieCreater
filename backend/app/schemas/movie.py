@@ -112,6 +112,10 @@ class MovieAudioClip(BaseModel):
     seconds: float = Field(ge=MIN_MOVIE_CLIP_SECONDS, le=MAX_MOVIE_SECONDS, description="鳴らす長さ（秒）")
     volume: float = Field(default=1.0, ge=0, le=2, description="音量の倍率。1 でそのまま")
     repeat: int = Field(default=1, ge=1, le=MAX_MOVIE_AUDIO_REPEAT, description="1回分を続けて鳴らす回数")
+    fade_out: bool = Field(
+        default=False,
+        description="鳴り終わり（動画より長ければ動画の終わり）の1秒で消していくか。繰り返すときは、最後だけ消す",
+    )
 
 
 class CaptionPosition(BaseModel):
