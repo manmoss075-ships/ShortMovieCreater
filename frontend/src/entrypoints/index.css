@@ -5923,12 +5923,24 @@ main.page-videos {
   content: '';
 }
 
-/* 指では、見えている幅より広く掴めるようにする */
+/* 指では、見えている幅より広く掴めるようにする。短い範囲でも真ん中を掴めるよう、外側にだけ広げる */
 @media (pointer: coarse) {
+  .range-picker-foot {
+    overflow-x: clip;
+  }
+
   .range-edge::before {
     position: absolute;
-    inset: 0 -12px;
+    inset: 0;
     content: '';
+  }
+
+  .range-edge.start::before {
+    left: -24px;
+  }
+
+  .range-edge.end::before {
+    right: -24px;
   }
 }
 
