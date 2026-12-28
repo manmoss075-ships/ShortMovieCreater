@@ -511,9 +511,10 @@ main {
   padding: 1.5rem 1rem 3rem;
 }
 
-/* タスクのページは、左に一覧、右に選んだタスク */
+/* タスクのページは、左に一覧、右に選んだタスク。素材のページと Shorts は、素材のカードを並べる */
 main.page-jobs,
-main.page-assets {
+main.page-assets,
+main.page-vertical {
   max-width: 64rem;
 }
 
@@ -3625,7 +3626,7 @@ button.beat-track-name:hover,
 }
 
 /* 縦型動画の編集画面。左で入力し、右に縦型のプレビュー。
-   本文（main）は40remの幅なので、この画面だけ左右に広げる（transform を使うと、下に貼り付けるボタンの位置がずれるので margin で広げる） */
+   本文（main）の幅によらず、この幅で真ん中に置く（transform を使うと、下に貼り付けるボタンの位置がずれるので margin でそろえる） */
 .layout-editor {
   --editor-width: min(60rem, calc(100vw - 2rem));
 
