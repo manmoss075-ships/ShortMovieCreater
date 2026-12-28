@@ -24,6 +24,25 @@ export function assetName(asset: Asset): Localized {
   return name ? { en: name, ja: name } : ASSET_KIND_LABELS[asset.kind]
 }
 
+// 一覧の種類の切り替えに並べる順
+const KIND_ORDER: AssetKind[] = ['video', 'image', 'audio']
+
+// 一覧にある素材の種類。切り替えに並べる順で返す
+export function assetKindsIn(assets: Asset[]): AssetKind[] {
+  return KIND_ORDER.filter((kind) => assets.some((asset) => asset.kind === kind))
+}
+
+// 名前を比べるときの形。全角と半角、大文字と小文字、前後の空白の違いを無くす
+export function searchKey(text: string): string {
+  return text.normalize('NFKC').toLowerCase().trim()
+}
+
+// 種類（null ならすべて）と名前の一部で、一覧を絞る。nameOf は、画面に出している名前を返す
+export function filterAssets(assets: Asset[], kind: AssetKind | null, query: string, nameOf: (asset: Asset) => string): Asset[] {
+  const key = searchKey(query)
+  return assets.filter((asset) => (kind === null || asset.kind === kind) && searchKey(nameOf(asset)).includes(key))
+}
+
 // 動画を作るAIが参考にできる数。バックエンドの services/asset.py と同じ値
 export const MAX_VIDEO_REFERENCE_IMAGES = 6
 

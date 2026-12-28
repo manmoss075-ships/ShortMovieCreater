@@ -511,9 +511,10 @@ main {
   padding: 1.5rem 1rem 3rem;
 }
 
-/* タスクのページは、左に一覧、右に選んだタスク */
+/* タスクのページは、左に一覧、右に選んだタスク。素材のページと Shorts は、素材のカードを並べる */
 main.page-jobs,
-main.page-assets {
+main.page-assets,
+main.page-vertical {
   max-width: 64rem;
 }
 
@@ -909,8 +910,66 @@ main.page-movie {
 
 .grid-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* 素材を名前で絞る欄（フォームの中でも、フォームの入力欄の幅にしない） */
+.grid-head input.asset-search {
+  box-sizing: border-box;
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+  max-width: 18rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.grid-head input.asset-search:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* 素材の種類の切り替え。選んでいるものは、明るい枠と文字にする（置く画面のボタンの見た目によらず、同じ形にする） */
+.asset-kinds {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.grid-head .asset-kinds button.plain {
+  min-height: 2rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.grid-head .asset-kinds button.plain:hover,
+.grid-head .asset-kinds button.plain.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.grid-head .asset-kinds button.plain.selected {
+  background: var(--raised);
+}
+
+/* 一覧の上の「素材を整理する」と「再読み込み」。右に寄せる */
+.grid-links {
+  display: flex;
+  gap: 1rem;
+  margin-left: auto;
+  font-size: 0.9rem;
 }
 
 /* 選ぶ画面のカード。押すと選び、選んだものは枠とチップで示す（フォームの中でも、フォームのボタンの見た目にしない） */
@@ -3616,7 +3675,7 @@ button.beat-track-name:hover,
 }
 
 /* 縦型動画の編集画面。左で入力し、右に縦型のプレビュー。
-   本文（main）は40remの幅なので、この画面だけ左右に広げる（transform を使うと、下に貼り付けるボタンの位置がずれるので margin で広げる） */
+   本文（main）の幅によらず、この幅で真ん中に置く（transform を使うと、下に貼り付けるボタンの位置がずれるので margin でそろえる） */
 .layout-editor {
   --editor-width: min(60rem, calc(100vw - 2rem));
 
@@ -4013,7 +4072,7 @@ html:has(main.page-movie .movie-page.panel-open) {
   box-sizing: border-box;
   /* 素材を読み込む前でも、一覧の頭が見えるところまでスクロールできる高さを取っておく */
   min-height: 10rem;
-  padding-top: 0.5rem;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--line);
 }
 
@@ -4033,13 +4092,17 @@ html:has(main.page-movie .movie-page.panel-open) {
   pointer-events: none;
 }
 
-/* 素材の一覧。見出し・アップロード・画像を出す長さ・件数・再読み込みを1行に並べ、サムネイルをそのすぐ下に出す。
-   パネルが低くてもサムネイルが1段まるごと見えるよう、ほかの画面より小さく並べる */
+/* 素材の一覧。見出し・アップロード・画像を出す長さ・種類の切り替え・件数・再読み込みを1行に並べ、サムネイルをそのすぐ下に出す。
+   パネルが低くても（1470×800 で、この欄は150px弱）、サムネイルと名前・日時の1段がまるごと見えるよう、ほかの画面より小さく詰めて並べる */
 .movie-sources .asset-grid {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
+  gap: 0.25rem 1rem;
+}
+
+.movie-sources .movie-image-seconds input {
+  padding-block: 0.2rem;
 }
 
 .movie-sources .asset-grid h4 {
@@ -4047,7 +4110,6 @@ html:has(main.page-movie .movie-page.panel-open) {
 }
 
 .movie-sources .grid-head {
-  gap: 1rem;
   margin-left: auto;
 }
 
@@ -4064,6 +4126,23 @@ html:has(main.page-movie .movie-page.panel-open) {
   gap: 0.75rem;
   min-width: 0;
   margin: 0;
+}
+
+/* 音声は、カードの下に再生の欄があるので、これより狭くしない */
+.movie-sources .library:not(:has(.library-audio)) {
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+}
+
+.movie-sources .library li {
+  gap: 0.15rem;
+}
+
+.movie-sources .library .asset-select {
+  border-width: 2px;
+}
+
+.movie-sources .library-caption {
+  line-height: 1.3;
 }
 
 main.page-movie {

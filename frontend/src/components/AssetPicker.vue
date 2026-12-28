@@ -83,7 +83,7 @@ function onChange(event: Event) {
       </button>
       <small v-if="uploading">{{ t({ en: 'Uploading…', ja: 'アップロード中…' }) }}</small>
     </template>
-    <AssetGrid v-else action="reference" :kind="['image', 'video']" />
+    <AssetGrid v-else action="reference" :kind="['image', 'video']" searchable />
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </fieldset>
