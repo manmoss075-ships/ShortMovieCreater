@@ -90,8 +90,8 @@ async function rename(id: string, title: string): Promise<boolean> {
 }
 
 // 動画を削除する。画面から見えなくなり（ファイルはバックエンドのごみ箱へ移る）、すぐなら知らせから元に戻せる。
-// note は知らせに添える文、onGone は元に戻されないまま知らせが消えたときの処理
-async function remove(video: Video, options: { note?: Localized; onGone?: () => void } = {}) {
+// note は知らせに添える文
+async function remove(video: Video, options: { note?: Localized } = {}) {
   const { id } = video
   error.value = ''
   try {
@@ -112,7 +112,6 @@ async function remove(video: Video, options: { note?: Localized; onGone?: () => 
           edits++
           videos.value = putByDate(videos.value, restored, (item) => item.created_at)
         }),
-      onGone: options.onGone,
     })
   } catch {
     error.value = t(CANNOT_CONNECT)

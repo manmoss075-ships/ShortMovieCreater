@@ -14,6 +14,8 @@ export function useMoviePreview(
   videoClips: Ref<VideoClip[]>,
   audioClips: Ref<AudioClip[]>,
   originalVolume: Ref<number>,
+  // ファイルが無くなっている素材・動画の URL。その間は何も見せず、鳴らさない
+  missingUrls: Ref<ReadonlySet<string>>,
 ) {
   const playing = ref(false)
   // 鳴らす音声の要素（音声のクリップごと）
@@ -30,8 +32,10 @@ export function useMoviePreview(
     const clip = videoClips.value[found.index]
     return clip ? { clip, offset: found.offset } : null
   })
+  // 再生位置のクリップのファイルが無くなっているか
+  const missing = computed(() => current.value !== null && missingUrls.value.has(current.value.clip.source.url))
   // 再生位置にあるのが画像なら、その URL
-  const imageUrl = computed(() => (current.value?.clip.source.sourceSeconds === null ? current.value.clip.source.url : null))
+  const imageUrl = computed(() => (!missing.value && current.value?.clip.source.sourceSeconds === null ? current.value.clip.source.url : null))
   // 鳴らし終わる位置（映像と音声のいちばん後ろ）
   const end = computed(() => Math.max(videoTotal(videoClips.value), ...audioClips.value.map(audioEnd), 0))
 
@@ -42,6 +46,12 @@ export function useMoviePreview(
     const found = current.value
     if (!found || found.clip.source.sourceSeconds === null) {
       element.pause()
+      return
+    }
+    if (missing.value) {
+      // ファイルが戻ったときに読み直せるよう、読めなかったものを手放す
+      element.pause()
+      element.removeAttribute('src')
       return
     }
     const { clip, offset } = found
@@ -58,14 +68,15 @@ export function useMoviePreview(
 
   // 音声の要素を、再生位置に合わせて鳴らす・止める
   function syncAudio(play: boolean) {
-    const keys = new Set(audioClips.value.map((clip) => clip.key))
+    const clips = audioClips.value.filter((clip) => !missingUrls.value.has(clip.url))
+    const keys = new Set(clips.map((clip) => clip.key))
     for (const [key, element] of audioElements) {
       if (!keys.has(key)) {
         element.pause()
         audioElements.delete(key)
       }
     }
-    for (const clip of audioClips.value) {
+    for (const clip of clips) {
       let element = audioElements.get(clip.key)
       if (!element) {
         element = new Audio(clip.url)
@@ -128,9 +139,11 @@ export function useMoviePreview(
   }
 
   // 止まっているときは、再生位置やクリップが変わるたびに、そのコマを見せる
-  watch([playhead, videoClips, originalVolume], () => {
+  watch([playhead, videoClips, originalVolume, missingUrls], () => {
     if (!playing.value) syncVideo(false)
   })
+  // 読めなかった音声の要素は、ファイルが戻ったときに作り直せるよう手放す
+  watch(missingUrls, () => syncAudio(playing.value))
 
   // 自動保存から戻したタイムラインは、開いたときからクリップがあるので、最初のコマを見せる
   onMounted(() => syncVideo(false))
@@ -140,5 +153,5 @@ export function useMoviePreview(
     audioElements.clear()
   })
 
-  return { playing, imageUrl, current, play, pause, toggle, restartFrom }
+  return { playing, imageUrl, missing, current, play, pause, toggle, restartFrom }
 }

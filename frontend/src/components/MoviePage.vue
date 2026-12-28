@@ -121,12 +121,13 @@ const {
   undo,
   redo,
   cutHistory,
-  missingSources,
+  missingUrls,
+  sourceUrls,
   checkSources,
 } = useMovieEditor()
 const { tab, go } = useNavigation()
 const { selected: playingVideo, reload: reloadVideos } = useVideoLibrary()
-const { show: showUndo } = useUndoNotice()
+const { notice, show: showUndo } = useUndoNotice()
 const { panelOpen: exportOpen, exporting, exported, start: startExport } = useProjectExport()
 const { t } = useLocale()
 
@@ -138,7 +139,7 @@ const bottomPanelHeight = useElementHeight(bottomPanel)
 const panelOpen = ref(true)
 // パネルの上の縁を上下に引っ張って変えた高さ。閉じているあいだは使わない
 const panelResize = usePanelResize(bottomPanel)
-const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
+const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume, missingUrls)
 // 再生している間は、Timeline に並べるコマをゆっくり取る（再生が途切れないように）
 useFrameRest(() => preview.playing.value)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
@@ -254,10 +255,15 @@ function setCaptionBand(event: Event) {
   updateCaptionStyle({ band: (event.target as HTMLInputElement).checked ? DEFAULT_CAPTION_BAND : null })
 }
 
-// ほかの画面に移ったら止める。戻ってきたら、まだ確かめられていない素材・動画があるかを確かめる
+// ほかの画面に移ったら止める。戻ってきたら、使っている素材・動画がまだあるかを確かめる
 watch(tab, (next) => {
   if (next === 'project') void checkSources()
   else preview.pause()
+})
+
+// 削除した・元に戻したとき（下の知らせが変わる）と、使う素材・動画が変わったとき（⌘Z で戻ったものも）にも確かめる
+watch([() => notice.value?.id, () => sourceUrls.value.join('\n')], () => {
+  if (tab.value === 'project') void checkSources()
 })
 
 // タイムラインに落とされたもの（一覧の項目か、ファイル）を、落とした位置に足す
@@ -679,16 +685,6 @@ const ORIENTATION_LABELS = {
         </p>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <!-- 作品を開いたとき、無くなっていた素材・動画 -->
-        <p v-if="missingSources.length > 0" class="note" role="status">
-          {{
-            t({
-              en: `Removed clips whose files no longer exist: ${missingSources.join(', ')}`,
-              ja: `ファイルが無くなっているクリップを外しました: ${missingSources.join('、')}`,
-            })
-          }}
-          <button type="button" class="link" @click="missingSources = []">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
-        </p>
       </div>
 
       <div class="movie-stage">
@@ -696,7 +692,7 @@ const ORIENTATION_LABELS = {
         <div :class="['movie-preview', orientation]">
           <!-- 動画も写真も、掴んで動かすと映す位置が、ホイールで拡大率が変わる -->
           <video
-            v-show="preview.current.value && !preview.imageUrl.value"
+            v-show="preview.current.value && !preview.imageUrl.value && !preview.missing.value"
             ref="previewVideo"
             class="movie-preview-media"
             :style="framing.mediaStyle.value"
@@ -738,7 +734,8 @@ const ORIENTATION_LABELS = {
           >
             <span :style="captionDrag.bandStyle.value">{{ caption.text.trim() }}</span>
           </p>
-          <div v-if="!preview.current.value" class="movie-preview-empty">
+          <div v-if="preview.missing.value" class="movie-preview-empty">{{ t({ en: 'This file no longer exists', ja: 'この素材のファイルがありません' }) }}</div>
+          <div v-else-if="!preview.current.value" class="movie-preview-empty">
             <template v-if="videoClips.length === 0">
               {{ t({ en: 'No clips yet', ja: 'まだクリップがありません' }) }}
               <button type="button" class="quiet-button" @click="openSource('media')">{{ t({ en: 'Choose assets', ja: '素材を選ぶ' }) }}</button>
@@ -1022,6 +1019,7 @@ const ORIENTATION_LABELS = {
         v-model:original-volume="originalVolume"
         :selected-key="selectedKey"
         :added-key="addedKey"
+        :missing-urls="missingUrls"
         @seek="onSeek"
         @select="onSelect"
         @update-video="updateVideo"
@@ -1067,7 +1065,7 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
           </label>
-          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" @click="repickRange(selectedVideo)">
+          <button v-if="selectedVideo.source.sourceSeconds !== null" type="button" class="plain" :disabled="missingUrls.has(selectedVideo.source.url)" @click="repickRange(selectedVideo)">
             {{ t({ en: 'Choose the part on a big screen', ja: '大きく開いて選び直す' }) }}
           </button>
           <!-- 写真・動画の映し方。プレビューで掴んで動かしても変わる -->

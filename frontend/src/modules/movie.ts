@@ -678,6 +678,15 @@ export function movieProblem(videoClips: VideoClip[], audioClips: AudioClip[], s
   return null
 }
 
+// ファイルが無くなっているクリップがあるときの、書き出せない理由。names は素材・動画の名前。無ければ null
+export function missingProblem(names: string[]): Localized | null {
+  if (names.length === 0) return null
+  return {
+    en: `These files no longer exist: ${names.join(', ')}. Their clips are kept. To export, restore the files or remove the clips.`,
+    ja: `ファイルが無くなっています: ${names.join('、')}。クリップは残してあります。書き出すには、ファイルを元に戻すか、クリップを外してください。`,
+  }
+}
+
 // 倍率（%）を範囲に収め、整数にする。数でなければ 100%
 export function clampZoomPercent(percent: number): number {
   if (!Number.isFinite(percent)) return 100

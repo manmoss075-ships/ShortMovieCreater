@@ -22,6 +22,7 @@ import {
   type MovieCandidate,
   movieCandidates,
   type MovieOrientation,
+  missingProblem,
   movieProblem,
   movieRequestBody,
   nearestSlot,
@@ -39,12 +40,13 @@ import {
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
-import { editSources, type MovieEdit, sameMovieEdit, withoutSources } from '../modules/movieEdit.ts'
+import { editSources, type MovieEdit, sameMovieEdit } from '../modules/movieEdit.ts'
 import { emptyEdit } from '../modules/project.ts'
 import type { Asset, BeatSummary, MovieJob, MovieTransition } from '../types/api.ts'
 import { createEditHistory } from './useEditHistory.ts'
 import { useLocale } from './useLocale.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
+import { forgetFailedFrames } from './useVideoFrames.ts'
 import { useVideoLibrary } from './useVideoLibrary.ts'
 
 // 足す位置。タイムラインにドラッグして落としたときの、落とした位置（タイムラインの頭からの秒）。
@@ -137,10 +139,11 @@ function writeEdit(edit: MovieEdit) {
   fixedTexts.value = edit.fixedTexts
 }
 
-// 開いた作品のクリップが使う素材・動画（と、開いている間に削除した動画）のうち、まだあるか確かめていないものの URL
-const uncheckedUrls = new Set<string>()
-// 無くなっていたのでクリップを外した、素材・動画の名前
-const missingSources = ref<string[]>([])
+// ファイルが無くなっている素材・動画の URL。元に戻せば使えるよう、使っているクリップは外さずに残し、書き出しだけを止める。
+// 編集の状態には入れない（無くなった・戻ったことで、作品が変わったことにしないため）
+const missingUrls = ref<ReadonlySet<string>>(new Set())
+// 確かめた回数。続けて確かめたとき、古い結果で上書きしないために使う
+let checks = 0
 
 const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
 
@@ -166,9 +169,7 @@ export function openMovieEdit(edit: MovieEdit) {
   loading.value = false
   busy.value = false
   error.value = ''
-  missingSources.value = []
-  uncheckedUrls.clear()
-  for (const url of editSources(edit).keys()) uncheckedUrls.add(url)
+  missingUrls.value = new Set()
   history.reset()
 }
 writeEdit(emptyEdit())
@@ -266,7 +267,11 @@ export function useMovieEditor() {
 
   const total = computed(() => videoTotal(videoClips.value))
   const candidates = computed(() => movieCandidates(videos.value))
-  const problem = computed(() => movieProblem(videoClips.value, audioClips.value, subtitles.value))
+  // タイムラインで使っている素材・動画の URL
+  const sourceUrls = computed(() => [...editSources(readEdit()).keys()])
+  // ファイルが無くなっているクリップの、素材・動画の名前
+  const missingNames = computed(() => [...editSources(readEdit())].filter(([url]) => missingUrls.value.has(url)).map(([, name]) => name))
+  const problem = computed(() => movieProblem(videoClips.value, audioClips.value, subtitles.value) ?? missingProblem(missingNames.value))
   const selectedVideo = computed(() => videoClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedAudio = computed(() => audioClips.value.find((clip) => clip.key === selectedKey.value) ?? null)
   const selectedSubtitle = computed(() => subtitles.value.find((clip) => clip.key === selectedKey.value) ?? null)
@@ -608,32 +613,17 @@ export function useMovieEditor() {
 
   // ---- 作品を開いたあと
 
-  // 開いた作品のクリップの素材・動画がまだあるか確かめ、無くなっていればクリップを外して名前を知らせる。
-  // 確かめられなかったものは残し、次に呼んだときにもう一度確かめる
+  // クリップの素材・動画のファイルがあるか確かめる。無くなっていても、クリップは残す。
+  // 確かめられなかったもの（つながらないなど）は、前に分かっていたとおりにしておく
   async function checkSources() {
+    const turn = ++checks
     const opened = session.value
-    const urls = [...uncheckedUrls]
-    uncheckedUrls.clear()
-    const gone = new Set<string>()
-    await Promise.all(
-      urls.map(async (url) => {
-        const exists = await fileExists(url)
-        if (opened !== session.value) return
-        if (exists === null) uncheckedUrls.add(url)
-        else if (!exists) gone.add(url)
-      }),
-    )
-    if (opened !== session.value || gone.size === 0) return
-    const names = [...editSources(readEdit())].filter(([url]) => gone.has(url)).map(([, name]) => name)
-    missingSources.value = [...missingSources.value, ...names]
-    history.rewrite((edit) => withoutSources(edit, gone))
-    settleView()
-  }
-
-  // 開いている間に削除した動画（元に戻されなかったもの）の URL を、次に編集の画面を開いたときに確かめる
-  // （使っていたクリップを外して知らせる）
-  function checkAgain(url: string) {
-    uncheckedUrls.add(url)
+    const known = missingUrls.value
+    const results = await Promise.all(sourceUrls.value.map(async (url) => ({ url, exists: await fileExists(url) })))
+    if (turn !== checks || opened !== session.value) return
+    // 戻ってきたものは、無い間に取れなかったコマを取り直せるようにする
+    for (const { url, exists } of results) if (exists && known.has(url)) forgetFailedFrames(url)
+    missingUrls.value = new Set(results.filter(({ url, exists }) => exists === false || (exists === null && known.has(url))).map(({ url }) => url))
   }
 
   // − / + で、決まった段の次の倍率に移る
@@ -742,8 +732,8 @@ export function useMovieEditor() {
     undo,
     redo,
     cutHistory: history.cut,
-    missingSources,
+    missingUrls,
+    sourceUrls,
     checkSources,
-    checkAgain,
   }
 }
