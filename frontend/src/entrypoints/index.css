@@ -5105,3 +5105,54 @@ main.page-movie {
   gap: 0.6rem;
   margin-top: 0.6rem;
 }
+
+/* ---- メニューの説明・作った動画・ホーム */
+
+/* メニューの名前の下の、何ができる画面かの短い説明 */
+.menu-panel a small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* AI を使う項目の前の、区切りの線と見出し */
+.menu-heading {
+  margin-top: 0.35rem;
+  padding: 0.5rem 1rem 0.15rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* 低い窓でもすべての項目に届くよう、ヘッダーの下に収まる高さまでにし、入りきらない分は中でスクロールする */
+.menu-panel {
+  max-height: calc(100vh - var(--header-height) - 1rem);
+  max-height: calc(100dvh - var(--header-height) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 今いる画面の名前（「Movie / Shorts」の後ろ）。ヘッダーの1段に収まる幅のときだけ出す */
+.menu-current {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .menu-current {
+    display: inline;
+  }
+}
+
+/* 狭い画面では、メニューの位置に関わらず画面の幅いっぱいに開き、右にはみ出さないようにする（位置の基準はヘッダーになる） */
+@media (max-width: 40rem) {
+  .app-header .menu {
+    position: static;
+  }
+
+  .menu-panel {
+    right: 0.5rem;
+    left: 0.5rem;
+  }
+}

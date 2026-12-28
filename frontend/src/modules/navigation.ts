@@ -10,12 +10,14 @@ export type CreateTab = 'script' | 'youtube'
 
 // ヘッダーのメニュー。大きな項目ごとに、押すと中の項目が下に開く。
 // Jobs（タスクの一覧）は中の項目を持たないので、MENUS のあとに直接のリンクとして並べる（HEADER_LINKS）。
-// 素材（assets）はメニューに入れず、ヘッダーの右のアイコンのボタンから開く
-export type MenuItem = { label: string; tab: Tab; createTab?: CreateTab }
+// 素材（assets）はメニューに入れず、ヘッダーの右のアイコンのボタンから開く。
+// description は、メニューの中で名前の下に出す短い説明（何ができる画面か）。
+// heading があれば、その項目の前に区切りの線を引き、この見出しを添える
+export type MenuItem = { label: string; tab: Tab; createTab?: CreateTab; description?: Localized; heading?: Localized }
 export type Menu = { label: string; items: MenuItem[] }
 
 export const MENUS: Menu[] = [
-  { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats' }] },
+  { label: 'Beats', items: [{ label: 'Beat Editor', tab: 'beats', description: { en: 'Make beats', ja: 'ビートを作る' } }] },
   // Movie Editor はタイムラインで動画・画像・音声を並べて、1本の動画にする。
   // Import で YouTube の動画を取り込み、Shorts（画面の中の名前は vertical）で縦型にする。
   // Scenario（画面の中の名前は script）で台本を作って保存し、AI Video で保存した台本を選んで動画にする。
@@ -23,12 +25,17 @@ export const MENUS: Menu[] = [
   {
     label: 'Movie',
     items: [
-      { label: 'Movie Editor', tab: 'movie' },
-      { label: 'Import', tab: 'create', createTab: 'youtube' },
-      { label: 'Shorts', tab: 'vertical' },
-      { label: 'Scenario', tab: 'script' },
-      { label: 'Narration', tab: 'narration' },
-      { label: 'AI Video', tab: 'create', createTab: 'script' },
+      { label: 'Movie Editor', tab: 'movie', description: { en: 'Join and edit videos', ja: '動画をつないで編集する' } },
+      { label: 'Import', tab: 'create', createTab: 'youtube', description: { en: 'Bring in videos from YouTube', ja: 'YouTubeから取り込む' } },
+      { label: 'Shorts', tab: 'vertical', description: { en: 'Make it vertical and add text', ja: '縦型にして文字を入れる' } },
+      {
+        label: 'Scenario',
+        tab: 'script',
+        description: { en: 'Write a script with AI', ja: 'AIで台本を作る' },
+        heading: { en: 'Uses AI (costs money)', ja: 'AIを使う（料金がかかります）' },
+      },
+      { label: 'Narration', tab: 'narration', description: { en: 'Make a voice-over with AI', ja: 'AIで読み上げの音声を作る' } },
+      { label: 'AI Video', tab: 'create', createTab: 'script', description: { en: 'Make a video from a script', ja: '台本から動画を作る' } },
     ],
   },
 ]
