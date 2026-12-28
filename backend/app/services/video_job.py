@@ -29,18 +29,23 @@ class _VideoJob(Job[Video]):
     source_video_id: str | None = None
     # 重ねるナレーションの音声の素材のID
     narration_asset_id: str | None = None
+    # 画面が付けた依頼の番号
+    request_id: str | None = None
 
 
 runner: JobRunner[_VideoJob] = JobRunner(
     "動画",
     # 原因が利用者に伝わる文面になっているエラー。これ以外は文面をそのまま見せない
     explained_errors=(ApiKeyUnavailableError, VideoGenerationError, AssetError),
-    failure_message="動画を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
+    failure_message="動画を作れませんでした。もう一度試してください。",
 )
 
 
 def start_video_job(request: VideoRequest) -> VideoJob:
     """動画の作成を裏で始め、ジョブをすぐに返す。参考素材を渡せない組み合わせなら AssetError。"""
+    if request.request_id is not None and (sent := _find(request.request_id)) is not None:
+        # 同じ依頼が2回届いても、料金のかかる作成は1回だけにする
+        return _to_schema(sent)
     # 始める前に分かる問題は、ジョブにせずその場で返す
     check_for_video(request.asset_ids, request.duration_seconds)
     if request.narration_asset_id is not None:
@@ -53,6 +58,7 @@ def start_video_job(request: VideoRequest) -> VideoJob:
         title=request.script.title,
         orientation=request.orientation,
         narration_asset_id=request.narration_asset_id,
+        request_id=request.request_id,
         work=lambda: create_video(request),
     )
     return runner.start(job, _to_schema, 種類="作成", タイトル=job.title)
@@ -83,6 +89,16 @@ def start_video_edit_job(video_id: str, request: VideoEditRequest) -> VideoJob |
 def get_video_job(job_id: str) -> VideoJob | None:
     """ジョブを返す。無ければ None。"""
     return runner.get(job_id, _to_schema)
+
+
+def _find(request_id: str) -> _VideoJob | None:
+    return runner.find(lambda job: job.request_id == request_id)
+
+
+def find_requested_job(request_id: str) -> VideoJob | None:
+    """画面が付けた番号（request_id）の依頼のジョブを返す。無ければ None。"""
+    job = _find(request_id)
+    return None if job is None else runner.get(job.id, _to_schema)
 
 
 def list_video_jobs() -> list[VideoJob]:

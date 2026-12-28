@@ -7,6 +7,8 @@ import { useScriptForm } from '../composables/useScriptForm.ts'
 import AssetPicker from './AssetPicker.vue'
 import DraftNotice from './DraftNotice.vue'
 import SavedScriptList from './SavedScriptList.vue'
+import SceneShotFields from './SceneShotFields.vue'
+import ScriptGlobalFields from './ScriptGlobalFields.vue'
 
 import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
@@ -36,8 +38,6 @@ const {
   revise,
   reviseScene,
   toggleSceneRevision,
-  addCharacter,
-  removeCharacter,
   addScene,
   removeScene,
   save,
@@ -178,36 +178,7 @@ function openSaved(item: Parameters<typeof open>[0]) {
       <!-- 動画全体で共有する設定。どの場面もこれにそろえる -->
       <fieldset class="script-global">
         <legend>{{ t({ en: 'Whole video', ja: '動画全体の設定' }) }}</legend>
-        <label>
-          {{ t({ en: 'Theme', ja: 'テーマ' }) }}
-          <textarea v-model="script.theme" rows="2" />
-          <small>{{ t(FIELD_HELP.theme) }}</small>
-        </label>
-        <label>
-          {{ t({ en: 'Visual style', ja: '映像のスタイル' }) }}
-          <textarea v-model="script.visual_style" rows="2" />
-          <small>{{ t(FIELD_HELP.visualStyle) }}</small>
-        </label>
-        <div class="script-characters">
-          <span class="script-characters-title">{{ t({ en: 'Characters', ja: '登場人物' }) }}</span>
-          <small>{{ t(FIELD_HELP.characters) }}</small>
-          <div v-for="(character, index) in script.characters" :key="index" class="script-character">
-            <input
-              v-model="character.name"
-              type="text"
-              :placeholder="t({ en: 'Name', ja: '名前' })"
-              :aria-label="t({ en: `Name of character ${index + 1}`, ja: `人物${index + 1}の名前` })"
-            />
-            <textarea
-              v-model="character.appearance"
-              rows="2"
-              :placeholder="t({ en: 'Look: age, build, hair, clothes…', ja: '見た目: 年齢感・体格・髪型・服装など' })"
-              :aria-label="t({ en: `Look of character ${index + 1}`, ja: `人物${index + 1}の見た目` })"
-            />
-            <button type="button" class="plain" @click="removeCharacter(index)">{{ t({ en: 'Remove', ja: '外す' }) }}</button>
-          </div>
-          <button type="button" class="plain" @click="addCharacter">{{ t({ en: 'Add a character', ja: '人物を追加' }) }}</button>
-        </div>
+        <ScriptGlobalFields v-model="script" />
       </fieldset>
 
       <p class="total">
@@ -266,42 +237,7 @@ function openSaved(item: Parameters<typeof open>[0]) {
             <small>{{ t(FIELD_HELP.visualDescription) }}</small>
           </label>
 
-          <label>
-            {{ t({ en: 'Camera', ja: 'カメラ' }) }}
-            <input v-model="scene.camera" type="text" />
-            <small>{{ t(FIELD_HELP.camera) }}</small>
-          </label>
-
-          <!-- 被写体・動作・環境・スタイルは、ふだんは畳んでおく -->
-          <details class="scene-details">
-            <summary>{{ t({ en: 'Subject, action, setting and style', ja: '被写体・動作・環境・スタイル' }) }}</summary>
-            <label>
-              {{ t({ en: 'Subject', ja: '被写体' }) }}
-              <textarea v-model="scene.subject" rows="2" />
-              <small>{{ t(FIELD_HELP.subject) }}</small>
-            </label>
-            <label>
-              {{ t({ en: 'Action', ja: '動作' }) }}
-              <textarea v-model="scene.action" rows="2" />
-              <small>{{ t(FIELD_HELP.action) }}</small>
-            </label>
-            <label>
-              {{ t({ en: 'Setting', ja: '環境' }) }}
-              <textarea v-model="scene.environment" rows="2" />
-              <small>{{ t(FIELD_HELP.environment) }}</small>
-            </label>
-            <label>
-              {{ t({ en: 'Style', ja: 'スタイル' }) }}
-              <textarea v-model="scene.visual_style" rows="2" />
-              <small>{{ t(FIELD_HELP.sceneStyle) }}</small>
-            </label>
-          </details>
-
-          <label>
-            Video Prompt
-            <textarea v-model="scene.video_prompt" class="scene-prompt" rows="4" lang="en" />
-            <small>{{ t(FIELD_HELP.videoPrompt) }}</small>
-          </label>
+          <SceneShotFields v-model="script.scenes[index]!" />
 
           <div class="scene-actions">
             <button type="button" class="plain" @click="addScene(index)">

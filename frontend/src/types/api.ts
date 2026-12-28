@@ -136,10 +136,13 @@ export type ProjectInput = {
   seconds: number
   cover: ProjectCover | null
   edit: Record<string, unknown>
+  // AIに動画を作ってもらうための台本と、AIに頼んで待っているもの。形は modules/projectAi.ts が決める。無ければ省く
+  ai_script?: Record<string, unknown> | null
+  ai_waits?: Record<string, unknown>[]
 }
 
 // 作品の一覧に出す項目。日時はどれも ISO 8601
-export type ProjectSummary = Omit<ProjectInput, 'edit'> & {
+export type ProjectSummary = Omit<ProjectInput, 'edit' | 'ai_script' | 'ai_waits'> & {
   id: string
   created_at: string
   // 最後に保存した日時。上書きするときに base_updated_at として、受け取った文字列のまま返す
@@ -151,7 +154,7 @@ export type ProjectSummary = Omit<ProjectInput, 'edit'> & {
   changed: boolean
 }
 
-export type Project = ProjectSummary & Pick<ProjectInput, 'edit'>
+export type Project = ProjectSummary & Pick<ProjectInput, 'edit' | 'ai_script' | 'ai_waits'>
 
 // 裏で進むジョブの状態。バックエンドの JobStatus と同じ値
 export type JobStatus = 'running' | 'done' | 'failed'
@@ -339,6 +342,30 @@ export type NarrationJob = {
 }
 
 export type Job = VideoJob | YoutubeImportJob | LayoutJob | MovieJob | NarrationJob
+
+// AIに頼むこと。script は台本を書く、video は動画を作る、speech は読み上げる
+export type AiPurpose = 'script' | 'video' | 'speech'
+
+// AIに頼む前に確かめること。バックエンドの AiInfo と同じ形
+export type AiInfo = {
+  provider: Provider
+  model: string
+  // 動画の解像度。動画のほかは null
+  resolution: string | null
+  key_available: boolean
+}
+
+// 読み上げの音声の中の、1行分の声の範囲（音声の頭からの秒）
+export type SpeechLine = { start_seconds: number; end_seconds: number }
+
+// AIに頼んだものの、今の状態と結果。status が null なら、記録もできたファイルも無い。バックエンドの AiResult と同じ形
+export type AiResult = {
+  status: JobStatus | null
+  video: Video | null
+  asset: Asset | null
+  speech_lines: SpeechLine[]
+  error: string | null
+}
 
 // バックエンドとの接続状態
 export type ApiState = 'checking' | 'ok' | 'error'

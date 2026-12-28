@@ -59,7 +59,8 @@ export async function fetchProject(id: string): Promise<Project> {
 
 // 作品を上書きする。base は、直す前に読んだ updated_at
 export async function putProject(id: string, content: ProjectInput, base: string): Promise<Project> {
-  const init = withBody('PUT', { ...content, base_updated_at: base })
+  // AIの台本と待っているものは、省くと「今のまま」になるので、無いことも送る
+  const init = withBody('PUT', { ai_script: null, ai_waits: [], ...content, base_updated_at: base })
   const project = (await request(`/${id}`, { en: 'Saving the project', ja: '作品の保存' }, init)) as Project
   put(project)
   return project

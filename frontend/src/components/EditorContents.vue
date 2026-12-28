@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useEditorPanels } from '../composables/useEditorPanels.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
+import { useProjectAiState } from '../composables/useProjectAiState.ts'
 import { useSceneDrag } from '../composables/useSceneDrag.ts'
 import {
   type AudioClip,
@@ -18,6 +19,7 @@ import {
 } from '../modules/movie.ts'
 import { slotInScene, subtitlesByScene } from '../modules/scenes.ts'
 import { TEXT_LABELS, maxLengthOf } from '../modules/textLook.ts'
+import { voiceDiffers } from '../modules/voice.ts'
 import StillFrame from './StillFrame.vue'
 import SubtitleLine from './SubtitleLine.vue'
 
@@ -45,7 +47,8 @@ const {
   joinToPrevious,
   moveVideo,
 } = useMovieEditor()
-const { openSource, openMusic } = useEditorPanels()
+const { openSource, openMusic, aiPanel } = useEditorPanels()
+const { waits, sceneWait } = useProjectAiState()
 const { t } = useLocale()
 
 function secondsLabel(seconds: number): string {
@@ -73,6 +76,14 @@ function onFixedKey(event: KeyboardEvent) {
 
 function isMissing(clip: AudioClip): boolean {
   return missingUrls.value.has(clip.url)
+}
+
+const hasMusic = computed(() => audioClips.value.some((clip) => !clip.speech))
+const readingAll = computed(() => waits.value.some((wait) => wait.kind === 'voice'))
+
+function openSpeech() {
+  select(null)
+  aiPanel.value = 'speech'
 }
 
 // ---- 流れ
@@ -194,12 +205,17 @@ function onBlankDown(event: PointerEvent) {
       </li>
       <li v-for="clip in audioClips" :key="clip.key">
         <button type="button" :class="['always-row', { selected: selectedKey === clip.key, missing: isMissing(clip) }]" @click="select(clip.key)">
-          <span>{{ t({ en: 'Music', ja: '音楽' }) }}</span>
+          <span>{{ clip.speech ? t({ en: 'Voice', ja: '声' }) : t({ en: 'Music', ja: '音楽' }) }}</span>
           <span class="always-title">{{ isMissing(clip) ? t({ en: '⚠ No file: ', ja: '⚠ ファイルがありません: ' }) : '' }}{{ clip.title }}</span>
         </button>
       </li>
-      <li v-if="audioClips.length === 0">
+      <li v-if="!hasMusic">
         <button type="button" class="contents-add" @click="openMusic()">＋ {{ t({ en: 'Music', ja: '音楽' }) }}</button>
+      </li>
+      <li v-if="subtitles.some((clip) => clip.text.trim() !== '')">
+        <button type="button" class="contents-add" @click="openSpeech">
+          {{ readingAll ? t({ en: 'Making the voice…', ja: '読み上げの声を作っています…' }) : `＋ ${t({ en: 'Read all subtitles with an AI voice', ja: '字幕をすべてAIの声で読み上げる' })}` }}
+        </button>
       </li>
     </ul>
 
@@ -239,6 +255,7 @@ function onBlankDown(event: PointerEvent) {
           <button type="button" class="scene-head" tabindex="-1" @click="pickScene(clip, index)">
             <span>{{ sceneName(index) }}</span>
             <span v-if="missingUrls.has(clip.source.url)" class="scene-missing">{{ t({ en: 'No file', ja: 'ファイルがありません' }) }}</span>
+            <span v-if="sceneWait(clip.key)" class="scene-waiting">{{ t({ en: 'AI is making it', ja: 'AIで作成中' }) }}</span>
             <span>{{ secondsLabel(clip.seconds) }}</span>
           </button>
           <ul>
@@ -250,6 +267,7 @@ function onBlankDown(event: PointerEvent) {
               :selected="selectedKey === subtitle.key"
               :track-name="trackNames?.get(subtitle.track) ?? null"
               :overlapping="overlapping.has(subtitle.key)"
+              :differs="voiceDiffers(subtitle, audioClips)"
               @pick="pick(subtitle)"
               @input="updateSubtitle(subtitle.key, { ...subtitle, text: $event })"
               @next="onNext(subtitle)"
@@ -276,6 +294,7 @@ function onBlankDown(event: PointerEvent) {
           :selected="selectedKey === subtitle.key"
           :track-name="trackNames?.get(subtitle.track) ?? null"
           :overlapping="overlapping.has(subtitle.key)"
+          :differs="voiceDiffers(subtitle, audioClips)"
           @pick="pick(subtitle)"
           @input="updateSubtitle(subtitle.key, { ...subtitle, text: $event })"
           @next="onNext(subtitle)"

@@ -37,6 +37,20 @@ class Asset(BaseModel):
     filename: str = Field(default="", description="アップロードしたときのファイル名。無ければ空")
 
 
+class SpeechLine(BaseModel):
+    """読み上げの音声の中の、1行分の声の範囲（音声の頭からの秒）。"""
+
+    start_seconds: float
+    end_seconds: float
+
+
+class RequestedSpeech(BaseModel):
+    """AIに頼んで作った読み上げの音声に残す、依頼の番号と、行ごとの声の範囲（依頼した行を時刻の順に並べたもの）。"""
+
+    request_id: str
+    lines: list[SpeechLine]
+
+
 class AssetUpdate(BaseModel):
     """素材の名前の変更の依頼。"""
 

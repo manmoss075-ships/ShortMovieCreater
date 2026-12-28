@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.layout import LayoutError
 from app.logging_setup import hide_in_logs, setup_logging
 from app.routers import (
+    ai,
     app_settings,
     assets,
     beats,
@@ -39,6 +40,7 @@ app = FastAPI(title="ShortMovieCreater API")
 
 app.include_router(health.router)
 app.include_router(app_settings.router)
+app.include_router(ai.router)
 app.include_router(assets.router)
 app.include_router(youtube.router)
 app.include_router(scripts.router)

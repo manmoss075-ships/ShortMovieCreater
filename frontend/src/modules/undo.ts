@@ -25,8 +25,8 @@ export function restoreError(body: unknown, status: number): Localized | string 
   const detail = (body as { detail?: unknown } | null)?.detail
   if (typeof detail === 'string' || status === 502) return errorMessage(body, status, { en: 'Undoing the deletion', ja: '削除の取り消し' })
   return {
-    en: `Could not undo the deletion (HTTP ${status}). If it still fails when you try again, see Troubleshooting in Settings.`,
-    ja: `元に戻せませんでした（HTTP ${status}）。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。`,
+    en: `Could not undo the deletion (HTTP ${status}). Please try again.`,
+    ja: `元に戻せませんでした（HTTP ${status}）。もう一度試してください。`,
   }
 }
 

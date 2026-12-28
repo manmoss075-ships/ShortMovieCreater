@@ -49,6 +49,10 @@ const textFocusKey = ref<string | null>(null)
 // 狭い画面で、選んだものの設定を下から出しているか
 const sheetOpen = ref(false)
 
+// 右の欄に出している、AIの欄。'script' は動画を作ってもらうための台本、'speech' は字幕の読み上げ。
+// 何も選んでいないときに出す。閉じていれば null
+const aiPanel = ref<'script' | 'speech' | null>(null)
+
 export function useEditorPanels() {
-  return { source, openSource, openMusic, closeSource, timelineOpen, setTimelineOpen, textFocusKey, sheetOpen }
+  return { aiPanel, source, openSource, openMusic, closeSource, timelineOpen, setTimelineOpen, textFocusKey, sheetOpen }
 }

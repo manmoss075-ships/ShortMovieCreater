@@ -6,7 +6,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { API_STATE_LABELS } from '../modules/apiHealth.ts'
-import { LOCALES, type Localized } from '../modules/i18n.ts'
+import { LOCALES } from '../modules/i18n.ts'
 import { hashOf, SETTINGS_TABS } from '../modules/navigation.ts'
 import type { Provider, ScriptLanguage } from '../types/api.ts'
 import GuidePage from './GuidePage.vue'
@@ -24,33 +24,6 @@ const PROVIDERS: { id: Provider; label: string; key: string }[] = [
 const LANGUAGES: { id: ScriptLanguage; label: string }[] = [
   { id: 'en', label: 'English' },
   { id: 'ja', label: '日本語' },
-]
-
-// 「困ったとき」に出すコマンド。画面のほかの場所には書かず、ここだけに置く
-const COMMANDS: { command: string; text: Localized }[] = [
-  {
-    command: 'docker compose ps',
-    text: {
-      en: 'Shows what is running. If backend (the app itself) is not listed, it has stopped.',
-      ja: '動いているか確かめます。一覧に backend（アプリの本体）が無ければ、止まっています。',
-    },
-  },
-  {
-    command: 'docker compose up --build -d',
-    text: { en: 'Rebuilds and starts the app.', ja: 'アプリを作り直して、起動します。' },
-  },
-  {
-    command: 'docker compose logs backend',
-    text: { en: 'Shows the log, where you can find why something failed.', ja: 'ログを出します。失敗した原因を調べられます。' },
-  },
-]
-
-// 削除したもののファイルの移し先と、もとの場所（backend/data/ の中のフォルダー）
-const TRASH_FOLDERS: { folder: string; label: Localized }[] = [
-  { folder: 'assets', label: { en: 'Assets', ja: '素材' } },
-  { folder: 'videos', label: { en: 'Videos', ja: '作った動画' } },
-  { folder: 'scripts', label: { en: 'Scripts', ja: '台本' } },
-  { folder: 'beats', label: { en: 'Beats', ja: 'ビート' } },
 ]
 
 // 開くたびに、保存してある値を読み直す
@@ -91,47 +64,6 @@ onMounted(load)
             t({
               en: 'If you have just started it, wait a moment and click "Check again".',
               ja: '起動したばかりなら、少し待ってから「確認し直す」を押してください。',
-            })
-          }}
-        </p>
-      </section>
-
-      <!-- ほかの画面のエラーの文から案内するので、つながっているときも出しておく -->
-      <section class="settings-section">
-        <h3>{{ t({ en: 'Troubleshooting', ja: '困ったとき' }) }}</h3>
-        <p>
-          {{
-            t({
-              en: 'Check that Docker is running, then run these commands in a terminal, in the folder that contains compose.yaml.',
-              ja: 'Docker が動いているか確かめてから、compose.yaml のあるフォルダーで、ターミナルから次のコマンドを実行します。',
-            })
-          }}
-        </p>
-        <ul>
-          <li v-for="item in COMMANDS" :key="item.command">
-            <code>{{ item.command }}</code><br />
-            {{ t(item.text) }}
-          </li>
-        </ul>
-        <p>
-          {{
-            t({
-              en: 'Right after you delete something, you can bring it back with "Undo" at the bottom of the screen. Once that message is gone, move the file from the trash folder back to where it was, then reload this page.',
-              ja: '削除したものは、直後なら画面の下に出る「元に戻す」で戻せます。知らせが消えたあとは、ごみ箱のフォルダーのファイルをもとの場所へ移してから、画面を再読み込みします。',
-            })
-          }}
-        </p>
-        <ul>
-          <li v-for="item in TRASH_FOLDERS" :key="item.folder">
-            {{ t(item.label) }}: <code>backend/data/trash/{{ item.folder }}/</code> →
-            <code>backend/data/{{ item.folder }}/</code>
-          </li>
-        </ul>
-        <p>
-          {{
-            t({
-              en: 'For assets and videos, move the .json file with the same name too, if there is one. File names are IDs, so to find the right one, open the .json file; it contains the name you see on screen.',
-              ja: '素材と作った動画は、同じ名前の .json のファイルがあれば、一緒に移します。ファイル名は番号なので、どれか分からないときは .json を開くと、画面に出ていた名前が書いてあります。',
             })
           }}
         </p>

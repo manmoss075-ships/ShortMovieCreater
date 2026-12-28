@@ -2,9 +2,10 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import type { Localized } from '../modules/i18n.ts'
 import { type MovieEdit, sameMovieEdit } from '../modules/movieEdit.ts'
 import { emptyEdit, projectEditOf, projectInputOf, projectOfText, projectText } from '../modules/project.ts'
-import type { Project } from '../types/api.ts'
+import type { Project, ProjectInput } from '../types/api.ts'
 import { currentMovieEdit, openMovieEdit } from './useMovieEditor.ts'
 import { useNavigation } from './useNavigation.ts'
+import { currentProjectAi, openProjectAi } from './useProjectAiState.ts'
 import { fetchProject, reasonOf } from './useProjects.ts'
 import { change, flush, flushAll, isDirty, type ProjectSaver, retry, saverOf, startSaver, stopSaver } from './useProjectSaver.ts'
 
@@ -19,14 +20,15 @@ const saver = shallowRef<ProjectSaver | null>(null)
 let opens = 0
 // 開いた直後の編集の状態と、そのもとになった保存してある中身。前の形で保存した作品は、読むときに項目の既定が足される。
 // 開いただけで中身が変わったことにして保存しないよう、開いた直後と同じなら、もとの中身のままとみなす
-let opened: { edit: MovieEdit; source: string } | null = null
+let opened: { edit: MovieEdit; source: ProjectInput } | null = null
 
 const { tab, projectId, goProject } = useNavigation()
 
 // 今の画面の中身を、保存する文字列にしたもの
 function screenText(): string {
   const edit = currentMovieEdit()
-  return opened && sameMovieEdit(edit, opened.edit) ? opened.source : projectText(projectInputOf(edit))
+  const content = opened && sameMovieEdit(edit, opened.edit) ? opened.source : projectInputOf(edit)
+  return projectText({ ...content, ai_script: null, ai_waits: [], ...currentProjectAi(edit) })
 }
 
 // 画面の今の中身を、保存する中身にする。待たずに確かめたいとき（作品を離れる・書き出すなど）に呼ぶ
@@ -40,6 +42,12 @@ watch(() => (phase.value === 'ready' ? screenText() : null), sync)
 async function saveNow(): Promise<boolean> {
   sync()
   return saver.value !== null && (await flush(saver.value))
+}
+
+// 何も開いていない状態にする
+function clearScreen() {
+  openMovieEdit(emptyEdit())
+  openProjectAi({}, currentMovieEdit())
 }
 
 // 作品を読む。後ろで保存が続いていれば、終わってから読む
@@ -62,19 +70,21 @@ async function load(id: string): Promise<boolean> {
   openError.value = null
   saver.value = null
   // 読んでいる間に、前の作品の内容が見えたり、変えられたりしないようにする
-  openMovieEdit(emptyEdit())
+  clearScreen()
   try {
     const project = await read(id)
     if (turn !== opens) return false
     const next = startSaver(project)
-    const edit = projectEditOf(projectOfText(next.wanted))
+    const source = projectOfText(next.wanted)
+    const edit = projectEditOf(source)
     if (!edit) {
       openError.value = { en: 'The contents of this project could not be read.', ja: 'この作品の中身を読み取れませんでした。' }
       phase.value = 'failed'
       return false
     }
     openMovieEdit(edit)
-    opened = { edit: currentMovieEdit(), source: next.wanted }
+    opened = { edit: currentMovieEdit(), source }
+    openProjectAi(source, currentMovieEdit())
     saver.value = next
     phase.value = 'ready'
     // 前に開いたときに間に合わなかった分を送る
@@ -136,6 +146,29 @@ async function discardAndReload() {
   await load(current.id)
 }
 
+function isConflict(target: ProjectSaver): boolean {
+  return target.state === 'conflict'
+}
+
+// AIが作ったものを、開いている作品に入れる。apply で、画面の状態をその場で変える。
+// ほかのタブが先に受け取っていることがあるので、保存を終え、最新の作品にしてから入れる。
+// 入れられたら true。false なら、入れていないか、ほかのタブが受け取ったあとの作品を読み込み直した
+async function receive(apply: () => void): Promise<boolean> {
+  const current = saver.value
+  if (phase.value !== 'ready' || !current || !(await saveNow())) return false
+  await refresh()
+  // 待っている間に、読み込み直した（クリップの key が変わる）・別の作品を開いた・続きを編集したなら、次に聞いたときにやり直す
+  if (saver.value !== current || isDirty(current) || current.state !== 'saved') return false
+  apply()
+  sync()
+  const applied = current.wanted
+  // 保存できなくても、つながったときに送られるので、入れたことにする
+  if ((await flush(current)) || !isConflict(current)) return true
+  // 同時にほかのタブが受け取った。入れたもののほかに変えていなければ、そのまま読み込み直してよい
+  if (saver.value === current && current.wanted === applied) await discardAndReload()
+  return false
+}
+
 // 消した作品を閉じる。保存できていない分の控えは残す（元に戻したときのため）
 export function closeProject(id: string) {
   stopSaver(id, false)
@@ -144,7 +177,7 @@ export function closeProject(id: string) {
   openId.value = null
   phase.value = 'closed'
   saver.value = null
-  openMovieEdit(emptyEdit())
+  clearScreen()
 }
 
 // URL（「#/projects/<ID>」）に合わせて作品を開く。再読み込みや「戻る」でも、同じ作品が開く
@@ -181,5 +214,5 @@ function retrySave() {
 }
 
 export function useProjectEditor() {
-  return { openId, phase, openError, saveState, saveError, openProject, reopen, saveNow, retrySave, discardAndReload }
+  return { openId, phase, openError, saveState, saveError, openProject, reopen, saveNow, receive, retrySave, discardAndReload }
 }

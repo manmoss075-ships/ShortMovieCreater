@@ -31,7 +31,7 @@ from app.services.video import list_project_videos
 
 logger = logging.getLogger(__name__)
 
-# 編集の中身の大きさの上限（JSON にしたときのバイト数）
+# 編集の中身・AIの台本・待っているものの、それぞれの大きさの上限（JSON にしたときのバイト数）
 MAX_EDIT_BYTES = 1024 * 1024
 
 # 複製した作品の名前の後ろに付ける言葉
@@ -81,14 +81,15 @@ def _load(project_id: str) -> SavedProject | None:
     return _read(path)
 
 
-def _check_edit(edit: dict[str, Any]) -> None:
+def _check_size(content: ProjectInput) -> None:
     # 型の決まり（schemas）で断ると、断る返事に送られた中身が丸ごと付くので、ここで確かめる
     try:
-        size = len(json.dumps(edit, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        parts = [content.edit, content.ai_script, content.ai_waits]
+        sizes = [len(json.dumps(part, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) for part in parts]
     except UnicodeEncodeError as exc:
         # 絵文字の途中で切れた文字など
         raise ProjectError("作品の中に、保存できない文字が入っています。最後に入れた文字を消してください") from exc
-    if size > MAX_EDIT_BYTES:
+    if max(sizes) > MAX_EDIT_BYTES:
         raise ProjectError(
             f"作品の中身が大きすぎて保存できません（{MAX_EDIT_BYTES // 1024 // 1024}MBまで）。クリップか字幕を減らしてください"
         )
@@ -109,14 +110,19 @@ def _summary(project: SavedProject, videos: list[Video]) -> ProjectSummary:
     """作品に、書き出しの状態を付ける。videos は、作品から作った動画の新しい順の一覧。"""
     exports = [video for video in videos if video.project_id == project.id]
     return ProjectSummary(
-        **project.model_dump(exclude={"edit"}),
+        **project.model_dump(exclude={"edit", "ai_script", "ai_waits"}),
         exports=[video.id for video in exports],
         changed=bool(exports) and exports[0].project_edited_at != project.edited_at,
     )
 
 
 def _detail(project: SavedProject) -> Project:
-    return Project(**_summary(project, list_project_videos()).model_dump(), edit=project.edit)
+    return Project(
+        **_summary(project, list_project_videos()).model_dump(),
+        edit=project.edit,
+        ai_script=project.ai_script,
+        ai_waits=project.ai_waits,
+    )
 
 
 def get_project(project_id: str) -> Project | None:
@@ -131,7 +137,7 @@ def project_edited_at(project_id: str) -> datetime | None:
 
 
 def create_project(content: ProjectInput) -> Project:
-    _check_edit(content.edit)
+    _check_size(content)
     return _detail(_create(content))
 
 
@@ -146,7 +152,7 @@ def _create(content: ProjectInput) -> SavedProject:
 
 def update_project(project_id: str, content: ProjectUpdate) -> Project | None:
     """作品を上書きする。無ければ None、読んだあとにほかの画面が変えていれば ProjectConflictError。"""
-    _check_edit(content.edit)
+    _check_size(content)
     with _lock:
         current = _load(project_id)
         if current is None:
@@ -155,8 +161,12 @@ def update_project(project_id: str, content: ProjectUpdate) -> Project | None:
             raise ProjectConflictError("この作品は、別の画面で変更されています。読み込み直してください")
         # 日時で変更を見分けるので、PCの時計が戻っても、前と同じか古い日時にはしない
         now = max(datetime.now(UTC), current.updated_at + timedelta(microseconds=1))
+        fields = content.model_dump(exclude={"base_updated_at"})
+        for name in ("ai_script", "ai_waits"):
+            if name not in content.model_fields_set:
+                fields[name] = getattr(current, name)
         project = SavedProject(
-            **content.model_dump(exclude={"base_updated_at"}),
+            **fields,
             id=project_id,
             created_at=current.created_at,
             updated_at=now,
@@ -169,7 +179,7 @@ def update_project(project_id: str, content: ProjectUpdate) -> Project | None:
 
 
 def copy_project(project_id: str) -> Project | None:
-    """作品を複製する。無ければ None。書き出した動画は、もとの作品のものなので引き継がない。"""
+    """作品を複製する。無ければ None。書き出した動画と、AIに頼んで待っているものは、もとの作品のものなので引き継がない。"""
     source = _load(project_id)
     if source is None:
         return None
@@ -177,7 +187,12 @@ def copy_project(project_id: str) -> Project | None:
     title = source.title and source.title[: MAX_PROJECT_TITLE_LENGTH - len(COPY_SUFFIX)] + COPY_SUFFIX
     project = _create(
         ProjectInput(
-            title=title, orientation=source.orientation, seconds=source.seconds, cover=source.cover, edit=source.edit
+            title=title,
+            orientation=source.orientation,
+            seconds=source.seconds,
+            cover=source.cover,
+            edit=source.edit,
+            ai_script=source.ai_script,
         )
     )
     logger.info("作品を複製: もとの作品ID=%s 作品ID=%s", project_id, project.id)

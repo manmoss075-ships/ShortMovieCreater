@@ -25,6 +25,7 @@ import {
   type MovieOrientation,
   newKey,
   SNAP_SECONDS,
+  type Spoken,
   type SubtitleClip,
   type SubtitleTrack,
   TRANSITION_DEFAULT_SECONDS,
@@ -180,6 +181,7 @@ function parseAudioClip(value: Saved): AudioClip | null {
     repeat,
     fadeOut: value.fadeOut === true,
     beatId: isFileId(value.beatId) ? value.beatId : null,
+    ...(isFileId(value.speech) ? { speech: value.speech } : {}),
   }
 }
 
@@ -208,7 +210,23 @@ function parseSubtitle(value: Saved, tracks: SubtitleTrack[]): SubtitleClip | nu
   // 場面が増えて上限を超えている間も、字幕は場面と一緒に後ろへ動くので、位置は上限の外でも残す
   if (!within(at, 0, MAX_SAVED_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
   const track = (tracks.find(({ id }) => id === value.track) ?? tracks[0])?.id ?? ''
-  return { key: newKey('subtitle'), track, text, at, seconds, position: parsePosition(value.position), style: parseSubtitleStyle(value.style) }
+  const spoken = parseSpoken(value.spoken)
+  return {
+    key: newKey('subtitle'),
+    track,
+    text,
+    at,
+    seconds,
+    position: parsePosition(value.position),
+    style: parseSubtitleStyle(value.style),
+    ...(spoken ? { spoken } : {}),
+  }
+}
+
+function parseSpoken(value: unknown): Spoken | null {
+  if (!isRecord(value) || !isFileId(value.id) || typeof value.text !== 'string') return null
+  const { id, text, start, end } = value
+  return within(start, 0, MAX_SAVED_SECONDS) && within(end, start, MAX_SAVED_SECONDS) ? { id, text, start, end } : null
 }
 
 // 字幕1つの見た目。大きさは、すべての字幕の見た目と同じ範囲に収める（バックエンドの MovieSubtitle も同じ範囲だけを受け付ける）

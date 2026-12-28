@@ -36,7 +36,7 @@ _MAX_VIDEO_DELAY_SECONDS = 0.2
 runner: JobRunner[_ImportJob] = JobRunner(
     "YouTube取り込み",
     explained_errors=(YoutubeError, AssetError),
-    failure_message="YouTubeから取り込めませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
+    failure_message="YouTubeから取り込めませんでした。もう一度試してください。",
 )
 
 
@@ -51,7 +51,7 @@ def get_youtube_info(url: str) -> YoutubeInfo:
         # 見分けられなかった失敗。原因はログで追えるようにして、利用者には一般的な文面を返す
         logger.exception("YouTubeの動画の情報を取得できませんでした: 動画ID=%s", video_id)
         raise YoutubeError(
-            "動画の情報を取得できませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください"
+            "動画の情報を取得できませんでした。もう一度試してください"
         ) from exc
     return YoutubeInfo(
         video_id=info.video_id,

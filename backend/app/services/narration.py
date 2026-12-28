@@ -18,7 +18,7 @@ from app.agents.narration_writer import duration_of, narration_writer
 from app.api_keys import ApiKeyUnavailableError
 from app.llm import SpeechGenerationError, synthesize_speech
 from app.progress import log_progress
-from app.schemas.asset import Asset
+from app.schemas.asset import Asset, RequestedSpeech, SpeechLine
 from app.schemas.narration import NarrationJob, NarrationRequest, NarrationScript, NarrationScriptRequest, NarrationVoice
 from app.services.app_settings import get_app_settings
 from app.services.asset import AssetError, save_audio_file
@@ -79,26 +79,42 @@ def create_narration_script(request: NarrationScriptRequest) -> NarrationScript:
 class _NarrationJob(Job[Asset]):
     voice: NarrationVoice
     line_count: int
+    # 画面が付けた依頼の番号
+    request_id: str | None = None
 
 
 runner: JobRunner[_NarrationJob] = JobRunner(
     "ナレーション",
     # 原因が利用者に伝わる文面になっているエラー。これ以外は文面をそのまま見せない
     explained_errors=(ApiKeyUnavailableError, SpeechGenerationError, NarrationError, AssetError),
-    failure_message="ナレーションの音声を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
+    failure_message="ナレーションの音声を作れませんでした。もう一度試してください。",
 )
 
 
 def start_narration_job(request: NarrationRequest) -> NarrationJob:
     """ナレーションの音声の作成を裏で始め、ジョブをすぐに返す。"""
+    if request.request_id is not None and (sent := _find(request.request_id)) is not None:
+        # 同じ依頼が2回届いても、料金のかかる作成は1回だけにする
+        return _to_schema(sent)
     script = request.script
     job = _NarrationJob(
         title=script.title.strip() or "ナレーション",
         voice=request.voice,
         line_count=len(script.lines),
+        request_id=request.request_id,
         work=lambda: _render(job, script, request.voice),
     )
     return runner.start(job, _to_schema, タイトル=job.title, 声=request.voice.value, 行数=job.line_count)
+
+
+def _find(request_id: str) -> _NarrationJob | None:
+    return runner.find(lambda job: job.request_id == request_id)
+
+
+def find_requested_job(request_id: str) -> NarrationJob | None:
+    """画面が付けた番号（request_id）の依頼のジョブを返す。無ければ None。"""
+    job = _find(request_id)
+    return None if job is None else runner.get(job.id, _to_schema)
 
 
 def list_narration_jobs() -> list[NarrationJob]:
@@ -111,6 +127,7 @@ def _render(job: _NarrationJob, script: NarrationScript, voice: NarrationVoice) 
     lines = sorted(script.lines, key=lambda line: line.start_seconds)
     with tempfile.TemporaryDirectory() as work_dir:
         spoken: list[media.SpokenLine] = []
+        ranges: list[SpeechLine] = []
         # 前の行の音声が終わる時刻。次の行がそれより前に始まるなら、後ろへずらす
         free_at = 0.0
         for index, line in enumerate(lines, start=1):
@@ -129,6 +146,7 @@ def _render(job: _NarrationJob, script: NarrationScript, voice: NarrationVoice) 
                 logger.info("行%dは前の行と重なるので、%.2f秒目から%.2f秒目にずらします", index, line.start_seconds, at)
             spoken.append(media.SpokenLine(path=path, rate=speech.rate, at=at))
             free_at = at + seconds
+            ranges.append(SpeechLine(start_seconds=round(at, 3), end_seconds=round(free_at, 3)))
 
         job.raise_if_cancelled()
         output = Path(work_dir) / "narration.mp3"
@@ -139,7 +157,8 @@ def _render(job: _NarrationJob, script: NarrationScript, voice: NarrationVoice) 
             logger.warning("ナレーションの音声を並べるのに失敗: ジョブID=%s 理由=%s", job.id, exc)
             raise NarrationError("ナレーションの音声を1本にまとめられませんでした") from exc
         job.raise_if_cancelled()
-        asset = save_audio_file(output, title=job.title)
+        speech = None if job.request_id is None else RequestedSpeech(request_id=job.request_id, lines=ranges)
+        asset = save_audio_file(output, title=job.title, speech=speech)
     logger.info("ナレーションの音声を保存: ジョブID=%s 素材ID=%s 長さ=%.1f秒", job.id, asset.id, free_at)
     return asset
 

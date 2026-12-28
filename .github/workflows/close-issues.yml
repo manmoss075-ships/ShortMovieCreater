@@ -1,0 +1,46 @@
+name: Issue を閉じる
+
+# develop への PR がマージされたら、本文に「Closes #番号」と書いた Issue を閉じる。
+# GitHub が自動で閉じるのは既定のブランチ（main）にマージされたときだけなので、develop の分をここで補う
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+permissions:
+  issues: write
+
+jobs:
+  close:
+    name: Issue を閉じる
+    # フォークからの PR では Issue を閉じる権限が渡されないので、動かさない
+    if: github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: 本文に書いた Issue を閉じる
+        env:
+          # 本文は誰でも書けるので、スクリプトに直接埋め込まず環境変数で渡す
+          BODY: ${{ github.event.pull_request.body }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # GitHub と同じ書き方（close / fix / resolve とその変化形）を拾う
+          numbers=$(printf '%s\n' "$BODY" \
+            | grep -oiwE '(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+' \
+            | grep -oE '[0-9]+$' | sort -un || true)
+          if [ -z "$numbers" ]; then
+            echo "本文に閉じる Issue が書かれていないので、何もしません"
+            exit 0
+          fi
+          for number in $numbers; do
+            # 番号が PR のものか、もう閉じていれば飛ばす
+            target=$(gh api "repos/$GH_REPO/issues/$number" --jq '.state == "open" and .pull_request == null')
+            if [ "$target" != "true" ]; then
+              echo "#$number は開いている Issue ではないので、飛ばします"
+              continue
+            fi
+            gh issue close "$number" --reason completed --comment "#$PR を develop にマージしたので閉じます。"
+          done

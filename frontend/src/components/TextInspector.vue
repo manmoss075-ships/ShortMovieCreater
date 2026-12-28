@@ -9,6 +9,7 @@ import { FONT_OPTIONS, fontIdOf, toColorInput, withFont } from '../modules/layou
 import { MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, snap, trackNameOf } from '../modules/movie.ts'
 import { bandCssOf, textCssOf } from '../modules/layoutPreview.ts'
 import { contentOf, hasLook, maxLengthOf, mediumSize, sizeLimits, TEXT_LABELS, TEXT_LOOKS, TEXT_SIZES, clampSize, toggleBand, withBandColor, withLook } from '../modules/textLook.ts'
+import SpeechAi from './SpeechAi.vue'
 import SubtitleTrackFields from './SubtitleTrackFields.vue'
 
 // 選んだ文字（字幕か、ずっと出す文字）の設定
@@ -195,5 +196,6 @@ const applyLabel = computed(() => {
     <div class="side-actions">
       <button type="button" class="quiet-button danger" @click="remove(text.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
     </div>
+    <div v-if="subtitle && contentOf(text).trim() !== ''" :key="text.key" class="side-ai"><SpeechAi :targets="[subtitle.subtitle]" /></div>
   </template>
 </template>

@@ -5996,14 +5996,28 @@ main.page-projects {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 0.5rem 1.5rem;
   min-height: 2.6rem;
   margin-top: 2rem;
 }
 
-.projects-head input {
+/* 作品を名前で探す欄。虫眼鏡は欄の中の左端に重ねる */
+.project-search {
+  position: relative;
   width: 15rem;
+}
+
+.project-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.projects-head input {
+  width: 100%;
+  padding-left: 2.25rem;
 }
 
 .project-grid {
@@ -6201,7 +6215,7 @@ main.page-projects {
 }
 
 @media (max-width: 30rem) {
-  .projects-head input {
+  .project-search {
     width: 100%;
   }
 
@@ -6765,6 +6779,17 @@ main.page-projects {
   white-space: nowrap;
 }
 
+.subtitle-line .voice-note {
+  grid-column: 2 / -1;
+  max-width: none;
+  margin: 0;
+}
+
+.voice-note,
+.scene-waiting {
+  color: var(--text);
+}
+
 .subtitle-line.overlapping time {
   color: var(--danger);
 }
@@ -7084,6 +7109,95 @@ main.page-projects {
 .side-range output {
   grid-row: 1;
   grid-column: 2;
+}
+
+/* ---- AIに頼むところ。ほかの設定と分けて、いちばん下に置く */
+.side-ai {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.ai-action,
+.ai-waiting,
+.script-panel,
+.script-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.script-panel,
+.script-fields {
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.ai-confirm,
+.ai-waiting {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.ai-confirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.script-panel h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.script-panel h3 > span,
+.script-scenes strong > span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.script-panel h3 > .over {
+  color: var(--danger);
+}
+
+.script-scenes {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.script-scenes > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.script-scenes strong {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* 右の欄は狭いので、人物の欄は縦に積む */
+.script-panel .script-character {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* いくつかから1つを選ぶ、つながったボタン */
