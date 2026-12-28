@@ -1,7 +1,8 @@
 // ブラウザーに残した書きかけを読むための、形の確かめ。Vue も fetch も使わない。
 // 残した値は、前の版のものや壊れたもののこともあるので、項目ごとに確かめ、おかしければ捨てるか既定に戻す
 
-import type { Asset, AssetKind } from '../types/api.ts'
+import type { Asset, AssetKind, TextStyle } from '../types/api.ts'
+import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from './layoutStyle.ts'
 
 export type Saved = Record<string, unknown>
 
@@ -69,6 +70,25 @@ export function isFileId(value: unknown): value is string {
 // 素材・動画のIDで、url がそのファイルを指しているか
 export function isFileOf(folder: 'assets' | 'videos', id: unknown, url: unknown): boolean {
   return isFileId(id) && url === `/api/${folder}/${id}/file`
+}
+
+// 文字の見た目。形や色がおかしければ null
+export function parseTextStyle(value: unknown): TextStyle | null {
+  if (!isRecord(value)) return null
+  const { color, highlight } = value
+  const size = wholeNumber(value.size, MIN_TEXT_SIZE, MAX_TEXT_SIZE)
+  if (size === null || !isColor(color) || !(highlight === '' || isColor(highlight))) return null
+  return { size, color, family: choiceOr(value.family, ['gothic', 'mincho'], 'gothic'), bold: value.bold === true, highlight }
+}
+
+// 数なら、範囲の中の整数にそろえる（入力の途中の「0」や「1000」のために、ほかの見た目まで捨てないように）
+export function wholeNumber(value: unknown, low: number, high: number): number | null {
+  return typeof value === 'number' ? Math.min(Math.max(Math.round(value), low), high) : null
+}
+
+// 色。画面で選ぶと #rrggbb だが、layout.toml には #rgb や色の名前でも書ける
+function isColor(value: unknown): value is string {
+  return typeof value === 'string' && /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(value)
 }
 
 // 選んでいた素材。kinds にない種類や、形のおかしいものは null
