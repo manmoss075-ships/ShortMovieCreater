@@ -88,8 +88,7 @@ def _check_edit(edit: dict[str, Any]) -> None:
         raise ProjectError("作品の中に、保存できない文字が入っています。最後に入れた文字を消してください") from exc
     if size > MAX_EDIT_BYTES:
         raise ProjectError(
-            f"作品の中身が大きすぎて保存できません（{size / MAX_EDIT_BYTES:.1f}MB。{MAX_EDIT_BYTES // 1024 // 1024}MBまで）。"
-            "クリップか字幕を減らしてください"
+            f"作品の中身が大きすぎて保存できません（{MAX_EDIT_BYTES // 1024 // 1024}MBまで）。クリップか字幕を減らしてください"
         )
 
 
