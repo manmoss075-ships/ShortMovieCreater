@@ -120,6 +120,7 @@ docker compose exec frontend npm run lint              # lint
 - 依存関係は必ず上のコマンドで追加し、ロックファイルも一緒にコミットする。`pip install` は使わない。
 - APIのパスは `/api/` で始める。フロントエンドは `/api/...` を相対パスで呼ぶ（Vite がバックエンドへ中継する）。
 - 変更したら、コンテナを起動して実際に動くことを確認してから完了とする。
+- Issue に対応する PR は、本文に `Closes #番号` と書く。`develop` にマージすると、`.github/workflows/close-issues.yml` がその Issue を閉じる（GitHub が自動で閉じるのは `main` にマージしたときだけのため）。
 - コミットは `commit` スキル（`.claude/skills/commit/`）の手順に従う。pushは頼まれたときだけ行う。
 
 ## 注意点
