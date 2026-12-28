@@ -6,6 +6,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { useSavedScripts } from '../composables/useSavedScripts.ts'
 import { MAX_NARRATION_LINES, MAX_NARRATION_SECONDS, NARRATION_VOICES } from '../modules/narration.ts'
 import { totalSeconds } from '../modules/script.ts'
+import DraftNotice from './DraftNotice.vue'
 
 const {
   theme,
@@ -19,6 +20,9 @@ const {
   error,
   errorIn,
   problem,
+  draft,
+  missing,
+  startOver,
   write,
   addLine,
   removeLine,
@@ -44,6 +48,15 @@ onMounted(() => void reload())
         })
       }}
     </p>
+
+    <DraftNotice
+      :resumed="draft.resumed.value"
+      :missing="missing"
+      :edited="draft.edited"
+      :disabled="busy !== null"
+      @start-over="startOver"
+      @close-missing="missing = []"
+    />
 
     <form class="script-form" @submit.prevent="write">
       <label>

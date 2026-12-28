@@ -1,7 +1,10 @@
 import { computed, ref } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { DEFAULT_NARRATION_SECONDS, lineAfter, narrationProblem, sortedLines } from '../modules/narration.ts'
+import { emptyNarrationDraft, type NarrationDraft, parseNarrationDraft, serializeNarrationDraft } from '../modules/narrationDraft.ts'
 import type { NarrationJob, NarrationScript, NarrationVoice } from '../types/api.ts'
+import { type DraftFormat, isGone, keepDraft } from './useDraft.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { useSavedScripts } from './useSavedScripts.ts'
@@ -20,6 +23,55 @@ const busy = ref<'write' | 'speak' | null>(null)
 const error = ref('')
 // error が出た依頼の種類。エラーを、押したボタンの近くに出すために持つ
 const errorIn = ref<'write' | 'speak'>('write')
+
+// ---- 書きかけ（ブラウザーに残し、開いたときに戻す）
+
+const NARRATION_DRAFT: DraftFormat<NarrationDraft> = {
+  key: 'narration-draft',
+  parse: parseNarrationDraft,
+  serialize: serializeNarrationDraft,
+}
+
+function readDraft(): NarrationDraft {
+  return {
+    theme: theme.value,
+    durationSeconds: durationSeconds.value,
+    instructions: instructions.value,
+    scenarioId: scenarioId.value,
+    script: script.value,
+    voice: voice.value,
+  }
+}
+
+function writeDraft(next: NarrationDraft) {
+  theme.value = next.theme
+  durationSeconds.value = next.durationSeconds
+  instructions.value = next.instructions
+  scenarioId.value = next.scenarioId
+  script.value = next.script
+  voice.value = next.voice
+}
+
+const draft = keepDraft(NARRATION_DRAFT, readDraft, writeDraft)
+// 書きかけを戻したとき、もう無かったので外したもの
+const missing = ref<Localized[]>([])
+
+// 戻した「もとにする台本」がまだあるか確かめ、消えていたら外す
+async function checkScenario() {
+  const id = scenarioId.value
+  if (id === null || !(await isGone(`/api/saved-scripts/${id}`)) || scenarioId.value !== id) return
+  scenarioId.value = null
+  missing.value = [{ en: 'the saved script it was based on', ja: 'もとにする台本' }]
+}
+if (draft.resumed.value) void checkScenario()
+
+// 最初からにする。書きかけを捨てて、何も入力していない状態に戻す
+function startOver() {
+  writeDraft(emptyNarrationDraft())
+  missing.value = []
+  error.value = ''
+  draft.finish()
+}
 
 // ナレーションの台本をAIに書いてもらい、手で直して、音声にするタスクを依頼する
 export function useNarration() {
@@ -92,12 +144,17 @@ export function useNarration() {
     busy.value = 'speak'
     error.value = ''
     errorIn.value = 'speak'
+    const sent = draft.text.value
     const result = await post(
       '/api/narrations',
       { script: { ...script.value, lines: sortedLines(script.value.lines) }, voice: voice.value },
       { en: 'Requesting the narration audio', ja: 'ナレーションの音声' },
     )
-    if (result) addJob(result as NarrationJob)
+    if (result) {
+      // 依頼が済んだので、書きかけは消す（待っている間に変えていれば、その続きとして残す）
+      if (draft.text.value === sent) draft.finish()
+      addJob(result as NarrationJob)
+    }
     busy.value = null
   }
 
@@ -113,6 +170,9 @@ export function useNarration() {
     error,
     errorIn,
     problem,
+    draft,
+    missing,
+    startOver,
     write,
     addLine,
     removeLine,
