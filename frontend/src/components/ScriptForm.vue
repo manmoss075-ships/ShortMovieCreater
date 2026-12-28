@@ -136,7 +136,8 @@ function openSaved(item: Parameters<typeof open>[0]) {
 
       <AssetPicker />
 
-      <button type="submit" :disabled="busy !== null">
+      <!-- 台本ができたら、主役のボタンは下の「保存」に譲る -->
+      <button type="submit" :class="{ plain: script }" :disabled="busy !== null">
         {{ busy === 'create' ? t({ en: 'Writing…', ja: '作成中…' }) : t({ en: 'Write script', ja: '台本を作成' }) }}
       </button>
     </form>
@@ -315,7 +316,7 @@ function openSaved(item: Parameters<typeof open>[0]) {
                 }}
               </small>
             </label>
-            <button type="submit" :disabled="busy !== null || problem !== null">
+            <button type="submit" class="plain" :disabled="busy !== null || problem !== null">
               {{ busy === 'scene' ? t({ en: 'Rewriting…', ja: '作り直し中…' }) : t({ en: 'Rewrite this scene', ja: 'この場面を作り直す' }) }}
             </button>
             <p v-if="error && errorIn === 'scene'" class="error" role="alert">{{ error }}</p>
@@ -380,7 +381,7 @@ function openSaved(item: Parameters<typeof open>[0]) {
             }}
           </small>
         </label>
-        <button type="submit" :disabled="busy !== null || problem !== null">
+        <button type="submit" class="plain" :disabled="busy !== null || problem !== null">
           {{
             busy === 'revise'
               ? t({ en: 'Revising…', ja: '作り直し中…' })

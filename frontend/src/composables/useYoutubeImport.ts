@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { initialRange, moveRange, type Range } from '../modules/youtube.ts'
 import type { YoutubeImportJob, YoutubeInfo } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
@@ -7,7 +7,6 @@ import { useLocale } from './useLocale.ts'
 
 const { addJob } = useJobs()
 const { t } = useLocale()
-const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // YouTube の URL を読み込み、範囲を決めて取り込みを依頼する。
 // 依頼したあと（進み具合、できた素材、縦型にすること）は、タスクの画面が受け持つ

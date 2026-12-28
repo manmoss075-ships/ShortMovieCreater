@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import type { Asset, SavedScript } from '../types/api.ts'
 import { useLocale } from './useLocale.ts'
 
@@ -22,7 +22,7 @@ async function reload() {
     }
     scripts.value = body as SavedScript[]
   } catch {
-    error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+    error.value = t(CANNOT_CONNECT)
   } finally {
     loading.value = false
   }
@@ -46,7 +46,7 @@ async function remove(id: string): Promise<boolean> {
     scripts.value = scripts.value.filter((item) => item.id !== id)
     return true
   } catch {
-    error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+    error.value = t(CANNOT_CONNECT)
     return false
   }
 }

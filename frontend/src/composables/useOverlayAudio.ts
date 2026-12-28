@@ -1,13 +1,11 @@
 import { ref, type Ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { type ExportLength, exportFileName, fromInput, type PlayScope, scopeSteps, stepSeconds } from '../modules/beat.ts'
 import type { Localized } from '../modules/i18n.ts'
 import { beatRenderLength, defaultOverlayAudioSettings, type OverlayAudioSettings, overlayAudioBody } from '../modules/overlayAudio.ts'
 import type { Asset, Beat, BeatSummary } from '../types/api.ts'
 import { useBeatAudio } from './useBeatAudio.ts'
 import { useLocale } from './useLocale.ts'
-
-const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // 保存したビートを読めなかったとき。reason は画面に出す理由
 export class BeatLoadError extends Error {
@@ -131,8 +129,8 @@ export function useOverlayAudio(targetSeconds: Ref<number | null>) {
         return
       }
       error.value = t({
-        en: 'Could not turn the beat into audio. Check that the backend is running and try again.',
-        ja: 'ビートを音声にできませんでした。バックエンドが動いているか確かめて、もう一度試してください。',
+        en: 'Could not turn the beat into audio. Check that Docker is running and try again.',
+        ja: 'ビートを音声にできませんでした。Docker が動いているか確かめて、もう一度試してください。',
       })
     } finally {
       busy.value = false

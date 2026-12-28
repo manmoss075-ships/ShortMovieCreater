@@ -1,5 +1,5 @@
 import { computed, ref, toRaw } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
 import {
   type AudioClip,
@@ -42,8 +42,6 @@ import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { autosaveMovieDraft, loadMovieDraft } from './useMovieDraft.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
-
-const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
 
 // 足す位置。タイムラインにドラッグして落としたときの、落とした位置（タイムラインの頭からの秒）。
 // 映像はその位置にいちばん近い境目に入れ、音声はその位置に置く。いくつも足すときは、足したものの後ろへ進める。
@@ -329,8 +327,8 @@ export function useMovieEditor() {
         caught instanceof BeatLoadError
           ? t(caught.reason)
           : t({
-              en: 'Could not turn the beat into audio. Check that the backend is running and try again.',
-              ja: 'ビートを音声にできませんでした。バックエンドが動いているか確かめて、もう一度試してください。',
+              en: 'Could not turn the beat into audio. Check that Docker is running and try again.',
+              ja: 'ビートを音声にできませんでした。Docker が動いているか確かめて、もう一度試してください。',
             })
     } finally {
       busy.value = false

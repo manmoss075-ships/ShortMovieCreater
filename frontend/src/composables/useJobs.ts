@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { countRunning, upsertJob } from '../modules/job.ts'
 import type { Job } from '../types/api.ts'
 import { useLocale } from './useLocale.ts'
@@ -56,7 +56,7 @@ async function removeJob(id: string) {
     jobs.value = jobs.value.filter((job) => job.id !== id)
     if (selectedJobId.value === id) selectedJobId.value = null
   } catch {
-    removeError.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+    removeError.value = t(CANNOT_CONNECT)
   }
 }
 

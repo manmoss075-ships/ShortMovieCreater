@@ -589,7 +589,7 @@ const ORIENTATION_LABELS = {
       <!-- 左の列。名前・向きと、作成のボタン（もとの音は Timeline の映像の見出しで変える） -->
       <div class="movie-side">
         <label>
-          Title
+          {{ t({ en: 'Title', ja: '名前' }) }}
           <input v-model="title" type="text" maxlength="200" :placeholder="`Movie（${videoClips.length}本）`" />
         </label>
         <label>
@@ -784,7 +784,12 @@ const ORIENTATION_LABELS = {
           ref="transitionMenuElement"
           class="movie-transition-menu"
           role="menu"
-          :style="{ left: `${transitionMenu.left}px`, bottom: `${transitionMenu.bottom}px` }"
+          :style="{
+            left: `${transitionMenu.left}px`,
+            bottom: `${transitionMenu.bottom}px`,
+            // ヘッダーの下に隠れない高さまでにし、入りきらない分は中でスクロールする
+            maxHeight: `calc(100vh - ${transitionMenu.bottom}px - var(--header-height) - 0.5rem)`,
+          }"
         >
           <p class="movie-transition-menu-title">
             {{

@@ -5,6 +5,7 @@ import { useHeaderHeight } from '../composables/useHeaderHeight.ts'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { CANNOT_CONNECT } from '../modules/apiError.ts'
 import { isSettingsTab } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
 import AssetsIcon from './AssetsIcon.vue'
@@ -43,7 +44,7 @@ onMounted(() => {
       <h1>
         <!-- 題字を押すと、ホーム（「動画を作成」のふだんの YouTube の画面）に戻る -->
         <a href="#/create/youtube" class="home-link" :title="t({ en: 'Home', ja: 'ホームへ' })" @click.prevent="goCreate('youtube')">
-          Short<em>Movie</em>Creater
+          ShortMovieCreater
         </a>
       </h1>
       <!-- 題字・メニュー（Jobs を含む）・素材・通知・設定を1段に並べる -->
@@ -68,14 +69,10 @@ onMounted(() => {
         :aria-current="isSettingsTab(tab) ? 'page' : undefined"
         :aria-label="
           api === 'error'
-            ? t({ en: 'Settings (cannot connect to the backend)', ja: '設定（バックエンドに接続できません）' })
+            ? `${t({ en: 'Settings', ja: '設定' })}: ${t(CANNOT_CONNECT)}`
             : t({ en: 'Settings', ja: '設定' })
         "
-        :title="
-          api === 'error'
-            ? t({ en: 'Cannot connect to the backend', ja: 'バックエンドに接続できません' })
-            : t({ en: 'Settings', ja: '設定' })
-        "
+        :title="api === 'error' ? t(CANNOT_CONNECT) : t({ en: 'Settings', ja: '設定' })"
         @click.prevent="go('settings')"
       >
         <!-- 歯車 -->

@@ -1,5 +1,5 @@
 import { computed, ref, toRaw, watch } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { emptyDetails } from '../modules/scenarioExample.ts'
 import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
@@ -85,7 +85,7 @@ export function useScriptForm() {
       script.value = body as Script
       return true
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
       return false
     } finally {
       busy.value = null
@@ -178,7 +178,7 @@ export function useScriptForm() {
       savedId.value = result.id
       saved.value = true
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     } finally {
       busy.value = null
     }

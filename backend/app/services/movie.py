@@ -27,7 +27,7 @@ from app.schemas.movie import (
     MovieTransition,
     MovieVideoClip,
 )
-from app.schemas.video import Video, VideoOrientation
+from app.schemas.video import Video, VideoKind, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
 from app.services.job_runner import Job, JobRunner
 from app.services.video import find_video_file, save_video_file
@@ -109,7 +109,7 @@ class _MovieJob(Job[Video]):
 runner: JobRunner[_MovieJob] = JobRunner(
     "タイムラインからの動画の作成",
     explained_errors=(MovieError,),
-    failure_message="動画を作れませんでした。docker compose logs backend で原因を確認してください。",
+    failure_message="動画を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
 )
 
 
@@ -154,11 +154,11 @@ def _video_clip(number: int, clip: MovieVideoClip) -> media.Clip:
     if clip.video_id is not None:
         path = find_video_file(clip.video_id)
         if path is None:
-            raise MovieError(f"映像の{number}本目の動画が見つかりません（backend/data/videos/ から消えています）")
+            raise MovieError(f"映像の{number}本目の動画が見つかりません。削除されたか、移動されています。")
     else:
         path = find_asset_file(clip.asset_id or "")
         if path is None:
-            raise MovieError(f"映像の{number}本目の素材が見つかりません（backend/data/assets/ から消えています）")
+            raise MovieError(f"映像の{number}本目の素材が見つかりません。削除されたか、移動されています。")
         match asset_kind(path):
             case AssetKind.IMAGE:
                 return media.Clip(path, still_seconds=clip.seconds, framing=framing)
@@ -175,7 +175,7 @@ def _audio_clip(number: int, clip: MovieAudioClip) -> media.PlacedAudio:
     """音声のトラックの1つを、置く音声にする。見つからない・音声でない・範囲が長さを超えるなら MovieError。"""
     path = find_asset_file(clip.asset_id)
     if path is None:
-        raise MovieError(f"音声の{number}つ目の素材が見つかりません（backend/data/assets/ から消えています）")
+        raise MovieError(f"音声の{number}つ目の素材が見つかりません。削除されたか、移動されています。")
     if asset_kind(path) != AssetKind.AUDIO:
         raise MovieError(f"音声の{number}つ目は音声ではないので、音声のトラックには置けません")
     length = _length(path, media.audio_seconds, f"音声の{number}つ目")
@@ -289,7 +289,9 @@ def _render(
             raise MovieError("動画を作れませんでした。もとの動画・画像・音声が壊れていないか確認してください") from exc
         # 取り消されていたら、動画として保存しない
         job.raise_if_cancelled()
-        video = save_video_file(output, orientation, max(round(seconds), 1))
+        video = save_video_file(
+            output, orientation, max(round(seconds), 1), title=job.title, kind=VideoKind.MOVIE
+        )
     logger.info("タイムラインから作った動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
     return video
 

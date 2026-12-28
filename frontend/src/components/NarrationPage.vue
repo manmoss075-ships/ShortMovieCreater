@@ -100,7 +100,8 @@ onMounted(() => void reload())
         />
       </label>
 
-      <button type="submit" :disabled="busy !== null">
+      <!-- 台本ができたら、主役のボタンは下の「音声を作成」に譲る -->
+      <button type="submit" :class="{ plain: script }" :disabled="busy !== null">
         {{
           busy === 'write'
             ? t({ en: 'Writing…', ja: '作成中…' })

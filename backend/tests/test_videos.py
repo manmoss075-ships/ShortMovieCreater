@@ -11,7 +11,7 @@ from app.api_keys import ApiKeyUnavailableError
 from app.config import Settings
 from app.llm import VideoGenerationError
 from app.main import app
-from app.schemas.video import VideoOrientation
+from app.schemas.video import Video, VideoEditRequest, VideoOrientation
 from app.services import video as video_service
 from app.services import video_job
 
@@ -136,6 +136,9 @@ def test_動画を作って保存し取得できる(fake_generate, tmp_path):
         "width": 1080,
         "height": 1920,
         "duration_seconds": 8,
+        "title": "朝5分のストレッチ",
+        "kind": "ai",
+        "created_at": video["created_at"],
     }
     assert (tmp_path / f"{video['id']}.mp4").read_bytes() == FAKE_MP4
 
@@ -315,7 +318,7 @@ def test_モデルが動画を返さなければジョブが失敗し理由が�
     assert list(tmp_path.iterdir()) == []
 
 
-def test_想定外の失敗は中身を見せずログの確認を促す(fake_generate, monkeypatch):
+def test_想定外の失敗は中身を見せず調べ方の場所を知らせる(fake_generate, monkeypatch):
     def generate_video(prompt, **kwargs):
         raise RuntimeError("内部の詳細")
 
@@ -325,7 +328,8 @@ def test_想定外の失敗は中身を見せずログの確認を促す(fake_ge
 
     assert job["status"] == "failed"
     assert "内部の詳細" not in job["error"]
-    assert "docker compose logs backend" in job["error"]
+    assert "「設定」の「困ったとき」" in job["error"]
+    assert "docker" not in job["error"]
 
 
 def test_作った動画を指示のとおりに直し新しい動画として保存する(fake_edit, tmp_path):
@@ -369,7 +373,7 @@ def test_直した動画をさらに直せる(fake_edit):
     assert fake_edit[1]["source"] == EDITED_MP4
 
 
-def test_記録に無い動画の修正は404(fake_edit):
+def test_無い動画の修正は404(fake_edit):
     response = client.post(f"/api/videos/{'0' * 32}/edits", json={"instructions": "明るく"})
 
     assert response.status_code == 404
@@ -386,12 +390,23 @@ def test_指示が空の修正は422(fake_edit, instructions):
     assert fake_edit == []
 
 
-def test_もとの動画のファイルが消えていたら修正のジョブが失敗し理由が入る(fake_edit, tmp_path):
+def test_もとの動画のファイルが消えていたら修正は404(fake_edit, tmp_path):
     original = create_and_wait({"script": SCRIPT})
     (tmp_path / f"{original['video']['id']}.mp4").unlink()
 
-    job = wait(client.post(f"/api/videos/{original['video']['id']}/edits", json={"instructions": "明るく"}).json())
+    response = client.post(f"/api/videos/{original['video']['id']}/edits", json={"instructions": "明るく"})
 
-    assert job["status"] == "failed"
-    assert "もとの動画のファイルが見つかりません" in job["error"]
+    assert response.status_code == 404
+    assert "もとの動画が見つかりません" in response.json()["detail"]
+    assert len(client.get("/api/videos/jobs").json()) == 1
+    assert fake_edit == []
+
+
+def test_修正を始めたあとにもとの動画が消えたら理由の分かるエラーになる(fake_edit, tmp_path):
+    source = Video.model_validate(create_and_wait({"script": SCRIPT})["video"])
+    (tmp_path / f"{source.id}.mp4").unlink()
+
+    with pytest.raises(VideoGenerationError, match="見つかりません"):
+        video_service.edit_video(source, VideoEditRequest(instructions="明るく"))
+
     assert fake_edit == []

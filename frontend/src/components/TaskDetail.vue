@@ -138,7 +138,7 @@ async function addNarrationToMovie() {
       <article v-else-if="job.asset" class="video">
         <video class="horizontal" :src="job.asset.url" controls playsinline />
         <p class="total">
-          {{ t({ en: 'Saved as an asset (backend/data/assets/). ', ja: '素材として保存しました（backend/data/assets/）。' })
+          {{ t({ en: 'Saved as an asset. ', ja: '素材として保存しました。' })
           }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
         <p v-if="selected" class="note">
@@ -218,7 +218,7 @@ async function addNarrationToMovie() {
       <article v-else-if="job.asset" class="video">
         <audio :src="job.asset.url" controls preload="metadata" />
         <p class="total">
-          {{ t({ en: 'Saved as an audio asset (backend/data/assets/). ', ja: '音声の素材として保存しました（backend/data/assets/）。' })
+          {{ t({ en: 'Saved as an audio asset. ', ja: '音声の素材として保存しました。' })
           }}<a :href="job.asset.url" download>{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
         </p>
         <p class="note">

@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { MAX_ASSETS } from '../modules/asset.ts'
 import type { Asset } from '../types/api.ts'
 import { useLocale } from './useLocale.ts'
@@ -33,7 +33,7 @@ async function addFiles(files: File[]) {
       assets.value = [...assets.value, body as Asset]
     }
   } catch {
-    error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+    error.value = t(CANNOT_CONNECT)
   } finally {
     uploading.value = false
   }
