@@ -1880,10 +1880,23 @@ button.link {
   }
 }
 
-/* Movie の、足すもの（できあがった動画）の一覧 */
+/* Movie の、足すもの（できあがった動画）の一覧。何本あっても下の素材が遠くならないよう、横1列に並べて横にスクロールする */
+.movie-candidates-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.movie-candidates-row h4 {
+  flex: none;
+}
+
 .movie-candidates {
-  display: grid;
+  display: flex;
+  flex: 1;
   gap: 0.5rem;
+  min-width: 0;
+  overflow-x: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1891,9 +1904,12 @@ button.link {
 
 .movie-candidates li {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 17rem;
+  padding: 0.3rem 0.5rem;
   border: 1px solid #7d9bb380;
   border-radius: 6px;
 }
@@ -1923,13 +1939,13 @@ button.link {
 }
 
 .movie-candidate-thumb.vertical {
-  width: 2.25rem;
-  height: 4rem;
+  width: 1.7rem;
+  height: 3rem;
 }
 
 .movie-candidate-thumb.horizontal {
-  width: 7.1rem;
-  height: 4rem;
+  width: 5.3rem;
+  height: 3rem;
 }
 
 .movie-candidate-text {
@@ -4051,14 +4067,47 @@ html:has(main.page-movie .movie-page.panel-open) {
 /* タイムラインに足すもの（できあがった動画・画像・動画・音声・ビート） */
 .movie-sources {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  /* 素材を読み込む前でも、一覧の頭が見えるところまでスクロールできる高さを取っておく */
+  min-height: 10rem;
   padding-top: 0.5rem;
   border-top: 1px solid #2d5275;
 }
 
-.movie-sources > .file-button {
-  justify-self: start;
+/* 素材の一覧。見出し・アップロード・画像を出す長さ・件数・再読み込みを1行に並べ、サムネイルをそのすぐ下に出す。
+   パネルが低くてもサムネイルが1段まるごと見えるよう、ほかの画面より小さく並べる */
+.movie-sources .asset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.movie-sources .asset-grid h4 {
+  margin: 0;
+}
+
+.movie-sources .grid-head {
+  gap: 1rem;
+  margin-left: auto;
+}
+
+.movie-sources .asset-grid > .error,
+.movie-sources .asset-grid > .placeholder {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.movie-sources .library {
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
 }
 
 /* 操作の行の、足すものの一覧を開くボタン。開いているほうに色を付ける */

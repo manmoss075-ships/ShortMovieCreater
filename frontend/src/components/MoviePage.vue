@@ -181,13 +181,21 @@ function onDragStart(event: DragEvent, item: DragItem) {
 // タイムラインに足すものの一覧。'media' は映像（できあがった動画と素材の画像・動画）、'audio' は音声（素材の音声とビート）。
 // 操作の行の左のボタンで開き、もう一度押すと閉じる。閉じていれば null
 const source = ref<'media' | 'audio' | null>(null)
+const sourcesElement = ref<HTMLElement | null>(null)
 watch(source, (next) => {
   if (next === 'audio') void loadBeats()
 })
 
 function toggleSource(next: 'media' | 'audio') {
-  source.value = source.value === next ? null : next
-  if (source.value) panelOpen.value = true
+  if (source.value === next) source.value = null
+  else openSource(next)
+}
+
+// 足すものの一覧を開き、上に数値の欄が出ていても一覧の頭が見えるところまでスクロールする
+function openSource(next: 'media' | 'audio') {
+  source.value = next
+  panelOpen.value = true
+  void nextTick(() => sourcesElement.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
 // ファイルを選ぶ欄。ブラウザーの標準のボタンは隠し、表示言語に合わせたボタンから開く
@@ -266,7 +274,6 @@ function setAudioVolume(event: Event) {
 
 // 開いているメニュー。押した位置（秒）と画面の位置、押したクリップのキー。閉じていれば null
 const contextMenu = ref<{ seconds: number; x: number; y: number; clipKey: string | null } | null>(null)
-const sourcesElement = ref<HTMLElement | null>(null)
 // メニューを開いた位置がつなぎ目の上なら、その後ろのクリップ
 const contextJoin = computed(() => (contextMenu.value ? joinAt(videoClips.value, contextMenu.value.seconds) : null))
 
@@ -279,9 +286,7 @@ function onContext(seconds: number, clipKey: string | null, x: number, y: number
 // 足すものの一覧を開いて見せ、選んだものを at の位置に足すようにする
 function addHere(place: { at: number; split?: boolean }, tab: 'media' | 'audio') {
   insertPlace.value = place
-  source.value = tab
-  panelOpen.value = true
-  void nextTick(() => sourcesElement.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  openSource(tab)
 }
 
 function onContextInsertVideo() {
@@ -991,57 +996,59 @@ const ORIENTATION_LABELS = {
           </p>
           <p v-if="busy" class="placeholder" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
           <input ref="fileInput" class="visually-hidden" type="file" multiple tabindex="-1" aria-hidden="true" :accept="accept" @change="onFiles" />
-          <button type="button" class="plain file-button" :disabled="busy" @click="fileInput?.click()">
-            {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
-          </button>
 
-          <template v-if="source === 'media'">
-            <template v-if="candidates.length > 0">
-              <h4>{{ t({ en: 'Finished videos', ja: 'できあがった動画' }) }}</h4>
-              <ul class="movie-candidates">
-                <li
-                  v-for="candidate in candidates"
-                  :key="candidate.jobId"
-                  draggable="true"
-                  @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
-                >
-                  <span class="movie-candidate-thumb-box">
-                    <VideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :src="candidate.video.url" />
-                  </span>
-                  <span class="movie-candidate-text">
-                    <span class="movie-candidate-title">{{ candidate.title }}</span>
-                    <span class="movie-candidate-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
-                  </span>
-                  <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
-                </li>
-              </ul>
+          <div v-if="source === 'media' && candidates.length > 0" class="movie-candidates-row">
+            <h4>{{ t({ en: 'Finished videos', ja: 'できあがった動画' }) }}</h4>
+            <ul class="movie-candidates">
+              <li
+                v-for="candidate in candidates"
+                :key="candidate.jobId"
+                draggable="true"
+                @dragstart="onDragStart($event, { type: 'video', jobId: candidate.jobId })"
+              >
+                <span class="movie-candidate-thumb-box">
+                  <VideoThumbnail :class="['movie-candidate-thumb', candidate.video.orientation]" :src="candidate.video.url" />
+                </span>
+                <span class="movie-candidate-text">
+                  <span class="movie-candidate-title" :title="candidate.title">{{ candidate.title }}</span>
+                  <span class="movie-candidate-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
+                </span>
+                <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate, insertPlace ?? undefined)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+              </li>
+            </ul>
+          </div>
+
+          <!-- 素材。見出し・アップロード・画像を出す長さは、一覧の件数・再読み込みと同じ1行に並べ、そのすぐ下にサムネイルを出す -->
+          <AssetGrid
+            v-if="source !== null"
+            :key="`${source}-${uploadCount}`"
+            action="pick"
+            draggable
+            :kind="source === 'audio' ? 'audio' : ['image', 'video']"
+            @pick="addAsset($event, insertPlace ?? undefined)"
+          >
+            <template #head>
+              <h4>{{ source === 'audio' ? t({ en: 'Audio in assets', ja: '素材の音声' }) : t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
+              <button type="button" class="plain" :disabled="busy" @click="fileInput?.click()">
+                {{ source === 'audio' ? t({ en: 'Upload audio', ja: '音声をアップロード' }) : t({ en: 'Upload images or videos', ja: '画像・動画をアップロード' }) }}
+              </button>
+              <!-- 画像を足すときに出す長さ。アップロード・追加・ドラッグのどれで足しても使う -->
+              <label v-if="source === 'media'" class="movie-image-seconds">
+                {{ t({ en: 'Show images for', ja: '画像を出す長さ' }) }}
+                <input
+                  type="number"
+                  :min="MIN_CLIP_SECONDS"
+                  :max="MAX_MOVIE_SECONDS"
+                  :step="SNAP_SECONDS"
+                  :value="imageSeconds"
+                  @change="imageSeconds = imageSecondsOf(($event.target as HTMLInputElement).valueAsNumber)"
+                />
+                {{ t({ en: 'seconds', ja: '秒' }) }}
+              </label>
             </template>
-            <h4>{{ t({ en: 'Images & videos in assets', ja: '素材の画像・動画' }) }}</h4>
-            <!-- 画像を足すときに出す長さ。アップロード・追加・ドラッグのどれで足しても使う -->
-            <label class="movie-image-seconds">
-              {{ t({ en: 'Show images for', ja: '画像を出す長さ' }) }}
-              <input
-                type="number"
-                :min="MIN_CLIP_SECONDS"
-                :max="MAX_MOVIE_SECONDS"
-                :step="SNAP_SECONDS"
-                :value="imageSeconds"
-                @change="imageSeconds = imageSecondsOf(($event.target as HTMLInputElement).valueAsNumber)"
-              />
-              {{ t({ en: 'seconds', ja: '秒' }) }}
-            </label>
-            <AssetGrid
-              :key="`media-${uploadCount}`"
-              action="pick"
-              draggable
-              :kind="['image', 'video']"
-              @pick="addAsset($event, insertPlace ?? undefined)"
-            />
-          </template>
+          </AssetGrid>
 
-          <template v-else>
-            <h4>{{ t({ en: 'Audio in assets', ja: '素材の音声' }) }}</h4>
-            <AssetGrid :key="`audio-${uploadCount}`" action="pick" draggable kind="audio" @pick="addAsset($event, insertPlace ?? undefined)" />
+          <template v-if="source === 'audio'">
             <h4>{{ t({ en: 'Beats', ja: 'ビート' }) }}</h4>
             <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
             <ul v-else class="movie-beats">
