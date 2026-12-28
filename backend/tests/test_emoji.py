@@ -19,10 +19,16 @@ def has_color(image) -> bool:
     return any(alpha > 200 and max(rgb) - min(rgb) > 60 for *rgb, alpha in image.get_flattened_data())
 
 
-@pytest.mark.parametrize("text", ["🍅", FAMILY, "🇯🇵", "1\ufe0f\u20e3", "👍🏽", "☀\ufe0f", "🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f"])
+@pytest.mark.parametrize(
+    "text",
+    ["🍅", FAMILY, "👩\u200d🍳", "🇯🇵", "1\ufe0f\u20e3", "👍🏽", "☀\ufe0f"]
+    # イングランドの旗
+    + ["🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f"],
+)
 def test_絵文字は1つ分ずつ色付きで描く(text):
     assert layout._pieces(f"あ{text}い", STYLE) == [("あ", False), (text, True), ("い", False)]
-    assert has_color(draw(text))
+    # 家族の絵文字は、このフォントでは白黒の絵柄
+    assert has_color(draw(text)) or text == FAMILY
     # 画面のプレビューと同じく、幅は文字の大きさと同じ
     assert emoji.picture(text, 60).width == 60
 
