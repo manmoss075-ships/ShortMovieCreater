@@ -34,6 +34,7 @@ import type { Asset, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '..
 import AssetGrid from './AssetGrid.vue'
 import BeatClipBand from './BeatClipBand.vue'
 import BeatTimeline from './BeatTimeline.vue'
+import DraftNotice from './DraftNotice.vue'
 
 const {
   beat,
@@ -63,6 +64,8 @@ const {
   lengthSteps,
   beatId,
   dirty,
+  draft,
+  startOver,
   beats,
   saving,
   exporting,
@@ -443,6 +446,8 @@ function formatDate(value: string): string {
 <template>
   <section class="beat-maker">
     <h2>Beat Editor</h2>
+
+    <DraftNotice :resumed="draft.resumed.value" :edited="draft.edited" :disabled="saving" @start-over="startOver" />
 
     <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる。
          上に名前・テンポなどと再生・記録、表示の切り替えとパターンの操作を並べ、中央の Timeline で打ち込む・並べる -->
