@@ -683,9 +683,13 @@ const ORIENTATION_LABELS = {
           >
             <span :style="captionDrag.bandStyle.value">{{ caption.text.trim() }}</span>
           </p>
-          <span v-if="!preview.current.value" class="movie-preview-empty">
-            {{ videoClips.length === 0 ? t({ en: 'No clips yet', ja: 'まだクリップがありません' }) : t({ en: 'End', ja: '終わり' }) }}
-          </span>
+          <div v-if="!preview.current.value" class="movie-preview-empty">
+            <template v-if="videoClips.length === 0">
+              {{ t({ en: 'No clips yet', ja: 'まだクリップがありません' }) }}
+              <button type="button" class="quiet-button" @click="openSource('media')">{{ t({ en: 'Choose assets', ja: '素材を選ぶ' }) }}</button>
+            </template>
+            <template v-else>{{ t({ en: 'End', ja: '終わり' }) }}</template>
+          </div>
         </div>
       </div>
     </div>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
+import { useNavigation } from '../composables/useNavigation.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import VideoDialog from './VideoDialog.vue'
 import VideoGrid from './VideoGrid.vue'
 
 const { videos, loading, loadError, selected, reload, openVideo, closeVideo } = useVideoLibrary()
+const { go } = useNavigation()
 const { t } = useLocale()
 
 // 開くたびに最新の一覧を取る
@@ -34,6 +36,7 @@ onUnmounted(closeVideo)
           ja: 'まだ動画がありません。Movie Editor・Shorts・AI Video で作った動画が、ここに並びます。',
         })
       }}
+      <a href="#/home" @click.prevent="go('home')">{{ t({ en: 'Make a video from Home →', ja: 'ホームで動画を作り始める →' }) }}</a>
     </p>
 
     <VideoGrid :videos="videos" @pick="openVideo($event.id)" />
