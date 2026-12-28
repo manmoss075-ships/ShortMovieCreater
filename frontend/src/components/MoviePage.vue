@@ -4,7 +4,6 @@ import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
 import { useClipFraming } from '../composables/useClipFraming.ts'
 import { isTextField, useEditCuts } from '../composables/useEditHistory.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
-import { useLeaveWarning } from '../composables/useLeaveWarning.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
@@ -101,6 +100,8 @@ const {
   undo,
   redo,
   cutHistory,
+  missingSources,
+  checkSources,
 } = useMovieEditor()
 const { tab } = useNavigation()
 const { t } = useLocale()
@@ -116,9 +117,6 @@ const panelResize = usePanelResize(bottomPanel)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
 // プレビューの写真・動画を掴んで、映す位置と拡大率を決める
 const framing = useClipFraming(preview.current, orientation, updateVideo, select)
-
-// 組んだタイムラインは保存していないので、何か置いてあるあいだは、画面を離れるときに確認を出す
-useLeaveWarning(computed(() => videoClips.value.length > 0 || audioClips.value.length > 0 || subtitles.value.length > 0))
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
 function onSeek(seconds: number) {
@@ -208,9 +206,10 @@ function setSubtitleSeconds(event: Event) {
   updateSubtitle(clip.key, { ...clip, seconds: snap(Math.min(Math.max(numberOf(event), MIN_CLIP_SECONDS), MAX_MOVIE_SECONDS - clip.at)) })
 }
 
-// ほかの画面に移ったら止める
+// ほかの画面に移ったら止める。戻ってきたら、まだ確かめられていない素材・動画があるかを確かめる
 watch(tab, (next) => {
-  if (next !== 'movie') preview.pause()
+  if (next === 'movie') void checkSources()
+  else preview.pause()
 })
 
 // タイムラインに落とされたもの（一覧の項目か、ファイル）を、落とした位置に足す
@@ -518,6 +517,7 @@ async function showAll() {
 }
 
 onMounted(() => {
+  void checkSources()
   window.addEventListener('keydown', onKey)
   window.addEventListener('pointerdown', onOutsidePointer)
 })
@@ -555,6 +555,16 @@ const ORIENTATION_LABELS = {
         </button>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="note">{{ t(problem) }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <!-- 自動保存から戻したとき、無くなっていた素材・動画 -->
+        <p v-if="missingSources.length > 0" class="note" role="status">
+          {{
+            t({
+              en: `Removed clips whose files no longer exist: ${missingSources.join(', ')}`,
+              ja: `ファイルが無くなっているクリップを外しました: ${missingSources.join('、')}`,
+            })
+          }}
+          <button type="button" class="link" @click="missingSources = []">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+        </p>
       </div>
 
       <div class="movie-stage">

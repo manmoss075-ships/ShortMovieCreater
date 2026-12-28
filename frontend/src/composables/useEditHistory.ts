@@ -48,6 +48,15 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     return true
   }
 
+  // 今の状態も、控えてあるものも、まとめて直す（無くなった素材のクリップを、戻しても出てこないように外すときなど）
+  function rewrite(change: (state: T) => T) {
+    note()
+    past.value = past.value.map(change)
+    future.value = future.value.map(change)
+    settled = change(settled)
+    write(settled)
+  }
+
   watch(read, note)
 
   return {
@@ -56,6 +65,7 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     cut,
     undo: () => step(past, future),
     redo: () => step(future, past),
+    rewrite,
   }
 }
 

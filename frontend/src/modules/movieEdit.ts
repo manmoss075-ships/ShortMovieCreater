@@ -1,9 +1,26 @@
-// Movie の編集の状態。元に戻す・やり直すで控えておき、戻すもの。Vue も fetch も使わない
+// Movie の編集の状態。元に戻す・やり直すで控えておき、ブラウザーに保存して、戻すもの。Vue も fetch も使わない
 
-import type { AudioClip, MovieOrientation, SubtitleClip, VideoClip } from './movie.ts'
+import {
+  type AudioClip,
+  type CaptionPosition,
+  type ImageFraming,
+  MAX_AUDIO_REPEAT,
+  MAX_IMAGE_ZOOM,
+  MAX_MOVIE_SECONDS,
+  MAX_SUBTITLE_LENGTH,
+  MIN_CLIP_SECONDS,
+  MOVIE_CANVAS,
+  type MovieOrientation,
+  newKey,
+  SNAP_SECONDS,
+  type SubtitleClip,
+  TRANSITION_DEFAULT_SECONDS,
+  type VideoClip,
+  type VideoSource,
+} from './movie.ts'
 
 // 選択・再生位置・倍率などの、画面の見え方だけのものは含めない。
-// 項目を足すときは、ここと、useMovieEditor の readEdit()・writeEdit() に足す
+// 項目を足すときは、ここと、下の parseMovieEdit() と、useMovieEditor の readEdit()・writeEdit() に足す
 export type MovieEdit = {
   title: string
   orientation: MovieOrientation
@@ -16,4 +33,179 @@ export type MovieEdit = {
 // 中身が同じか。クリップの並びは変えるたびに作り直すので、同じ参照なら中身は比べない
 export function sameMovieEdit(a: MovieEdit, b: MovieEdit): boolean {
   return (Object.keys(a) as (keyof MovieEdit)[]).every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]))
+}
+
+// ---- ブラウザーに保存する形
+
+// 形を変えて前のものを読めなくなったら増やす。項目を足すだけなら、無いときの既定を parseMovieEdit() で決めて、増やさない
+const VERSION = 1
+
+// 保存する文字列にする
+export function serializeMovieEdit(edit: MovieEdit): string {
+  return JSON.stringify({ version: VERSION, edit })
+}
+
+// 保存した文字列を編集の状態に戻す。形や範囲のおかしいクリップは捨て、ほかの項目は既定にする。
+// 全体が読めない（壊れている、版が違う）なら null。クリップの key は、今から作るものと重ならないよう付け直す
+export function parseMovieEdit(text: string): MovieEdit | null {
+  let saved: unknown
+  try {
+    saved = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!isRecord(saved) || saved.version !== VERSION || !isRecord(saved.edit)) return null
+  const edit = saved.edit
+  return {
+    title: typeof edit.title === 'string' ? edit.title.slice(0, MAX_TITLE_LENGTH) : '',
+    orientation: isOrientation(edit.orientation) ? edit.orientation : 'horizontal',
+    originalVolume: within(edit.originalVolume, 0, 1) ? edit.originalVolume : 1,
+    videoClips: parseList(edit.videoClips, parseVideoClip),
+    audioClips: parseList(edit.audioClips, parseAudioClip),
+    subtitles: parseList(edit.subtitles, parseSubtitle),
+  }
+}
+
+// バックエンドの MovieRequest の title と同じ上限
+const MAX_TITLE_LENGTH = 200
+// もとの動画・音声の長さと、置く位置の上限（秒）。大きすぎる値で Timeline の目盛りを描けなくならないように
+const MAX_SAVED_SECONDS = 6 * 60 * 60
+// 使う範囲は刻みに丸めてあるので、もとの終わりをこれだけは超えてよい（秒）
+const ROUNDING_SECONDS = SNAP_SECONDS + 1e-6
+const MIN_TRANSITION_SECONDS = 0.1
+const MAX_TRANSITION_SECONDS = 5
+
+type Saved = Record<string, unknown>
+
+function isRecord(value: unknown): value is Saved {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function within(value: unknown, low: number, high: number): value is number {
+  return typeof value === 'number' && value >= low && value <= high
+}
+
+function isOrientation(value: unknown): value is MovieOrientation {
+  return typeof value === 'string' && Object.hasOwn(MOVIE_CANVAS, value)
+}
+
+function isTransition(value: unknown): value is VideoClip['transition'] {
+  return typeof value === 'string' && Object.hasOwn(TRANSITION_DEFAULT_SECONDS, value)
+}
+
+// 素材・動画のID（バックエンドの ASSET_ID_PATTERN・VIDEO_ID_PATTERN と同じ）で、url がそのファイルを指しているか
+function isFileOf(folder: 'assets' | 'videos', id: unknown, url: unknown): boolean {
+  return typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) && url === `/api/${folder}/${id}/file`
+}
+
+// 並びの1つずつを読み、読めないもの（null）を除く
+function parseList<T>(value: unknown, parse: (item: Saved) => T | null): T[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item: unknown) => {
+    const parsed = isRecord(item) ? parse(item) : null
+    return parsed === null ? [] : [parsed]
+  })
+}
+
+// もとの start 秒目から seconds 秒の範囲が、もとの長さに収まっているか
+function fitsSource(start: unknown, seconds: unknown, sourceSeconds: number): boolean {
+  return (
+    within(start, 0, sourceSeconds) &&
+    within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_SAVED_SECONDS) &&
+    start + seconds <= sourceSeconds + ROUNDING_SECONDS
+  )
+}
+
+function parseSource(value: unknown): VideoSource | null {
+  if (!isRecord(value) || typeof value.title !== 'string') return null
+  const { type, kind, sourceSeconds } = value
+  const base = { url: value.url as string, title: value.title }
+  if (type === 'video') {
+    if (!isFileOf('videos', value.videoId, value.url) || !within(sourceSeconds, 0, MAX_SAVED_SECONDS)) return null
+    return { type, videoId: value.videoId as string, ...base, sourceSeconds }
+  }
+  if (type !== 'asset' || !isFileOf('assets', value.assetId, value.url)) return null
+  const assetId = value.assetId as string
+  if (kind === 'image') return sourceSeconds === null ? { type, assetId, ...base, kind, sourceSeconds } : null
+  if (kind === 'video') return within(sourceSeconds, 0, MAX_SAVED_SECONDS) ? { type, assetId, ...base, kind, sourceSeconds } : null
+  return null
+}
+
+function parseVideoClip(value: Saved): VideoClip | null {
+  const source = parseSource(value.source)
+  if (!source) return null
+  const { start, seconds } = value
+  // 画像にもとの長さは無いので、置ける長さの範囲だけを見る
+  const fits =
+    source.sourceSeconds === null
+      ? within(start, 0, MAX_SAVED_SECONDS) && within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)
+      : fitsSource(start, seconds, source.sourceSeconds)
+  if (!fits) return null
+  return {
+    key: newKey('video'),
+    source,
+    start: start as number,
+    seconds: seconds as number,
+    transition: isTransition(value.transition) ? value.transition : 'none',
+    transitionSeconds: within(value.transitionSeconds, MIN_TRANSITION_SECONDS, MAX_TRANSITION_SECONDS) ? value.transitionSeconds : null,
+    framing: parseFraming(value.framing),
+  }
+}
+
+function parseFraming(value: unknown): ImageFraming | null {
+  if (!isRecord(value)) return null
+  const { zoom, x, y } = value
+  return within(zoom, 1, MAX_IMAGE_ZOOM) && within(x, 0, 1) && within(y, 0, 1) ? { zoom, x, y } : null
+}
+
+function parseAudioClip(value: Saved): AudioClip | null {
+  const { assetId, url, title, sourceSeconds, at, start, seconds, volume, repeat } = value
+  if (!isFileOf('assets', assetId, url) || typeof title !== 'string') return null
+  if (!within(sourceSeconds, 0, MAX_SAVED_SECONDS) || !fitsSource(start, seconds, sourceSeconds)) return null
+  if (!within(at, 0, MAX_SAVED_SECONDS) || !within(volume, 0, 2)) return null
+  if (!within(repeat, 1, MAX_AUDIO_REPEAT) || !Number.isInteger(repeat)) return null
+  return {
+    key: newKey('audio'),
+    assetId: assetId as string,
+    url: url as string,
+    title,
+    sourceSeconds,
+    at,
+    start: start as number,
+    seconds: seconds as number,
+    volume,
+    repeat,
+  }
+}
+
+function parseSubtitle(value: Saved): SubtitleClip | null {
+  const { text, at, seconds } = value
+  if (typeof text !== 'string' || text.length > MAX_SUBTITLE_LENGTH) return null
+  if (!within(at, 0, MAX_MOVIE_SECONDS) || !within(seconds, MIN_CLIP_SECONDS - 1e-6, MAX_MOVIE_SECONDS)) return null
+  return { key: newKey('subtitle'), text, at, seconds, position: parsePosition(value.position) }
+}
+
+function parsePosition(value: unknown): CaptionPosition | null {
+  if (!isRecord(value)) return null
+  const { x, y } = value
+  return within(x, 0, 1) && within(y, 0, 1) ? { x, y } : null
+}
+
+// ---- 使っているファイル
+
+// クリップが使っている素材・動画の URL と名前（同じファイルは1つにまとめる）
+export function editSources(edit: MovieEdit): Map<string, string> {
+  return new Map([
+    ...edit.videoClips.map((clip): [string, string] => [clip.source.url, clip.source.title]),
+    ...edit.audioClips.map((clip): [string, string] => [clip.url, clip.title]),
+  ])
+}
+
+// urls のファイルを使うクリップを外す
+export function withoutSources(edit: MovieEdit, urls: Set<string>): MovieEdit {
+  return {
+    ...edit,
+    videoClips: edit.videoClips.filter((clip) => !urls.has(clip.source.url)),
+    audioClips: edit.audioClips.filter((clip) => !urls.has(clip.url)),
+  }
 }

@@ -33,11 +33,12 @@ import {
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
-import { type MovieEdit, sameMovieEdit } from '../modules/movieEdit.ts'
+import { editSources, type MovieEdit, sameMovieEdit, withoutSources } from '../modules/movieEdit.ts'
 import type { Asset, BeatSummary, MovieJob, MovieTransition } from '../types/api.ts'
 import { createEditHistory } from './useEditHistory.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
+import { autosaveMovieDraft, loadMovieDraft } from './useMovieDraft.ts'
 import { BeatLoadError, renderSavedBeat } from './useOverlayAudio.ts'
 
 const CANNOT_CONNECT = { en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' }
@@ -79,7 +80,7 @@ const error = ref('')
 const beats = ref<BeatSummary[]>([])
 const uploadCount = ref(0)
 
-// ---- 編集の状態（元に戻す・やり直すの対象）
+// ---- 編集の状態（元に戻す・やり直すと、自動保存の対象）
 
 // 今の編集の状態をまとめる
 function readEdit(): MovieEdit {
@@ -103,6 +104,16 @@ function writeEdit(edit: MovieEdit) {
   subtitles.value = edit.subtitles
 }
 
+// 前に開いていたときの編集の状態を戻す。控え始める前に戻すので、元に戻すでこれより前には戻らない
+const draft = loadMovieDraft()
+if (draft) writeEdit(draft)
+autosaveMovieDraft(readEdit)
+
+// 戻したクリップが使う素材・動画のうち、まだあるか確かめていないものの URL
+const uncheckedUrls = new Set<string>(draft ? editSources(draft).keys() : [])
+// 無くなっていたのでクリップを外した、素材・動画の名前
+const missingSources = ref<string[]>([])
+
 const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
 
 // 動画・音声のファイルの長さ（秒）を、読み込んで確かめる。読めなければ null
@@ -114,6 +125,19 @@ function measure(url: string, kind: 'video' | 'audio'): Promise<number | null> {
     element.onerror = () => resolve(null)
     element.src = url
   })
+}
+
+// ファイルがあるか。バックエンドに届かないなど、分からなければ null
+async function fileExists(url: string): Promise<boolean | null> {
+  try {
+    // 中身は要らないので、先頭だけを頼む
+    const res = await fetch(url, { headers: { Range: 'bytes=0-0' } })
+    void res.body?.cancel().catch(() => {})
+    if (res.ok) return true
+    return res.status === 404 ? false : null
+  } catch {
+    return null
+  }
 }
 
 // タイムラインで動画を組み、1本の動画にするのを依頼する画面
@@ -417,6 +441,28 @@ export function useMovieEditor() {
     seek(playhead.value)
   }
 
+  // ---- 自動保存から戻したあと
+
+  // 戻したクリップの素材・動画がまだあるか確かめ、無くなっていればクリップを外して名前を知らせる。
+  // 確かめられなかったものは残し、次に呼んだときにもう一度確かめる
+  async function checkSources() {
+    const urls = [...uncheckedUrls]
+    uncheckedUrls.clear()
+    const gone = new Set<string>()
+    await Promise.all(
+      urls.map(async (url) => {
+        const exists = await fileExists(url)
+        if (exists === null) uncheckedUrls.add(url)
+        else if (!exists) gone.add(url)
+      }),
+    )
+    if (gone.size === 0) return
+    const names = [...editSources(readEdit())].filter(([url]) => gone.has(url)).map(([, name]) => name)
+    missingSources.value = [...missingSources.value, ...names]
+    history.rewrite((edit) => withoutSources(edit, gone))
+    settleView()
+  }
+
   // − / + で、決まった段の次の倍率に移る
   function zoom(direction: 1 | -1) {
     zoomPercent.value = nextZoomPercent(zoomPercent.value, direction)
@@ -518,5 +564,7 @@ export function useMovieEditor() {
     undo,
     redo,
     cutHistory: history.cut,
+    missingSources,
+    checkSources,
   }
 }
