@@ -21,6 +21,9 @@ const working = ref<ReadonlyMap<string, ScriptWork>>(new Map())
 // 開いたときに、台本を作る前の確かめ（料金の目安）をすぐ出す作品。作品の一覧の「AIに作ってもらう」から始めたとき
 const autoConfirm = ref<string | null>(null)
 
+// 保存した台本から始めたとき、削除されていて参考素材に入れられなかった数
+const lostReferences = ref<{ projectId: string; count: number } | null>(null)
+
 const { openId, phase } = useProjectEditor()
 const { script: project } = useProjectAiState()
 const { orientation } = useMovieEditor()
@@ -116,5 +119,5 @@ async function makeVideo(): Promise<AiReason | null> {
 }
 
 export function useProjectScript() {
-  return { project, busy, autoConfirm, themeProblem, problem, startScript, write, makeVideo }
+  return { project, busy, autoConfirm, lostReferences, themeProblem, problem, startScript, write, makeVideo }
 }

@@ -6,6 +6,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useProjectStart } from '../composables/useProjectStart.ts'
+import { useSavedScripts } from '../composables/useSavedScripts.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT } from '../modules/asset.ts'
 import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
@@ -13,15 +14,17 @@ import { MAX_THEME_LENGTH } from '../modules/scriptDraft.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { YoutubeImportJob } from '../types/api.ts'
 import ProjectCard from './ProjectCard.vue'
+import SavedScriptList from './SavedScriptList.vue'
 import VideoGrid from './VideoGrid.vue'
 import YoutubeImport from './YoutubeImport.vue'
 
 // はじめに開く画面。上に新しい作品の始め方、下に作品を並べる
 const { projects, loaded, loadError, reload } = useProjects()
 const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
-const { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi } = useProjectStart()
+const { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startWithScript } = useProjectStart()
 const { error: actionError } = useProjectActions()
 const { moveError, moveMovieDraft } = useMovieDraft()
+const { scripts, reload: reloadScripts } = useSavedScripts()
 const { tab } = useNavigation()
 const { t } = useLocale()
 
@@ -29,6 +32,7 @@ const { t } = useLocale()
 function onOpen() {
   void reload()
   void reloadVideos()
+  void reloadScripts()
   void moveMovieDraft()
 }
 watch(
@@ -110,6 +114,8 @@ function onDismissImport(job: YoutubeImportJob) {
 // YouTube の動画の範囲を決めている間は、ほかの入口を隠す（Import の画面と同じ）
 const choosingRange = ref(false)
 const idea = ref('')
+// 保存した台本の一覧を開いているか
+const scriptsOpen = ref(false)
 
 async function onAi() {
   const theme = idea.value.trim()
@@ -148,6 +154,12 @@ async function onAi() {
             <input id="project-idea" v-model="idea" type="text" :maxlength="MAX_THEME_LENGTH" required :placeholder="t({ en: 'What kind of video?', ja: 'どんな動画にしますか' })" />
             <button type="submit" class="quiet-button" :disabled="creating">{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</button>
           </div>
+          <template v-if="scripts.length > 0">
+            <button type="button" class="link" :aria-expanded="scriptsOpen" @click="scriptsOpen = !scriptsOpen">
+              {{ t({ en: `Use a saved script (${scripts.length})`, ja: `保存した台本を使う（${scripts.length}）` }) }}
+            </button>
+            <SavedScriptList v-if="scriptsOpen" :action-label="t({ en: 'Use', ja: '使う' })" deletable :disabled="creating" @choose="startWithScript" />
+          </template>
         </form>
       </div>
     </div>

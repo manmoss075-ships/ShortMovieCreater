@@ -1,12 +1,13 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRaw, watch } from 'vue'
 import type { Localized } from '../modules/i18n.ts'
 import { assetName } from '../modules/asset.ts'
 import { audioClipOf, videoClipOf } from '../modules/movie.ts'
 import type { MovieEdit } from '../modules/movieEdit.ts'
 import { emptyEdit, projectInputOf, titleOfFile } from '../modules/project.ts'
+import { emptyDetails } from '../modules/scenarioExample.ts'
 import { newProjectScript, type ProjectScript, savedAi } from '../modules/projectAi.ts'
 import { videoName } from '../modules/video.ts'
-import type { Asset, Video, YoutubeImportJob } from '../types/api.ts'
+import type { Asset, SavedScript, Video, YoutubeImportJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
 import { measure, uploadAsset, useMovieEditor } from './useMovieEditor.ts'
@@ -15,6 +16,7 @@ import { checkAi } from './useAiConfirm.ts'
 import { useProjectEditor } from './useProjectEditor.ts'
 import { useProjectScript } from './useProjectScript.ts'
 import { createProject, reasonOf } from './useProjects.ts'
+import { useSavedScripts } from './useSavedScripts.ts'
 
 // 新しい作品の始め方。どの画面から始めても同じものを使うので、関数の外に1つだけ持つ
 
@@ -27,7 +29,8 @@ const { openId, phase, openProject } = useProjectEditor()
 const { addAsset, error: editorError } = useMovieEditor()
 const { jobs, trackJob, removeJob } = useJobs()
 const { tab } = useNavigation()
-const { autoConfirm } = useProjectScript()
+const { autoConfirm, lostReferences } = useProjectScript()
+const { assetsOf } = useSavedScripts()
 
 // 素材を、まるごと1つのクリップにして足した編集の状態。長さを読めなければ、足さずに返す。
 // 編集の画面を開かずに作品を作るときに使う（開いているなら addAsset）
@@ -163,7 +166,55 @@ async function startWithAi(theme: string): Promise<boolean> {
   }
 }
 
+// 保存してある台本から、作品を作って開く。作ったときの条件・向き・参考素材も引き継ぐ。AIは呼ばない
+async function startWithScript(saved: SavedScript) {
+  if (creating.value) return
+  creating.value = true
+  startError.value = null
+  try {
+    const found = await assetsOf(saved.asset_ids).catch(() => null)
+    if (!found) {
+      startError.value = { en: 'Could not load the references of this script.', ja: 'この台本の参考素材を読み込めませんでした。' }
+      return
+    }
+    const title = saved.script.title || saved.theme.replace(/\s+/g, ' ').slice(0, THEME_TITLE_LENGTH)
+    const id = await create(
+      { ...emptyEdit(title), orientation: saved.orientation },
+      {
+        ...newProjectScript(saved.theme, saved.orientation),
+        durationSeconds: saved.duration_seconds,
+        instructions: saved.instructions,
+        // 前に保存した台本には無い項目があるので、空の項目で埋める
+        details: { ...emptyDetails(), ...saved.details },
+        assets: found.assets,
+        script: structuredClone(toRaw(saved.script)),
+      },
+    )
+    if (id === null) return
+    lostReferences.value = found.missing > 0 ? { projectId: id, count: found.missing } : null
+    if (tab.value === 'projects') void openProject(id)
+  } finally {
+    creating.value = false
+  }
+}
+
 // ---- 作ったものから
+
+// 素材から新しい作品を作って開く。長い動画は、編集の画面で使うところを選んでもらう
+async function startFromAsset(asset: Asset) {
+  if (creating.value) return
+  creating.value = true
+  startError.value = null
+  let opened = false
+  try {
+    const id = await create(emptyEdit(t(assetName(asset))))
+    opened = id !== null && (await openProject(id))
+  } finally {
+    creating.value = false
+  }
+  // 使うところを選ぶのを待つ間も、次の作品を作れるように、作り終えてから足す
+  if (opened) await addAsset(asset)
+}
 
 // 作った動画から新しい作品を作って開く。向きは、その動画に合わせる
 async function startFromVideo(video: Video) {
@@ -199,5 +250,5 @@ async function useAudio(asset: Asset) {
 }
 
 export function useProjectStart() {
-  return { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startFromVideo, useAudio }
+  return { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startWithScript, startFromAsset, startFromVideo, useAudio }
 }

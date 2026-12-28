@@ -8,7 +8,7 @@ import type { SavedScript } from '../types/api.ts'
 // 保存してある台本の一覧。台本の画面（開き直す・削除）と AI Video の画面（動画にする台本を選ぶ）で使う。
 // selectedId は、いま開いている（選んでいる）台本。actionLabel は、各行のボタンの文言。
 // deletable なら削除のボタンも出す。消したら removed、知らせから元に戻したら restored を出す
-const props = defineProps<{ selectedId: string | null; actionLabel: string; deletable?: boolean }>()
+const props = defineProps<{ selectedId?: string | null; actionLabel: string; deletable?: boolean; disabled?: boolean }>()
 const emit = defineEmits<{ choose: [item: SavedScript]; removed: [id: string]; restored: [item: SavedScript] }>()
 
 const { scripts, loading, error, reload, remove } = useSavedScripts()
@@ -46,7 +46,7 @@ async function removeItem(item: SavedScript) {
       {{
         loading
           ? t({ en: 'Loading…', ja: '読み込み中…' })
-          : t({ en: 'No saved scripts yet. Scripts you save on the Scenario page appear here.', ja: 'まだありません。Scenario の画面で保存した台本が、ここに並びます。' })
+          : t({ en: 'No saved scripts.', ja: '保存した台本はありません。' })
       }}
     </p>
     <ul v-else class="saved-script-list">
@@ -55,7 +55,7 @@ async function removeItem(item: SavedScript) {
           <span class="saved-script-name">{{ titleOf(item) }}</span>
           <span class="saved-script-meta">{{ meta(item) }}</span>
         </span>
-        <button type="button" class="link" @click="emit('choose', item)">{{ actionLabel }}</button>
+        <button type="button" class="link" :disabled="disabled" @click="emit('choose', item)">{{ actionLabel }}</button>
         <button v-if="deletable" type="button" class="link danger" @click="removeItem(item)">
           {{ t({ en: 'Delete', ja: '削除' }) }}
         </button>

@@ -25,7 +25,7 @@ const NO_ASSETS: Asset[] = []
 
 // 作品の中で、AIに動画を作ってもらう欄。文を書く → 台本を作る → 直す → 動画を作る、の順に進む。
 // 場面ごとに「映像」と「読み上げる文」だけを出し、ほかは「細かく決める」の中に置く
-const { project, busy, autoConfirm, themeProblem, problem, write, makeVideo } = useProjectScript()
+const { project, busy, autoConfirm, themeProblem, problem, lostReferences, write, makeVideo } = useProjectScript()
 const { openId } = useProjectEditor()
 const { orientation, videoClips } = useMovieEditor()
 const { movieWait } = useProjectAiState()
@@ -62,7 +62,7 @@ watch(
   () => (project.value ? openId.value : null),
   () => {
     const now = project.value
-    detailsOpen.value = now !== null && (hasDetails(now.details) || now.instructions !== '' || now.assets.length > 0)
+    detailsOpen.value = now !== null && (hasDetails(now.details) || now.instructions !== '' || now.assets.length > 0 || lostReferences.value?.projectId === openId.value)
   },
   { immediate: true },
 )
@@ -152,6 +152,9 @@ const videoWhat = computed<Localized>(() => ({
         </label>
         <div class="side-field">
           <span class="side-label">{{ t({ en: 'References for the AI', ja: '参考にする画像・動画' }) }}</span>
+          <p v-if="lostReferences !== null && lostReferences.projectId === openId" class="hint" role="status">
+            {{ t({ en: `${lostReferences.count} reference(s) of this script had been deleted, so they are left out.`, ja: `この台本の参考素材のうち${lostReferences.count}点は、削除されているので入っていません。` }) }}
+          </p>
           <!-- 別の作品を開いたら、アップロードの途中のものを持ち越さない -->
           <AssetPicker :key="openId ?? ''" v-model="project.assets" :missing="missing" />
           <p class="hint">
