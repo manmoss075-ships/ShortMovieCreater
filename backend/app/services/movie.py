@@ -11,6 +11,7 @@ import logging
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from itertools import accumulate
 from pathlib import Path
 
@@ -30,6 +31,7 @@ from app.schemas.movie import (
 from app.schemas.video import Video, VideoKind, VideoOrientation
 from app.services.asset import asset_kind, find_asset_file
 from app.services.job_runner import Job, JobRunner
+from app.services.project import project_edited_at
 from app.services.video import find_video_file, save_video_file
 
 logger = logging.getLogger(__name__)
@@ -104,6 +106,9 @@ class _MovieJob(Job[Video]):
     video_clip_count: int
     audio_clip_count: int
     transitions: list[MovieTransition]
+    project_id: str | None
+    # 依頼を受けた時点の作品の edited_at。作っている間に作品を直しても変えない
+    project_edited_at: datetime | None
 
 
 runner: JobRunner[_MovieJob] = JobRunner(
@@ -116,8 +121,10 @@ runner: JobRunner[_MovieJob] = JobRunner(
 def start_movie_job(request: MovieRequest) -> MovieJob:
     """動画にする処理を裏で始め、ジョブをすぐに返す。
 
-    始める前に分かる問題（素材が見つからない、読めない、使う範囲が長さを超える）は、ジョブにせずその場で MovieError にする。
+    始める前に分かる問題（作品や素材が見つからない、読めない、使う範囲が長さを超える）は、ジョブにせずその場で MovieError にする。
     """
+    # 素材を調べている間に作品を直されても、その分を書き出したことにしないよう、最初に読む
+    edited_at = None if request.project_id is None else _project_edited_at(request.project_id)
     clips = [_video_clip(number, clip) for number, clip in enumerate(request.video_clips, start=1)]
     placed = [_audio_clip(number, clip) for number, clip in enumerate(request.audio_clips, start=1)]
     total = request.total_seconds()
@@ -133,6 +140,8 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         video_clip_count=len(clips),
         audio_clip_count=len(request.audio_clips),
         transitions=request.transitions(),
+        project_id=request.project_id,
+        project_edited_at=edited_at,
         work=lambda: _render(job, clips, placed, request.orientation, request.original_volume, joins, captions),
     )
     return runner.start(
@@ -145,7 +154,16 @@ def start_movie_job(request: MovieRequest) -> MovieJob:
         向き=request.orientation.value,
         つなぎ目=",".join(transition.value for transition in request.transitions()) or "なし",
         長さ=f"{total:.1f}秒",
+        作品=request.project_id or "なし",
     )
+
+
+def _project_edited_at(project_id: str) -> datetime:
+    """作品の edited_at。作品が見つからなければ MovieError。"""
+    edited_at = project_edited_at(project_id)
+    if edited_at is None:
+        raise MovieError("書き出す作品が見つかりません。削除されたか、移動されています。")
+    return edited_at
 
 
 def _video_clip(number: int, clip: MovieVideoClip) -> media.Clip:
@@ -290,7 +308,13 @@ def _render(
         # 取り消されていたら、動画として保存しない
         job.raise_if_cancelled()
         video = save_video_file(
-            output, orientation, max(round(seconds), 1), title=job.title, kind=VideoKind.MOVIE
+            output,
+            orientation,
+            max(round(seconds), 1),
+            title=job.title,
+            kind=VideoKind.MOVIE,
+            project_id=job.project_id,
+            project_edited_at=job.project_edited_at,
         )
     logger.info("タイムラインから作った動画を保存: ジョブID=%s 動画ID=%s 長さ=%.1f秒", job.id, video.id, seconds)
     return video

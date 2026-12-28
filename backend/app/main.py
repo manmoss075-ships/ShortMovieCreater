@@ -15,6 +15,7 @@ from app.routers import (
     movies,
     narrations,
     notifications,
+    projects,
     saved_scripts,
     scripts,
     videos,
@@ -24,6 +25,7 @@ from app.services.asset import AssetError
 from app.services.beat import BeatError
 from app.services.movie import MovieError
 from app.services.narration import NarrationError
+from app.services.project import ProjectConflictError, ProjectError
 from app.services.trash import AlreadyExistsError
 from app.youtube import YoutubeError
 
@@ -45,6 +47,7 @@ app.include_router(layouts.router)
 app.include_router(movies.router)
 app.include_router(narrations.router)
 app.include_router(videos.router)
+app.include_router(projects.router)
 app.include_router(beats.router)
 app.include_router(jobs.router)
 app.include_router(notifications.router)
@@ -88,3 +91,13 @@ def narration_error(_: Request, exc: NarrationError) -> JSONResponse:
 @app.exception_handler(BeatError)
 def beat_error(_: Request, exc: BeatError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(ProjectError)
+def project_error(_: Request, exc: ProjectError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(ProjectConflictError)
+def project_conflict(_: Request, exc: ProjectConflictError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})

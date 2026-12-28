@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     beat_dir: Path = Path("data/beats")
     # 画面の「Script」で保存した台本の保存先
     script_dir: Path = Path("data/scripts")
+    # 作品（いつでも続きから直せる、編集の中身）の保存先
+    project_dir: Path = Path("data/projects")
 
     # APIキー。ここ（backend/.env）に書いてあればそれを使う。
     # 空のプロバイダーは、下の AWS Secrets Manager から取得する。

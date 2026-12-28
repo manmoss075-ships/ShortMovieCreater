@@ -101,6 +101,12 @@ class Video(BaseModel):
     title: str = Field(description="動画の名前。作ったときのタスクの名前か、利用者が付けた名前。無ければ空")
     kind: VideoKind = Field(description="種類。AI動画・AI動画の修正・縦型・Movie・不明")
     created_at: datetime = Field(description="保存した日時")
+    project_id: str | None = Field(
+        default=None, description="書き出した作品のID。作品から作った動画でなければ null（作品が削除されていても残る）"
+    )
+    project_edited_at: datetime | None = Field(
+        default=None, description="書き出しの依頼を受けた時点の、作品の edited_at。作品から作った動画でなければ null"
+    )
 
 
 class VideoUpdate(BaseModel):

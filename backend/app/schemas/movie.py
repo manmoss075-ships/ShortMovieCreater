@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.layout import CaptionStyle
 from app.schemas.asset import ASSET_ID_PATTERN
 from app.schemas.job import JobStatus
+from app.schemas.project import PROJECT_ID_PATTERN
 from app.schemas.video import VIDEO_ID_PATTERN, Video, VideoOrientation
 
 # 映像のトラックに並べられる数と、音声のトラックに置ける数
@@ -161,6 +162,9 @@ class MovieRequest(BaseModel):
     )
     caption_style: CaptionStyle | None = Field(
         default=None, description="字幕の見た目（大きさ・色・帯）。すべての字幕に使う。null なら既定の見た目"
+    )
+    project_id: Annotated[str, Field(pattern=PROJECT_ID_PATTERN)] | None = Field(
+        default=None, description="書き出す作品のID。できた動画に残し、作品の書き出しの状態に使う。作品でなければ null"
     )
 
     @model_validator(mode="after")
