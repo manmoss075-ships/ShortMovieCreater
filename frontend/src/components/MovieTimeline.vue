@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { acceptsDrag, type DragItem, readDragItem } from '../modules/dragItem.ts'
 import {
   type AudioClip,
+  audioEnd,
   audioLanes,
   audioLength,
   formatClock,
@@ -13,9 +14,11 @@ import {
   moveSubtitle,
   nearestSlot,
   overlappingSubtitleKeys,
+  scrollToShow,
   secondTicks,
   snap,
   type SubtitleClip,
+  subtitleEnd,
   timelineSeconds,
   transitionLabel,
   trimAudioEnd,
@@ -38,6 +41,7 @@ import {
 // 右クリックすると、その位置（秒）と、押したクリップのキー（クリップの外なら null）と、画面の位置を
 // context で知らせる（その位置のメニューを出す）。左クリックではメニューを出さない。
 // 一覧の項目やファイルをドラッグして落とすと、落とした位置（秒）と中身を drop で知らせる。
+// クリップが足されたら（addedKey が変わったら）、そのクリップが見える位置まで横にスクロールする。
 // 映像の見出しには、映像のもとの音の音量（originalVolume。0〜1）のフェーダーと消音のボタンを置く
 const originalVolume = defineModel<number>('originalVolume', { required: true })
 const props = defineProps<{
@@ -47,6 +51,8 @@ const props = defineProps<{
   pxPerSecond: number
   playhead: number
   selectedKey: string | null
+  // 最後に足したクリップの key
+  addedKey: string | null
 }>()
 const emit = defineEmits<{
   seek: [seconds: number]
@@ -271,9 +277,69 @@ function onScrubUp() {
   scrubbing = false
 }
 
-// ---- 一覧の項目・ファイルを落とす
+// ---- 横のスクロール
 
 const scroller = ref<HTMLElement | null>(null)
+
+// 中身の見えている幅（px）。左の見出しの列は除く。隠れているあいだは 0
+function viewWidth(): number {
+  return Math.max(0, (scroller.value?.clientWidth ?? 0) - HEAD_WIDTH)
+}
+
+function scrollToStart() {
+  scroller.value?.scrollTo({ left: 0 })
+}
+
+defineExpose({ viewWidth, scrollToStart })
+
+// key のクリップの始まりと終わり（秒）。無ければ null
+function clipRange(key: string): { start: number; end: number } | null {
+  const index = props.videoClips.findIndex((clip) => clip.key === key)
+  const video = props.videoClips[index]
+  if (video) {
+    const start = starts.value[index] ?? 0
+    return { start, end: start + video.seconds }
+  }
+  const audio = props.audioClips.find((clip) => clip.key === key)
+  if (audio) return { start: audio.at, end: audioEnd(audio) }
+  const subtitle = props.subtitles.find((clip) => clip.key === key)
+  return subtitle ? { start: subtitle.at, end: subtitleEnd(subtitle) } : null
+}
+
+// 足されたのに、まだ見せていないクリップ。隠れているあいだ（ほかの画面から足した・パネルを閉じている）は、出てくるまで待つ
+let unseenKey: string | null = null
+
+function showAdded() {
+  const view = viewWidth()
+  if (unseenKey === null || !scroller.value || view === 0) return
+  const range = clipRange(unseenKey)
+  unseenKey = null
+  if (!range) return
+  const left = scrollToShow(scroller.value.scrollLeft, view, range.start * props.pxPerSecond, range.end * props.pxPerSecond)
+  if (left !== null) scroller.value.scrollTo({ left, behavior: 'smooth' })
+}
+
+// 足したクリップで Timeline が伸びてからスクロールするよう、描き終わってから見る
+watch(
+  () => props.addedKey,
+  (key) => {
+    unseenKey = key
+    showAdded()
+  },
+  { flush: 'post' },
+)
+
+// 隠れていた Timeline が出てきたら（幅が付いたら）、待っていたクリップを見せる
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (!scroller.value) return
+  observer = new ResizeObserver(showAdded)
+  observer.observe(scroller.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
+// ---- 一覧の項目・ファイルを落とす
+
 // 落とす位置（秒）。ドラッグしてきていなければ null
 const dropAt = ref<number | null>(null)
 

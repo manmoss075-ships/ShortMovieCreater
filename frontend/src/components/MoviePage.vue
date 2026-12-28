@@ -14,6 +14,7 @@ import {
   audioLength,
   canSplitAt,
   DEFAULT_FRAMING,
+  fitZoomPercent,
   formatClock,
   imageSecondsOf,
   joinAt,
@@ -30,6 +31,7 @@ import {
   snap,
   SNAP_SECONDS,
   subtitleAt,
+  timelineEnd,
   TRANSITION_GROUPS,
   TRANSITION_LENGTHS,
   transitionLengthLabel,
@@ -52,6 +54,7 @@ const {
   orientation,
   originalVolume,
   selectedKey,
+  addedKey,
   selectedVideo,
   selectedAudio,
   selectedSubtitle,
@@ -432,6 +435,18 @@ function onZoomInput(event: Event) {
   input.value = String(zoomPercent.value)
 }
 
+// 中身の終わりまでが一度に見える倍率にして、頭から見せる。パネルを閉じていれば、幅を測れるよう先に開く
+const timeline = ref<InstanceType<typeof MovieTimeline> | null>(null)
+const contentEnd = computed(() => timelineEnd(videoClips.value, audioClips.value, subtitles.value))
+
+async function showAll() {
+  panelOpen.value = true
+  await nextTick()
+  if (!timeline.value) return
+  setZoom(fitZoomPercent(contentEnd.value, timeline.value.viewWidth()))
+  timeline.value.scrollToStart()
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('pointerdown', onOutsidePointer)
@@ -675,6 +690,16 @@ const ORIENTATION_LABELS = {
         <button
           type="button"
           class="plain"
+          :disabled="contentEnd === 0"
+          :title="t({ en: 'Fit the whole timeline', ja: '全体を表示' })"
+          :aria-label="t({ en: 'Fit the whole timeline', ja: '全体を表示' })"
+          @click="showAll"
+        >
+          <span aria-hidden="true">⟷</span>
+        </button>
+        <button
+          type="button"
+          class="plain"
           :disabled="zoomPercent <= MIN_ZOOM_PERCENT"
           :title="t({ en: 'Zoom out', ja: '縮小' })"
           :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
@@ -738,6 +763,7 @@ const ORIENTATION_LABELS = {
 
       <MovieTimeline
         v-show="panelOpen"
+        ref="timeline"
         :video-clips="videoClips"
         :audio-clips="audioClips"
         :subtitles="subtitles"
@@ -745,6 +771,7 @@ const ORIENTATION_LABELS = {
         :playhead="playhead"
         v-model:original-volume="originalVolume"
         :selected-key="selectedKey"
+        :added-key="addedKey"
         @seek="onSeek"
         @select="select"
         @update-video="updateVideo"
