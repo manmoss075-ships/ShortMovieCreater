@@ -243,7 +243,7 @@ class Transition:
 
 @dataclass(frozen=True)
 class Framing:
-    """画像のどこを映すか。画像を画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
+    """画像・動画のどこを映すか。画面いっぱいに（余白なく）広げて zoom 倍にし、はみ出した分のうち
     左・上から x・y 割のところを映す（0.5 で真ん中）。"""
 
     zoom: float = 1
@@ -256,7 +256,7 @@ class Clip:
     """つなげる1本。動画か画像。画像は still_seconds 秒だけ止まった絵として出す。
 
     動画は start 秒目から seconds 秒だけ使う（seconds が None なら終わりまで）。画像では使わない。
-    framing は画像のどこを映すか。None なら、縦横比を保って全体を収め、余りを黒で埋める（動画は常にこちら）。
+    framing は画像・動画のどこを映すか。None なら、縦横比を保って全体を収め、余りを黒で埋める。
     """
 
     path: Path
@@ -267,9 +267,9 @@ class Clip:
 
 
 def framed_image_box(image: tuple[int, int], canvas: tuple[int, int], framing: Framing) -> tuple[int, int, int, int]:
-    """framing で画像を置くときの、広げた画像の (幅, 高さ) と、そこから切り抜く左上の (x, y)。
+    """framing で画像・動画を置くときの、広げた大きさの (幅, 高さ) と、そこから切り抜く左上の (x, y)。
 
-    画像を、画面（canvas）を余白なく覆う大きさにし、さらに zoom 倍にする。はみ出した幅・高さのうち、
+    image（もとの大きさ）を、画面（canvas）を余白なく覆う大きさにし、さらに zoom 倍にする。はみ出した幅・高さのうち、
     framing.x・y 割のところから画面の大きさだけ切り抜く。画面の modules/movie.ts の framedImageBox と同じ計算。
     """
     image_width, image_height = image
@@ -333,7 +333,8 @@ def concat_videos(
 ) -> None:
     """動画・画像を並びの順に1本につなげ、mp4（映像 H.264・音声 AAC）にして destination に書く。
 
-    どの動画・画像も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める。フレームレートはそろえる。
+    どの動画・画像も、縦横比を保って canvas（幅, 高さ）に収め、余りは黒で埋める（framing があれば、余白なく広げて切り抜く）。
+    フレームレートはそろえる。
     音声の無い動画と画像は、その長さだけ無音にする。cancel が立ったら途中で止める。
     transitions は、つなぎ目ごとの効果（つなぎ目の数 len(clips) - 1 だけのリスト。None のつなぎ目はカット）。
     効果のつなぎ目は前後を重ねて切り替えるので、重ねた分だけ全体は短くなる。省けばすべてカット。

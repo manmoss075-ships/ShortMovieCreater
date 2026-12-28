@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCaptionDrag } from '../composables/useCaptionDrag.ts'
+import { useClipFraming } from '../composables/useClipFraming.ts'
 import { useElementHeight } from '../composables/useElementHeight.ts'
-import { useImageFraming } from '../composables/useImageFraming.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useMoviePreview } from '../composables/useMoviePreview.ts'
@@ -104,8 +104,8 @@ const panelOpen = ref(true)
 // パネルの上の縁を上下に引っ張って変えた高さ。閉じているあいだは使わない
 const panelResize = usePanelResize(bottomPanel)
 const preview = useMoviePreview(previewVideo, playhead, videoClips, audioClips, originalVolume)
-// プレビューの写真を掴んで、映す位置と拡大率を決める
-const framing = useImageFraming(preview.current, orientation, updateVideo, select)
+// プレビューの写真・動画を掴んで、映す位置と拡大率を決める
+const framing = useClipFraming(preview.current, orientation, updateVideo, select)
 
 // 再生位置を動かす。鳴っていれば、そこから鳴らし直す
 function onSeek(seconds: number) {
@@ -221,15 +221,20 @@ function setVideoSeconds(event: Event) {
   updateVideo(clip.key, { ...clip, seconds: snap(Math.min(Math.max(numberOf(event), MIN_CLIP_SECONDS), limit)) })
 }
 
-// 選んでいる写真の拡大率（%）を変える。まだ決めていなければ、画面いっぱいに広げて真ん中を映すところから
-function setImageZoom(event: Event) {
+// 選んでいる写真・動画の拡大率（%）を変える。まだ決めていなければ、画面いっぱいに広げて真ん中を映すところから
+function setClipZoom(event: Event) {
   const clip = selectedVideo.value
-  if (!clip || clip.source.sourceSeconds !== null) return
-  updateVideo(clip.key, { ...clip, framing: zoomFraming(clip.framing ?? DEFAULT_FRAMING, numberOf(event) / 100) })
+  if (clip) updateVideo(clip.key, { ...clip, framing: zoomFraming(clip.framing ?? DEFAULT_FRAMING, numberOf(event) / 100) })
 }
 
-// 選んでいる写真を、全体を収める映し方（余りは黒）に戻す
-function resetImageFraming() {
+// 選んでいる写真・動画を、画面いっぱいに（余白なく）広げて真ん中を映す
+function fillFrame() {
+  const clip = selectedVideo.value
+  if (clip) updateVideo(clip.key, { ...clip, framing: { ...DEFAULT_FRAMING } })
+}
+
+// 選んでいる写真・動画を、全体を収める映し方（余りは黒）に戻す
+function resetClipFraming() {
   const clip = selectedVideo.value
   if (clip) updateVideo(clip.key, { ...clip, framing: null })
 }
@@ -470,13 +475,27 @@ const ORIENTATION_LABELS = {
       <div class="movie-stage">
         <!-- プレビュー。再生位置のコマを出す -->
         <div :class="['movie-preview', orientation]">
-          <video v-show="preview.current.value && !preview.imageUrl.value" ref="previewVideo" playsinline preload="auto" />
-          <!-- 写真は掴んで動かすと映す位置が、ホイールで拡大率が変わる -->
+          <!-- 動画も写真も、掴んで動かすと映す位置が、ホイールで拡大率が変わる -->
+          <video
+            v-show="preview.current.value && !preview.imageUrl.value"
+            ref="previewVideo"
+            class="movie-preview-media"
+            :style="framing.mediaStyle.value"
+            :title="t({ en: 'Drag to choose what to show; scroll to zoom', ja: '掴んで動かすと映す位置を、ホイールで拡大・縮小を変えられます' })"
+            playsinline
+            preload="auto"
+            @loadedmetadata="framing.onVideoLoad"
+            @pointerdown="framing.onPointerDown"
+            @pointermove="framing.onPointerMove"
+            @pointerup="framing.onPointerUp"
+            @pointercancel="framing.onPointerUp"
+            @wheel="framing.onWheel"
+          />
           <img
             v-if="preview.imageUrl.value"
-            class="movie-preview-image"
+            class="movie-preview-media"
             :src="preview.imageUrl.value"
-            :style="framing.imageStyle.value"
+            :style="framing.mediaStyle.value"
             :title="t({ en: 'Drag to choose what to show; scroll to zoom', ja: '掴んで動かすと映す位置を、ホイールで拡大・縮小を変えられます' })"
             alt=""
             draggable="false"
@@ -785,30 +804,31 @@ const ORIENTATION_LABELS = {
             {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
             <input type="number" :min="MIN_CLIP_SECONDS" step="0.1" :value="selectedVideo.seconds" @change="setVideoSeconds" />
           </label>
-          <!-- 写真の映し方。プレビューで掴んで動かしても変わる -->
-          <template v-if="selectedVideo.source.sourceSeconds === null">
-            <label>
-              {{ t({ en: 'Zoom', ja: '拡大' }) }}
-              <input
-                type="range"
-                min="100"
-                :max="MAX_IMAGE_ZOOM * 100"
-                step="5"
-                :value="Math.round((selectedVideo.framing?.zoom ?? 1) * 100)"
-                @input="setImageZoom"
-              />
-              {{ selectedVideo.framing ? `${Math.round(selectedVideo.framing.zoom * 100)}%` : t({ en: 'Fit', ja: '全体' }) }}
-            </label>
-            <button type="button" class="plain" :disabled="!selectedVideo.framing" @click="resetImageFraming">
-              {{ t({ en: 'Show the whole photo', ja: '全体を収める' }) }}
-            </button>
-            <span class="hint">{{
-              t({
-                en: 'Drag the photo in the preview to choose what to show; scroll to zoom.',
-                ja: 'プレビューの写真を掴んで動かすと映す位置を、ホイールで拡大・縮小を変えられます。',
-              })
-            }}</span>
-          </template>
+          <!-- 写真・動画の映し方。プレビューで掴んで動かしても変わる -->
+          <label>
+            {{ t({ en: 'Zoom', ja: '拡大' }) }}
+            <input
+              type="range"
+              min="100"
+              :max="MAX_IMAGE_ZOOM * 100"
+              step="5"
+              :value="Math.round((selectedVideo.framing?.zoom ?? 1) * 100)"
+              @input="setClipZoom"
+            />
+            {{ selectedVideo.framing ? `${Math.round(selectedVideo.framing.zoom * 100)}%` : t({ en: 'Fit', ja: '全体' }) }}
+          </label>
+          <button type="button" class="plain" @click="fillFrame">
+            {{ t({ en: 'Fill the frame', ja: '画面いっぱいに広げる' }) }}
+          </button>
+          <button type="button" class="plain" :disabled="!selectedVideo.framing" @click="resetClipFraming">
+            {{ t({ en: 'Show the whole picture', ja: '全体を収める' }) }}
+          </button>
+          <span class="hint">{{
+            t({
+              en: 'Drag the picture in the preview to choose what to show; scroll to zoom.',
+              ja: 'プレビューの映像を掴んで動かすと映す位置を、ホイールで拡大・縮小を変えられます。',
+            })
+          }}</span>
           <span v-if="selectedVideo.source.sourceSeconds !== null" class="hint">
             {{ t({ en: `Source: ${formatClock(selectedVideo.source.sourceSeconds, true)}`, ja: `もとの長さ: ${formatClock(selectedVideo.source.sourceSeconds, true)}` }) }}
           </span>

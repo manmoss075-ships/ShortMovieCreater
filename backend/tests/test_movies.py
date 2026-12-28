@@ -17,7 +17,7 @@ from app.main import app
 from app.services import asset as asset_service
 from app.services import movie
 from app.services import video as video_service
-from tests.test_layout import frame, loudness, near
+from tests.test_layout import frame, loudness, near, rotated_video
 
 client = TestClient(app)
 
@@ -478,15 +478,102 @@ def test_画像の映す範囲を決めなければ_全体を収めて余りを�
     assert near(picture.getpixel((1500, 540)), BLUE)
 
 
-def test_動画に映す範囲を付けると400を返す(storage):
-    video = saved_video(storage, "192x108", RED)
+def red_blue_video(folder: Path) -> str:
+    """はじめの1秒は緑、そのあとの2秒は左半分が赤・右半分が青の、横に長い動画（400×100）を置く。動画のIDを返す。"""
+    video_id = uuid.uuid4().hex
+    folder.mkdir(parents=True, exist_ok=True)
+    graph = (
+        f"color=c={GREEN}:size=400x100:rate=10:d=1[g];"
+        f"color=c={RED}:size=200x100:rate=10:d=2[l];color=c={BLUE}:size=200x100:rate=10:d=2[r];"
+        "[l][r]hstack[lr];[g][lr]concat=n=2:v=1[v]"
+    )
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-filter_complex", graph, "-map", "[v]"]
+        + ["-pix_fmt", "yuv420p", "-c:v", "libx264", str(folder / f"{video_id}.mp4")],
+        check=True,
+    )
+    return video_id
 
-    response = client.post(
-        "/api/movies", json={"video_clips": [{"video_id": video, "seconds": 1, "framing": {"zoom": 1, "x": 0.5, "y": 0.5}}]}
+
+@pytest.mark.parametrize("source", ["video_id", "asset_id"])
+def test_動画の映す範囲を決めると_画面いっぱいに広げて決めたところを映す(storage, source):
+    video = red_blue_video(storage.video_dir if source == "video_id" else storage.asset_dir)
+    clip = {source: video, "start_seconds": 1.5, "seconds": 1}
+
+    left = make_and_wait({"orientation": "vertical", "video_clips": [{**clip, "framing": {"zoom": 1, "x": 0, "y": 0.5}}]})
+    right = make_and_wait({"orientation": "vertical", "video_clips": [{**clip, "framing": {"zoom": 2, "x": 1, "y": 0.5}}]})
+
+    assert left["status"] == right["status"] == "done", (left, right)
+    # 縦の画面でも、左端なら赤だけ、右端なら青だけが映り、黒い余白は無い
+    left_frame = frame(output_path(storage, left), 0.5)
+    right_frame = frame(output_path(storage, right), 0.5)
+    assert left_frame.size == right_frame.size == (1080, 1920)
+    for point in ((10, 10), (540, 960), (1070, 1910)):
+        assert near(left_frame.getpixel(point), RED), point
+        assert near(right_frame.getpixel(point), BLUE), point
+
+
+def test_動画の映す範囲は_使う範囲や切り替えの効果と一緒に使える(storage):
+    video = red_blue_video(storage.video_dir)
+    image = image_asset(storage, "192x108", GREEN)
+
+    job = make_and_wait(
+        {
+            "video_clips": [
+                # 緑の1秒を飛ばして、左端（赤）を映す
+                {"video_id": video, "start_seconds": 1, "seconds": 2, "framing": {"zoom": 1, "x": 0, "y": 0.5}},
+                # 同じ動画の右端（青）へ、0.5秒重ねて切り替える
+                {
+                    "video_id": video,
+                    "start_seconds": 1,
+                    "seconds": 2,
+                    "transition": "fade",
+                    "framing": {"zoom": 1.5, "x": 1, "y": 0},
+                },
+                {"asset_id": image, "seconds": 1},
+            ]
+        }
     )
 
-    assert response.status_code == 400
-    assert "画像だけ" in response.json()["detail"]
+    assert job["status"] == "done", job
+    path = output_path(storage, job)
+    assert media.video_seconds(path) == pytest.approx(4.5, abs=0.2)
+    for at, color in ((0.2, RED), (1.2, RED), (2.4, BLUE), (3.2, BLUE), (4.0, GREEN)):
+        picture = frame(path, at)
+        for point in ((10, 10), (960, 540), (1910, 1070)):
+            assert near(picture.getpixel(point), color), (at, point)
+
+
+def test_動画の映す範囲を決めなければ_全体を収めて余りを黒で埋める(storage):
+    video = red_blue_video(storage.video_dir)
+
+    job = make_and_wait({"video_clips": [{"video_id": video, "start_seconds": 1.5, "seconds": 1}]})
+
+    assert job["status"] == "done", job
+    picture = frame(output_path(storage, job), 0.5)
+    assert near(picture.getpixel((960, 100)), "#000000")
+    assert near(picture.getpixel((400, 540)), RED)
+    assert near(picture.getpixel((1500, 540)), BLUE)
+
+
+@pytest.mark.parametrize("rotation", [90, -90, 180, 270])
+def test_回転の情報を持つ動画も_見える向きのまま決めたところを映す(storage, rotation):
+    asset_id = uuid.uuid4().hex
+    storage.asset_dir.mkdir(parents=True, exist_ok=True)
+    rotated_video(storage.asset_dir / f"{asset_id}.mp4", rotation)
+    clip = {"asset_id": asset_id, "seconds": 1}
+
+    top = make_and_wait({"video_clips": [{**clip, "framing": {"zoom": 1, "x": 0.5, "y": 0}}]})
+    bottom = make_and_wait({"video_clips": [{**clip, "framing": {"zoom": 1, "x": 0.5, "y": 1}}]})
+
+    assert top["status"] == bottom["status"] == "done", (top, bottom)
+    # 見える向き（180×320）を 1920×1080 を覆うよう 1920×3413 に広げる。上端なら赤だけ、下端なら青だけが映る。
+    # 幅と高さを取り違えると、全体がつぶれて収まり、赤と青の両方が映る
+    top_frame = frame(output_path(storage, top), 0.5)
+    bottom_frame = frame(output_path(storage, bottom), 0.5)
+    for point in ((10, 10), (960, 540), (1910, 1070)):
+        assert near(top_frame.getpixel(point), RED), point
+        assert near(bottom_frame.getpixel(point), BLUE), point
 
 
 @pytest.mark.parametrize("framing", [{"zoom": 0.5}, {"zoom": 5}, {"x": -0.1}, {"y": 1.1}])

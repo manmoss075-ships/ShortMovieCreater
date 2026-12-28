@@ -104,6 +104,44 @@ def near(pixel: tuple[int, int, int], color: str, tolerance: int = 40) -> bool:
     return all(abs(a - b) <= tolerance for a, b in zip(pixel, expected, strict=True))
 
 
+def rotated_video(path: Path, rotation: int) -> None:
+    """回転の情報（rotation 度）が付いた1秒の動画を path に作る。スマートフォンで撮った動画と同じ形。
+
+    見える向きは 180×320 の縦で、上半分が赤・下半分が青。中のコマは、回すとその向きになるように置いてある。
+    """
+    turn = {90: "transpose=clock", -90: "transpose=cclock", 270: "transpose=cclock", 180: "hflip,vflip"}[rotation]
+    graph = (
+        f"color=c={RED}:size=180x160:rate=10[top];color=c={BLUE}:size=180x160:rate=10[bottom];"
+        f"[top][bottom]vstack,{turn}"
+    )
+    plain = path.with_name(f"plain-{path.name}")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", graph, "-t", "1", "-pix_fmt", "yuv420p"]
+        + ["-c:v", "libx264", str(plain)],
+        check=True,
+    )
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-display_rotation", str(rotation), "-i", str(plain), "-c", "copy", str(path)],
+        check=True,
+    )
+    plain.unlink()
+
+    # 回転の情報が本当に付いたことを確かめる（付いていなければ、回転のテストにならない）
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+        + ["stream=width,height:stream_side_data=rotation", "-of", "json", str(path)],
+        capture_output=True,
+        check=True,
+    ).stdout
+    stream = json.loads(probe)["streams"][0]
+    assert [round(data["rotation"] - rotation) % 360 for data in stream["side_data_list"] if "rotation" in data] == [0]
+    assert (stream["width"], stream["height"]) == ((180, 320) if rotation == 180 else (320, 180))
+    # ffmpeg が読むと、見える向きに回る
+    picture = frame(path, 0)
+    assert picture.size == (180, 320)
+    assert near(picture.getpixel((90, 20)), RED) and near(picture.getpixel((90, 300)), BLUE)
+
+
 def write_settings(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
