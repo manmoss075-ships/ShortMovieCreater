@@ -4,10 +4,14 @@ import { useLayoutForm } from '../composables/useLayoutForm.ts'
 import { useLayoutPlayer } from '../composables/useLayoutPlayer.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useOverlayAudioPreview } from '../composables/useOverlayAudioPreview.ts'
+import { useYoutubeWorkspace } from '../composables/useYoutubeWorkspace.ts'
+import type { LayoutFormDraft } from '../modules/layoutDraft.ts'
 import { DEFAULT_LAYOUT_IMAGE_SECONDS, MAX_LAYOUT_IMAGE_SECONDS, MIN_LAYOUT_IMAGE_SECONDS } from '../modules/layoutPreview.ts'
 import { STYLE_TARGETS, SUBTITLE_POSITIONS } from '../modules/layoutStyle.ts'
+import { plainCopy } from '../modules/savedDraft.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Asset } from '../types/api.ts'
+import DraftNotice from './DraftNotice.vue'
 import LayoutPreview from './LayoutPreview.vue'
 import OverlayAudioEditor from './OverlayAudioEditor.vue'
 import SubtitleEditor from './SubtitleEditor.vue'
@@ -15,14 +19,18 @@ import TextStyleEditor from './TextStyleEditor.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 // 縦型動画の編集画面。左で入力し、右の縦型のプレビューに入力したそばから反映する。
-// 上には選んでいる動画を1行で出し、作成のボタンは画面の下に貼り付ける
-const props = defineProps<{ asset: Asset; initialTitle: string; initialArtist: string }>()
+// 上には選んでいる動画を1行で出し、作成のボタンは画面の下に貼り付ける。
+// initialForm は、書きかけの続きから始めるときの入力
+const props = defineProps<{ asset: Asset; initialTitle: string; initialArtist: string; initialForm: LayoutFormDraft | null }>()
 const emit = defineEmits<{ back: [] }>()
 
 const { t } = useLocale()
+const { draft, missing, clearVideo } = useYoutubeWorkspace()
+// 渡された値を書き換えないよう、写しから始める
+const initialForm = plainCopy(props.initialForm)
 // 中央が画像なら、できあがる動画の長さ（秒）を決める。プレビューはその長さの時計で再生する
 const isImage = props.asset.kind === 'image'
-const imageSeconds = ref(DEFAULT_LAYOUT_IMAGE_SECONDS)
+const imageSeconds = ref(initialForm?.imageSeconds ?? DEFAULT_LAYOUT_IMAGE_SECONDS)
 const player = useLayoutPlayer(isImage ? imageSeconds : null)
 const {
   title,
@@ -58,7 +66,7 @@ const {
   useCurrentTime,
   playSubtitle,
   submit,
-} = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player, isImage ? imageSeconds : null)
+} = useLayoutForm(props.asset.id, props.initialTitle, props.initialArtist, player, isImage ? imageSeconds : null, initialForm)
 // プレビューを再生すると、重ねる音声も一緒に鳴らす
 useOverlayAudioPreview(player, overlayAudio)
 
@@ -83,6 +91,15 @@ const videoName = computed(
       </p>
       <button type="button" class="link" @click="emit('back')">{{ t({ en: 'Choose another', ja: '選び直す' }) }}</button>
     </header>
+
+    <DraftNotice
+      :resumed="draft.resumed.value"
+      :missing="missing"
+      :edited="draft.edited"
+      :disabled="loading"
+      @start-over="clearVideo"
+      @close-missing="missing = []"
+    />
 
     <form class="layout-columns script-form" @submit.prevent="submit">
       <div class="layout-fields">

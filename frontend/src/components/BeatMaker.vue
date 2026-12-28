@@ -34,6 +34,7 @@ import type { Asset, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '..
 import AssetGrid from './AssetGrid.vue'
 import BeatClipBand from './BeatClipBand.vue'
 import BeatTimeline from './BeatTimeline.vue'
+import DraftNotice from './DraftNotice.vue'
 
 const {
   beat,
@@ -63,6 +64,8 @@ const {
   lengthSteps,
   beatId,
   dirty,
+  draft,
+  startOver,
   beats,
   saving,
   exporting,
@@ -327,10 +330,6 @@ function startNew() {
   if (canDiscard()) newBeat()
 }
 
-function removeBeat(id: string, name: string) {
-  if (window.confirm(t({ en: `Delete “${name}” from the list?`, ja: `「${name}」を一覧から削除しますか？` }))) void remove(id)
-}
-
 // 拍の頭・小節の頭のマスは、見分けやすいよう印を付ける。1拍（8マス）ごとに色の濃さを変える
 function stepClass(trackInstrument: BeatInstrument, index: number, on: boolean) {
   return [
@@ -443,6 +442,8 @@ function formatDate(value: string): string {
 <template>
   <section class="beat-maker">
     <h2>Beat Editor</h2>
+
+    <DraftNotice :resumed="draft.resumed.value" :edited="draft.edited" :disabled="saving" @start-over="startOver" />
 
     <!-- 打ち込みの部分は、ドラムマシンの本体のような1枚のパネルにまとめる。
          上に名前・テンポなどと再生・記録、表示の切り替えとパターンの操作を並べ、中央の Timeline で打ち込む・並べる -->
@@ -1145,7 +1146,7 @@ function formatDate(value: string): string {
           <span class="beat-list-meta">{{ beatMeta(beat) }}</span>
         </span>
         <button type="button" class="link" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
-        <button type="button" class="link danger" @click="removeBeat(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
+        <button type="button" class="link danger" @click="remove(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
       </li>
     </ul>
   </section>

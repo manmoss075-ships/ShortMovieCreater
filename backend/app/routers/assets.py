@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from app.schemas.asset import Asset, AssetUpdate
-from app.services.asset import delete_asset, find_asset_file, get_asset, list_assets, rename_asset, save_asset
+from app.services.asset import delete_asset, find_asset_file, get_asset, list_assets, rename_asset, restore_asset, save_asset
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
 
@@ -47,3 +47,11 @@ def remove_asset(asset_id: str) -> Response:
     if not delete_asset(asset_id):
         raise HTTPException(status_code=404, detail="素材が見つかりません")
     return Response(status_code=204)
+
+
+@router.post("/{asset_id}/restore")
+def post_asset_restore(asset_id: str) -> Asset:
+    restored = restore_asset(asset_id)
+    if restored is None:
+        raise HTTPException(status_code=404, detail="素材がごみ箱に見つからないので、元に戻せません")
+    return restored

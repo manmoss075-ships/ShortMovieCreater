@@ -16,11 +16,14 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
   let settled = read()
   // 次の変更を、past の最後と同じ1回分に含めるか
   let open = false
+  // 編集した・元に戻した・やり直した回数
+  const moves = shallowRef(0)
 
   // 変わっていれば控える
   function note() {
     const now = read()
     if (same(now, settled)) return
+    moves.value++
     if (!open) past.value = [...past.value, settled].slice(-MAX_STEPS)
     open = true
     future.value = []
@@ -36,11 +39,20 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     open = false
   }
 
+  // ここで区切り、このあと何もしていないかを返す関数を渡す。
+  // 別の編集をしたり、元に戻したりすると false になる（rewrite は、戻る先が変わらないので数えない）
+  function markLatest(): () => boolean {
+    cut()
+    const marked = moves.value
+    return () => moves.value === marked
+  }
+
   // from の最後の状態に移り、今の状態を to に控える。移る先が無ければ false
   function step(from: typeof past, to: typeof past): boolean {
     cut()
     const target = from.value.at(-1)
     if (target === undefined) return false
+    moves.value++
     from.value = from.value.slice(0, -1)
     to.value = [...to.value, settled]
     settled = target
@@ -63,6 +75,7 @@ export function createEditHistory<T>(read: () => T, write: (state: T) => void, s
     canUndo: computed(() => past.value.length > 0),
     canRedo: computed(() => future.value.length > 0),
     cut,
+    markLatest,
     undo: () => step(past, future),
     redo: () => step(future, past),
     rewrite,

@@ -26,6 +26,7 @@ from app.schemas.video import (
     VideoRequest,
 )
 from app.services.asset import AssetError, overlay_audio, references_for_video
+from app.services.trash import AlreadyExistsError, move_to_trash, restore_from_trash
 
 logger = logging.getLogger(__name__)
 
@@ -181,20 +182,35 @@ def rename_video(video_id: str, title: str) -> Video | None:
 def delete_video(video_id: str) -> bool:
     """動画を画面から見えなくする。無ければ False。
 
-    ファイルは消さず、trash_dir の videos/ へ移す（戻したいときは video_dir へ戻せば、また一覧に出る）。
+    ファイルは消さず、trash_dir の videos/ へ移す（restore_video() で戻せる）。
     """
+    trash = get_settings().trash_dir / "videos"
     with _info_lock:
         path = find_video_file(video_id)
         if path is None:
             return False
-        trash = get_settings().trash_dir / "videos"
-        trash.mkdir(parents=True, exist_ok=True)
-        shutil.move(path, trash / path.name)
-        info = _info_file(path)
-        if info.is_file():
-            shutil.move(info, trash / info.name)
+        move_to_trash(path, trash)
     logger.info("動画を削除（%s へ移動）: 動画ID=%s", trash, video_id)
     return True
+
+
+def restore_video(video_id: str) -> Video | None:
+    """削除した動画を、名前などの情報と一緒に戻す。ごみ箱に無い・動画として読めないなら None、もう戻っていれば AlreadyExistsError。"""
+    if not re.fullmatch(VIDEO_ID_PATTERN, video_id):
+        return None
+    trashed = get_settings().trash_dir / "videos" / f"{video_id}.mp4"
+    # 読めない動画は、戻しても一覧に出ない。情報の無い動画は、ここで向きと長さを読んでおく（時間がかかるので、ロックの外で行う）
+    if find_video_file(video_id) is None and (not trashed.is_file() or _load(trashed) is None):
+        return None
+    with _info_lock:
+        if find_video_file(video_id) is not None:
+            raise AlreadyExistsError("この動画は、もう一覧にあります。画面を再読み込みしてください")
+        # 上で情報を読んでいる間に、ほかの依頼が戻して、また消した
+        if not trashed.is_file():
+            return None
+        path = restore_from_trash(trashed, get_settings().video_dir)
+    logger.info("削除した動画を戻しました: 動画ID=%s", video_id)
+    return _load(path)
 
 
 def _load(path: Path) -> Video | None:

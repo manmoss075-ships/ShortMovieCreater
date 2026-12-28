@@ -8,7 +8,6 @@ Clip（パターンか音声の素材）として並べた形で持つ。音を�
 import json
 import logging
 import re
-import shutil
 import tempfile
 import threading
 import uuid
@@ -23,6 +22,7 @@ from app.media import MediaError
 from app.schemas.asset import AssetKind
 from app.schemas.beat import BEAT_ID_PATTERN, STEPS_PER_BAR, Beat, BeatInput, BeatSummary, steps_to_seconds
 from app.services.asset import get_asset
+from app.services.trash import AlreadyExistsError, move_to_trash, restore_from_trash
 
 logger = logging.getLogger(__name__)
 
@@ -175,17 +175,34 @@ def update_beat(beat_id: str, content: BeatInput) -> Beat | None:
 def delete_beat(beat_id: str) -> bool:
     """ビートを一覧から消す。無ければ False。
 
-    ファイルは消さず、trash_dir の beats/ へ移す（戻したいときは beat_dir へ戻せば、また一覧に出る）。
+    ファイルは消さず、trash_dir の beats/ へ移す（restore_beat() で戻せる）。
     """
     path = _path(beat_id)
-    if path is None or not path.is_file():
-        return False
     trash = get_settings().trash_dir / "beats"
-    trash.mkdir(parents=True, exist_ok=True)
     with _lock:
-        shutil.move(path, trash / path.name)
+        if path is None or not path.is_file():
+            return False
+        move_to_trash(path, trash)
     logger.info("ビートを削除（%s へ移動）: ビートID=%s", trash, beat_id)
     return True
+
+
+def restore_beat(beat_id: str) -> BeatSummary | None:
+    """削除したビートを戻す。ごみ箱に無い・読めないなら None、もう戻っていれば AlreadyExistsError。"""
+    path = _path(beat_id)
+    if path is None:
+        return None
+    trashed = get_settings().trash_dir / "beats" / path.name
+    with _lock:
+        if path.is_file():
+            raise AlreadyExistsError("このビートは、もう一覧にあります。画面を再読み込みしてください")
+        # 読めないビートは、戻しても一覧に出ない
+        content = _read(trashed) if trashed.is_file() else None
+        if content is None:
+            return None
+        restore_from_trash(trashed, path.parent)
+    logger.info("削除したビートを戻しました: ビートID=%s", beat_id)
+    return _summary(content)
 
 
 def wav_to_mp3(wav: bytes) -> bytes:

@@ -1,10 +1,14 @@
 import { computed, ref, toRaw, watch } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
+import { assetName } from '../modules/asset.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { emptyDetails } from '../modules/scenarioExample.ts'
 import { emptyCharacter, emptyScene, scriptProblem, totalSeconds as sumSeconds } from '../modules/script.ts'
+import { emptyScriptDraft, parseScriptDraft, type ScriptDraft, serializeScriptDraft } from '../modules/scriptDraft.ts'
 import { MAX_SECONDS } from '../modules/video.ts'
 import type { SavedScript, SavedScriptInput, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
-import { useAssets } from './useAssets.ts'
+import { findMissingAssets, useAssets } from './useAssets.ts'
+import { type DraftFormat, isGone, keepDraft } from './useDraft.ts'
 import { useLocale } from './useLocale.ts'
 import { useSavedScripts } from './useSavedScripts.ts'
 
@@ -35,9 +39,75 @@ const revisionHistory = ref<string[]>([])
 const savedId = ref<string | null>(null)
 // 最後に保存（開き直し）してから、台本を書き換えていないか
 const saved = ref(false)
+// 開いている台本を一覧から消したとき、その台本のID。元に戻したら、また上書き保存できるようにつなぎ直す
+let forgottenId: string | null = null
 
 // 台本・向き・参考素材を変えたら、保存していない状態にする。保存・開き直しの直後に戻せるよう、変えたその場で動かす
 watch([script, orientation, useAssets().assets], () => (saved.value = false), { deep: true, flush: 'sync' })
+
+// ---- 書きかけ（ブラウザーに残し、開いたときに戻す）
+
+const SCRIPT_DRAFT: DraftFormat<ScriptDraft> = { key: 'scenario-draft', parse: parseScriptDraft, serialize: serializeScriptDraft }
+
+function readDraft(): ScriptDraft {
+  return {
+    theme: theme.value,
+    durationSeconds: durationSeconds.value,
+    orientation: orientation.value,
+    instructions: instructions.value,
+    details: details.value,
+    assets: useAssets().assets.value,
+    script: script.value,
+    savedId: savedId.value,
+    revision: revision.value,
+    revisionHistory: revisionHistory.value,
+    // 欄を開いただけなら残さない
+    sceneRevision: sceneRevision.value?.text ? sceneRevision.value : null,
+  }
+}
+
+function writeDraft(next: ScriptDraft) {
+  theme.value = next.theme
+  durationSeconds.value = next.durationSeconds
+  orientation.value = next.orientation
+  instructions.value = next.instructions
+  details.value = next.details
+  useAssets().setAssets(next.assets)
+  script.value = next.script
+  savedId.value = next.savedId
+  revision.value = next.revision
+  revisionHistory.value = next.revisionHistory
+  sceneRevision.value = next.sceneRevision
+}
+
+const draft = keepDraft(SCRIPT_DRAFT, readDraft, writeDraft)
+// 書きかけを戻したとき、もう無かったので外した参考素材の名前
+const missing = ref<Localized[]>([])
+
+// 戻した参考素材と、直していた保存した台本が、まだあるか確かめる
+async function checkDraft() {
+  const id = savedId.value
+  const { assets, removeAsset } = useAssets()
+  const [gone, savedGone] = await Promise.all([
+    findMissingAssets(assets.value),
+    id === null ? false : isGone(`/api/saved-scripts/${id}`),
+  ])
+  // 確かめている間に外したものは、知らせない
+  const removed = gone.filter((asset) => assets.value.some((item) => item.id === asset.id))
+  for (const asset of removed) removeAsset(asset.id)
+  missing.value = removed.map(assetName)
+  // 消えていたら、新しい台本として保存する
+  if (savedGone && savedId.value === id) savedId.value = null
+}
+if (draft.resumed.value) void checkDraft()
+
+// 最初からにする。書きかけを捨てて、何も入力していない状態に戻す
+function startOver() {
+  writeDraft(emptyScriptDraft())
+  missing.value = []
+  error.value = ''
+  draft.finish()
+}
 
 // 台本の画面の入力値と、台本を作る・手で直す・AIに書き直してもらう・保存する処理
 export function useScriptForm() {
@@ -99,6 +169,7 @@ export function useScriptForm() {
       revisionHistory.value = []
       sceneRevision.value = null
       savedId.value = null
+      forgottenId = null
     }
   }
 
@@ -162,6 +233,7 @@ export function useScriptForm() {
       asset_ids: assetIds(),
     }
     const id = asNew ? null : savedId.value
+    const sent = draft.text.value
     try {
       const res = await fetch(id ? `/api/saved-scripts/${id}` : '/api/saved-scripts', {
         method: id ? 'PUT' : 'POST',
@@ -175,8 +247,11 @@ export function useScriptForm() {
       }
       const result = body as SavedScript
       put(result)
+      // 保存が済んだので、書きかけは消す（待っている間に変えていれば、その続きとして残す）
+      const unchanged = draft.text.value === sent
       savedId.value = result.id
       saved.value = true
+      if (unchanged) draft.finish()
     } catch {
       error.value = t(CANNOT_CONNECT)
     } finally {
@@ -219,14 +294,35 @@ export function useScriptForm() {
     saved.value = notice === ''
     errorIn.value = 'save'
     error.value = notice
+    // 開いただけのものは、書きかけとして残さない
+    missing.value = []
+    draft.finish()
   }
 
   // 保存してある台本が消されたら、今開いている台本は新しい台本として扱う
   function forget(id: string) {
     if (savedId.value === id) {
+      // 開いただけで直していなければ、消したものが書きかけとして戻ってこないようにする
+      const untouched = !draft.hasContent()
       savedId.value = null
       saved.value = false
+      forgottenId = id
+      if (untouched) draft.finish()
     }
+  }
+
+  // 消された台本が元に戻ったら、開いている台本をつなぎ直す。
+  // その間に別の台本として保存した・別の台本を開いた・新しく作ったなら、何もしない
+  function relink(item: SavedScript) {
+    if (!script.value || savedId.value !== null || forgottenId !== item.id) return
+    // 消す前から直していなければ、つなぎ直しただけのものを書きかけとして残さない
+    const untouched = !draft.hasContent()
+    savedId.value = item.id
+    saved.value =
+      JSON.stringify(script.value) === JSON.stringify(item.script) &&
+      orientation.value === item.orientation &&
+      assetIds().join() === item.asset_ids.join()
+    if (untouched) draft.finish()
   }
 
   return {
@@ -244,6 +340,9 @@ export function useScriptForm() {
     sceneRevision,
     savedId,
     saved,
+    draft,
+    missing,
+    startOver,
     totalSeconds,
     problem,
     submit,
@@ -257,5 +356,6 @@ export function useScriptForm() {
     save,
     open,
     forget,
+    relink,
   }
 }

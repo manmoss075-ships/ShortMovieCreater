@@ -5260,6 +5260,17 @@ main.page-movie {
   background: var(--danger-bg);
 }
 
+/* 開いたときに書きかけを戻したことの知らせ（「前回の続きです　最初からにする」） */
+.draft-notice {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+}
+
+.draft-notice button.link {
+  margin-left: 0.75rem;
+}
+
 /* 作った動画の画面。カードを並べるので、タスク・素材の画面と同じ幅にする */
 main.page-videos {
   max-width: 64rem;
@@ -5554,4 +5565,55 @@ main.page-videos {
   gap: 0.75rem;
   padding: 0 0.5rem;
   text-align: center;
+}
+
+/* ---- 削除したあとの「元に戻す」の知らせ */
+/* 画面の下の真ん中に、貼り付いた帯の上に出す。帯・ヘッダー・メニューのどれにも隠れないよう、いちばん手前に置く */
+.undo-notice {
+  position: fixed;
+  right: 0;
+  bottom: min(calc(var(--undo-notice-bar, 0px) + 1rem), calc(100vh - 10rem));
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(40rem, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.undo-notice-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.undo-notice-text p {
+  margin: 0;
+}
+
+.undo-notice-text .error {
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.6rem;
+}
+
+/* 知らせの面と同じ色にならないよう、地の色にして見分ける */
+.undo-notice .quiet-button {
+  flex: none;
+  background: var(--bg);
+}
+
+.undo-notice .quiet-button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
 }

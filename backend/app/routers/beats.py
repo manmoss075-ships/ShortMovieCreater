@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response, UploadFile
 
 from app.schemas.beat import Beat, BeatInput, BeatSummary
-from app.services.beat import create_beat, delete_beat, get_beat, list_beats, update_beat, wav_to_mp3
+from app.services.beat import create_beat, delete_beat, get_beat, list_beats, restore_beat, update_beat, wav_to_mp3
 
 router = APIRouter(prefix="/api/beats", tags=["beats"])
 
@@ -42,3 +42,11 @@ def remove_beat(beat_id: str) -> Response:
     if not delete_beat(beat_id):
         raise HTTPException(status_code=404, detail="ビートが見つかりません")
     return Response(status_code=204)
+
+
+@router.post("/{beat_id}/restore")
+def post_beat_restore(beat_id: str) -> BeatSummary:
+    restored = restore_beat(beat_id)
+    if restored is None:
+        raise HTTPException(status_code=404, detail="ビートがごみ箱に見つからないので、元に戻せません")
+    return restored

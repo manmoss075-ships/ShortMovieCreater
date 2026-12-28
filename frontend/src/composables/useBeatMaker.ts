@@ -50,9 +50,16 @@ import {
   type PlayScope,
   type StepRange,
 } from '../modules/beat.ts'
+import { type BeatDraft, parseBeatDraft, serializeBeatDraft } from '../modules/beatDraft.ts'
+import { deletedMessage } from '../modules/undo.ts'
 import type { Asset, Beat, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
 import { loadAudioBuffer, useBeatAudio } from './useBeatAudio.ts'
+import { type DraftFormat, keepDraft } from './useDraft.ts'
 import { useLocale } from './useLocale.ts'
+import { useUndoNotice } from './useUndoNotice.ts'
+
+// ブラウザーに残す、保存していないビート
+const BEAT_DRAFT: DraftFormat<BeatDraft> = { key: 'beat-draft', parse: parseBeatDraft, serialize: serializeBeatDraft }
 
 export type ExportFormat = 'wav' | 'mp3'
 
@@ -62,6 +69,7 @@ export type BeatView = 'arrangement' | 'pattern'
 // 「ビートを作る」の画面の状態。打ち込み・パターンとアレンジ・再生・保存・書き出し
 export function useBeatMaker() {
   const { t, locale } = useLocale()
+  const { show, restoreItem, oneByOne } = useUndoNotice()
   // 保存する形。名前が空なら、今の言語の「名前のないビート」にする
   const content = (value: BeatState) => toInput(value, t(UNTITLED_BEAT_NAME))
   const beat = ref<BeatState>(defaultBeat(t(NEW_BEAT_NAME), undefined, t))
@@ -69,7 +77,10 @@ export function useBeatMaker() {
   const beatId = ref<string | null>(null)
   // 最後に保存した（開いた）ときの中身。変更があるか（保存が要るか）を見分けるのに使う
   const savedContent = ref(JSON.stringify(content(beat.value)))
-  const dirty = computed(() => JSON.stringify(content(beat.value)) !== savedContent.value)
+  const contentText = computed(() => JSON.stringify(content(beat.value)))
+  const dirty = computed(() => contentText.value !== savedContent.value)
+  // 保存していないが、書きかけとして残さなくてよい中身（選んだジャンルの見本のままなど）。無ければ空
+  const plainContent = ref('')
 
   const view = ref<BeatView>('arrangement')
   // 選んでいる（パターン編集表示で打ち込む）パターンのID
@@ -570,15 +581,19 @@ export function useBeatMaker() {
     clearMessages()
   }
 
+  // 置いてある音声の長さを読んでおく（音声の Clip の長さの上限に使う）
+  function measureClips(next: BeatState) {
+    for (const assetId of new Set(next.tracks.flatMap((track) => track.clips.flatMap((clip) => (clip.asset_id ? [clip.asset_id] : []))))) {
+      void measureAudio(assetId)
+    }
+  }
+
   function replace(next: BeatState, id: string | null) {
     audio.stop()
     cursorStep.value = 0
     selectedClipId.value = null
     selection.value = null
-    // 音声の Clip の長さの上限に使うので、置いてある音声の長さを読んでおく
-    for (const assetId of new Set(next.tracks.flatMap((track) => track.clips.flatMap((clip) => (clip.asset_id ? [clip.asset_id] : []))))) {
-      void measureAudio(assetId)
-    }
+    measureClips(next)
     beat.value = next
     beatId.value = id
     editingId.value = next.patterns[0]?.id ?? null
@@ -598,6 +613,64 @@ export function useBeatMaker() {
     editingId.value = beat.value.patterns[0]?.id ?? null
     selectedClipId.value = null
     selection.value = null
+    // 新しいビートで見本を選んだだけなら、書きかけとして残さない（名前を付けていれば残す）
+    const named = beat.value.name !== NEW_BEAT_NAME.en && beat.value.name !== NEW_BEAT_NAME.ja
+    plainContent.value = beatId.value === null && !named ? contentText.value : ''
+  }
+
+  // ---- 書きかけ（ブラウザーに残し、開いたときに戻す）
+
+  // 残すのは、保存していない変更があるときだけ。再生・記録・表示の状態は残さない
+  const draft = keepDraft<BeatDraft>(
+    BEAT_DRAFT,
+    () => (dirty.value && contentText.value !== plainContent.value ? { beatId: beatId.value, beat: beat.value } : null),
+    (saved) => {
+      measureClips(saved.beat)
+      beat.value = saved.beat
+      beatId.value = saved.beatId
+      editingId.value = saved.beat.patterns[0]?.id ?? null
+      // 保存していない変更がある状態にする
+      savedContent.value = ''
+    },
+  )
+
+  // 開いていたビートが無くなった（削除した）とき、直していなければ、消したものが書きかけとして戻ってこないようにする
+  watch(
+    beatId,
+    (id) => {
+      if (id === null && !dirty.value) plainContent.value = contentText.value
+    },
+    { flush: 'sync' },
+  )
+
+  // 書きかけが保存したビートを直していたものなら、今の保存した中身と比べられるようにする。
+  // もう無ければ、新しいビートとして扱う
+  async function checkSavedBeat() {
+    const id = beatId.value
+    if (id === null) return
+    try {
+      const res = await fetch(`/api/beats/${id}`)
+      if (beatId.value !== id) return
+      if (res.status === 404) {
+        beatId.value = null
+        return
+      }
+      if (!res.ok) return
+      const saved = (await res.json()) as Beat
+      // 待っている間に保存した・別のビートを開いたなら、そちらに任せる
+      if (beatId.value === id && savedContent.value === '') savedContent.value = JSON.stringify(content(fromInput(saved)))
+    } catch {
+      // 確かめられなければ、保存していない変更があるままにしておく
+    }
+  }
+  if (draft.resumed.value) void checkSavedBeat()
+
+  // 最初からにする。書きかけを捨てて、画面を開いたときの新しいビートに戻す
+  function startOver() {
+    clearMessages()
+    replace(defaultBeat(t(NEW_BEAT_NAME), undefined, t), null)
+    view.value = 'arrangement'
+    draft.finish()
   }
 
   async function refresh() {
@@ -661,6 +734,8 @@ export function useBeatMaker() {
       beatId.value = saved.id
       beat.value.name = saved.name
       savedContent.value = JSON.stringify(content(beat.value))
+      // 保存が済んだので、書きかけは消す
+      draft.finish()
       notice.value = t({ en: 'Saved.', ja: '保存しました。' })
       await refresh()
     } catch {
@@ -670,7 +745,8 @@ export function useBeatMaker() {
     }
   }
 
-  async function remove(id: string) {
+  // 一覧から消す（ファイルはバックエンドのごみ箱へ移る）。すぐなら知らせから元に戻せる
+  async function remove(id: string, name: string) {
     clearMessages()
     try {
       const res = await fetch(`/api/beats/${id}`, { method: 'DELETE' })
@@ -680,11 +756,23 @@ export function useBeatMaker() {
         return
       }
       // 開いているビートを消したら、画面の中身は残して「まだ保存していない」扱いにする
-      if (beatId.value === id) {
+      const opened = beatId.value === id ? { beat: beat.value, savedContent: savedContent.value } : null
+      if (opened) {
         beatId.value = null
         savedContent.value = ''
       }
       await refresh()
+      show(deletedMessage({ en: 'Beat', ja: 'ビート' }, name), {
+        undo: () =>
+          restoreItem(`/api/beats/${id}`, () => {
+            // 開いたままなら、また上書き保存できるようにつなぎ直す（別のビートを開いた・別のビートとして保存したなら、そのまま）
+            if (opened && beatId.value === null && beat.value === opened.beat) {
+              beatId.value = id
+              savedContent.value = opened.savedContent
+            }
+            return refresh()
+          }),
+      })
     } catch {
       error.value = t(CANNOT_CONNECT)
     }
@@ -777,6 +865,8 @@ export function useBeatMaker() {
     lengthSteps,
     beatId,
     dirty,
+    draft,
+    startOver,
     beats,
     saving,
     exporting,
@@ -821,7 +911,7 @@ export function useBeatMaker() {
     refresh,
     open,
     save,
-    remove,
+    remove: (id: string, name: string) => oneByOne(() => remove(id, name)),
     exportAudio,
   }
 }
