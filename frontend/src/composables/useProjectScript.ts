@@ -83,6 +83,7 @@ async function write(work: ScriptWork, instructions = '', index: number | null =
         current_script: work === 'create' ? null : from.script,
         revision_instructions: instructions.trim(),
         scene_index: index,
+        asset_ids: from.assets.map((asset) => asset.id),
       }),
     })
     const body: unknown = await res.json().catch(() => null)
@@ -109,6 +110,7 @@ async function makeVideo(): Promise<AiReason | null> {
     script: from.script,
     orientation: orientation.value,
     subtitles: false,
+    asset_ids: from.assets.map((asset) => asset.id),
     ...(from.voice === 'none' ? { voice_over: false } : { narrator_voice: from.voice }),
   })
 }

@@ -2,11 +2,12 @@
 // 作品には、編集の中身（MovieEdit）とは別に、動画を作ってもらうための台本（ProjectScript）と、
 // AIに頼んで待っているもの（AiWait）を残す。待っているものは、ページを閉じても、次に開いたときに受け取る
 
-import type { ProjectInput, Scene, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
+import type { Asset, ProjectInput, Scene, Script, ScriptDetails, VideoOrientation } from '../types/api.ts'
+import { MAX_ASSETS, videoReferenceProblem } from './asset.ts'
 import type { Localized } from './i18n.ts'
 import { MAX_SUBTITLE_LENGTH, MIN_CLIP_SECONDS, snap, snapDown, type SubtitleClip, type VideoClip } from './movie.ts'
 import type { MovieEdit } from './movieEdit.ts'
-import { choiceOr, isFileId, isRecord, numberOr, parseList, type Saved, textOf, within } from './savedDraft.ts'
+import { choiceOr, isFileId, isRecord, numberOr, parseAsset, parseList, type Saved, textOf, within } from './savedDraft.ts'
 import { emptyDetails } from './scenarioExample.ts'
 import { scriptProblem, totalSeconds } from './script.ts'
 import { MAX_INSTRUCTIONS_LENGTH, MAX_THEME_LENGTH, MIN_SCRIPT_SECONDS, parseDetails, parseScript } from './scriptDraft.ts'
@@ -26,6 +27,8 @@ export type ProjectScript = {
   durationSeconds: number
   instructions: string
   details: ScriptDetails
+  // AIに見せる参考素材（画像・動画）。並び順が「参考1」「参考2」…の番号になる。台本にも動画にも、同じ順で渡す
+  assets: Asset[]
   // 台本。まだ作っていなければ null
   script: Script | null
   // 台本を書いたときの向き。場面の構図は、この向きに合わせてある
@@ -36,7 +39,7 @@ export type ProjectScript = {
 }
 
 export function newProjectScript(theme: string, orientation: VideoOrientation): ProjectScript {
-  return { theme, durationSeconds: MAX_SECONDS, instructions: '', details: emptyDetails(), script: null, orientation, voice: 'female', revision: '' }
+  return { theme, durationSeconds: MAX_SECONDS, instructions: '', details: emptyDetails(), assets: [], script: null, orientation, voice: 'female', revision: '' }
 }
 
 // 読めなければ null。形や範囲のおかしい項目は既定に戻す
@@ -48,11 +51,18 @@ export function parseProjectScript(value: unknown): ProjectScript | null {
     durationSeconds: numberOr(value.durationSeconds, MIN_SCRIPT_SECONDS, MAX_SECONDS, base.durationSeconds),
     instructions: textOf(value.instructions, MAX_INSTRUCTIONS_LENGTH),
     details: parseDetails(value.details),
+    assets: parseReferences(value.assets),
     script: parseScript(value.script),
     orientation: choiceOr(value.orientation, ORIENTATIONS.map((option) => option.value), base.orientation),
     voice: choiceOr(value.voice, VOICES, base.voice),
     revision: textOf(value.revision, MAX_INSTRUCTIONS_LENGTH),
   }
+}
+
+// 参考素材。同じものは1つにまとめ、上限までにする
+function parseReferences(value: unknown): Asset[] {
+  const assets = parseList(value, (item) => parseAsset(item, ['image', 'video']))
+  return assets.filter((asset, index) => assets.findIndex(({ id }) => id === asset.id) === index).slice(0, MAX_ASSETS)
 }
 
 // 「映像」（visual_description）は、動画を作るAIには渡らない。直したら、AIに渡す video_prompt の後ろに、
@@ -72,7 +82,7 @@ export function withNarration(scene: Scene, text: string): Scene {
 }
 
 // この台本で動画を頼めない理由。頼めるなら null
-export function videoProblem({ script, voice }: Pick<ProjectScript, 'script' | 'voice'>): Localized | null {
+export function videoProblem({ script, voice, assets }: Pick<ProjectScript, 'script' | 'voice' | 'assets'>): Localized | null {
   if (!script) return { en: 'There is no script yet.', ja: '台本がまだありません。' }
   const blank = script.scenes.findIndex((scene) => scene.video_prompt.trim() === '')
   if (blank >= 0) return { en: `Describe the picture of scene ${blank + 1}.`, ja: `場面${blank + 1}の「映像」を書いてください。` }
@@ -81,7 +91,7 @@ export function videoProblem({ script, voice }: Pick<ProjectScript, 'script' | '
   const problem = scriptProblem(voice === 'none' ? silent : script)
   if (problem) return problem
   const seconds = totalSeconds(script)
-  if (canGenerate(movieSeconds(script))) return null
+  if (canGenerate(movieSeconds(script))) return videoReferenceProblem(assets, movieSeconds(script))
   return {
     en: `The AI can make ${MIN_SECONDS} to ${MAX_SECONDS} seconds at once. This script is ${seconds} seconds. Change the scene lengths.`,
     ja: `AIが1回で作れるのは${MIN_SECONDS}〜${MAX_SECONDS}秒です。この台本は合計${seconds}秒なので、場面の長さを変えてください。`,

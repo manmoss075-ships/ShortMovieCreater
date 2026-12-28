@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { priceNote } from '../modules/aiPrice.ts'
+import { type AiInput, priceNote } from '../modules/aiPrice.ts'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import type { Localized } from '../modules/i18n.ts'
 import type { AiInfo, AiPurpose } from '../types/api.ts'
@@ -40,13 +40,15 @@ type Options = {
   purpose: () => AiPurpose
   // 作る動画の長さ（秒）。動画でなければ null
   seconds: () => number | null
+  // 依頼文のほかに渡すもの
+  input: () => AiInput
   // 頼む中身。目安を出したあとに変わったら、目安を消して、確かめるところからやり直す
   signature: () => string
   // 頼む。頼めなければ、その理由を返す
   run: () => Promise<AiReason | null>
 }
 
-export function useAiConfirm({ purpose, seconds, signature, run }: Options) {
+export function useAiConfirm({ purpose, seconds, input, signature, run }: Options) {
   const state = ref<'idle' | 'checking' | 'confirm' | 'running'>('idle')
   const info = ref<AiInfo | null>(null)
   const reason = ref<AiReason | null>(null)
@@ -54,7 +56,7 @@ export function useAiConfirm({ purpose, seconds, signature, run }: Options) {
   let gone = false
   onBeforeUnmount(() => (gone = true))
 
-  const price = computed(() => (info.value ? priceNote(info.value, seconds()) : null))
+  const price = computed(() => (info.value ? priceNote(info.value, seconds(), input()) : null))
 
   // 確かめて、目安を出す。confirmed は、もう出してあった目安
   async function check(confirmed: AiInfo | null): Promise<boolean> {

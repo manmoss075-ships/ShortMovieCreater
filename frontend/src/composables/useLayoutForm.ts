@@ -7,7 +7,7 @@ import { DEFAULT_FRAMING, type ImageFraming, MAX_IMAGE_ZOOM, zoomFraming } from 
 import { shiftProblem, stylesProblem } from '../modules/layoutStyle.ts'
 import { MAX_SUBTITLES, nextSubtitle, roundSeconds, subtitlesProblem } from '../modules/subtitles.ts'
 import type { LayoutJob, LayoutSettings, LayoutStylesInfo, Subtitle, TextStyles } from '../types/api.ts'
-import { findMissingAssets } from './useAssets.ts'
+import { findMissingAssets } from './useReferences.ts'
 import { useJobs } from './useJobs.ts'
 import type { LayoutPlayer } from './useLayoutPlayer.ts'
 import { useLocale } from './useLocale.ts'

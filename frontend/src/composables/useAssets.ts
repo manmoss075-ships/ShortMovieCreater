@@ -63,20 +63,6 @@ function assetIds(): string[] {
   return assets.value.map((asset) => asset.id)
 }
 
-// list のうち、もう無い（消された）素材。ブラウザーに残した書きかけを戻したときに確かめる。
-// 一覧を読めなければ、無くなったか分からないので空を返す
-export async function findMissingAssets(list: Asset[]): Promise<Asset[]> {
-  if (list.length === 0) return []
-  try {
-    const res = await fetch('/api/assets')
-    if (!res.ok) return []
-    const library = (await res.json()) as Asset[]
-    return list.filter((asset) => !library.some((item) => item.id === asset.id))
-  } catch {
-    return []
-  }
-}
-
 // 成果物（台本・動画）を作るときに参考にする素材
 export function useAssets() {
   return { assets, uploading, error, addFiles, addAsset, removeAsset, setAssets, assetIds }

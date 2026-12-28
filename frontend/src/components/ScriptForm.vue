@@ -4,6 +4,7 @@ import { useAiVideo } from '../composables/useAiVideo.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useScriptForm } from '../composables/useScriptForm.ts'
+import { useAssets } from '../composables/useAssets.ts'
 import AssetPicker from './AssetPicker.vue'
 import DraftNotice from './DraftNotice.vue'
 import SavedScriptList from './SavedScriptList.vue'
@@ -14,6 +15,7 @@ import { DETAIL_FIELDS, hasDetails } from '../modules/scenarioExample.ts'
 import { FIELD_HELP, SCENE_PURPOSE_IDS, SCENE_PURPOSES } from '../modules/script.ts'
 import { MAX_SECONDS, ORIENTATIONS } from '../modules/video.ts'
 
+const { assets: references } = useAssets()
 const {
   theme,
   durationSeconds,
@@ -148,7 +150,7 @@ function openSaved(item: Parameters<typeof open>[0]) {
         </div>
       </details>
 
-      <AssetPicker />
+      <AssetPicker v-model="references" :missing="new Set<string>()" />
 
       <!-- 台本ができたら、主役のボタンは下の「保存」に譲る -->
       <button type="submit" :class="{ plain: script }" :disabled="busy !== null">
