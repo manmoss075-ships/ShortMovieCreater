@@ -43,7 +43,7 @@ onMounted(() => {
       <h1>
         <!-- 題字を押すと、ホーム（「動画を作成」のふだんの YouTube の画面）に戻る -->
         <a href="#/create/youtube" class="home-link" :title="t({ en: 'Home', ja: 'ホームへ' })" @click.prevent="goCreate('youtube')">
-          Short<em>Movie</em>Creater
+          ShortMovieCreater
         </a>
       </h1>
       <!-- 題字・メニュー（Jobs を含む）・素材・通知・設定を1段に並べる -->
