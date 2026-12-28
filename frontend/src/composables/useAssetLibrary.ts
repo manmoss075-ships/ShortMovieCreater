@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import type { Asset } from '../types/api.ts'
 import { useAssets } from './useAssets.ts'
 import { useLocale } from './useLocale.ts'
@@ -34,7 +34,7 @@ export function useAssetLibrary() {
       }
       library.value = body as Asset[]
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     } finally {
       loading.value = false
     }
@@ -73,7 +73,7 @@ export function useAssetLibrary() {
       renamed.value = body as Asset
       return true
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
       return false
     }
   }
@@ -94,7 +94,7 @@ export function useAssetLibrary() {
       removeAsset(asset.id)
       if (target.value?.asset.id === asset.id) clearVideo()
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     }
   }
 

@@ -156,8 +156,8 @@ function confirmRemove(asset: Asset) {
   const name = asset.title || asset.filename ? displayName(asset) : `${displayName(asset)} ${formatSavedAt(asset.created_at)}`
   const ok = window.confirm(
     t({
-      en: `Delete the ${kind.toLowerCase()} "${name}"?\nIt will disappear from the screen (the file moves to backend/data/trash/assets/, so you can restore it later).`,
-      ja: `${kind}「${name}」を削除しますか？\n画面から見えなくなります（ファイルは backend/data/trash/assets/ に移るので、あとで戻せます）。`,
+      en: `Delete the ${kind.toLowerCase()} "${name}"?\nIt will disappear from the screen (you can restore it later; see Troubleshooting in Settings).`,
+      ja: `${kind}「${name}」を削除しますか？\n画面から見えなくなります（あとで戻せます。戻し方は「設定」の「困ったとき」にあります）。`,
     }),
   )
   if (ok) void remove(asset)

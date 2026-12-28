@@ -17,8 +17,8 @@ const { t } = useLocale()
     <p v-else-if="selectedJobId !== null" class="note">
       {{
         t({
-          en: 'This task was not found. Task records are cleared when the backend restarts (finished videos remain in backend/data/videos/ and imported assets in backend/data/assets/).',
-          ja: 'このタスクは見つかりません。バックエンドを再起動すると、タスクの記録は消えます（できた動画は backend/data/videos/、取り込んだ素材は backend/data/assets/ に残っています）。',
+          en: 'This task was not found. Task records are cleared when the app restarts (finished videos and imported assets are kept).',
+          ja: 'このタスクは見つかりません。アプリを再起動すると、タスクの記録は消えます（できた動画と、取り込んだ素材は残っています）。',
         })
       }}
     </p>

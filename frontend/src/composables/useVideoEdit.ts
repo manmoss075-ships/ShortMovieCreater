@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { errorMessage } from '../modules/apiError.ts'
+import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import type { VideoJob } from '../types/api.ts'
 import { useJobs } from './useJobs.ts'
 import { useLocale } from './useLocale.ts'
@@ -32,7 +32,7 @@ export function useVideoEdit(getVideoId: () => string) {
       instructions.value = ''
       addJob(body as VideoJob)
     } catch {
-      error.value = t({ en: 'Cannot connect to the backend.', ja: 'バックエンドに接続できません。' })
+      error.value = t(CANNOT_CONNECT)
     } finally {
       loading.value = false
     }

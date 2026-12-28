@@ -85,7 +85,7 @@ runner: JobRunner[_NarrationJob] = JobRunner(
     "ナレーション",
     # 原因が利用者に伝わる文面になっているエラー。これ以外は文面をそのまま見せない
     explained_errors=(ApiKeyUnavailableError, SpeechGenerationError, NarrationError, AssetError),
-    failure_message="ナレーションの音声を作れませんでした。docker compose logs backend で原因を確認してください。",
+    failure_message="ナレーションの音声を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
 )
 
 
