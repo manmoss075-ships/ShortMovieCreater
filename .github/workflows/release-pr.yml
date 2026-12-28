@@ -38,8 +38,10 @@ jobs:
             echo "main に無いコミットが無いので、何もしません"
             exit 0
           fi
-          gh pr create --base main --head develop --title "develop を main に反映する" --body "$BODY"
+          gh pr create --base main --head develop --title "develop を main に反映する" --body "$BODY" --assignee "$ASSIGNEE"
         env:
+          # マージする人（リポジトリの持ち主）をアサインする
+          ASSIGNEE: ${{ github.repository_owner }}
           BODY: |
             develop の変更を main に反映する PR です。develop に push したときに自動で作られ、マージするまでの新しいコミットも自動で入ります。
 
