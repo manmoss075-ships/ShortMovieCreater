@@ -4066,11 +4066,23 @@ html:has(main.page-project .movie-page.panel-open) {
   background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
-/* 操作の行と Timeline は縮めずに上に置く */
-.movie-bottom-panel > .movie-toolbar,
-.movie-bottom-panel > .movie-timeline {
+/* 操作の行は縮めずに上に置く。Timeline は、字幕の段が増えて下の欄が狭くなりすぎるときだけ縮め、中を縦にスクロールする */
+.movie-bottom-panel > .movie-toolbar {
   flex: none;
   min-width: 0;
+}
+
+.movie-bottom-panel > .movie-timeline {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 8rem;
+}
+
+.movie-panel-body:has(> *) {
+  flex-shrink: 0;
+  flex-basis: 7.4rem;
 }
 
 /* Timeline の下の欄（数値の欄・足すものの一覧）。残りの高さでスクロールする */
@@ -4691,11 +4703,18 @@ main.page-project {
 }
 
 .movie-timeline-scroll {
-  position: relative;
-  overflow-x: auto;
+  min-height: 0;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--inset);
+}
+
+/* 中身。再生位置の線などを、縦にスクロールしても下まで引けるように、これを基準に置く */
+.movie-timeline-content {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
 }
 
 .movie-row {
@@ -4706,7 +4725,11 @@ main.page-project {
 }
 
 .movie-ruler-row {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   border-top: 0;
+  background: var(--inset);
 }
 
 .movie-head {

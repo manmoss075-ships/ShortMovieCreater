@@ -24,6 +24,7 @@ import {
   type SubtitleTrack,
   type SubtitleTrackKind,
   timelineSeconds,
+  trackIdOfKey,
   trackKey,
   transitionLabel,
   trimAudioEnd,
@@ -159,6 +160,8 @@ type Drag = {
   video?: VideoClip
   audio?: AudioClip
   subtitle?: SubtitleClip
+  // 字幕を掴んだときの、画面の縦の位置（px）
+  y?: number
 }
 
 let drag: Drag | null = null
@@ -192,7 +195,7 @@ function startSubtitle(event: PointerEvent, kind: DragKind, clip: SubtitleClip) 
   event.stopPropagation()
   onSecondPress(event, () => emit('editSubtitle', clip.key))
   emit('select', clip.key)
-  begin({ kind, index: 0, x: event.clientX, moved: false, subtitle: clip })
+  begin({ kind, index: 0, x: event.clientX, y: event.clientY, moved: false, subtitle: clip })
 }
 
 function begin(next: Drag) {
@@ -207,7 +210,7 @@ function onMove(event: PointerEvent) {
   if (!drag) return
   const dx = event.clientX - drag.x
   // 字幕は、上下に別の段まで動かしたときも、動かし始めたことにする
-  const track = drag.kind === 'subtitle-move' ? trackAt(event.clientY) : null
+  const track = drag.kind === 'subtitle-move' && drag.subtitle ? trackFrom(drag.subtitle.track, event.clientY - (drag.y ?? event.clientY)) : null
   const crossed = track !== null && track !== drag.subtitle?.track
   if (!drag.moved && Math.abs(dx) < DRAG_THRESHOLD_PX && !crossed) return
   drag.moved = true
@@ -267,13 +270,14 @@ function onUp(event?: Event) {
 
 onBeforeUnmount(() => onUp())
 
-// 画面の縦の位置にある字幕の段の id。段の外なら null
-function trackAt(clientY: number): string | null {
-  for (const row of scroller.value?.querySelectorAll<HTMLElement>('[data-track-id]') ?? []) {
-    const { top, bottom } = row.getBoundingClientRect()
-    if (clientY >= top && clientY < bottom) return row.dataset.trackId ?? null
-  }
-  return null
+// 段 from の真ん中から dy px 動いたところにある、字幕の段の id。段の外なら null。
+// 掴むと下の欄が開いて Timeline が動くことがあるので、画面の位置ではなく、掴んでから動かした量で決める
+function trackFrom(from: string, dy: number): string | null {
+  const rows = [...(scroller.value?.querySelectorAll<HTMLElement>('[data-track-id]') ?? [])]
+  const start = rows.find((row) => row.dataset.trackId === from)
+  if (!start) return null
+  const y = start.offsetTop + start.offsetHeight / 2 + dy
+  return rows.find((row) => y >= row.offsetTop && y < row.offsetTop + row.offsetHeight)?.dataset.trackId ?? null
 }
 
 // ---- 字幕の段のダブルクリック
@@ -442,6 +446,21 @@ watch(
   { flush: 'post' },
 )
 
+// 選んだ字幕・段が、縦のスクロールで隠れていたら見えるところに出す（段が多いと、Timeline の中を縦にスクロールする）
+function showSelectedTrack() {
+  const element = scroller.value
+  const id = trackIdOfKey(props.selectedKey) ?? props.subtitles.find((clip) => clip.key === props.selectedKey)?.track
+  if (!element || drag || id === undefined) return
+  const row = element.querySelector<HTMLElement>(`[data-track-id="${CSS.escape(id)}"]`)
+  const ruler = element.querySelector<HTMLElement>('.movie-ruler-row')
+  if (!row || !ruler) return
+  const top = row.offsetTop - ruler.offsetHeight
+  const bottom = row.offsetTop + row.offsetHeight - element.clientHeight
+  if (element.scrollTop > top) element.scrollTop = top
+  else if (element.scrollTop < bottom) element.scrollTop = bottom
+}
+watch(() => props.selectedKey, showSelectedTrack, { flush: 'post' })
+
 // 隠れていた Timeline が出てきたら（幅が付いたら）、待っていたクリップを見せる
 let observer: ResizeObserver | undefined
 onMounted(() => {
@@ -449,6 +468,7 @@ onMounted(() => {
   observer = new ResizeObserver(() => {
     measureView()
     showAdded()
+    showSelectedTrack()
   })
   observer.observe(scroller.value)
 })
@@ -520,231 +540,233 @@ function videoTitle(clip: VideoClip): string {
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
-      <!-- 秒の目盛り -->
-      <div class="movie-row movie-ruler-row">
-        <span class="movie-head">{{ t({ en: 'Time', ja: '時間' }) }}</span>
-        <div
-          class="movie-ruler"
-          :style="{ width: `${width}px` }"
-          :title="t({ en: 'Click or drag to move the playhead', ja: '押す・ドラッグすると、再生位置を動かします' })"
-          @pointerdown="onScrubDown($event, false)"
-          @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
-        >
-          <span
-            v-for="tick in ticks"
-            :key="tick.seconds"
-            :class="['movie-tick', tick.level]"
-            :style="{ left: px(tick.seconds) }"
+      <div class="movie-timeline-content">
+        <!-- 秒の目盛り -->
+        <div class="movie-row movie-ruler-row">
+          <span class="movie-head">{{ t({ en: 'Time', ja: '時間' }) }}</span>
+          <div
+            class="movie-ruler"
+            :style="{ width: `${width}px` }"
+            :title="t({ en: 'Click or drag to move the playhead', ja: '押す・ドラッグすると、再生位置を動かします' })"
+            @pointerdown="onScrubDown($event, false)"
+            @pointermove="onScrubMove"
+            @pointerup="onScrubUp"
+            @pointercancel="onScrubUp"
           >
-            <span v-if="tick.label" class="movie-tick-label">{{ tick.label }}</span>
-          </span>
+            <span
+              v-for="tick in ticks"
+              :key="tick.seconds"
+              :class="['movie-tick', tick.level]"
+              :style="{ left: px(tick.seconds) }"
+            >
+              <span v-if="tick.label" class="movie-tick-label">{{ tick.label }}</span>
+            </span>
+          </div>
         </div>
-      </div>
 
-      <!-- 映像のトラック -->
-      <div class="movie-row movie-video-row">
-        <div class="movie-head movie-video-head">
-          <span>🎬 {{ t({ en: 'Video', ja: '映像' }) }}</span>
-          <!-- 映像のもとの音。動画編集ソフトのトラックの音量のように、見出しで変える -->
-          <span class="movie-track-volume" :title="volumeLabel()">
+        <!-- 映像のトラック -->
+        <div class="movie-row movie-video-row">
+          <div class="movie-head movie-video-head">
+            <span>🎬 {{ t({ en: 'Video', ja: '映像' }) }}</span>
+            <!-- 映像のもとの音。動画編集ソフトのトラックの音量のように、見出しで変える -->
+            <span class="movie-track-volume" :title="volumeLabel()">
+              <button
+                type="button"
+                class="plain"
+                :aria-label="originalVolume > 0 ? t({ en: 'Mute the original sound', ja: 'もとの音を消す' }) : t({ en: 'Unmute the original sound', ja: 'もとの音を戻す' })"
+                :aria-pressed="originalVolume === 0"
+                @click="toggleMute"
+              >
+                <span aria-hidden="true">{{ originalVolume > 0 ? '🔊' : '🔇' }}</span>
+              </button>
+              <input v-model.number="originalVolume" type="range" min="0" max="1" step="0.05" :aria-label="volumeLabel()" />
+            </span>
+          </div>
+          <div
+            class="movie-lane movie-video-lane"
+            :style="{ width: `${width}px` }"
+            @pointerdown="onScrubDown($event, true)"
+            @pointermove="onScrubMove"
+            @pointerup="onScrubUp"
+            @pointercancel="onScrubUp"
+          >
+            <!-- 格子。目盛りと同じ位置に縦の線を引く -->
+            <span
+              v-for="tick in gridTicks"
+              :key="`grid-${tick.seconds}`"
+              :class="['movie-grid-line', tick.level]"
+              :style="{ left: px(tick.seconds) }"
+              aria-hidden="true"
+            />
+            <div
+              v-for="(clip, index) in videoClips"
+              :key="clip.key"
+              :data-clip-key="clip.key"
+              :class="[
+                'movie-clip',
+                'video',
+                {
+                  image: clip.source.sourceSeconds === null,
+                  selected: clip.key === selectedKey,
+                  moving: clip.key === movingKey,
+                  missing: missingUrls.has(clip.source.url),
+                },
+              ]"
+              :style="{
+                left: px(starts[index] ?? 0),
+                width: px(clip.seconds),
+                transform: clip.key === movingKey ? `translateX(${moveOffset}px)` : undefined,
+                backgroundImage: clip.source.sourceSeconds === null && !missingUrls.has(clip.source.url) ? `url(${clip.source.url})` : undefined,
+              }"
+              :title="videoTitle(clip)"
+              @pointerdown="startVideo($event, 'video-move', index)"
+            >
+              <FilmStrip
+                v-if="clip.source.sourceSeconds !== null && !missingUrls.has(clip.source.url)"
+                :url="clip.source.url"
+                :start="clip.start"
+                :seconds="clip.seconds"
+                :px-per-second="pxPerSecond"
+                :height="FILM_HEIGHT"
+                :visible-from="viewLeft - (starts[index] ?? 0) * pxPerSecond"
+                :visible-to="viewRight - (starts[index] ?? 0) * pxPerSecond"
+                :hold="trimmingStart"
+              />
+              <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-start', index)" />
+              <span class="movie-clip-name">{{ missingUrls.has(clip.source.url) ? '⚠ ' : '' }}{{ clip.source.title }}</span>
+              <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
+              <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-end', index)" />
+            </div>
+            <!-- つなぎ目の印。効果をかけているつなぎ目は色を付けて ✨ を出す -->
+            <button
+              v-for="(clip, index) in videoClips.slice(1)"
+              :key="`join-${clip.key}`"
+              type="button"
+              :class="['movie-join', { active: clip.transition !== 'none', selected: joinKey(clip.key) === selectedKey }]"
+              :style="{ left: px(starts[index + 1] ?? 0) }"
+              :title="t(joinDescription(index))"
+              :aria-label="t(joinDescription(index))"
+              @pointerdown.stop
+              @click="emit('select', joinKey(clip.key))"
+            >
+              <span aria-hidden="true">{{ clip.transition !== 'none' ? '✨' : '◆' }}</span>
+            </button>
+            <!-- 並べ替えの入れ先 -->
+            <span
+              v-if="dropSlot !== null"
+              class="movie-drop"
+              :style="{ left: px(dropSlot < videoClips.length ? (starts[dropSlot] ?? 0) : videoTotal(videoClips)) }"
+            />
+          </div>
+        </div>
+
+        <!-- 音声のトラック。重なる音声は段を分ける -->
+        <div class="movie-row movie-audio-row">
+          <span class="movie-head">🎵 {{ t({ en: 'Audio', ja: '音声' }) }}</span>
+          <div
+            class="movie-lane movie-audio-lane"
+            :style="{ width: `${width}px`, height: `calc(${laneCount} * var(--movie-audio-lane-height))` }"
+            @pointerdown="onScrubDown($event, true)"
+            @pointermove="onScrubMove"
+            @pointerup="onScrubUp"
+            @pointercancel="onScrubUp"
+          >
+            <!-- 格子。目盛りと同じ位置に縦の線を引く -->
+            <span
+              v-for="tick in gridTicks"
+              :key="`grid-${tick.seconds}`"
+              :class="['movie-grid-line', tick.level]"
+              :style="{ left: px(tick.seconds) }"
+              aria-hidden="true"
+            />
+            <div
+              v-for="(clip, index) in audioClips"
+              :key="clip.key"
+              :data-clip-key="clip.key"
+              :class="['movie-clip', 'audio', { selected: clip.key === selectedKey, missing: missingUrls.has(clip.url) }]"
+              :style="{
+                left: px(clip.at),
+                width: px(audioLength(clip)),
+                top: `calc(${lanes[index] ?? 0} * var(--movie-audio-lane-height))`,
+              }"
+              :title="`${clip.title}（${formatClock(clip.at, true)}〜${formatClock(clip.at + audioLength(clip), true)}${clip.repeat > 1 ? t({ en: `, ${clip.repeat} times`, ja: `・${clip.repeat}回` }) : ''}）`"
+              @pointerdown="startAudio($event, 'audio-move', index)"
+            >
+              <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-start', index)" />
+              <!-- 繰り返しの区切り -->
+              <span v-for="n in clip.repeat - 1" :key="n" class="movie-loop-mark" :style="{ left: px(clip.seconds * n) }" aria-hidden="true" />
+              <span class="movie-clip-name">{{ missingUrls.has(clip.url) ? '⚠ ' : '' }}{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
+              <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
+              <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-end', index)" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 字幕の段。同じ段で時間の重なる字幕は赤い枠にする -->
+        <div v-for="(track, order) in subtitleTracks" :key="track.id" class="movie-row movie-subtitle-row" :data-track-id="track.id">
+          <div class="movie-head movie-subtitle-head">
             <button
               type="button"
-              class="plain"
-              :aria-label="originalVolume > 0 ? t({ en: 'Mute the original sound', ja: 'もとの音を消す' }) : t({ en: 'Unmute the original sound', ja: 'もとの音を戻す' })"
-              :aria-pressed="originalVolume === 0"
-              @click="toggleMute"
+              :class="['plain', { selected: trackKey(track.id) === selectedKey }]"
+              :aria-pressed="trackKey(track.id) === selectedKey"
+              :title="t({ en: `${trackName(track)}: name, look and place of this track`, ja: `${trackName(track)}: この段の名前・見た目・場所を変える` })"
+              @click="emit('select', trackKey(track.id))"
             >
-              <span aria-hidden="true">{{ originalVolume > 0 ? '🔊' : '🔇' }}</span>
+              {{ trackName(track) }}
             </button>
-            <input v-model.number="originalVolume" type="range" min="0" max="1" step="0.05" :aria-label="volumeLabel()" />
-          </span>
-        </div>
-        <div
-          class="movie-lane movie-video-lane"
-          :style="{ width: `${width}px` }"
-          @pointerdown="onScrubDown($event, true)"
-          @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
-        >
-          <!-- 格子。目盛りと同じ位置に縦の線を引く -->
-          <span
-            v-for="tick in gridTicks"
-            :key="`grid-${tick.seconds}`"
-            :class="['movie-grid-line', tick.level]"
-            :style="{ left: px(tick.seconds) }"
-            aria-hidden="true"
-          />
+            <!-- 段を足す。いちばん下の段の見出しにだけ出す -->
+            <select
+              v-if="order === subtitleTracks.length - 1 && subtitleTracks.length < MAX_SUBTITLE_TRACKS"
+              :title="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
+              :aria-label="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
+              @change="onAddTrack"
+            >
+              <option value="" selected hidden>＋</option>
+              <option v-for="(kind, value) in SUBTITLE_TRACK_KINDS" :key="value" :value="value">
+                {{ value === 'text' ? t({ en: 'Other', ja: 'そのほか' }) : t(kind.label) }}
+              </option>
+            </select>
+          </div>
           <div
-            v-for="(clip, index) in videoClips"
-            :key="clip.key"
-            :data-clip-key="clip.key"
-            :class="[
-              'movie-clip',
-              'video',
-              {
-                image: clip.source.sourceSeconds === null,
-                selected: clip.key === selectedKey,
-                moving: clip.key === movingKey,
-                missing: missingUrls.has(clip.source.url),
-              },
-            ]"
-            :style="{
-              left: px(starts[index] ?? 0),
-              width: px(clip.seconds),
-              transform: clip.key === movingKey ? `translateX(${moveOffset}px)` : undefined,
-              backgroundImage: clip.source.sourceSeconds === null && !missingUrls.has(clip.source.url) ? `url(${clip.source.url})` : undefined,
-            }"
-            :title="videoTitle(clip)"
-            @pointerdown="startVideo($event, 'video-move', index)"
+            class="movie-lane movie-subtitle-lane"
+            :style="{ width: `${width}px` }"
+            :title="t({ en: 'Double-click to add a subtitle', ja: 'ダブルクリックで字幕を入れる' })"
+            @pointerdown="onSubtitleLaneDown($event, track.id)"
+            @pointermove="onScrubMove"
+            @pointerup="onScrubUp"
+            @pointercancel="onScrubUp"
           >
-            <FilmStrip
-              v-if="clip.source.sourceSeconds !== null && !missingUrls.has(clip.source.url)"
-              :url="clip.source.url"
-              :start="clip.start"
-              :seconds="clip.seconds"
-              :px-per-second="pxPerSecond"
-              :height="FILM_HEIGHT"
-              :visible-from="viewLeft - (starts[index] ?? 0) * pxPerSecond"
-              :visible-to="viewRight - (starts[index] ?? 0) * pxPerSecond"
-              :hold="trimmingStart"
+            <span
+              v-for="tick in gridTicks"
+              :key="`grid-${tick.seconds}`"
+              :class="['movie-grid-line', tick.level]"
+              :style="{ left: px(tick.seconds) }"
+              aria-hidden="true"
             />
-            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-start', index)" />
-            <span class="movie-clip-name">{{ missingUrls.has(clip.source.url) ? '⚠ ' : '' }}{{ clip.source.title }}</span>
-            <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
-            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-end', index)" />
-          </div>
-          <!-- つなぎ目の印。効果をかけているつなぎ目は色を付けて ✨ を出す -->
-          <button
-            v-for="(clip, index) in videoClips.slice(1)"
-            :key="`join-${clip.key}`"
-            type="button"
-            :class="['movie-join', { active: clip.transition !== 'none', selected: joinKey(clip.key) === selectedKey }]"
-            :style="{ left: px(starts[index + 1] ?? 0) }"
-            :title="t(joinDescription(index))"
-            :aria-label="t(joinDescription(index))"
-            @pointerdown.stop
-            @click="emit('select', joinKey(clip.key))"
-          >
-            <span aria-hidden="true">{{ clip.transition !== 'none' ? '✨' : '◆' }}</span>
-          </button>
-          <!-- 並べ替えの入れ先 -->
-          <span
-            v-if="dropSlot !== null"
-            class="movie-drop"
-            :style="{ left: px(dropSlot < videoClips.length ? (starts[dropSlot] ?? 0) : videoTotal(videoClips)) }"
-          />
-        </div>
-      </div>
-
-      <!-- 音声のトラック。重なる音声は段を分ける -->
-      <div class="movie-row movie-audio-row">
-        <span class="movie-head">🎵 {{ t({ en: 'Audio', ja: '音声' }) }}</span>
-        <div
-          class="movie-lane movie-audio-lane"
-          :style="{ width: `${width}px`, height: `calc(${laneCount} * var(--movie-audio-lane-height))` }"
-          @pointerdown="onScrubDown($event, true)"
-          @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
-        >
-          <!-- 格子。目盛りと同じ位置に縦の線を引く -->
-          <span
-            v-for="tick in gridTicks"
-            :key="`grid-${tick.seconds}`"
-            :class="['movie-grid-line', tick.level]"
-            :style="{ left: px(tick.seconds) }"
-            aria-hidden="true"
-          />
-          <div
-            v-for="(clip, index) in audioClips"
-            :key="clip.key"
-            :data-clip-key="clip.key"
-            :class="['movie-clip', 'audio', { selected: clip.key === selectedKey, missing: missingUrls.has(clip.url) }]"
-            :style="{
-              left: px(clip.at),
-              width: px(audioLength(clip)),
-              top: `calc(${lanes[index] ?? 0} * var(--movie-audio-lane-height))`,
-            }"
-            :title="`${clip.title}（${formatClock(clip.at, true)}〜${formatClock(clip.at + audioLength(clip), true)}${clip.repeat > 1 ? t({ en: `, ${clip.repeat} times`, ja: `・${clip.repeat}回` }) : ''}）`"
-            @pointerdown="startAudio($event, 'audio-move', index)"
-          >
-            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-start', index)" />
-            <!-- 繰り返しの区切り -->
-            <span v-for="n in clip.repeat - 1" :key="n" class="movie-loop-mark" :style="{ left: px(clip.seconds * n) }" aria-hidden="true" />
-            <span class="movie-clip-name">{{ missingUrls.has(clip.url) ? '⚠ ' : '' }}{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
-            <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
-            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-end', index)" />
+            <div
+              v-for="clip in subtitlesOf(track.id)"
+              :key="clip.key"
+              :data-clip-key="clip.key"
+              :class="['movie-clip', 'subtitle', { selected: clip.key === selectedKey, overlapping: overlapping.has(clip.key), empty: !clip.text.trim() }]"
+              :style="{ left: px(clip.at), width: px(clip.seconds) }"
+              :title="`${clip.text.trim() || t({ en: '(no text yet)', ja: '（まだ文字がありません）' })}（${formatClock(clip.at, true)}〜${formatClock(clip.at + clip.seconds, true)}）`"
+              @pointerdown="startSubtitle($event, 'subtitle-move', clip)"
+            >
+              <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-start', clip)" />
+              <span class="movie-clip-name">{{ clip.text.trim() || t({ en: '(no text)', ja: '（文字なし）' }) }}</span>
+              <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-end', clip)" />
+            </div>
           </div>
         </div>
+
+        <!-- 落とす位置の縦線 -->
+        <span v-if="dropAt !== null" class="movie-drop-at" :style="{ left: `${HEAD_WIDTH + dropAt * pxPerSecond}px` }" aria-hidden="true">
+          <span class="movie-drop-label">{{ formatClock(dropAt, true) }}</span>
+        </span>
+
+        <!-- 再生位置の縦線 -->
+        <span class="movie-playhead" :style="{ left: `${HEAD_WIDTH + playhead * pxPerSecond}px` }" aria-hidden="true" />
       </div>
-
-      <!-- 字幕の段。同じ段で時間の重なる字幕は赤い枠にする -->
-      <div v-for="(track, order) in subtitleTracks" :key="track.id" class="movie-row movie-subtitle-row" :data-track-id="track.id">
-        <div class="movie-head movie-subtitle-head">
-          <button
-            type="button"
-            :class="['plain', { selected: trackKey(track.id) === selectedKey }]"
-            :aria-pressed="trackKey(track.id) === selectedKey"
-            :title="t({ en: `${trackName(track)}: name, look and place of this track`, ja: `${trackName(track)}: この段の名前・見た目・場所を変える` })"
-            @click="emit('select', trackKey(track.id))"
-          >
-            ✎ {{ trackName(track) }}
-          </button>
-          <!-- 段を足す。いちばん下の段の見出しにだけ出す -->
-          <select
-            v-if="order === subtitleTracks.length - 1 && subtitleTracks.length < MAX_SUBTITLE_TRACKS"
-            :title="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
-            :aria-label="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
-            @change="onAddTrack"
-          >
-            <option value="" selected hidden>＋</option>
-            <option v-for="(kind, value) in SUBTITLE_TRACK_KINDS" :key="value" :value="value">
-              {{ value === 'text' ? t({ en: 'Other', ja: 'そのほか' }) : t(kind.label) }}
-            </option>
-          </select>
-        </div>
-        <div
-          class="movie-lane movie-subtitle-lane"
-          :style="{ width: `${width}px` }"
-          :title="t({ en: 'Double-click to add a subtitle', ja: 'ダブルクリックで字幕を入れる' })"
-          @pointerdown="onSubtitleLaneDown($event, track.id)"
-          @pointermove="onScrubMove"
-          @pointerup="onScrubUp"
-          @pointercancel="onScrubUp"
-        >
-          <span
-            v-for="tick in gridTicks"
-            :key="`grid-${tick.seconds}`"
-            :class="['movie-grid-line', tick.level]"
-            :style="{ left: px(tick.seconds) }"
-            aria-hidden="true"
-          />
-          <div
-            v-for="clip in subtitlesOf(track.id)"
-            :key="clip.key"
-            :data-clip-key="clip.key"
-            :class="['movie-clip', 'subtitle', { selected: clip.key === selectedKey, overlapping: overlapping.has(clip.key), empty: !clip.text.trim() }]"
-            :style="{ left: px(clip.at), width: px(clip.seconds) }"
-            :title="`${clip.text.trim() || t({ en: '(no text yet)', ja: '（まだ文字がありません）' })}（${formatClock(clip.at, true)}〜${formatClock(clip.at + clip.seconds, true)}）`"
-            @pointerdown="startSubtitle($event, 'subtitle-move', clip)"
-          >
-            <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-start', clip)" />
-            <span class="movie-clip-name">{{ clip.text.trim() || t({ en: '(no text)', ja: '（文字なし）' }) }}</span>
-            <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startSubtitle($event, 'subtitle-end', clip)" />
-          </div>
-        </div>
-      </div>
-
-      <!-- 落とす位置の縦線 -->
-      <span v-if="dropAt !== null" class="movie-drop-at" :style="{ left: `${HEAD_WIDTH + dropAt * pxPerSecond}px` }" aria-hidden="true">
-        <span class="movie-drop-label">{{ formatClock(dropAt, true) }}</span>
-      </span>
-
-      <!-- 再生位置の縦線 -->
-      <span class="movie-playhead" :style="{ left: `${HEAD_WIDTH + playhead * pxPerSecond}px` }" aria-hidden="true" />
     </div>
   </div>
 </template>
