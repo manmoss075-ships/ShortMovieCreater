@@ -41,6 +41,9 @@ class _VideoInfo(BaseModel):
     kind: VideoKind
     orientation: VideoOrientation
     duration_seconds: int
+    # どの作品の、いつの中身を書き出したか。作品から作った動画でないものと、作品が無かったころの動画には無い
+    project_id: str | None = None
+    project_edited_at: datetime | None = None
 
 
 def create_video(request: VideoRequest) -> Video:
@@ -123,15 +126,30 @@ def _save(
 
 
 def save_video_file(
-    source: Path, orientation: VideoOrientation, duration_seconds: int, *, title: str, kind: VideoKind
+    source: Path,
+    orientation: VideoOrientation,
+    duration_seconds: int,
+    *,
+    title: str,
+    kind: VideoKind,
+    project_id: str | None = None,
+    project_edited_at: datetime | None = None,
 ) -> Video:
     """手元で作った動画（mp4）を保存し、その動画の情報を返す。source は保存先へ移す。
 
     title・kind・向き・長さは、動画の横に <動画ID>.json として残し、一覧で見せる。
+    作品から作った動画なら、作品のIDと、書き出しの依頼を受けた時点の作品の edited_at も残す。
     """
     path = _video_path(uuid.uuid4().hex)
     path.parent.mkdir(parents=True, exist_ok=True)
-    info = _VideoInfo(title=title, kind=kind, orientation=orientation, duration_seconds=duration_seconds)
+    info = _VideoInfo(
+        title=title,
+        kind=kind,
+        orientation=orientation,
+        duration_seconds=duration_seconds,
+        project_id=project_id,
+        project_edited_at=project_edited_at,
+    )
     # 書きかけの動画や、情報の無い動画が一覧に出ないよう、すべてそろってから .mp4 の名前にする
     partial = path.with_suffix(".part")
     try:
@@ -152,6 +170,27 @@ def list_videos() -> list[Video]:
         return []
     videos = [_load(path) for path in folder.glob("*.mp4") if re.fullmatch(VIDEO_ID_PATTERN, path.stem)]
     return sorted((video for video in videos if video is not None), key=lambda video: video.created_at, reverse=True)
+
+
+def list_project_videos() -> list[Video]:
+    """作品から作った動画だけを、新しい順に返す。
+
+    作品を保存するたびに呼ばれるので、残してある情報だけを見て、情報の無い前の動画のファイルは読みに行かない。
+    """
+    folder = get_settings().video_dir
+    if not folder.is_dir():
+        return []
+    videos = []
+    for path in folder.glob("*.mp4"):
+        info = _read_info(path)
+        if info is None or info.project_id is None:
+            continue
+        try:
+            videos.append(_to_video(path, info))
+        except FileNotFoundError:
+            # 一覧を作っている間に削除された
+            continue
+    return sorted(videos, key=lambda video: video.created_at, reverse=True)
 
 
 def get_video(video_id: str) -> Video | None:
@@ -295,6 +334,8 @@ def _to_video(path: Path, info: _VideoInfo) -> Video:
         kind=info.kind,
         # 動画のファイルは書き換えないので、名前を変えても日時は変わらない
         created_at=datetime.fromtimestamp(path.stat().st_mtime, tz=UTC),
+        project_id=info.project_id,
+        project_edited_at=info.project_edited_at,
     )
 
 

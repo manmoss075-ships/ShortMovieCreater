@@ -1,6 +1,7 @@
-import { computed, ref, toRaw } from 'vue'
+import { computed, ref, shallowRef, toRaw } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
+import { type ClipRange, PICK_RANGE_SECONDS } from '../modules/clipRange.ts'
 import {
   type AudioClip,
   audioClipOf,
@@ -23,9 +24,11 @@ import {
   movieProblem,
   movieRequestBody,
   nearestSlot,
+  newKey,
   newSubtitleAt,
   nextZoomPercent,
   pxPerSecondAt,
+  rangedClip,
   splitVideoClip,
   type SubtitleClip,
   subtitleEnd,
@@ -56,7 +59,8 @@ const videoClips = ref<VideoClip[]>([])
 const audioClips = ref<AudioClip[]>([])
 const subtitles = ref<SubtitleClip[]>([])
 const title = ref('')
-const orientation = ref<MovieOrientation>('horizontal')
+// 新しいタイムラインは縦で始める（作る動画のほとんどが縦のため）。前の続きを戻したら、そのときの向きになる
+const orientation = ref<MovieOrientation>('vertical')
 // 映像のトラックの動画の、もとの音の音量の倍率（0〜2）
 const originalVolume = ref(1)
 // 字幕の見た目（すべての字幕に使う）。変えるときは、中身を書き換えずに新しいオブジェクトに置き換える
@@ -75,6 +79,22 @@ const pxPerSecond = computed(() => pxPerSecondAt(zoomPercent.value))
 const insertPlace = ref<Place | null>(null)
 // 画像を足すときに出す長さ（秒）。足すものの一覧で決める
 const imageSeconds = ref(DEFAULT_IMAGE_SECONDS)
+// 「使うところを選ぶ」画面で選んでいる途中のもの。initial があれば、置いてあるクリップの範囲の選び直し。
+// 選び終わると、選んだ範囲（やめたら null）を done に渡す
+type RangePick = {
+  id: string
+  url: string
+  title: string
+  seconds: number
+  initial: ClipRange | null
+  maxRanges: number
+  done: (ranges: ClipRange[] | null) => void
+}
+const picking = shallowRef<RangePick | null>(null)
+// 続けて頼まれたら、前のものを選び終わってから開く
+let lastPick: Promise<unknown> = Promise.resolve()
+// 最後に足した、動画の向きと合わないクリップ
+const misfit = ref<{ key: string; media: MovieOrientation } | null>(null)
 // 依頼中か・素材を足している途中か
 const loading = ref(false)
 const busy = ref(false)
@@ -121,15 +141,60 @@ const missingSources = ref<string[]>([])
 
 const history = createEditHistory(readEdit, writeEdit, sameMovieEdit)
 
-// 動画・音声のファイルの長さ（秒）を、読み込んで確かめる。読めなければ null
-function measure(url: string, kind: 'video' | 'audio'): Promise<number | null> {
+// 幅と高さから、横か縦か。正方形と、大きさが分からないときは null
+function orientationOf(width: number, height: number): MovieOrientation | null {
+  if (width === height) return null
+  return width > height ? 'horizontal' : 'vertical'
+}
+
+// 動画・音声のファイルの長さ（秒）と、動画なら向き（回転の情報を当てたあと）を、読み込んで確かめる。読めなければ null
+function measure(url: string, kind: 'video' | 'audio'): Promise<{ seconds: number; media: MovieOrientation | null } | null> {
   return new Promise((resolve) => {
     const element = document.createElement(kind)
     element.preload = 'metadata'
-    element.onloadedmetadata = () => resolve(Number.isFinite(element.duration) ? element.duration : null)
+    element.onloadedmetadata = () => {
+      const media = element instanceof HTMLVideoElement ? orientationOf(element.videoWidth, element.videoHeight) : null
+      resolve(Number.isFinite(element.duration) ? { seconds: element.duration, media } : null)
+    }
     element.onerror = () => resolve(null)
     element.src = url
   })
+}
+
+// 画像の向き。読めなければ null
+function measureImage(url: string): Promise<MovieOrientation | null> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => resolve(orientationOf(image.naturalWidth, image.naturalHeight))
+    image.onerror = () => resolve(null)
+    image.src = url
+  })
+}
+
+// 「使うところを選ぶ」画面を開き、選んだ範囲を返す。やめたら null。
+// maxRanges は、前のものを選び終わって開くときに数える（前のものでクリップが増えるため）。1つも選べなければ開かずに null
+function pickRanges(pick: Omit<RangePick, 'id' | 'done' | 'maxRanges'>, maxRanges: () => number): Promise<ClipRange[] | null> {
+  const chosen = lastPick.then(
+    () =>
+      new Promise<ClipRange[] | null>((resolve) => {
+        const max = maxRanges()
+        if (max < 1) {
+          resolve(null)
+          return
+        }
+        picking.value = {
+          ...pick,
+          maxRanges: max,
+          id: newKey('pick'),
+          done: (ranges) => {
+            picking.value = null
+            resolve(ranges)
+          },
+        }
+      }),
+  )
+  lastPick = chosen
+  return chosen
 }
 
 // ファイルがあるか。バックエンドに届かないなど、分からなければ null
@@ -164,6 +229,16 @@ export function useMovieEditor() {
     return index > 0 ? (videoClips.value[index] ?? null) : null
   })
 
+  // 向きの合わないクリップの知らせ。向きを変えたか、外したか、画面いっぱいに広げたら消える
+  const misfitMedia = computed(() => {
+    const clip = videoClips.value.find((item) => item.key === misfit.value?.key)
+    return clip && !clip.framing && misfit.value && misfit.value.media !== orientation.value ? misfit.value.media : null
+  })
+
+  function dismissMisfit() {
+    misfit.value = null
+  }
+
   function videoFull(): boolean {
     if (videoClips.value.length < MAX_MOVIE_VIDEO_CLIPS) return false
     error.value = t({ en: `Up to ${MAX_MOVIE_VIDEO_CLIPS} clips on the video track.`, ja: `映像のトラックに置けるのは${MAX_MOVIE_VIDEO_CLIPS}個までです。` })
@@ -186,9 +261,11 @@ export function useMovieEditor() {
   async function addCandidate(candidate: MovieCandidate, place?: Place) {
     error.value = ''
     if (videoFull()) return
-    const seconds = (await measure(candidate.video.url, 'video')) ?? candidate.video.duration_seconds
-    pushVideo(
-      videoClipOf({ type: 'video', videoId: candidate.video.id, url: candidate.video.url, title: candidate.title, sourceSeconds: seconds }),
+    const measured = await measure(candidate.video.url, 'video')
+    const seconds = measured?.seconds ?? candidate.video.duration_seconds
+    pushVideos(
+      [videoClipOf({ type: 'video', videoId: candidate.video.id, url: candidate.video.url, title: candidate.title, sourceSeconds: seconds })],
+      measured?.media ?? candidate.video.orientation,
       place,
     )
   }
@@ -199,26 +276,38 @@ export function useMovieEditor() {
     if (candidate) await addCandidate(candidate, place)
   }
 
-  // 素材を足す。画像・動画は映像のトラックに（place が無ければ最後）、音声は音声のトラックに（place が無ければ再生位置）置く
+  // 素材を足す。画像・動画は映像のトラックに（place が無ければ最後）、音声は音声のトラックに（place が無ければ再生位置）置く。
+  // 長い動画は、使うところを選んでもらってから、選んだ数だけのクリップにして足す（やめたら足さない）
   async function addAsset(asset: Asset, place?: Place) {
     error.value = ''
     const name = t(assetName(asset))
     if (asset.kind === 'image') {
       if (videoFull()) return
-      pushVideo(
-        videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value),
+      const media = await measureImage(asset.url)
+      pushVideos(
+        [videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value)],
+        media,
         place,
       )
       return
     }
-    const seconds = await measure(asset.url, asset.kind)
-    if (seconds === null) {
+    const measured = await measure(asset.url, asset.kind)
+    if (measured === null) {
       unreadable(name)
       return
     }
+    const { seconds, media } = measured
     if (asset.kind === 'video') {
       if (videoFull()) return
-      pushVideo(videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds }), place)
+      const whole = videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds })
+      if (seconds <= PICK_RANGE_SECONDS) {
+        pushVideos([whole], media, place)
+        return
+      }
+      const ranges = await pickRanges({ url: asset.url, title: name, seconds, initial: null }, () =>
+        videoFull() ? 0 : MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length,
+      )
+      if (ranges) pushVideos(ranges.map((range) => ({ ...rangedClip(whole, range), key: newKey('video') })), media, place)
       return
     }
     if (audioFull()) return
@@ -231,8 +320,25 @@ export function useMovieEditor() {
     if (place) place.at = audioEnd(clip)
   }
 
-  // 映像のクリップを足す。place があれば、その位置にいちばん近い境目に入れる（無ければ最後）
-  function pushVideo(clip: VideoClip, place?: Place) {
+  // 置いてある動画のクリップの、使うところを選び直す
+  async function repickRange(clip: VideoClip) {
+    const { url, title: name, sourceSeconds } = clip.source
+    if (sourceSeconds === null) return
+    const initial = { start: clip.start, end: clip.start + clip.seconds }
+    const [range] = (await pickRanges({ url, title: name, seconds: sourceSeconds, initial }, () => 1)) ?? []
+    // 選んでいる間に変わっていてもよいよう、今のクリップを直す
+    const current = videoClips.value.find((item) => item.key === clip.key)
+    if (!range || !current) return
+    history.cut()
+    updateVideo(clip.key, rangedClip(current, range))
+  }
+
+  // 映像のクリップを、続けて足す（元に戻すときは1回で全部戻る）。
+  // place があれば、その位置にいちばん近い境目に入れる（無ければ最後）。media は、もとの映像の向き
+  function pushVideos(clips: VideoClip[], media: MovieOrientation | null, place?: Place) {
+    const first = clips[0]
+    const last = clips.at(-1)
+    if (!first || !last) return
     // 長さを読み終えてから足すので、そのあいだにした別の操作とまとめない
     history.cut()
     if (place?.split) splitAt(place.at)
@@ -241,15 +347,16 @@ export function useMovieEditor() {
     const transition = place?.transition
     if (transition) {
       // 入り（前の映像からこの映像へ）と、出（この映像から後ろの映像へ）。1本目の前はつなぎ目ではないので使われない
-      next.splice(slot, 0, { ...clip, transition })
-      const after = next[slot + 1]
-      if (after) next[slot + 1] = { ...after, transition }
-    } else next.splice(slot, 0, clip)
+      next.splice(slot, 0, { ...first, transition }, ...clips.slice(1))
+      const after = next[slot + clips.length]
+      if (after) next[slot + clips.length] = { ...after, transition }
+    } else next.splice(slot, 0, ...clips)
     videoClips.value = next
-    selectedKey.value = clip.key
-    addedKey.value = clip.key
+    selectedKey.value = first.key
+    addedKey.value = first.key
+    misfit.value = media && media !== orientation.value ? { key: first.key, media } : null
     // 続けて足すものは、このクリップの後ろに入れる
-    if (place) place.at = (videoStarts(next)[slot] ?? 0) + clip.seconds
+    if (place) place.at = (videoStarts(next)[slot + clips.length - 1] ?? 0) + last.seconds
   }
 
   // 字幕のトラックの at 秒目（無ければ再生位置）に空の字幕を入れて選ぶ。入れられなければ null
@@ -548,6 +655,8 @@ export function useMovieEditor() {
     selectedSubtitle,
     selectedJoin,
     insertPlace,
+    picking,
+    misfitMedia,
     imageSeconds,
     playhead,
     pxPerSecond,
@@ -563,6 +672,8 @@ export function useMovieEditor() {
     addCandidate,
     addCandidateById,
     addAsset,
+    repickRange,
+    dismissMisfit,
     uploadFiles,
     loadBeats,
     addBeat,

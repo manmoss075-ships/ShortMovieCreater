@@ -125,6 +125,8 @@ def test_情報の無い動画も_向きと長さをファイルから読んで�
         "title": "",
         "kind": "unknown",
         "created_at": videos[vertical]["created_at"],
+        "project_id": None,
+        "project_edited_at": None,
     }
     assert (videos[horizontal]["orientation"], videos[horizontal]["duration_seconds"]) == ("horizontal", 3)
 

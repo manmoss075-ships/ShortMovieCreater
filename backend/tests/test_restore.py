@@ -1,4 +1,4 @@
-"""削除した素材・動画・台本・ビートを元に戻すのを、AIを呼ばずに確かめる。情報の無い動画を読むのにだけ、本物の ffmpeg を使う。"""
+"""削除した素材・動画・台本・ビート・作品を元に戻すのを、AIを呼ばずに確かめる。情報の無い動画を読むのにだけ、本物の ffmpeg を使う。"""
 
 import json
 import os
@@ -17,10 +17,12 @@ from app.main import app
 from app.schemas.video import VideoKind, VideoOrientation
 from app.services import asset as asset_service
 from app.services import beat as beat_service
+from app.services import project as project_service
 from app.services import saved_script as saved_script_service
 from app.services import trash as trash_service
 from app.services import video as video_service
 from tests.test_beats import beat
+from tests.test_projects import project
 from tests.test_saved_scripts import saved
 from tests.test_video_library import make_mp4
 
@@ -32,16 +34,17 @@ TIME = 1_790_000_000.25
 
 @pytest.fixture(autouse=True)
 def storage(monkeypatch, tmp_path):
-    """4種類の保存先とごみ箱を、一時フォルダーにする。"""
+    """5種類の保存先とごみ箱を、一時フォルダーにする。"""
     settings = Settings(
         _env_file=None,
         asset_dir=tmp_path / "assets",
         video_dir=tmp_path / "videos",
         script_dir=tmp_path / "scripts",
         beat_dir=tmp_path / "beats",
+        project_dir=tmp_path / "projects",
         trash_dir=tmp_path / "trash",
     )
-    for module in (asset_service, video_service, saved_script_service, beat_service):
+    for module in (asset_service, video_service, saved_script_service, beat_service, project_service):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
     return settings
 
@@ -65,7 +68,7 @@ def add_video(settings: Settings, title: str, timestamp: float) -> str:
 
 
 def set_updated_at(path: Path, timestamp: float) -> None:
-    """台本とビートの並びは、ファイルの日時ではなく、中の updated_at で決まる。"""
+    """台本・ビート・作品の並びは、ファイルの日時ではなく、中の updated_at で決まる。"""
     content = json.loads(path.read_text(encoding="utf-8"))
     content["updated_at"] = datetime.fromtimestamp(timestamp, tz=UTC).isoformat()
     path.write_text(json.dumps(content), encoding="utf-8")
@@ -83,6 +86,12 @@ def add_beat(settings: Settings, title: str, timestamp: float) -> str:
     return beat_id
 
 
+def add_project(settings: Settings, title: str, timestamp: float) -> str:
+    project_id = client.post("/api/projects", json=project(title)).json()["id"]
+    set_updated_at(settings.project_dir / f"{project_id}.json", timestamp)
+    return project_id
+
+
 @dataclass
 class Kind:
     """削除して戻せるものの1種類。folder は、保存先とごみ箱の中のフォルダーの名前。"""
@@ -98,6 +107,7 @@ KINDS = {
     "動画": Kind("/api/videos", "videos", add_video, lambda item: item["title"]),
     "台本": Kind("/api/saved-scripts", "scripts", add_script, lambda item: item["script"]["title"]),
     "ビート": Kind("/api/beats", "beats", add_beat, lambda item: item["name"]),
+    "作品": Kind("/api/projects", "projects", add_project, lambda item: item["title"]),
 }
 
 
@@ -110,7 +120,7 @@ def names(folder: Path) -> set[str]:
     return {path.name for path in folder.iterdir()} if folder.is_dir() else set()
 
 
-# --- 4種類に共通のこと ---
+# --- 5種類に共通のこと ---
 
 
 def test_削除して戻すと_名前も並びの位置も元どおりになる(storage, kind):
@@ -318,11 +328,11 @@ def test_動画と情報がそろう前に一覧を読んでも_半端な状態�
     assert client.get("/api/videos").json() == before
 
 
-# --- 台本・ビート（情報のファイルは無く、1つのファイルにすべて入っている） ---
+# --- 台本・ビート・作品（情報のファイルは無く、1つのファイルにすべて入っている） ---
 
 
-@pytest.mark.parametrize("name", ["台本", "ビート"])
-def test_壊れている台本とビートは戻さず_ごみ箱に残す(storage, name):
+@pytest.mark.parametrize("name", ["台本", "ビート", "作品"])
+def test_壊れている台本とビートと作品は戻さず_ごみ箱に残す(storage, name):
     kind = KINDS[name]
     path = storage.trash_dir / kind.folder / f"{'a' * 32}.json"
     path.parent.mkdir(parents=True)
