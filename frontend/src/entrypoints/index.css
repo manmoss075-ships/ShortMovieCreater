@@ -4733,8 +4733,9 @@ main.page-movie > * {
   border-color: #c084fcaa;
 }
 
-.movie-clip.image .movie-clip-name,
-.movie-clip.image .movie-clip-length {
+/* 背景に絵（画像か、動画のコマ）が出ているクリップ。名前と長さが読めるようにする */
+.movie-clip.pictured .movie-clip-name,
+.movie-clip.pictured .movie-clip-length {
   text-shadow: 0 0 3px #000, 0 0 3px #000;
 }
 
