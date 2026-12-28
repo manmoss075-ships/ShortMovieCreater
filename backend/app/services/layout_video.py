@@ -39,7 +39,7 @@ class _LayoutJob(Job[Video]):
 runner: JobRunner[_LayoutJob] = JobRunner(
     "縦型レイアウト",
     explained_errors=(LayoutError, AssetError),
-    failure_message="縦型の動画を作れませんでした。もう一度試しても直らなければ、「設定」の「困ったとき」を見てください。",
+    failure_message="縦型の動画を作れませんでした。もう一度試してください。",
 )
 
 
