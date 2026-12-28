@@ -600,6 +600,14 @@ def test_画像を広げる大きさと切り抜く位置(image, canvas, framing
     assert media.framed_image_box(image, canvas, framing) == expected
 
 
+@pytest.mark.parametrize("rotation", [90, -90, 180, 270])
+def test_動画の大きさは_回転の情報を見て見える向きで返す(tmp_path, rotation):
+    path = tmp_path / "rotated.mp4"
+    rotated_video(path, rotation)
+
+    assert media.video_size(path) == (180, 320)
+
+
 # 横の字幕の帯の真ん中あたり（1行のとき）。画面の下端から margin_bottom 上に、1行の高さの半分だけ上
 CAPTION_POINT = (960, 1080 - 80 - 39)
 

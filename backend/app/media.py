@@ -3,6 +3,7 @@
 AIに渡す前に、素材を小さくしたり、動画からコマを抜き出したりするのに使う。
 """
 
+import json
 import subprocess
 import threading
 import time
@@ -212,15 +213,23 @@ def compose_layers(
 
 
 def video_size(path: Path) -> tuple[int, int]:
-    """動画・画像の (幅, 高さ)。読めなければ MediaError。"""
+    """動画・画像の、見える向きでの (幅, 高さ)。読めなければ MediaError。
+
+    スマートフォンの縦の動画のように、横に置いたコマに回転の情報（90度の倍数）が付いたものは、
+    ffmpeg もブラウザーも回して見せるので、それに合わせて幅と高さを入れ替える。
+    """
     output = _run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)]
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+        + ["stream=width,height:stream_side_data=rotation", "-of", "json", str(path)]
     )
     try:
-        width, height = (int(value) for value in output.decode().strip().split(","))
-    except ValueError as exc:
+        stream = json.loads(output)["streams"][0]
+        width, height = int(stream["width"]), int(stream["height"])
+        rotation = next((float(data["rotation"]) for data in stream.get("side_data_list", []) if "rotation" in data), 0)
+    except (ValueError, KeyError, IndexError) as exc:
         raise MediaError(f"動画の大きさを読み取れませんでした: {path.name}") from exc
-    return width, height
+    # 負の値（-90 など）も、割った余りは正になる
+    return (height, width) if round(rotation) % 180 == 90 else (width, height)
 
 
 # つなげた動画のフレームレートと、音声の形

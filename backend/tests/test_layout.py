@@ -389,6 +389,24 @@ def test_中央の枠でも拡大して映す位置を決められる(tmp_path, 
     assert near(preview({**body, "at_seconds": 0.5}).getpixel((1070, 800)), RED)
 
 
+@pytest.mark.parametrize(("y", "color"), [(0, RED), (1, BLUE)])
+def test_回転の情報を持つ動画も_見える向きのまま決めたところを映す(tmp_path, storage, y, color):
+    write_settings(storage.layout_file, COLORED)
+    path = tmp_path / "rotated.mp4"
+    rotated_video(path, 90)
+    # 見える向き（180×320）を枠（1080×608）を覆うよう 1080×1920 に広げ、上端か下端を映す
+    body = {"asset_id": upload(path.read_bytes()), "title": "t", "framing": {"zoom": 1, "x": 0.5, "y": y}}
+
+    job = compose_and_wait(body)
+
+    assert job["status"] == "done", job["error"]
+    image = frame(storage.video_dir / f"{job['video']['id']}.mp4", 0.5)
+    # 枠（上端 500）の上の方も下の方も同じ色
+    for point in ((540, 520), (540, 1090)):
+        assert near(image.getpixel(point), color), point
+        assert near(preview({**body, "at_seconds": 0.5}).getpixel(point), color), point
+
+
 def test_文字が収まらなければジョブにせず400(tmp_path):
     asset_id = upload(make_video(tmp_path, "640x360"))
 
