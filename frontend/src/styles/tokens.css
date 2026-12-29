@@ -1,0 +1,50 @@
+/* 色と、画面全体で使う大きさの変数。色は必ずここの変数から使う */
+
+/*
+ * 主役は動画。画面は色を抜いた墨色にして後ろに引き、強調は色ではなく明るさでする。
+ * 色を使うのは「今どこを再生しているか」（--time）と、エラーなどの状態、Timeline のクリップの種類だけ。
+ * 色は必ずここの変数から使う。薄くするときは color-mix(in srgb, var(--accent) 30%, transparent) の形で書く
+ */
+:root {
+  /* 地と面 */
+  --bg: #242423; /* ページの地、ヘッダー */
+  --inset: #1c1c1b; /* Timeline、Beat Editor の表示窓 */
+  --surface: #2d2d2b; /* カード、パネル、入力欄 */
+  --raised: #3a3a37; /* ボタン、選んでいる面、メニュー */
+  /* 線 */
+  --line: #4d4c48; /* 区切りの線、カードの枠 */
+  --line-strong: #7d7a72; /* 入力欄とボタンの枠 */
+  /* 文字 */
+  --text: #dedad1;
+  --muted: #aba79f; /* 説明、日時、押せないもの */
+  /* 強調。主役のボタン、選択、今いる画面、フォーカス */
+  --accent: #f0ece3;
+  --on-accent: #242423; /* --accent の上の文字 */
+  --time: #d9656a; /* 再生位置の線と、録音中だけ */
+  /* 状態 */
+  --danger: #de938f; /* 削除、エラー */
+  --danger-bg: #402729;
+  --ok: #9fb397; /* 完了、接続OK */
+  /* Timeline のクリップの面と線 */
+  --track-video: #3c474f;
+  --track-image: #45404a;
+  --track-audio: #443f31;
+  --track-subtitle: #3c473e;
+  --track-audio-line: #b9a679;
+  --track-image-line: #a79bb0;
+  /* 影と、機械の部品の縁に当たる光。透明度を付けて使う */
+  --shadow: #000;
+  --highlight: #fff;
+
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  line-height: 1.6;
+  color: var(--text);
+  accent-color: var(--accent);
+}
+
+/* ヘッダーの高さ。スクロールで隠れないよう、上に貼り付ける要素やスクロール先の位置をこの分ずらす。
+   実際の高さは composables/useHeaderHeight.ts が測って入れ直す（タブが折り返すと変わるため） */
+:root {
+  --header-height: 4rem;
+}

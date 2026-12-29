@@ -1,0 +1,765 @@
+/* どの画面でも使う土台。ページの地・フォーム・ボタン・説明の文・状態の印など、2つ以上の画面で使う部品もここに置く */
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--bg);
+}
+
+/* フッターは固定しない。中身が短いページでも画面の下端に来るよう、縦に並べて main を伸ばす */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* リンクは文字の色のまま、下線で見分ける */
+a {
+  color: var(--text);
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ページの端を越えてスクロールしたときの、ページごと引っ張られて跳ね返る動き（macOS・iOS）を止める。
+   止めないと、上に貼り付けたヘッダーまで一緒に動いてしまう */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+html {
+  scroll-padding-top: var(--header-height);
+}
+
+/* 見た目には出さず、読み上げにだけ使う */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ヘッダーの通知（ベル）。メニューとは別の、小さな丸いアイコンのボタン */
+.icon-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+
+.icon-button:hover {
+  background: var(--raised);
+}
+
+.icon-button.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--raised);
+}
+
+main {
+  box-sizing: border-box;
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+/* 素材のページは、素材のカードを並べる */
+main.page-assets {
+  max-width: 64rem;
+}
+
+/* Beat Editor と作品の編集画面は Timeline を主役にするので、画面の幅を広く使う */
+main.page-beats,
+main.page-project {
+  max-width: 120rem;
+}
+
+.placeholder {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* フォームのボタンの見た目（明るい大きなボタン）を、リンク風のボタンには当てない */
+.script-form button.link {
+  justify-self: auto;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+/* 見出しと、その右に並べる操作 */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* 状態を色で示す丸。実行中は点滅する */
+.dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.dot.running {
+  background: var(--accent);
+  animation: pulse 1.2s steps(2, jump-none) infinite;
+}
+
+.dot.done {
+  background: var(--ok);
+}
+
+.dot.failed {
+  background: var(--danger);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 終わりの時刻が分からないので、明るいところを流して動いていることだけを示す */
+.progress {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--raised), var(--accent), var(--raised)) 0 0 / 50% 100%;
+  animation: current 1.6s linear infinite;
+}
+
+@keyframes current {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* 削除などの、取り返しの付きにくい操作のリンク */
+button.link.danger,
+.script-form button.link.danger {
+  color: var(--danger);
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+button.link:disabled,
+.script-form button.link:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status.ok {
+  color: var(--ok);
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+.script-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.script-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.script-form .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.script-form textarea,
+.script-form input,
+.script-form select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+/* 見た目には出さない欄（ファイルの選択）まで幅いっぱいに広げると、ページが横にはみ出すので、1px に戻す */
+.script-form input.visually-hidden {
+  width: 1px;
+  padding: 0;
+  border: 0;
+}
+
+.script-form textarea:focus,
+.script-form input:focus,
+.script-form select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* チェックボックスやつまみには枠が無いので、外側の線でフォーカスを見せる */
+.script-form input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.script-form textarea {
+  resize: vertical;
+}
+
+/* 主役のボタンは明るい面に暗い文字。1つの画面に1つだけにする。押すと沈む */
+.script-form button {
+  justify-self: start;
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 
+    background 0.15s,
+    transform 0.1s;
+}
+
+.script-form button:not(.plain, .link, .icon-button, .asset-select, .vp-play):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+
+.script-form button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.script-form button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* 押せないときは面を消し、枠だけにする */
+.script-form button:not(.plain, .link, .icon-button, .asset-select, .vp-play):disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* 処理中で押せないボタン（aria-busy を付けたもの）だけ、処理中の形にする */
+.script-form button:disabled[aria-busy='true'] {
+  cursor: wait;
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  color: var(--danger);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--danger-bg);
+}
+
+.script-form label > small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* 場面の追加・削除など、主でない操作のボタン */
+
+.script-form button.plain {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.script-form button.plain:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.script-form button.plain:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.choices legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.script-form .choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.script-form .choice:has(input:checked) {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  background: var(--raised);
+}
+
+.script-form .choice input {
+  width: auto;
+}
+
+.choice small,
+.check small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* チェックボックス1つの設定（字幕など）。箱と説明を横に並べる */
+.script-form .check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.script-form .check input {
+  width: auto;
+  margin-top: 0.25rem;
+}
+
+/* 向きを形で見せる小さな枠 */
+.frame {
+  flex: none;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.7;
+}
+
+.frame.vertical {
+  width: 18px;
+  height: 32px;
+}
+
+.frame.horizontal {
+  width: 32px;
+  height: 18px;
+}
+
+/* 入力欄に薄く出す例 */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* 説明の文。目立たせず、本文より暗くする */
+.note,
+.hint {
+  color: var(--muted);
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.video {
+  margin-top: 1.5rem;
+}
+
+.video video {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: #000;
+}
+
+.video video.vertical {
+  max-width: 20rem;
+  aspect-ratio: 9 / 16;
+}
+
+.video video.horizontal {
+  aspect-ratio: 16 / 9;
+}
+
+@media (max-width: 30rem) {
+  .choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 枠で囲んだ欄は、地より少し明るい面にして、触れると枠を明るくする */
+.guide,
+.script ol > li,
+.assets,
+.movie-candidates li {
+  background: var(--surface);
+  transition: border-color 0.2s;
+}
+
+.movie-candidates li:hover,
+.script ol > li:focus-within {
+  border-color: var(--line-strong);
+}
+
+/* 一覧の動画の絵。右下に再生時間を重ねる */
+.video-thumb {
+  position: relative;
+  display: block;
+}
+
+.video-duration {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+  padding: 0 0.35rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+/* 音量は、ミキサーのフェーダーのように見せる */
+.beat-volume input,
+.movie-track-volume input {
+  width: 6rem;
+  height: 1.25rem;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.beat-volume input::-webkit-slider-runnable-track,
+.movie-track-volume input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
+}
+
+.beat-volume input::-moz-range-track,
+.movie-track-volume input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
+}
+
+.beat-volume input::-webkit-slider-thumb,
+.movie-track-volume input::-webkit-slider-thumb {
+  width: 0.7rem;
+  height: 1.2rem;
+  margin-top: calc(2px - 0.6rem);
+  border: 1px solid var(--bg);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--text), var(--muted) 45%, var(--accent) 50%, var(--muted) 55%, var(--line-strong));
+  appearance: none;
+}
+
+.beat-volume input::-moz-range-thumb,
+.movie-track-volume input::-moz-range-thumb {
+  width: 0.7rem;
+  height: 1.2rem;
+  border: 1px solid var(--bg);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--text), var(--muted) 45%, var(--accent) 50%, var(--muted) 55%, var(--line-strong));
+}
+
+/* 線の頭の印。クリップの色と重なっても、目盛りのところで位置が分かるようにする */
+.timeline-playhead::before,
+.movie-playhead::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  background: var(--time);
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+  transform: translateX(-50%);
+  content: '';
+}
+
+/* 保存したビート・台本の一覧 */
+.beat-list,
+.saved-script-list {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beat-list li,
+.saved-script-list li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.beat-list li.selected,
+.saved-script-list li.selected {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.beat-list-text,
+.saved-script-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.beat-list-name,
+.saved-script-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.beat-list-meta,
+.saved-script-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.required {
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: 0.1em;
+}
+
+/* 主役ではないボタン。フォームの外（動画を見るダイアログなど）で使い、.script-form の .plain と同じ見た目にする */
+.quiet-button {
+  box-sizing: border-box;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.quiet-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.quiet-button:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.quiet-button.danger:not(:disabled) {
+  color: var(--danger);
+}
+
+.quiet-button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* ---- 動画のコマを時間に沿って並べた帯（FilmStrip） */
+.film-strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.film-strip span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-position: center;
+  background-size: cover;
+}
+
+/* ---- 動画のコマの、止まった絵（StillFrame） */
+.still-frame {
+  display: block;
+  background: #000 center / cover;
+}
+
+/* フォームの外に置く主役のボタン。.script-form のボタンと同じ見た目 */
+.primary-button {
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+
+.primary-button:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.quiet-button:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* いくつかから1つを選ぶ、つながったボタン */
+.segments {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+.segments button {
+  flex: 1;
+  min-height: 2.4rem;
+  padding: 0.2rem 0.3rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.segments button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.segments button:hover {
+  background: var(--raised);
+}
+
+.segments button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.quiet-button.wide {
+  width: 100%;
+  min-height: 2.6rem;
+}
+
+.quiet-button.danger {
+  color: var(--danger);
+}

@@ -1,0 +1,449 @@
+/* 素材の画面と、素材の一覧（ほかの画面でも使い回す）・YouTube からの取り込み */
+
+.grid-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* 素材を名前で絞る欄（フォームの中でも、フォームの入力欄の幅にしない） */
+.grid-head input.asset-search {
+  box-sizing: border-box;
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+  max-width: 18rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.grid-head input.asset-search:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* 素材の種類の切り替え。選んでいるものは、明るい枠と文字にする（置く画面のボタンの見た目によらず、同じ形にする） */
+.asset-kinds {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.grid-head .asset-kinds button.plain {
+  min-height: 2rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.grid-head .asset-kinds button.plain:hover,
+.grid-head .asset-kinds button.plain.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.grid-head .asset-kinds button.plain.selected {
+  background: var(--raised);
+}
+
+/* 一覧の上の「素材を整理する」と「再読み込み」。右に寄せる */
+.grid-links {
+  display: flex;
+  gap: 1rem;
+  margin-left: auto;
+  font-size: 0.9rem;
+}
+
+/* 選ぶ画面のカード。押すと選び、選んだものは枠とチップで示す（フォームの中でも、フォームのボタンの見た目にしない） */
+.library .asset-select {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.library .asset-select {
+  transition: border-color 0.15s;
+}
+
+.library .asset-select:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.library .asset-select[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.library .asset-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.library .asset-select img,
+.library .asset-select video {
+  display: block;
+}
+
+/* 選んだかどうかを示すタグ */
+.library .chip {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.library .chip.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.assets-page > .note {
+  margin-bottom: 1rem;
+}
+
+.assets-beats {
+  margin-top: 2.5rem;
+}
+
+.library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library li {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.library img,
+.library video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #000;
+  object-fit: contain;
+}
+
+.library-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* ダウンロード・削除のアイコンのボタン（フォームの中に置いても、フォームのボタンの見た目にしない） */
+.library-actions .icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.library-actions .icon-button svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.library-actions .icon-button:hover {
+  background: var(--raised);
+}
+
+.library-actions .icon-button.danger {
+  color: var(--danger);
+}
+
+.library-actions .icon-button.danger:hover {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.assets {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.assets small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* YouTube からの取り込み */
+.youtube-import {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.youtube-url {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.youtube-url input {
+  flex: 1;
+  min-width: 0;
+}
+
+.script-form .youtube-url button {
+  flex: none;
+  padding: 0.5rem 1rem;
+}
+
+.youtube-editor {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.youtube-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.youtube-title strong {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.script-form .youtube-import button.plain {
+  justify-self: auto;
+}
+
+.youtube-player {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #000;
+}
+
+.youtube-player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* つまみが2つあるシークバー。同じ位置に重ねた2本の range のうち、つまみだけを触れるようにする */
+.range-slider {
+  position: relative;
+  height: 1.75rem;
+}
+
+.range-track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+  transform: translateY(-50%);
+}
+
+.range-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.range-slider input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  pointer-events: none;
+  appearance: none;
+}
+
+.range-slider input[type='range']::-webkit-slider-runnable-track {
+  background: none;
+}
+
+.range-slider input[type='range']::-moz-range-track {
+  background: none;
+}
+
+.range-slider input[type='range']::-webkit-slider-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: grab;
+  pointer-events: auto;
+  appearance: none;
+}
+
+.range-slider input[type='range']::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.range-slider input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.range-values {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* 開始・終了のそれぞれ。時刻の入力欄と、少しずつずらすボタン */
+.range-time {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.range-time label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.range-time input {
+  width: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-nudges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.range-nudges button {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-length {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.range-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* 「この範囲を取り込む」と「キャンセル」を横に並べる */
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* 音声の素材のカード。絵が無いので、音符を大きく出す */
+.library .audio-card {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.library .audio-icon {
+  font-size: 2.5rem;
+  color: var(--muted);
+}
+
+.library-audio {
+  width: 100%;
+  height: 2rem;
+}
+
+/* 素材のカードの下の、名前と保存した日時 */
+.library-caption {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.library-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-caption small {
+  color: var(--muted);
+}
+
+/* 名前を変える入力欄。名前の場所にそのまま出す（フォームの中でも、フォームの入力欄の大きさにしない） */
+.library-caption .library-rename {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}

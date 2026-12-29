@@ -1,0 +1,187 @@
+/* 画面の上に重ねるもの。動画のダイアログと、「元に戻す」の知らせ */
+
+/* 作った動画を大きく再生するダイアログ。余白は中の要素に付け、枠の外を押したときだけ閉じるようにする */
+.video-dialog {
+  box-sizing: border-box;
+  width: min(56rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.video-dialog::backdrop {
+  background: color-mix(in srgb, var(--shadow) 60%, transparent);
+}
+
+/* 縦の動画は左に置き、右に名前と操作。横の動画は上に大きく置く */
+.video-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  padding: 1rem;
+}
+
+.video-dialog-body.vertical {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.video-dialog-player {
+  display: block;
+  border-radius: 6px;
+  background: #000;
+}
+
+.video-dialog-player.vertical {
+  height: min(44rem, calc(100vh - 6rem));
+  aspect-ratio: 9 / 16;
+}
+
+.video-dialog-player.horizontal {
+  width: 100%;
+  max-height: 65vh;
+  aspect-ratio: 16 / 9;
+}
+
+.video-dialog-side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.video-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.video-dialog-head h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.video-dialog-head .quiet-button {
+  flex: none;
+}
+
+.video-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.video-dialog-rename {
+  gap: 0.35rem;
+}
+
+.video-dialog .error {
+  margin: 0;
+}
+
+.video-dialog-edit {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.video-dialog-edit summary {
+  cursor: pointer;
+}
+
+.video-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.video-edit p {
+  margin: 0;
+}
+
+/* 狭い画面では、動画の下に名前と操作を置く。操作まで見えるよう、縦の動画は少し低くする */
+@media (max-width: 40rem) {
+  .video-dialog-body.vertical {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .video-dialog-player.vertical {
+    justify-self: center;
+    height: 55vh;
+  }
+}
+
+/* ---- 削除したあとの「元に戻す」の知らせ */
+/* 画面の下の真ん中に、貼り付いた帯の上に出す。帯・ヘッダー・メニューのどれにも隠れないよう、いちばん手前に置く */
+.undo-notice {
+  position: fixed;
+  right: 0;
+  bottom: min(calc(var(--undo-notice-bar, 0px) + 1rem), calc(100vh - 10rem));
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(40rem, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.undo-notice-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.undo-notice-text p {
+  margin: 0;
+}
+
+.undo-notice-text .error {
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.6rem;
+}
+
+/* 知らせの面と同じ色にならないよう、地の色にして見分ける */
+.undo-notice .quiet-button {
+  flex: none;
+  background: var(--bg);
+}
+
+.undo-notice .quiet-button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* 作った動画から新しい作品を作るボタンと、直せないことの断り */
+.new-project {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.new-project small {
+  color: var(--muted);
+}
+
+.new-project .error {
+  margin: 0;
+}
