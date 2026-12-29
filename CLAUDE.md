@@ -27,6 +27,7 @@ docker compose down                   # 停止
 docker compose exec backend uv add <パッケージ>        # Pythonの依存を追加
 docker compose exec frontend npm install <パッケージ>  # フロントの依存を追加
 docker compose exec backend uv run pytest              # バックエンドのテスト
+docker compose exec frontend npm test                  # フロントのテスト（`frontend/tests/`。`modules/` の純粋関数）
 docker compose exec frontend npx vue-tsc -b            # 型チェック
 docker compose exec frontend npm run lint              # lint
 ```
@@ -104,6 +105,7 @@ docker compose exec frontend npm run lint              # lint
 | `types/` | 型の定義 |
 
 - 画面は、作品の一覧（`#/projects`。最初に開く）・作品の編集（`#/projects/<ID>`）・素材（`#/assets`）・設定（`#/settings`。「全般」と「使い方」`#/settings/guide` のタブ）・Beat Editor（`#/beats`）だけ（`modules/navigation.ts`、`composables/useNavigation.ts`）。ヘッダーには「作品」「素材」「設定」のリンク（`HEADER_LINKS`、`components/HeaderLinks.vue`）と通知のベルだけを置く。画面は URL に合わせるので、再読み込みや「戻る」でも保たれる。知らない URL と、今は無い画面（前の Import・Shorts・Scenario・Narration・AI Video・Jobs など）の URL では、作品の一覧を開く。ルーターのライブラリは使っていない。
+- 画面を移ったら先頭から見せ、「戻る」「進む」と再読み込みでは前の位置に戻す（`composables/useScrollMemory.ts`、計算は `modules/scrollMemory.ts`）。履歴の1件ごとの番号を `history.state` の `entry` に入れて見分けるので、`history.replaceState()` を呼ぶときは `history.state` をそのまま渡す。スクロールの位置はブラウザーに任せない（`history.scrollRestoration = 'manual'`）。
 - 作品の一覧（`components/ProjectsPage.vue`）は、上に始め方3つ（ファイルを置く・YouTube の URL・AIの台本から動画を作る。`composables/useProjectStart.ts`）、その下に作品のカード（`ProjectCard.vue`。「⋯」のメニューで複製・動画の保存・名前の変更・削除。`useProjectActions.ts`）と、今ある作品のものでない動画（「そのほかの完成した動画」）を並べる。YouTube の欄（`components/YoutubeImport.vue`）は、編集画面の足すものの一覧と使い回し、出す・出さないは `modules/youtube.ts` の `SHOW_YOUTUBE_IMPORT` の1か所で決める。 「AIの台本から動画を作る」は、APIキーを確かめてから作品を作って開き、右の欄に台本を作る前の確認を出す。
 - 作品の書き出し（`composables/useProjectExport.ts`、`components/ExportPanel.vue`）は、今の内容を保存してから依頼し、編集の画面にとどまったまま右の欄に進み具合とできた動画を出す。書き出すたびに版が増え、前の版も残る。
 - 作った動画は、押すとダイアログ（`VideoDialog.vue`。`App.vue` に1つだけ置く）で再生・新しい作品にする・ダウンロード・名前の変更・削除・AIでの修正ができる。一覧は `composables/useVideoLibrary.ts` に1つだけ持ち、作品の一覧・書き出しの欄・編集画面の足すものの一覧で同じものを見る。「AIで直す」は、AIで作った動画と、種類の分からない15秒以下の動画にだけ出す（長い動画を有料のAIに送らないため。`modules/video.ts` の `canEditWithAi()`）。何十本も並べるときは、見えてから読み込む `SavedVideoThumbnail.vue` を使う。
