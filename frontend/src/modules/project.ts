@@ -70,7 +70,7 @@ export function projectOfText(text: string): ProjectInput {
 // 書き出しの状態
 export function projectStatus(project: Pick<ProjectSummary, 'exports' | 'changed'>): Localized {
   if (project.exports.length === 0) return { en: 'Editing', ja: '編集中' }
-  if (project.changed) return { en: 'Changed since export', ja: '書き出し後に変更あり' }
+  if (project.changed) return { en: 'Changed', ja: '変更あり' }
   return { en: 'Exported', ja: '書き出し済み' }
 }
 

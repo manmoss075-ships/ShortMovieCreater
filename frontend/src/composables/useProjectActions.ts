@@ -12,7 +12,7 @@ import { useUndoNotice } from './useUndoNotice.ts'
 // 作品の一覧での操作（名前を変える・複製・消す）ができなかった理由
 const error = ref<string | Localized | null>(null)
 
-const NOT_SAVED: Localized = {
+export const NOT_SAVED: Localized = {
   en: 'The latest changes to this project are not saved yet. Open it to check.',
   ja: 'この作品には、まだ保存できていない変更があります。開いて確かめてください。',
 }

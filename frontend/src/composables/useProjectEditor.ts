@@ -133,6 +133,20 @@ function openCreate() {
   else go('new')
 }
 
+// 編集中の作品を保存して閉じ、新しい作品を始める画面を開く。保存できなければ、閉じずに false
+async function startNew(): Promise<boolean> {
+  const id = openId.value
+  if (id !== null && phase.value === 'ready') {
+    const current = saver.value
+    if (!(await saveNow()) || !current || isDirty(current)) return false
+  }
+  // 待っている間に別の作品を開いていたら、そちらは閉じない
+  if (openId.value !== id) return true
+  if (id !== null) closeProject(id)
+  go('new')
+  return true
+}
+
 // 開けなかった作品を、もう一度開く
 function reopen() {
   if (openId.value) void load(openId.value)
@@ -177,7 +191,7 @@ async function receive(apply: () => void): Promise<boolean> {
   return false
 }
 
-// 消した作品を閉じる。保存できていない分の控えは残す（元に戻したときのため）
+// 作品を閉じる（消したとき・新しく作るとき）。保存できていない分の控えは残す（元に戻したときのため）
 export function closeProject(id: string) {
   stopSaver(id, false)
   if (openId.value !== id) return
@@ -222,5 +236,5 @@ function retrySave() {
 }
 
 export function useProjectEditor() {
-  return { openId, phase, openError, saveState, saveError, openProject, openCreate, reopen, saveNow, receive, retrySave, discardAndReload }
+  return { openId, phase, openError, saveState, saveError, openProject, openCreate, startNew, reopen, saveNow, receive, retrySave, discardAndReload }
 }

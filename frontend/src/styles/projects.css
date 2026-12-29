@@ -3,7 +3,7 @@
 /* 作った動画のカード。縦の動画がほとんどなので、縦長の枠に全体を収めて並べる */
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
   gap: var(--space-16);
   margin: var(--space-16) 0 0;
   padding: 0;
@@ -61,58 +61,15 @@
 
 /* 作品の一覧。カードを並べるので、幅を広く使う */
 main.page-projects {
-  max-width: 85rem;
-}
-
-.projects-page h2 {
-  margin: 0;
+  max-width: none;
+  padding: var(--space-16) var(--space-24) var(--space-32);
 }
 
 .projects-page > .error {
   margin: var(--space-16) 0 0;
 }
 
-/* 新しい動画を作る。左にファイルを置くところ、右に YouTube と AI。狭ければ縦に並べる */
-.project-starts {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: var(--space-16);
-  margin-top: var(--space-12);
-}
-
-.project-starts.choosing {
-  grid-template-columns: minmax(0, 42rem);
-}
-
-.project-drop {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--space-12);
-  box-sizing: border-box;
-  min-height: 11rem;
-  padding: var(--space-24);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-  text-align: center;
-}
-
-.project-drop.dragging {
-  border-color: var(--accent);
-  background: var(--raised);
-}
-
-.project-drop strong {
-  font-size: var(--text-20);
-}
-
-.project-other-starts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-16);
-}
-
+/* 始め方の欄（YouTube の取り込み・AIの台本） */
 .project-start {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -390,15 +347,20 @@ main.page-new {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-8) var(--space-24);
-  min-height: 2.6rem;
-  margin-top: var(--space-32);
+  gap: var(--space-8) var(--space-16);
+}
+
+.projects-head .segments button {
+  flex: none;
+  padding: 0 var(--space-16);
+  font-size: var(--text-14);
 }
 
 /* 作品を名前で探す欄。虫眼鏡は欄の中の左端に重ねる */
 .project-search {
   position: relative;
-  width: 15rem;
+  width: 12.5rem;
+  margin-left: auto;
 }
 
 .project-search .icon {
@@ -416,16 +378,16 @@ main.page-new {
 
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
   /* 名前を変えている間、隣のカードが一緒に伸びて「⋯」がずれないようにする */
   align-items: start;
   gap: var(--space-24) var(--space-16);
-  margin: var(--space-12) 0 0;
+  margin: var(--space-16) 0 0;
   padding: 0;
   list-style: none;
 }
 
-/* カード。絵と名前を押すと開き、右下の「⋯」でメニューを開く */
+/* カード。絵と名前を押すと開き、絵の右上の「⋯」か右クリックでメニューを開く */
 .project-card {
   position: relative;
   min-width: 0;
@@ -440,7 +402,7 @@ main.page-new {
 .project-cover {
   display: block;
   overflow: hidden;
-  aspect-ratio: 9 / 14;
+  aspect-ratio: 9 / 16;
   border-radius: var(--radius-8);
   outline: 2px solid transparent;
   outline-offset: 2px;
@@ -460,19 +422,31 @@ main.page-new {
   object-fit: contain;
 }
 
+/* 場面が無い・もとのファイルが無い作品 */
+.project-cover.empty {
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+/* 長さを重ねる */
+.project-card-cover {
+  position: relative;
+  display: block;
+}
+
 .project-cover.portrait video,
 .project-cover.portrait img {
   object-fit: cover;
 }
 
-/* 右に「⋯」の分を空ける */
 .project-card-text {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   min-height: 2.9rem;
   margin-top: var(--space-8);
-  padding-right: var(--space-32);
   line-height: 1.45;
 }
 
@@ -483,20 +457,33 @@ main.page-new {
 }
 
 .project-card-text small {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   color: var(--muted);
 }
 
-.project-card-text small.changed {
+.project-card-text .changed {
+  margin-right: var(--space-4);
   color: var(--accent);
 }
 
-.project-card-more {
-  position: absolute;
-  right: 0;
-  bottom: var(--space-4);
+.project-card-text .exported {
+  display: flex;
+  color: var(--ok);
 }
 
-.project-card-more[aria-expanded='true'] {
+/* 絵の上でも読めるよう、地を敷く */
+.project-card .project-card-more {
+  position: absolute;
+  top: var(--space-8);
+  right: var(--space-8);
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  color: var(--text);
+}
+
+.project-card .project-card-more:hover:not(:disabled),
+.project-card .project-card-more[aria-expanded='true'] {
   background: var(--raised);
 }
 
@@ -520,10 +507,6 @@ main.page-new {
   background: var(--surface);
 }
 
-.project-importing .project-card-text {
-  padding-right: 0;
-}
-
 .project-import-error {
   overflow: auto;
   max-height: 100%;
@@ -532,17 +515,11 @@ main.page-new {
   overflow-wrap: anywhere;
 }
 
-.projects-videos {
-  margin-top: var(--space-32);
-}
-
 @media (max-width: 48rem) {
-  .project-starts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  main.page-new {
-    padding: var(--space-16);
+  main.page-new,
+  main.page-projects {
+    padding-right: var(--space-16);
+    padding-left: var(--space-16);
   }
 
   .start-recent ul {
@@ -552,7 +529,17 @@ main.page-new {
 
 @media (max-width: 30rem) {
   .project-search {
+    flex: 1;
+    width: auto;
+    margin: 0;
+  }
+
+  .projects-head .segments {
     width: 100%;
+  }
+
+  .projects-head .segments button {
+    flex: 1;
   }
 
   .project-grid {

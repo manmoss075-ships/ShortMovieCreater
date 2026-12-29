@@ -4,13 +4,15 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { formatDay, MAX_PROJECT_TITLE_LENGTH, projectStatus, UNTITLED_PROJECT } from '../modules/project.ts'
+import { formatDuration } from '../modules/video.ts'
 import type { ProjectSummary } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import AppMenu from './AppMenu.vue'
 import IconButton from './IconButton.vue'
 import MenuItem from './MenuItem.vue'
 import ProjectCover from './ProjectCover.vue'
 
-// 作品の一覧のカード。押すと開き、「…」のメニューから、複製・動画の保存・名前の変更・削除ができる
+// 作品の一覧のカード。押すと開き、絵に重ねた「…」か右クリックのメニューから、複製・動画の保存・名前の変更・削除ができる
 const props = defineProps<{ project: ProjectSummary }>()
 
 const { goProject } = useNavigation()
@@ -18,11 +20,7 @@ const { rename, copy, remove } = useProjectActions()
 const { t } = useLocale()
 
 const name = computed(() => props.project.title || t(UNTITLED_PROJECT))
-// 書き出したあとに変えたものは、気づけるように日付を付けずに目立たせる
-const meta = computed(() => {
-  const status = t(projectStatus(props.project))
-  return props.project.changed ? status : `${status}${t({ en: ' · ', ja: '・' })}${t(formatDay(props.project.updated_at))}`
-})
+const length = computed(() => (props.project.seconds > 0 ? formatDuration(props.project.seconds) : ''))
 // 最後に書き出した動画
 const latest = computed(() => props.project.exports[0] ?? null)
 
@@ -30,7 +28,23 @@ const latest = computed(() => props.project.exports[0] ?? null)
 
 const menuButton = ref<InstanceType<typeof IconButton> | null>(null)
 const opened = ref(false)
+// 右クリックで開いたときの、押した位置。「…」から開いたなら null
+const point = ref<{ x: number; y: number } | null>(null)
 const busy = ref(false)
+
+function toggleMenu() {
+  point.value = null
+  opened.value = !opened.value
+}
+
+// 名前を書いている間は、文字のためのブラウザーのメニューのままにする
+function onContextMenu(event: MouseEvent) {
+  if (renaming.value) return
+  event.preventDefault()
+  if (busy.value) return
+  point.value = { x: event.clientX, y: event.clientY }
+  opened.value = true
+}
 
 async function choose(action: () => Promise<unknown>) {
   opened.value = false
@@ -83,12 +97,21 @@ function onRenameKey(event: KeyboardEvent) {
 </script>
 
 <template>
-  <li class="project-card">
+  <li class="project-card" @contextmenu="onContextMenu">
     <a :href="`#/projects/${project.id}`" class="project-card-open" @click.prevent="goProject(project.id)">
-      <ProjectCover :key="project.cover?.url" :cover="project.cover" />
+      <span class="project-card-cover">
+        <ProjectCover :key="project.cover?.url" :cover="project.cover" />
+        <span v-if="length" class="video-duration" :aria-label="t({ en: `Duration ${length}`, ja: `長さ ${length}` })">{{ length }}</span>
+      </span>
       <span class="project-card-text">
         <strong v-if="!renaming" :title="name">{{ name }}</strong>
-        <small v-if="!renaming" :class="{ changed: project.changed }">{{ meta }}</small>
+        <small v-if="!renaming">
+          <span v-if="project.changed" class="changed">{{ t(projectStatus(project)) }}</span>
+          <span v-else-if="latest" class="exported" :title="t(projectStatus(project))">
+            <AppIcon name="circle-check" :size="16" /><span class="visually-hidden">{{ t(projectStatus(project)) }}</span>
+          </span>
+          {{ t(formatDay(project.updated_at)) }}
+        </small>
       </span>
     </a>
 
@@ -116,10 +139,10 @@ function onRenameKey(event: KeyboardEvent) {
       :disabled="busy"
       aria-haspopup="menu"
       :aria-expanded="opened"
-      @click="opened = !opened"
+      @click="toggleMenu"
     />
 
-    <AppMenu v-if="opened" :label="{ en: `Actions for ${name}`, ja: `${name}への操作` }" :anchor="menuButton?.element" align="end" @close="opened = false">
+    <AppMenu v-if="opened" :key="point ? `${point.x},${point.y}` : 'button'" :label="{ en: `Actions for ${name}`, ja: `${name}への操作` }" :anchor="point ? null : menuButton?.element" :point="point" align="end" @close="opened = false">
       <MenuItem icon="pencil" :label="{ en: 'Open and edit', ja: '開いて直す' }" @click="goProject(project.id)" />
       <MenuItem icon="copy" :label="{ en: 'Duplicate as a new version', ja: '複製して別の版を作る' }" @click="choose(() => copy(project.id))" />
       <!-- 最後に書き出したもの -->
