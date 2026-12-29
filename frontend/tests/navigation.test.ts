@@ -25,3 +25,10 @@ test('作品を直している間は、ヘッダーの「制作」にいる', ()
   assert.equal(currentLink('project'), 'new')
   assert.equal(currentLink('projects'), 'projects')
 })
+
+test('使い方は、今の URL と、設定の中のタブだったころの URL のどちらでも開く', () => {
+  assert.equal(hashOf({ tab: 'guide' }), '#/guide')
+  assert.deepEqual(parseHash('#/guide'), { tab: 'guide', projectId: null })
+  assert.deepEqual(parseHash('#/settings/guide'), { tab: 'guide', projectId: null })
+  assert.equal(currentLink('guide'), 'guide')
+})

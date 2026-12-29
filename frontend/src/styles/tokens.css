@@ -83,5 +83,5 @@
 /* ヘッダーの高さ。スクロールで隠れないよう、上に貼り付ける要素やスクロール先の位置をこの分ずらす。
    実際の高さは composables/useHeaderHeight.ts が測って入れ直す（タブが折り返すと変わるため） */
 :root {
-  --header-height: 4rem;
+  --header-height: 3.5rem;
 }

@@ -21,6 +21,7 @@ import EditorContents from './EditorContents.vue'
 import EditorHead from './EditorHead.vue'
 import EditorSide from './EditorSide.vue'
 import EditorStage from './EditorStage.vue'
+import ProjectSaveProblem from './ProjectSaveProblem.vue'
 import RangePicker from './RangePicker.vue'
 import SourcePanel from './SourcePanel.vue'
 
@@ -255,6 +256,7 @@ onBeforeUnmount(() => {
         <EditorStage :preview="preview" :on-edit-wheel="onEditWheel" />
         <!-- 知らせは、プレビューの大きさを変えないよう、上に重ねて出す -->
         <div class="editor-notices">
+          <ProjectSaveProblem />
           <p v-if="error" class="error" role="alert">
             {{ error }}
             <button type="button" class="button-quiet inline" @click="error = ''">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>

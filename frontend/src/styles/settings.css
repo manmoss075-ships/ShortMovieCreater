@@ -1,16 +1,17 @@
-/* 設定の画面と、その中の「使い方」 */
+/* 設定と、使い方の画面。文を読むので、幅を絞って左にそろえる */
+.settings-page,
+.guide-page {
+  max-width: 40rem;
+}
 
 .settings-section {
   margin-bottom: var(--space-24);
 }
 
-/* 設定のページの中のタブ（全般・使い方） */
-.settings-page h2 {
-  margin-top: 0;
-}
 
-.settings-tabs {
-  margin: 0 0 var(--space-24);
+.settings-page h2,
+.guide-page h2 {
+  margin-top: 0;
 }
 
 .settings-page h3 {
