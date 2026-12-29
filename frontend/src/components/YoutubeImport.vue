@@ -209,8 +209,8 @@ function useCurrent(handle: 'start' | 'end') {
       <template v-if="use === 'project'">
         {{
           t({
-            en: `Downloads part of the video (up to ${MAX_IMPORT_SECONDS} seconds) in the best quality. It shows as "Importing" in the list and becomes a project when it finishes.`,
-            ja: `動画の一部（${MAX_IMPORT_SECONDS}秒まで）を最高画質でダウンロードします。取り込んでいる間は、一覧に「取り込み中」と出ます。終わると作品になります。`,
+            en: `Downloads part of the video (up to ${MAX_IMPORT_SECONDS} seconds) in the best quality. It shows as "Importing" among your projects and becomes a project when it finishes.`,
+            ja: `動画の一部（${MAX_IMPORT_SECONDS}秒まで）を最高画質でダウンロードします。取り込んでいる間は、作品の並びに「取り込み中」と出ます。終わると作品になります。`,
           })
         }}
       </template>

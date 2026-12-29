@@ -23,8 +23,8 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     title: { en: 'Drop your videos and photos', ja: '動画や写真を置く' },
     text: {
-      en: 'Open Projects at the top and drop your videos and photos to make a new project.',
-      ja: '上の「作品」を開いて動画や写真を置くと、新しい作品ができます。',
+      en: 'Open Create at the top and drop your videos and photos to start a new project.',
+      ja: '上の「制作」を開いて動画や写真を置くと、新しい作品ができます。',
     },
     image: 'project-1.png',
   },
