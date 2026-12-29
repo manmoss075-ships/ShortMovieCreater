@@ -61,9 +61,11 @@ function onDragEnd() {
   dragging.value = false
 }
 
-// ドラッグの間はマウスの動きが届かない。届いたなら、もう終わっている（ドラッグしていたものが途中で消えると、dragend は届かない）
+// ドラッグの間はマウスの動きが届かない。届いたなら、もう終わっている（ドラッグしていたものが途中で消えると、dragend は届かない。
+// やめたときに dragleave が届かなくても、「ここにドロップ」を残さない）
 function onPointerMove() {
   fromPage = false
+  dragging.value = false
 }
 
 // アプリ全体で1回だけ呼ぶ（App.vue）
