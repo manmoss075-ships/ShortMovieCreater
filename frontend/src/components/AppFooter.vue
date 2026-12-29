@@ -20,7 +20,7 @@ function toTop() {
     <div class="footer-inner">
       <p class="footer-name">ShortMovieCreater</p>
 
-      <button type="button" class="footer-top" @click="toTop">
+      <button type="button" class="button-quiet footer-top" @click="toTop">
         {{ t({ en: 'Back to top', ja: 'ページの先頭へ' }) }}
       </button>
     </div>

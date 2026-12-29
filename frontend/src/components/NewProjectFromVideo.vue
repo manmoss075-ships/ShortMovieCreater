@@ -24,11 +24,11 @@ const here = computed(() => tab.value === 'project' && project.value?.id === ope
 
 <template>
   <div v-if="!here" class="new-project">
-    <button v-if="project" type="button" class="quiet-button" @click="openProject(project.id)">
+    <button v-if="project" type="button" class="button" @click="openProject(project.id)">
       {{ t({ en: 'Open the project of this video', ja: 'この動画の作品を開く' }) }}
     </button>
     <template v-else>
-      <button type="button" class="quiet-button" :disabled="creating" @click="startFromVideo(video)">
+      <button type="button" class="button" :disabled="creating" @click="startFromVideo(video)">
         {{ t({ en: 'Start a new project with this video', ja: 'この動画で新しい作品を作る' }) }}
       </button>
       <small>{{

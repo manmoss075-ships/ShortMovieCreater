@@ -186,8 +186,8 @@ async function onEditBeat() {
     {{ t({ en: 'Repeat to the end of the video', ja: '動画の終わりまで繰り返す' }) }}
   </label>
 
-  <button v-if="!clip.speech" type="button" class="quiet-button wide" @click="openMusic(clip.key)">{{ t({ en: 'Change the music', ja: '別の曲にする' }) }}</button>
-  <button v-if="clip.beatId" type="button" class="quiet-button wide" @click="onEditBeat">{{ t({ en: 'Edit this beat', ja: 'このビートを直す' }) }}</button>
+  <button v-if="!clip.speech" type="button" class="button wide" @click="openMusic(clip.key)">{{ t({ en: 'Change the music', ja: '別の曲にする' }) }}</button>
+  <button v-if="clip.beatId" type="button" class="button wide" @click="onEditBeat">{{ t({ en: 'Edit this beat', ja: 'このビートを直す' }) }}</button>
 
   <details>
     <summary>{{ t({ en: 'Set by numbers', ja: '位置と回数を数字で決める' }) }}</summary>
@@ -218,6 +218,6 @@ async function onEditBeat() {
     <p class="hint">{{ t({ en: `Total ${audioLength(clip).toFixed(1)}s`, ja: `合計${audioLength(clip).toFixed(1)}秒` }) }}</p>
   </details>
   <div class="side-actions">
-    <button type="button" class="quiet-button danger" @click="remove(clip.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+    <button type="button" class="button danger" @click="remove(clip.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
   </div>
 </template>

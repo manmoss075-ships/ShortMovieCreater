@@ -44,7 +44,7 @@ onMounted(reload)
     <section class="assets-beats">
       <div class="section-head">
         <h2>{{ t({ en: 'Your beats', ja: '自分で作ったビート' }) }}</h2>
-        <button type="button" class="quiet-button" @click="openBeat(null)">{{ t({ en: 'Make a beat', ja: 'ビートを作る' }) }}</button>
+        <button type="button" class="button" @click="openBeat(null)">{{ t({ en: 'Make a beat', ja: 'ビートを作る' }) }}</button>
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-else-if="!loading && beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
@@ -54,7 +54,7 @@ onMounted(reload)
             <span class="beat-list-name">{{ beat.name }}</span>
             <span class="beat-list-meta">{{ formatDuration(beat.seconds) }}{{ t({ en: ' · ', ja: '・' }) }}{{ formatSavedAt(beat.updated_at) }}</span>
           </span>
-          <button type="button" class="link" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
+          <button type="button" class="button-quiet" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
         </li>
       </ul>
     </section>

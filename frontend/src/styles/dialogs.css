@@ -10,11 +10,11 @@
   padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-12);
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+  --field: var(--bg);
 }
 
 .video-dialog::backdrop {
@@ -25,8 +25,8 @@
 .video-dialog-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem 1.5rem;
-  padding: 1rem;
+  gap: var(--space-16) var(--space-24);
+  padding: var(--space-16);
 }
 
 .video-dialog-body.vertical {
@@ -35,7 +35,7 @@
 
 .video-dialog-player {
   display: block;
-  border-radius: 6px;
+  border-radius: var(--radius-8);
   background: #000;
 }
 
@@ -53,7 +53,7 @@
 .video-dialog-side {
   display: grid;
   align-content: start;
-  gap: 1rem;
+  gap: var(--space-16);
   min-width: 0;
 }
 
@@ -61,7 +61,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-16);
 }
 
 .video-dialog-head h3 {
@@ -70,18 +70,18 @@
   overflow-wrap: anywhere;
 }
 
-.video-dialog-head .quiet-button {
+.video-dialog-head .button {
   flex: none;
 }
 
 .video-dialog-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-8);
 }
 
 .video-dialog-rename {
-  gap: 0.35rem;
+  gap: var(--space-4);
 }
 
 .video-dialog .error {
@@ -89,7 +89,7 @@
 }
 
 .video-dialog-edit {
-  padding-top: 0.75rem;
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 
@@ -100,8 +100,8 @@
 .video-edit {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
 }
 
 .video-edit p {
@@ -130,23 +130,23 @@
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-16);
   box-sizing: border-box;
   width: fit-content;
   max-width: min(40rem, calc(100vw - 2rem));
   margin: 0 auto;
-  padding: 0.6rem 0.75rem 0.6rem 1rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
+  border-radius: var(--radius-8);
   background: var(--raised);
   color: var(--text);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+  --button-face: var(--bg);
 }
 
 .undo-notice-text {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
+  font-size: var(--text-14);
   line-height: 1.5;
 }
 
@@ -155,18 +155,16 @@
 }
 
 .undo-notice-text .error {
-  margin-top: 0.4rem;
-  padding: 0.35rem 0.6rem;
+  margin-top: var(--space-8);
+  padding: var(--space-4) var(--space-8);
 }
 
 /* 知らせの面と同じ色にならないよう、地の色にして見分ける */
-.undo-notice .quiet-button {
+.undo-notice .button {
   flex: none;
-  background: var(--bg);
 }
 
-.undo-notice .quiet-button[aria-disabled='true'] {
-  border-color: var(--line);
+.undo-notice .button[aria-disabled='true'] {
   color: var(--muted);
   cursor: not-allowed;
 }
@@ -175,7 +173,7 @@
 .new-project {
   display: grid;
   justify-items: start;
-  gap: 0.35rem;
+  gap: var(--space-4);
 }
 
 .new-project small {
@@ -195,14 +193,14 @@
   display: grid;
   place-content: center;
   border: 2px dashed var(--accent);
-  border-radius: 12px;
+  border-radius: var(--radius-12);
   background: color-mix(in srgb, var(--bg) 55%, transparent);
   pointer-events: none;
 }
 
 .file-drop-hint strong {
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
+  padding: var(--space-12) var(--space-24);
+  border-radius: var(--radius-8);
   background: var(--raised);
-  font-size: 1.2rem;
+  font-size: var(--text-20);
 }

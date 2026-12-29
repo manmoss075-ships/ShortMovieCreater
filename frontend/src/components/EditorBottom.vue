@@ -152,7 +152,7 @@ function onContextPlay() {
       <span class="movie-time">{{ formatClock(playhead, timelineOpen) }} / {{ formatClock(total, timelineOpen) }}</span>
       <TimelineTools v-if="timelineOpen" @add-subtitle="emit('addSubtitle')" @fit="showAll" @clear="emit('clear')" />
       <OverviewStrip v-else />
-      <button type="button" class="quiet-button timeline-toggle" :aria-expanded="timelineOpen" @click="setTimelineOpen(!timelineOpen)">
+      <button type="button" class="button timeline-toggle" :aria-expanded="timelineOpen" @click="setTimelineOpen(!timelineOpen)">
         {{ timelineOpen ? t({ en: 'Close timeline', ja: 'タイムラインを閉じる' }) : t({ en: 'Open timeline', ja: 'タイムラインを開く' }) }}
       </button>
     </div>

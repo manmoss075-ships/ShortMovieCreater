@@ -47,7 +47,7 @@ function showExport() {
 
 <template>
   <header class="editor-head">
-    <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
+    <a class="button-quiet" href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
     <input
       v-if="editing"
       ref="field"
@@ -67,24 +67,24 @@ function showExport() {
     </h1>
     <ProjectSaveState />
     <span class="editor-head-gap" />
-    <button v-if="exportHidden" type="button" class="link" @click="showExport">
+    <button v-if="exportHidden" type="button" class="button-quiet" @click="showExport">
       {{ exporting ? t({ en: 'See progress', ja: '進み具合を見る' }) : t({ en: 'See the export', ja: '書き出しを見る' }) }}
     </button>
-    <button type="button" class="quiet-button" :title="t({ en: 'Undo (⌘Z / Ctrl+Z)', ja: '元に戻す（⌘Z / Ctrl+Z）' })" :aria-label="t({ en: 'Undo', ja: '元に戻す' })" :disabled="!canUndo" @click="undo">
+    <button type="button" class="button-icon" :title="t({ en: 'Undo (⌘Z / Ctrl+Z)', ja: '元に戻す（⌘Z / Ctrl+Z）' })" :aria-label="t({ en: 'Undo', ja: '元に戻す' })" :disabled="!canUndo" @click="undo">
       <span aria-hidden="true">↶</span>
     </button>
-    <button type="button" class="quiet-button" :title="t({ en: 'Redo (⇧⌘Z / Ctrl+Y)', ja: 'やり直す（⇧⌘Z / Ctrl+Y）' })" :aria-label="t({ en: 'Redo', ja: 'やり直す' })" :disabled="!canRedo" @click="redo">
+    <button type="button" class="button-icon" :title="t({ en: 'Redo (⇧⌘Z / Ctrl+Y)', ja: 'やり直す（⇧⌘Z / Ctrl+Y）' })" :aria-label="t({ en: 'Redo', ja: 'やり直す' })" :disabled="!canRedo" @click="redo">
       <span aria-hidden="true">↷</span>
     </button>
     <button
       type="button"
-      :class="['quiet-button', 'editor-orientation', orientation]"
+      :class="['button', 'editor-orientation', orientation]"
       :title="orientation === 'vertical' ? t({ en: 'Vertical (9:16). Press for horizontal', ja: '縦（9:16）。押すと横にします' }) : t({ en: 'Horizontal (16:9). Press for vertical', ja: '横（16:9）。押すと縦にします' })"
       @click="orientation = orientation === 'vertical' ? 'horizontal' : 'vertical'"
     >
       {{ orientation === 'vertical' ? t({ en: 'Vertical', ja: '縦' }) : t({ en: 'Horizontal', ja: '横' }) }}
     </button>
-    <button type="button" class="editor-export" :disabled="!canMake" :aria-busy="exporting" :title="problem && !exporting ? t(problem) : undefined" @click="emit('make')">
+    <button type="button" class="button-primary editor-export" :disabled="!canMake" :aria-busy="exporting" :title="problem && !exporting ? t(problem) : undefined" @click="emit('make')">
       {{ exporting ? t({ en: 'Exporting…', ja: '書き出し中…' }) : t({ en: 'Export', ja: '書き出す' }) }}
     </button>
   </header>

@@ -87,26 +87,26 @@ onBeforeUnmount(() => {
 <template>
   <div ref="menu" class="movie-context-menu" role="menu" :style="{ left: `${left}px`, top: `${top}px` }" @contextmenu.prevent>
     <p class="movie-context-title">{{ formatClock(seconds, true) }}</p>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('play'))">
+    <button type="button" role="menuitem" class="button-quiet" @click="choose(() => emit('play'))">
       ▶ {{ t({ en: 'Play from here', ja: 'ここから再生' }) }}
     </button>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('insertVideo'))">
+    <button type="button" role="menuitem" class="button-quiet" @click="choose(() => emit('insertVideo'))">
       🎬 {{ t({ en: 'Insert a video or image here…', ja: 'ここに動画・画像を挿入…' }) }}
     </button>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('placeAudio'))">
+    <button type="button" role="menuitem" class="button-quiet" @click="choose(() => emit('placeAudio'))">
       🎵 {{ t({ en: 'Place audio here…', ja: 'ここに音声を置く…' }) }}
     </button>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('addSubtitle'))">
+    <button type="button" role="menuitem" class="button-quiet" @click="choose(() => emit('addSubtitle'))">
       ✎ {{ t({ en: 'Add a subtitle here (T)', ja: 'ここに字幕を入れる（T）' }) }}
     </button>
     <hr />
-    <button type="button" role="menuitem" class="plain" :disabled="!canSplit" @click="choose(() => emit('split'))">
+    <button type="button" role="menuitem" class="button-quiet" :disabled="!canSplit" @click="choose(() => emit('split'))">
       ✂ {{ t({ en: 'Split here (S)', ja: 'ここで分ける（S）' }) }}
     </button>
     <button
       type="button"
       role="menuitem"
-      class="plain"
+      class="button-quiet"
       :disabled="!canSplit && joinTransition === null"
       :aria-expanded="transitionsOpen"
       @click="toggleTransitions"
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitemradio"
             :aria-checked="joinTransition === option.value"
-            :class="['plain', { current: joinTransition === option.value }]"
+            :class="['button-quiet', { current: joinTransition === option.value }]"
             @click="choose(() => emit('transition', option.value))"
           >
             {{ t(option.label) }}
@@ -136,11 +136,11 @@ onBeforeUnmount(() => {
         </template>
       </template>
     </div>
-    <button v-if="onClip" type="button" role="menuitem" class="plain" @click="choose(() => emit('remove'))">
+    <button v-if="onClip" type="button" role="menuitem" class="button-quiet" @click="choose(() => emit('remove'))">
       🗑 {{ t({ en: 'Remove this clip', ja: 'このクリップを外す' }) }}
     </button>
     <hr />
-    <button type="button" role="menuitem" class="plain" :disabled="!canMake" @click="choose(() => emit('make'))">
+    <button type="button" role="menuitem" class="button-quiet" :disabled="!canMake" @click="choose(() => emit('make'))">
       🎞 {{ t({ en: 'Export', ja: '書き出す' }) }}
     </button>
   </div>

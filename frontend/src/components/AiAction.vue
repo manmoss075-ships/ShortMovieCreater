@@ -61,12 +61,12 @@ onMounted(() => {
     <div v-if="state === 'confirm' && price" class="ai-confirm" role="group" :aria-label="t({ en: 'Check before asking the AI', ja: 'AIに頼む前の確かめ' })">
       <p role="status"><strong>{{ t(what) }}</strong><br />{{ t(price) }}</p>
       <div class="ai-confirm-buttons">
-        <button type="button" class="quiet-button" :disabled="blocked" @click="confirm">{{ t({ en: 'Ask the AI', ja: 'この内容で頼む' }) }}</button>
-        <button type="button" class="link" @click="cancel">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+        <button type="button" class="button" :disabled="blocked" @click="confirm">{{ t({ en: 'Ask the AI', ja: 'この内容で頼む' }) }}</button>
+        <button type="button" class="button-quiet" @click="cancel">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
       </div>
     </div>
     <template v-else>
-      <button type="button" class="quiet-button wide" :disabled="blocked || state !== 'idle'" @click="press">
+      <button type="button" class="button wide" :disabled="blocked || state !== 'idle'" @click="press">
         {{ state === 'checking' ? t({ en: 'Checking…', ja: '確かめています…' }) : state === 'running' ? t(RUNNING) : t(label) }}
       </button>
       <p v-if="problem" class="hint">{{ t(problem) }}</p>

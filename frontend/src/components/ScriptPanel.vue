@@ -121,7 +121,7 @@ const videoWhat = computed<Localized>(() => ({
   <div v-if="project" ref="root" class="script-panel">
     <div class="export-head">
       <h2>{{ t({ en: 'Have AI make a video', ja: 'AIに動画を作ってもらう' }) }}</h2>
-      <button type="button" class="link" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+      <button type="button" class="button-quiet" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
     </div>
     <AiWaiting v-if="movieWait" :wait="movieWait" :label="{ en: 'Making the video', ja: '動画を作っています' }" />
     <template v-if="busy">
@@ -225,10 +225,10 @@ const videoWhat = computed<Localized>(() => ({
               </label>
               <div class="script-form"><SceneShotFields v-model="script.scenes[index]!" /></div>
               <div class="side-actions">
-                <button type="button" class="quiet-button" @click="addScene(index)">{{ t({ en: 'Add a scene below', ja: 'この下に場面を足す' }) }}</button>
-                <button type="button" class="quiet-button danger" :disabled="script.scenes.length === 1" @click="removeScene(index)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+                <button type="button" class="button" @click="addScene(index)">{{ t({ en: 'Add a scene below', ja: 'この下に場面を足す' }) }}</button>
+                <button type="button" class="button danger" :disabled="script.scenes.length === 1" @click="removeScene(index)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
               </div>
-              <button v-if="rewriting?.index !== index" type="button" class="quiet-button wide" @click="rewriting = { index, text: '' }">
+              <button v-if="rewriting?.index !== index" type="button" class="button wide" @click="rewriting = { index, text: '' }">
                 {{ t({ en: 'Rewrite this scene of the script with AI…', ja: 'この場面の台本をAIで書き直す…' }) }}
               </button>
               <template v-else>

@@ -78,13 +78,13 @@ async function onFiles(event: Event) {
         <img v-else-if="asset.kind === 'image'" :src="asset.url" :alt="t({ en: `Reference ${index + 1} image`, ja: `参考${index + 1}の画像` })" />
         <VideoThumbnail v-else :src="asset.url" />
         <span>{{ marks[asset.id] }}</span>
-        <button type="button" class="link" :aria-label="t({ en: `Remove reference ${index + 1}`, ja: `参考${index + 1}を外す` })" @click="remove(asset.id)">
+        <button type="button" class="button-quiet" :aria-label="t({ en: `Remove reference ${index + 1}`, ja: `参考${index + 1}を外す` })" @click="remove(asset.id)">
           {{ t({ en: 'Remove', ja: '外す' }) }}
         </button>
       </li>
     </ul>
     <input ref="fileInput" type="file" multiple hidden :accept="ACCEPT" @change="onFiles" />
-    <button type="button" class="quiet-button" :disabled="uploading || full" @click="fileInput?.click()">
+    <button type="button" class="button" :disabled="uploading || full" @click="fileInput?.click()">
       {{ uploading ? t({ en: 'Uploading…', ja: 'アップロード中…' }) : t({ en: 'Choose files', ja: 'ファイルを選ぶ' }) }}
     </button>
     <details>
