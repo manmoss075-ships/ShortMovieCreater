@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>スマートフォン</title><style>
+:root{--base:#1c1c1b;--panel:#242423;--surface:#2d2d2b;--raised:#3a3a37;--line:#4d4c48;--text:#dedad1;--muted:#aba79f;--accent:#f0ece3;--on:#242423;--time:#d9656a;--ok:#9fb397;--danger:#de938f;
+--t-text:#3c473e;--t-audio:#443f31;--t-audio-line:#b9a679}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--base);color:var(--text);font:400 14px/1.5 'Noto Sans CJK JP','Hiragino Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none;padding:0}
+svg.i{width:20px;height:20px;flex:none;display:block;stroke-width:1.75}
+svg.i.s{width:16px;height:16px}
+svg.i.l{width:20px;height:20px}
+.app{height:100%;display:flex;flex-direction:column}
+/* ヘッダー */
+.top{height:56px;flex:none;display:flex;align-items:center;padding:0 16px;gap:16px;position:relative}
+.mark{width:28px;height:28px;flex:none}
+.tabs{display:flex;gap:4px}
+.tabs a{height:36px;padding:0 12px;border-radius:8px;display:flex;align-items:center;color:var(--muted);font-weight:500}
+.tabs a.on{background:var(--raised);color:var(--accent)}
+.name{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-weight:500}
+.name .i{color:var(--muted)}
+.grow{flex:1}
+.row{display:flex;align-items:center;gap:8px}
+.row.t{gap:4px}
+.ib{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--text);flex:none}
+.ib.q{color:var(--muted)}
+.ib.off{opacity:.35}
+.ib.sm{width:32px;height:32px}
+.ib.on{background:var(--raised);color:var(--accent)}
+.ib.danger{color:var(--danger)}
+.btn{height:36px;padding:0 16px;border-radius:8px;background:var(--raised);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;white-space:nowrap}
+.btn.p{background:var(--accent);color:var(--on);font-weight:700}
+.btn.g{background:none;color:var(--muted)}
+.btn.big{height:44px;padding:0 24px}
+.btn.wide{width:100%}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px;opacity:.7}
+/* 本体 */
+.main{flex:1;min-height:0;display:flex;gap:8px;padding:0 8px}
+.rail{width:64px;flex:none;display:flex;flex-direction:column;gap:4px;padding-top:4px}
+.rail a{height:58px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;line-height:1;color:var(--muted);font-weight:500}
+.rail a.on{background:var(--raised);color:var(--accent)}
+.panel{background:var(--panel);border-radius:12px;flex:none;overflow:hidden;display:flex;flex-direction:column}
+.panel.left{width:272px}
+.panel.right{width:272px}
+.ph{height:48px;flex:none;display:flex;align-items:center;padding:0 8px 0 16px;font-size:16px;font-weight:700;gap:2px}
+.pb{padding:0 16px 16px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.stage{flex:1;min-width:0;display:grid;place-items:center;position:relative}
+.canvas{position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:9/16}
+.canvas>img{width:100%;height:100%;object-fit:cover;display:block}
+.lab{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.lab b{font-weight:500;color:var(--text)}
+.seg{display:flex;background:var(--surface);border-radius:8px;padding:4px;gap:4px}
+.seg>*{flex:1;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap}
+.seg>.on{background:var(--raised);color:var(--accent);box-shadow:0 1px 2px #0006}
+.sl{display:flex;align-items:center;gap:12px}
+.sl .i{color:var(--muted)}
+.sl i{flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--text) var(--v),var(--raised) var(--v));position:relative}
+.sl i:after{content:'';position:absolute;left:var(--v);top:50%;width:14px;height:14px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 1px 3px #0008}
+.sl b{font-size:12px;font-weight:500;width:32px;text-align:right;color:var(--muted)}
+.thumb{position:relative;border-radius:8px;overflow:hidden;background:#000}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:6px;bottom:6px;font-size:11px;line-height:1;padding:4px;border-radius:4px;background:#000a;color:#fff}
+.more{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+/* 下の帯 */
+.dock{flex:none;margin:8px;background:var(--panel);border-radius:12px;padding:0 12px 8px}
+.tools{height:44px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.tools>:last-child{justify-content:flex-end}
+.play{width:32px;height:32px;border-radius:50%;background:var(--raised);color:var(--accent);display:grid;place-items:center}
+.play svg{fill:currentColor}
+.clock{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.clock b{color:var(--text);font-weight:500}
+.zoom{width:96px}
+.lanes{position:relative;background:var(--base);border-radius:8px;padding:0 0 8px 0;overflow:hidden}
+.ruler{height:18px;position:relative;font-size:11px;line-height:18px;color:var(--muted)}
+.ruler span{position:absolute;padding-left:4px;border-left:1px solid var(--line);height:18px}
+.lane{position:relative;margin-top:4px}
+.lane.text,.lane.audio{height:24px}
+.lane.video{height:46px}
+.clip{position:absolute;top:0;bottom:0;border-radius:4px;overflow:hidden;display:flex;align-items:center;gap:4px;font-size:11px;padding:0 8px;white-space:nowrap}
+.lane.text .clip{background:var(--t-text);color:#dfeadf}
+.lane.audio .clip{background:var(--t-audio);color:#efe3c0}
+.lane.video .clip{padding:0;background:#000}
+.clip.sel{outline:2px solid var(--accent);outline-offset:-1px;z-index:1}
+.clip .i{width:16px;height:16px}
+.film{display:flex;height:100%}
+.film img{height:100%;width:34px;object-fit:cover;flex:none}
+.grip{position:absolute;top:0;bottom:0;width:9px;background:var(--accent);z-index:2;display:grid;place-items:center}
+.grip:after{content:'';width:2px;height:14px;border-radius:1px;background:var(--on)}
+.grip.a{left:0}.grip.b{right:0}
+.joint{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;background:var(--raised);transform:translate(-50%,-50%);z-index:2;display:grid;place-items:center;box-shadow:0 0 0 2px var(--base)}
+.joint .i{width:16px;height:16px}
+.addclip{position:absolute;top:0;bottom:0;width:46px;border-radius:4px;background:var(--surface);display:grid;place-items:center;color:var(--muted)}
+.head{position:absolute;top:0;bottom:0;width:2px;background:var(--time);z-index:3}
+.head:before{content:'';position:absolute;left:-4px;top:0;width:10px;height:10px;border-radius:3px 3px 5px 5px;background:var(--time)}
+.wave{display:flex;align-items:center;gap:2px;height:100%}
+.wave s{width:2px;background:var(--t-audio-line);border-radius:1px;opacity:.8}
+.menu{background:var(--raised);border-radius:12px;padding:4px;box-shadow:0 12px 32px #0009,0 0 0 1px #ffffff12;min-width:184px}
+.menu a{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:8px;font-size:14px}
+.menu a .i{color:var(--muted);width:16px;height:16px}
+.menu a.hot{background:#ffffff14}
+.menu a.danger,.menu a.danger .i{color:var(--danger)}
+.menu hr{border:0;height:1px;background:var(--line);margin:4px 8px}
+.menu kbd{margin-left:auto;font:inherit;font-size:11px;color:var(--muted)}
+.heads{position:absolute;left:0;top:18px;width:32px;display:flex;flex-direction:column;z-index:4}
+.heads span{display:grid;place-items:center;color:var(--muted);margin-top:4px;height:24px}.heads .v{height:46px}
+.track{position:relative;margin-left:32px}
+
+.btn.sq{width:36px;padding:0;flex:none}
+.ag{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sqr{aspect-ratio:1}
+.hov{position:absolute;inset:0;background:#0007;display:grid;place-items:center}.hov .i{width:36px;height:36px;padding:8px;border-radius:50%;background:#000a}
+.pick{position:relative;height:48px;border-radius:4px;overflow:hidden}.pick .film img{width:29px}
+.pick .frame{position:absolute;inset:0 38% 0 0;border:3px solid var(--accent);border-radius:4px;box-shadow:0 0 0 200px #000a}
+.joins{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.joins a{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px;line-height:1;color:var(--muted)}
+.joins em{display:block;width:100%;height:36px;border-radius:8px}
+.joins .on{color:var(--accent)}.joins .on em{outline:2px solid var(--accent);outline-offset:1px}
+.j0{background:linear-gradient(90deg,#7e97a0 50%,#5d7a62 50%)}.j1{background:linear-gradient(90deg,#7e97a0 22%,#5d7a62 78%)}.j2{background:linear-gradient(90deg,#7e97a0,#000 48% 52%,#5d7a62)}
+.j3{background:linear-gradient(105deg,#7e97a0 38%,#e4e0d7 38% 42%,#5d7a62 42%)}
+.cap{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fff;font-weight:700;text-shadow:0 1px 3px #000a}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.adds a{background:var(--surface);border-radius:8px;padding:8px;display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;font-size:12px;font-weight:500}
+.adds em{grid-column:1/-1;height:44px;border-radius:4px;background:#4b5d64;position:relative;display:block}
+.adds u{position:absolute;left:50%;transform:translateX(-50%);height:5px;border-radius:3px;background:#fff}
+.rows{display:flex;flex-direction:column;margin:0 -8px}
+.rows>div{display:flex;gap:12px;align-items:baseline;padding:8px;border-radius:8px}
+.rows time{font-size:11px;color:var(--muted);width:28px;flex:none;font-variant-numeric:tabular-nums}
+.rows .on{background:var(--raised)}.rows .on s{display:inline-block;width:1.5px;height:15px;background:var(--accent);margin-left:2px;vertical-align:-2px}
+.rows .new{color:var(--muted)}
+.ta{background:var(--surface);border-radius:8px;padding:12px;min-height:64px}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.looks a{height:48px;border-radius:8px;background:#5b6d74;display:grid;place-items:center;font-weight:700}.looks span{padding:1px 6px;border-radius:3px;line-height:1.5}
+.looks .on{outline:2px solid var(--accent);outline-offset:1px}
+.pickt{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);outline:1.5px solid var(--accent);outline-offset:4px;color:#fff;background:#111d;font-weight:700;font-size:13px;padding:1px 7px;border-radius:3px;white-space:nowrap}
+.pickt i{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px #0006}
+.pickt i:nth-child(1){left:-9px;top:-9px}.pickt i:nth-child(2){right:-9px;top:-9px}.pickt i:nth-child(3){left:-9px;bottom:-9px}.pickt i:nth-child(4){right:-9px;bottom:-9px}
+.phones{display:flex;gap:36px;justify-content:center;align-items:center;height:100%;background:#121211}
+.ph0{width:390px;height:844px;background:var(--base);border-radius:36px;overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 0 0 1px #333}
+.ph0 .ib,.ph0 .play{width:44px;height:44px}.ph0 .btn,.ph0 .tabs a{height:44px}
+.mt{height:60px;flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px 0}.mt .tabs a{padding:0 12px}.mn{font-weight:700}
+.md{flex:1;margin:8px 12px;border-radius:12px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}.md h1{font-size:20px}
+.ring{width:80px;height:80px;border-radius:50%;background:var(--raised);display:grid;place-items:center}.ring .i{width:32px;height:32px;stroke-width:1.5}
+.mrc{padding:8px 16px}.mrc b{font-weight:700}.mrc div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.mrc .thumb{aspect-ratio:9/16}
+.ms{flex:1;display:grid;place-items:center;min-height:0;padding:4px}.ms .canvas{height:470px}.ms.short .canvas{height:330px}
+.mp{display:flex;align-items:center;gap:8px;padding:0 12px;height:48px}.ml{position:relative;margin:0 0 4px 16px;padding:12px 0 8px}.ml .lane.text{margin-top:0}
+.mr{display:grid;grid-template-columns:repeat(4,1fr);padding:4px 12px 24px;flex:none}.mr a{height:56px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;line-height:1;color:var(--muted)}.mr .on{background:var(--raised);color:var(--accent)}
+.sheet{background:var(--panel);border-radius:12px 12px 0 0;flex:none}.bar{width:36px;height:4px;border-radius:2px;background:#57554f;margin:8px auto 0}</style></head><body><div class="app"><div class="phones"><div class="ph0"><div class="mt"><svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="2" width="16" height="24" rx="4.5" fill="none" stroke="#f0ece3" stroke-width="2.2"/><path d="M11.6 9.7v8.6l7-4.3z" fill="#f0ece3"/></svg><nav class="tabs"><a class="on">制作</a><a class="">作品</a><a class="">素材</a></nav><span class="grow"></span><button class="ib q"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></svg></button></div><div class="md"><span class="ring"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5h6" /> <path d="M19 2v6" /> <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /> <circle cx="9" cy="9" r="2" /></svg></span><h1>動画や写真を選ぶ</h1><button class="btn p big"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /> <path d="m17 8-5-5-5 5" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></svg>ファイルを選ぶ</button><button class="btn big"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" /></svg>YouTube</button></div><div class="mrc"><b>続きから</b><div><span class="thumb"><img src="images/sea.svg" alt=""></span><span class="thumb"><img src="images/field.svg" alt=""></span><span class="thumb"><img src="images/city.svg" alt=""></span><span class="thumb"><img src="images/rain.svg" alt=""></span></div></div><nav class="mr"><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" /></svg>動画</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16" /> <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /> <path d="M9 20h6" /></svg>文字</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /> <circle cx="18" cy="16" r="3" /> <circle cx="6" cy="19" r="3" /></svg>音楽</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg>AI</a></nav></div>
+<div class="ph0"><div class="mt"><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button><b class="mn">冬の海へ</b><span class="grow"></span><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></svg></button><button class="btn p">書き出す</button></div><div class="ms"><div class="canvas"><img src="images/sea.svg" alt=""><span class="cap" style="bottom:20%;font-size:15px">波の音だけが聞こえる</span></div></div><div class="mp"><button class="play"><svg class="i s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg></button><span class="clock"><b>0:03</b> / 0:18</span><span class="grow"></span><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3" /> <path d="M8.12 8.12 12 12" /> <path d="M20 4 8.12 15.88" /> <circle cx="6" cy="18" r="3" /> <path d="M14.8 14.8 20 20" /></svg></button><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg></button><button class="ib danger"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg></button></div><div class="ml"><div class="lane text"><div class="clip" style="left:20px;width:96px">冬の海へ</div><div class="clip" style="left:120px;width:150px">波の音だけが聞こえる</div></div><div class="lane video"><div class="clip sel" style="left:0;width:276px"><span class="film"><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""><img src="images/sea.svg" alt=""></span><span class="grip a"></span><span class="grip b"></span></div><div class="clip" style="left:280px;width:200px"><span class="film"><img src="images/hill.svg" alt=""><img src="images/hill.svg" alt=""><img src="images/hill.svg" alt=""><img src="images/hill.svg" alt=""><img src="images/hill.svg" alt=""><img src="images/hill.svg" alt=""></span></div></div><div class="lane audio"><div class="clip" style="left:0;width:480px"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /> <circle cx="18" cy="16" r="3" /> <circle cx="6" cy="19" r="3" /></svg>Boom Bap<span class="wave"><s style="height:5px"></s><s style="height:13.436307868809639px"></s><s style="height:16.83650851679443px"></s><s style="height:13.793231155950924px"></s><s style="height:7.435121520867021px"></s><s style="height:7.0525897234689765px"></s><s style="height:6.402723067031377px"></s><s style="height:8.278777253998454px"></s><s style="height:12.432920518158623px"></s><s style="height:11.635350505503272px"></s><s style="height:5.1179310364830926px"></s><s style="height:13.464287843257477px"></s><s style="height:18.62627542397183px"></s><s style="height:17.06730762596723px"></s><s style="height:10.086901698800315px"></s><s style="height:7.414836268755396px"></s><s style="height:10.593740852465963px"></s><s style="height:8.214812425493518px"></s><s style="height:6.571612827753421px"></s><s style="height:8.796692127784258px"></s><s style="height:5.615649399303648px"></s><s style="height:11.382235190898122px"></s><s style="height:17.26563890341403px"></s><s style="height:17.443784815468103px"></s><s style="height:11.15937316876538px"></s><s style="height:7.854059187401475px"></s><s style="height:14.059230632488578px"></s><s style="height:14.131848688308896px"></s><s style="height:9.290720875377003px"></s><s style="height:5.797012422861529px"></s><s style="height:6.683691898012089px"></s><s style="height:7.412110350205971px"></s><s style="height:12.999278749285164px"></s><s style="height:15.009147806552651px"></s><s style="height:10.74511236058103px"></s><s style="height:7.917526652408515px"></s><s style="height:15.767814957559544px"></s><s style="height:18.02068453069259px"></s><s style="height:13.781755604195299px"></s><s style="height:6.614481708833871px"></s><s style="height:8.204718423293029px"></s><s style="height:7.659568163024569px"></s><s style="height:6.808784540721282px"></s><s style="height:10.531613906586824px"></s><s style="height:9.320026731153199px"></s><s style="height:7.179336573781927px"></s><s style="height:15.044962134047614px"></s><s style="height:18.913236748468382px"></s><s style="height:15.957813782767424px"></s><s style="height:8.014854374786623px"></s><s style="height:9.752344485455271px"></s><s style="height:12.646087629707996px"></s><s style="height:9.829646747704405px"></s><s style="height:5.2226694198985095px"></s><s style="height:7.536555508072311px"></s><s style="height:5.44207817281956px"></s><s style="height:11.805540979296861px"></s><s style="height:16.58116974617974px"></s><s style="height:15.515779704744459px"></s><s style="height:8.380886960473378px"></s><s style="height:10.714330914453484px"></s><s style="height:16.258133423360825px"></s><s style="height:15.321788158865633px"></s><s style="height:9.604534276037962px"></s><s style="height:5.986445180107405px"></s><s style="height:7.12824671940264px"></s><s style="height:6.6338468998917275px"></s><s style="height:11.597652767899957px"></s><s style="height:12.821560553393317px"></s><s style="height:8.024642546183994px"></s><s style="height:10.503833611935907px"></s><s style="height:17.455386521847572px"></s><s style="height:18.364608887734143px"></s><s style="height:12.880846515718076px"></s><s style="height:5.012102767003003px"></s></span></div></div><span class="head" style="left:142px"></span></div><nav class="mr"><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" /></svg>動画</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16" /> <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /> <path d="M9 20h6" /></svg>文字</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /> <circle cx="18" cy="16" r="3" /> <circle cx="6" cy="19" r="3" /></svg>音楽</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg>AI</a></nav></div>
+<div class="ph0"><div class="mt"><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button><b class="mn">冬の海へ</b><span class="grow"></span><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></svg></button><button class="btn p">書き出す</button></div><div class="ms short"><div class="canvas"><img src="images/sea.svg" alt=""><span class="pickt" style="font-size:12px"><i></i><i></i><i></i><i></i>波の音だけが聞こえる</span></div></div><div class="sheet"><div class="bar"></div><div class="ph">字幕<span class="grow"></span><button class="ib danger"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg></button><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></button></div><div class="pb"><div class="ta">波の音だけが聞こえる</div><div class="sl"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16" /> <path d="M15.697 14h5.606" /> <path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16" /> <path d="M3.304 13h6.392" /></svg><i style="--v:46%"></i><b>64</b></div><div class="looks"><a class=""><span style="color:#fff;text-shadow:0 1px 3px #000">文字</span></a><a class=""><span style="color:#1c1c1b;background:#ffe94a">文字</span></a><a class="on"><span style="color:#fff;background:#111">文字</span></a></div><button class="btn wide"><svg class="i s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>すべての字幕に使う</button></div></div><nav class="mr"><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" /></svg>動画</a><a class="on"><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16" /> <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /> <path d="M9 20h6" /></svg>文字</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /> <circle cx="18" cy="16" r="3" /> <circle cx="6" cy="19" r="3" /></svg>音楽</a><a class=""><svg class="i l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg>AI</a></nav></div></div></div></body></html>
