@@ -9,6 +9,7 @@ import { FONT_OPTIONS, fontIdOf, toColorInput, withFont } from '../modules/layou
 import { MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, snap, trackNameOf } from '../modules/movie.ts'
 import { bandCssOf, textCssOf } from '../modules/layoutPreview.ts'
 import { contentOf, hasLook, maxLengthOf, mediumSize, sizeLimits, TEXT_LABELS, TEXT_LOOKS, TEXT_SIZES, clampSize, toggleBand, withBandColor, withLook } from '../modules/textLook.ts'
+import AppIcon from './AppIcon.vue'
 import SpeechAi from './SpeechAi.vue'
 import SubtitleTrackFields from './SubtitleTrackFields.vue'
 
@@ -127,7 +128,7 @@ const applyLabel = computed(() => {
           </button>
         </div>
         <details>
-          <summary>{{ t({ en: 'Set the color and font in detail', ja: '色や書体を細かく決める' }) }}</summary>
+          <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Set the color and font in detail', ja: '色や書体を細かく決める' }) }}</summary>
           <div class="side-grid">
             <label>
               {{ t({ en: 'Text size', ja: '文字の大きさ' }) }}
@@ -180,7 +181,7 @@ const applyLabel = computed(() => {
         </select>
       </label>
       <details>
-        <summary>{{ t({ en: 'Track settings', ja: '段の設定' }) }}</summary>
+        <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Track settings', ja: '段の設定' }) }}</summary>
         <SubtitleTrackFields
           :track="subtitle.track"
           :name="t(trackNameOf(subtitle.track))"

@@ -5,6 +5,8 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectExport } from '../composables/useProjectExport.ts'
 import { MAX_PROJECT_TITLE_LENGTH, UNTITLED_PROJECT } from '../modules/project.ts'
+import AppIcon from './AppIcon.vue'
+import IconButton from './IconButton.vue'
 import ProjectSaveState from './ProjectSaveState.vue'
 
 // 編集の画面の上段。一覧へ戻る・名前（押して変える）・自動保存の状態・元に戻す・向き・書き出す
@@ -47,7 +49,7 @@ function showExport() {
 
 <template>
   <header class="editor-head">
-    <a class="button-quiet" href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
+    <a class="button-quiet" href="#/projects" @click.prevent="go('projects')"><AppIcon name="chevron-left" :size="16" />{{ t({ en: 'Projects', ja: '作品' }) }}</a>
     <input
       v-if="editing"
       ref="field"
@@ -70,18 +72,15 @@ function showExport() {
     <button v-if="exportHidden" type="button" class="button-quiet" @click="showExport">
       {{ exporting ? t({ en: 'See progress', ja: '進み具合を見る' }) : t({ en: 'See the export', ja: '書き出しを見る' }) }}
     </button>
-    <button type="button" class="button-icon" :title="t({ en: 'Undo (⌘Z / Ctrl+Z)', ja: '元に戻す（⌘Z / Ctrl+Z）' })" :aria-label="t({ en: 'Undo', ja: '元に戻す' })" :disabled="!canUndo" @click="undo">
-      <span aria-hidden="true">↶</span>
-    </button>
-    <button type="button" class="button-icon" :title="t({ en: 'Redo (⇧⌘Z / Ctrl+Y)', ja: 'やり直す（⇧⌘Z / Ctrl+Y）' })" :aria-label="t({ en: 'Redo', ja: 'やり直す' })" :disabled="!canRedo" @click="redo">
-      <span aria-hidden="true">↷</span>
-    </button>
+    <IconButton icon="undo-2" :label="{ en: 'Undo', ja: '元に戻す' }" shortcut="⌘Z / Ctrl+Z" :disabled="!canUndo" @click="undo" />
+    <IconButton icon="redo-2" :label="{ en: 'Redo', ja: 'やり直す' }" shortcut="⇧⌘Z / Ctrl+Y" :disabled="!canRedo" @click="redo" />
     <button
       type="button"
-      :class="['button', 'editor-orientation', orientation]"
+      class="button editor-orientation"
       :title="orientation === 'vertical' ? t({ en: 'Vertical (9:16). Press for horizontal', ja: '縦（9:16）。押すと横にします' }) : t({ en: 'Horizontal (16:9). Press for vertical', ja: '横（16:9）。押すと縦にします' })"
       @click="orientation = orientation === 'vertical' ? 'horizontal' : 'vertical'"
     >
+      <AppIcon :name="orientation === 'vertical' ? 'rectangle-vertical' : 'rectangle-horizontal'" :size="16" />
       {{ orientation === 'vertical' ? t({ en: 'Vertical', ja: '縦' }) : t({ en: 'Horizontal', ja: '横' }) }}
     </button>
     <button type="button" class="button-primary editor-export" :disabled="!canMake" :aria-busy="exporting" :title="problem && !exporting ? t(problem) : undefined" @click="emit('make')">

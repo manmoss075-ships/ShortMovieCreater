@@ -14,6 +14,7 @@ import {
   zoomPercent,
 } from '../modules/timeline.ts'
 import { snapRange, STEPS_PER_BAR, STEPS_PER_BEAT, type StepRange } from '../modules/beat.ts'
+import IconButton from './IconButton.vue'
 
 // Beat Editor の中央の Timeline。上に小節・拍の目盛り（ルーラー）を置き、その下に行（レーン）を並べる。
 // 横にスクロールし、拡大・縮小できる。どの行も、左の見出しの列はスクロールしても左に残す。
@@ -128,16 +129,7 @@ const gridStyle = computed(() => ({
         <slot name="toolbar" />
       </div>
       <div class="timeline-zoom" role="group" :aria-label="t({ en: 'Zoom', ja: '拡大・縮小' })">
-        <button
-          type="button"
-          class="button"
-          :disabled="pxPerBeat <= MIN_PX_PER_BEAT"
-          :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
-          :title="t({ en: 'Zoom out (Ctrl/⌘ + wheel also works)', ja: '縮小（Ctrl/⌘ を押しながらホイールでも）' })"
-          @click="zoomOut"
-        >
-          −
-        </button>
+        <IconButton icon="zoom-out" :label="{ en: 'Zoom out', ja: '縮小' }" :shortcut="t({ en: 'Ctrl/⌘ + wheel', ja: 'Ctrl/⌘ + ホイール' })" :disabled="pxPerBeat <= MIN_PX_PER_BEAT" @click="zoomOut" />
         <button
           type="button"
           class="button timeline-zoom-value"
@@ -146,16 +138,7 @@ const gridStyle = computed(() => ({
         >
           {{ zoomPercent(pxPerBeat) }}%
         </button>
-        <button
-          type="button"
-          class="button"
-          :disabled="pxPerBeat >= MAX_PX_PER_BEAT"
-          :aria-label="t({ en: 'Zoom in', ja: '拡大' })"
-          :title="t({ en: 'Zoom in (Ctrl/⌘ + wheel also works)', ja: '拡大（Ctrl/⌘ を押しながらホイールでも）' })"
-          @click="zoomIn"
-        >
-          +
-        </button>
+        <IconButton icon="zoom-in" :label="{ en: 'Zoom in', ja: '拡大' }" :shortcut="t({ en: 'Ctrl/⌘ + wheel', ja: 'Ctrl/⌘ + ホイール' })" :disabled="pxPerBeat >= MAX_PX_PER_BEAT" @click="zoomIn" />
       </div>
     </div>
 

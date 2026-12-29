@@ -202,6 +202,168 @@ textarea {
   background: var(--danger-bg);
 }
 
+/* 線のアイコン（components/AppIcon.vue）。文の中に置いたときは、文字の高さの真ん中に合わせる */
+.icon {
+  flex: none;
+  vertical-align: -0.2em;
+}
+
+/* 記号だけのボタンに触れたときの名前とキー（components/IconButton.vue）。位置は composables/useTooltip.ts が決める */
+.tooltip {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 8px));
+  margin: 0;
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-8);
+  background: var(--inset);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  font-size: var(--text-12);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.tooltip kbd {
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font: inherit;
+}
+
+.tooltip small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* 右クリックと「その他」のメニュー（components/AppMenu.vue・MenuItem.vue）。位置と高さは composables/useMenu.ts が決める */
+.menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  min-width: 14rem;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: var(--space-4);
+  border: none;
+  border-radius: var(--radius-12);
+  background: var(--raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+  color: var(--text);
+  font-size: var(--text-14);
+}
+
+.menu hr {
+  margin: var(--space-4) var(--space-8);
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.menu-title {
+  margin: var(--space-4) var(--space-12);
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--button);
+  padding: var(--space-4) var(--space-12);
+  border: none;
+  border-radius: var(--radius-8);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item > span {
+  flex: 1;
+}
+
+.menu-item > .icon,
+.menu-item > kbd,
+.menu-item small {
+  color: var(--muted);
+}
+
+.menu-item > kbd {
+  font: inherit;
+  font-size: var(--text-12);
+}
+
+.menu-item small {
+  display: block;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+/* 項目は端まで詰めて並べるので、フォーカスの線は内側に引く */
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-item.checked,
+.menu-item.checked > .icon {
+  color: var(--accent);
+}
+
+.menu-item.danger,
+.menu-item.danger > .icon {
+  color: var(--danger);
+}
+
+.menu-item:disabled {
+  cursor: not-allowed;
+}
+
+.menu-item:disabled > * {
+  opacity: 0.5;
+}
+
+/* アイコンのある項目と並ぶ、アイコンの無い項目は、文字の左端をそろえる */
+.menu:has(> .menu-item > .icon:first-child) .menu-item > span:first-child {
+  padding-left: calc(var(--space-16) + var(--space-12));
+}
+
+/* 開閉する説明。ブラウザーの三角の代わりに、線のアイコンを回して見せる */
+summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  list-style: none;
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+details[open] > summary > .icon {
+  transform: rotate(90deg);
+}
+
 /* 処理中で押せないボタン（aria-busy を付けたもの）は、処理中の形にする */
 button:disabled[aria-busy='true'] {
   cursor: wait;

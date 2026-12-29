@@ -8,9 +8,7 @@ const COMPONENTS = new URL('../src/components/', import.meta.url)
 const PROPERTY = /^\s*(font-size|gap|(?:row|column)-gap|padding(?:-[a-z]+)*|border(?:-[a-z]+)*-radius): ([^;]+);/
 
 // 決まりの外の値。増やすときは、理由も書く
-const EXCEPTIONS = new Set([
-  'assets.css font-size: 2.5rem', // 音声の素材のカードに、絵の代わりに出す音符
-])
+const EXCEPTIONS = new Set<string>()
 
 const styles = readdirSync(STYLES)
   .filter((name) => name.endsWith('.css'))

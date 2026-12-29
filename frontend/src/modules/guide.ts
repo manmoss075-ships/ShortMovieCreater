@@ -47,16 +47,16 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     title: { en: 'Add a title', ja: 'タイトルを入れる' },
     text: {
-      en: 'Click "＋ Title" to show words from start to finish, and drag them in the preview to move them.',
-      ja: '「＋ タイトル」で始めから終わりまで出す文字を入れ、プレビューで掴んで動かします。',
+      en: 'Click "Title" to show words from start to finish, and drag them in the preview to move them.',
+      ja: '「タイトル」で始めから終わりまで出す文字を入れ、プレビューで掴んで動かします。',
     },
     image: 'project-4.png',
   },
   {
     title: { en: 'Add music', ja: '音楽を足す' },
     text: {
-      en: 'Click "＋ Music" and choose an audio file, or a beat you made.',
-      ja: '「＋ 音楽」を押して、音声のファイルか、自分で作ったビートを選びます。',
+      en: 'Click "Music" and choose an audio file, or a beat you made.',
+      ja: '「音楽」を押して、音声のファイルか、自分で作ったビートを選びます。',
     },
     image: 'project-5.png',
   },

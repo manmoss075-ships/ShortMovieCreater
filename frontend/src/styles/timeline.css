@@ -13,62 +13,7 @@
   min-height: var(--button-tool);
 }
 
-/* メニューの中の項目。左にそろえ、触れた項目の面だけを変える */
-.movie-transition-menu .button-quiet,
-.movie-context-menu .button-quiet {
-  justify-content: flex-start;
-  min-height: var(--button-tool);
-  color: inherit;
-  text-align: left;
-}
-
-/* Timeline の右クリックのメニュー */
-.movie-context-menu {
-  position: fixed;
-  z-index: 30;
-  display: grid;
-  min-width: 18rem;
-  max-height: calc(100vh - 8px);
-  overflow-y: auto;
-  padding: var(--space-4);
-  border-radius: var(--radius-12);
-  background: var(--raised);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
-  --button-face: var(--surface);
-}
-
-.movie-context-menu hr {
-  width: 100%;
-  margin: var(--space-4) 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-
-.movie-context-title {
-  margin: var(--space-4) var(--space-8) var(--space-4);
-  color: var(--muted);
-  font-size: var(--text-12);
-}
-
-.movie-context-more {
-  margin-left: auto;
-  padding-left: var(--space-8);
-}
-
-.movie-context-sub {
-  display: grid;
-  padding-left: var(--space-16);
-}
-
-.movie-context-sub button.current {
-  color: var(--accent);
-}
-
-.movie-context-sub button.current::after {
-  content: ' ✓';
-}
-
-/* ✂ と ▾ をくっつけて1つのボタンのように見せる */
+/* はさみと、切り替えの一覧を開く矢印をくっつけて、1つのボタンのように見せる */
 .movie-split {
   display: inline-flex;
 }
@@ -77,65 +22,28 @@
   width: 1.25rem;
 }
 
-/* 切り替えの効果の一覧。パネルの中でスクロールに切られないよう、画面に対して置く */
-.movie-transition-menu {
-  position: fixed;
-  box-sizing: border-box;
-  z-index: 20;
-  display: grid;
-  min-width: 13rem;
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: var(--space-4);
-  border-radius: var(--radius-12);
-  background: var(--raised);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
-  --button-face: var(--surface);
-}
-
-.movie-transition-menu-title {
-  margin: var(--space-4) var(--space-8) var(--space-4);
-  color: var(--muted);
-  font-size: var(--text-12);
-}
-
-/* ▾ の一覧の、切り替えの長さ。小さなボタンを折り返して並べる */
+/* 切り替えの長さ。小さなボタンにして、折り返して並べる */
 .movie-transition-lengths {
-  display: grid;
-  gap: var(--space-4);
-  max-width: 16rem;
-  margin-bottom: var(--space-4);
-  padding-bottom: var(--space-8);
-  border-bottom: 1px solid var(--line);
-}
-
-.movie-transition-length-options {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
+  max-width: 16rem;
   padding: 0 var(--space-4);
 }
 
-.movie-transition-length-options .button-quiet {
-  justify-content: center;
+.movie-transition-lengths .menu-item {
+  width: auto;
+  min-height: var(--button-tool);
   padding: 0 var(--space-8);
   font-size: var(--text-12);
 }
 
-.movie-toolbar .movie-transition-length-options button.current::after {
-  content: none;
-}
-
-.movie-transition-length-options .button-quiet.current {
+.movie-transition-lengths .menu-item.checked {
   background: var(--surface);
 }
 
-.movie-transition-menu .button-quiet.current {
-  color: var(--accent);
-}
-
-.movie-transition-menu button.current::after {
-  content: ' ✓';
+.movie-transition-lengths .menu-item > .icon {
+  display: none;
 }
 
 .movie-zoom {
@@ -148,15 +56,6 @@
 .movie-zoom input {
   width: 4rem;
   text-align: right;
-}
-
-/* ⋯ のメニュー。中のまとめて消す操作は赤い文字にする */
-.movie-more-menu {
-  min-width: 0;
-}
-
-.movie-toolbar .movie-more-menu button.danger:not(:disabled) {
-  color: var(--danger);
 }
 
 .movie-toolbar-gap {
@@ -238,6 +137,12 @@
   white-space: nowrap;
 }
 
+.movie-head-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 /* 映像の見出し。名前の下に、もとの音の消音のボタンとフェーダーを並べる */
 .movie-video-head {
   display: grid;
@@ -252,16 +157,17 @@
 }
 
 .movie-track-volume button {
+  display: grid;
   flex: none;
-  padding: 0 var(--space-4);
+  place-items: center;
+  width: var(--space-24);
+  height: var(--space-24);
+  padding: 0;
   border: 0;
-  font-size: var(--text-12);
-  line-height: 1.2;
+  border-radius: var(--radius-4);
   background: none;
   color: inherit;
   cursor: pointer;
-  width: auto;
-  min-height: 0;
 }
 
 .movie-track-volume input {
@@ -391,7 +297,7 @@
   height: 2.1rem;
 }
 
-/* 字幕の段の見出し。押すとその段の設定を出す。いちばん下の段には、段を足す ＋ を並べる */
+/* 字幕の段の見出し。押すとその段の設定を出す。いちばん下の段には、段を足すボタンを並べる */
 .movie-subtitle-head {
   display: flex;
   align-items: center;
@@ -399,7 +305,7 @@
   padding: var(--space-4) var(--space-4);
 }
 
-.movie-subtitle-head button {
+.movie-subtitle-head .movie-track-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -416,18 +322,21 @@
   border-radius: var(--radius-4);
 }
 
-.movie-subtitle-head button.selected {
+.movie-subtitle-head .movie-track-name.selected {
   background: var(--raised);
 }
 
-.movie-subtitle-head select {
+.movie-track-add {
+  display: grid;
   flex: none;
-  appearance: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  place-items: center;
+  width: var(--space-24);
+  height: var(--space-24);
   padding: 0;
-  text-align: center;
-  text-align-last: center;
+  border: none;
+  border-radius: var(--radius-4);
+  background: var(--raised);
+  color: inherit;
   cursor: pointer;
 }
 

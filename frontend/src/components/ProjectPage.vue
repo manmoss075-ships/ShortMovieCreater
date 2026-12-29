@@ -3,6 +3,7 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectEditor } from '../composables/useProjectEditor.ts'
+import AppIcon from './AppIcon.vue'
 import MoviePage from './MoviePage.vue'
 
 // 1つの作品を直す画面（「#/projects/<ID>」）。中身は MoviePage
@@ -22,7 +23,7 @@ const { t } = useLocale()
       <button type="button" class="button" @click="reopen">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
     </template>
     <p>
-      <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>
+      <a href="#/projects" @click.prevent="go('projects')"><AppIcon name="chevron-left" :size="16" />{{ t({ en: 'Projects', ja: '作品' }) }}</a>
     </p>
   </section>
 </template>

@@ -14,6 +14,7 @@ import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
 import { MAX_THEME_LENGTH } from '../modules/scriptDraft.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { YoutubeImportJob } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
 import SavedScriptList from './SavedScriptList.vue'
@@ -137,10 +138,7 @@ async function onAi() {
       <h2>{{ t({ en: 'Your projects', ja: '作った作品' }) }}</h2>
       <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
       <label v-if="projects.length > 0" class="project-search">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8" />
-          <path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
+        <AppIcon name="search" :size="16" />
         <input
           v-model="query"
           type="search"

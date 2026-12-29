@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { formatDay, MAX_PROJECT_TITLE_LENGTH, projectStatus, UNTITLED_PROJECT } from '../modules/project.ts'
 import type { ProjectSummary } from '../types/api.ts'
+import AppMenu from './AppMenu.vue'
+import IconButton from './IconButton.vue'
+import MenuItem from './MenuItem.vue'
 import ProjectCover from './ProjectCover.vue'
 
 // 作品の一覧のカード。押すと開き、「…」のメニューから、複製・動画の保存・名前の変更・削除ができる
@@ -25,23 +28,9 @@ const latest = computed(() => props.project.exports[0] ?? null)
 
 // ---- メニュー
 
-const root = ref<HTMLElement | null>(null)
-const menuButton = ref<HTMLButtonElement | null>(null)
+const menuButton = ref<InstanceType<typeof IconButton> | null>(null)
 const opened = ref(false)
 const busy = ref(false)
-
-function onOutside(event: PointerEvent) {
-  if (!root.value?.contains(event.target as Node)) opened.value = false
-}
-
-function onEscape() {
-  if (!opened.value) return
-  opened.value = false
-  menuButton.value?.focus()
-}
-
-onMounted(() => document.addEventListener('pointerdown', onOutside))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 
 async function choose(action: () => Promise<unknown>) {
   opened.value = false
@@ -62,13 +51,14 @@ async function startRename() {
   newTitle.value = props.project.title
   renaming.value = true
   await nextTick()
+  input.value?.focus()
   input.value?.select()
 }
 
 async function closeRename() {
   renaming.value = false
   await nextTick()
-  menuButton.value?.focus()
+  menuButton.value?.element?.focus()
 }
 
 // 保存できなければ、直してやり直せるよう入力欄を開いたままにする
@@ -93,7 +83,7 @@ function onRenameKey(event: KeyboardEvent) {
 </script>
 
 <template>
-  <li ref="root" class="project-card" @keydown.esc="onEscape">
+  <li class="project-card">
     <a :href="`#/projects/${project.id}`" class="project-card-open" @click.prevent="goProject(project.id)">
       <ProjectCover :key="project.cover?.url" :cover="project.cover" />
       <span class="project-card-text">
@@ -117,30 +107,27 @@ function onRenameKey(event: KeyboardEvent) {
       <button type="button" class="button" :disabled="saving" @click="saveTitle">{{ t({ en: 'Save', ja: '保存' }) }}</button>
       <button type="button" class="button" :disabled="saving" @click="closeRename">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
     </div>
-    <button
+    <IconButton
       v-else
       ref="menuButton"
-      type="button"
-      class="button-icon project-card-more"
+      class="project-card-more"
+      icon="ellipsis"
+      :label="{ en: `Actions for ${name}`, ja: `${name}への操作` }"
       :disabled="busy"
-      :aria-label="t({ en: `Actions for ${name}`, ja: `${name}への操作` })"
+      aria-haspopup="menu"
       :aria-expanded="opened"
       @click="opened = !opened"
-    >
-      <span aria-hidden="true">⋯</span>
-    </button>
+    />
 
-    <div v-if="opened" class="project-card-menu">
-      <button type="button" class="primary" @click="goProject(project.id)">{{ t({ en: 'Open and edit', ja: '開いて直す' }) }}</button>
-      <button type="button" @click="choose(() => copy(project.id))">{{ t({ en: 'Duplicate as a new version', ja: '複製して別の版を作る' }) }}</button>
+    <AppMenu v-if="opened" :label="{ en: `Actions for ${name}`, ja: `${name}への操作` }" :anchor="menuButton?.element" align="end" @close="opened = false">
+      <MenuItem icon="pencil" :label="{ en: 'Open and edit', ja: '開いて直す' }" @click="goProject(project.id)" />
+      <MenuItem icon="copy" :label="{ en: 'Duplicate as a new version', ja: '複製して別の版を作る' }" @click="choose(() => copy(project.id))" />
       <!-- 最後に書き出したもの -->
-      <a v-if="latest" :href="`/api/videos/${latest}/file`" download @click="opened = false">{{ t({ en: 'Save the video', ja: '動画を保存する' }) }}</a>
-      <button v-else type="button" disabled>
-        {{ t({ en: 'Save the video', ja: '動画を保存する' }) }}
-        <small>{{ t({ en: 'Not exported yet', ja: 'まだ書き出していません' }) }}</small>
-      </button>
-      <button type="button" @click="startRename">{{ t({ en: 'Rename', ja: '名前を変える' }) }}</button>
-      <button type="button" class="danger" @click="choose(() => remove(project))">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
-    </div>
+      <MenuItem v-if="latest" icon="download" :label="{ en: 'Save the video', ja: '動画を保存する' }" :href="`/api/videos/${latest}/file`" download @click="opened = false" />
+      <MenuItem v-else icon="download" :label="{ en: 'Save the video', ja: '動画を保存する' }" :note="{ en: 'Not exported yet', ja: 'まだ書き出していません' }" disabled />
+      <MenuItem icon="text-cursor-input" :label="{ en: 'Rename', ja: '名前を変える' }" @click="startRename" />
+      <hr />
+      <MenuItem icon="trash-2" danger :label="{ en: 'Delete', ja: '消す' }" @click="choose(() => remove(project))" />
+    </AppMenu>
   </li>
 </template>

@@ -5,6 +5,7 @@ import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import type { Localized } from '../modules/i18n.ts'
 import { joinSeconds, joinShortened, TRANSITION_GROUPS, TRANSITION_LENGTHS, transitionLengthLabel, type VideoClip } from '../modules/movie.ts'
 import type { MovieTransition } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 
 // 場面 previous から next へのつなぎの欄。よく使う4つを先に見せ、残りは「ほかの切り替え」にしまう。
 // つなぎは、後ろの場面（next）の transition・transitionSeconds に持つ
@@ -52,7 +53,7 @@ function onSeconds(event: Event) {
       </button>
     </div>
     <details :open="isOther || next.transitionSeconds !== null">
-      <summary>{{ t({ en: 'Other transitions', ja: 'ほかの切り替え' }) }}</summary>
+      <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Other transitions', ja: 'ほかの切り替え' }) }}</summary>
       <div class="side-row">
         <select :value="isOther ? next.transition : ''" :aria-label="t({ en: 'Other transitions', ja: 'ほかの切り替え' })" @change="onOther">
           <option value="">{{ t({ en: 'Choose…', ja: '選ぶ…' }) }}</option>

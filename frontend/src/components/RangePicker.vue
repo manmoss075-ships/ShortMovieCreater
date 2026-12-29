@@ -7,6 +7,7 @@ import type { ClipRange } from '../modules/clipRange.ts'
 import { formatClock, secondTicks, SNAP_SECONDS } from '../modules/movie.ts'
 import { formatDuration } from '../modules/video.ts'
 import FilmStrip from './FilmStrip.vue'
+import IconButton from './IconButton.vue'
 import StillFrame from './StillFrame.vue'
 
 // 「使うところを選ぶ」画面。1本の動画のコマを並べた帯の上で、使う範囲を枠で選ぶ。
@@ -160,15 +161,13 @@ onBeforeUnmount(() => observer?.disconnect())
                 <span>{{ formatClock(range.start, true) }} 〜 {{ formatClock(range.end, true) }}</span>
                 <small>{{ lengthLabel(range.end - range.start) }}</small>
               </button>
-              <button
+              <IconButton
                 v-if="ranges.length > 1"
-                type="button"
-                class="button-icon range-picker-remove"
-                :aria-label="t({ en: `Remove part ${index + 1}`, ja: `${index + 1}か所目を外す` })"
+                class="range-picker-remove"
+                icon="trash-2"
+                :label="{ en: `Remove part ${index + 1}`, ja: `${index + 1}か所目を外す` }"
                 @click="picker.remove(range.key)"
-              >
-                <span aria-hidden="true">✕</span>
-              </button>
+              />
             </li>
           </ol>
         </div>
@@ -185,13 +184,12 @@ onBeforeUnmount(() => observer?.disconnect())
 
     <footer class="range-picker-foot">
       <div class="range-picker-play">
-        <button
-          type="button"
-          :aria-label="playing ? t({ en: 'Stop', ja: '停止' }) : t({ en: 'Play the chosen parts', ja: '選んだところを再生' })"
+        <IconButton
+          bare
+          :icon="playing ? 'pause' : 'play'"
+          :label="playing ? { en: 'Stop', ja: '停止' } : { en: 'Play the chosen parts', ja: '選んだところを再生' }"
           @click="picker.togglePlay"
-        >
-          <span aria-hidden="true">{{ playing ? '■' : '▶' }}</span>
-        </button>
+        />
         <span class="range-picker-time">{{ formatClock(at, true) }} / {{ formatClock(seconds, true) }}</span>
         <small>{{ t({ en: 'Drag the ends of the white frame while watching the picture', ja: '絵を見ながら、白い枠の端を動かす' }) }}</small>
       </div>

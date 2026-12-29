@@ -2,6 +2,7 @@
 import { useLocale } from '../composables/useLocale.ts'
 import { FIELD_HELP } from '../modules/script.ts'
 import type { Scene } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 
 // 場面の、撮り方の細かい欄（カメラ・被写体など）と、動画を作るAIに渡すプロンプト。作品の中の台本で使う
 const scene = defineModel<Scene>({ required: true })
@@ -18,7 +19,7 @@ const { t } = useLocale()
 
   <!-- 被写体・動作・環境・スタイルは、ふだんは畳んでおく -->
   <details class="scene-details">
-    <summary>{{ t({ en: 'Subject, action, setting and style', ja: '被写体・動作・環境・スタイル' }) }}</summary>
+    <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Subject, action, setting and style', ja: '被写体・動作・環境・スタイル' }) }}</summary>
     <label>
       {{ t({ en: 'Subject', ja: '被写体' }) }}
       <textarea v-model="scene.subject" rows="2" />

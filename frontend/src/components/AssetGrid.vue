@@ -14,6 +14,8 @@ import {
 } from '../modules/asset.ts'
 import { writeDragItem } from '../modules/dragItem.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
+import IconButton from './IconButton.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 // 保存してある素材の一覧。見分けやすいよう、カードの下に名前と保存した日時を出す。
@@ -245,10 +247,10 @@ function openAssets(event: MouseEvent) {
         >
           <img v-if="asset.kind === 'image'" :src="asset.url" alt="" loading="lazy" />
           <span v-else-if="asset.kind === 'audio'" class="audio-card">
-            <span class="audio-icon" aria-hidden="true">♪</span>
+            <AppIcon name="music" />
           </span>
           <VideoThumbnail v-else :src="asset.url" />
-          <span v-if="marks?.[asset.id]" class="chip selected">✓ {{ marks[asset.id] }}</span>
+          <span v-if="marks?.[asset.id]" class="chip selected"><AppIcon name="check" :size="16" />{{ marks[asset.id] }}</span>
         </component>
         <span class="library-caption">
           <template v-if="renamingId === asset.id">
@@ -276,40 +278,14 @@ function openAssets(event: MouseEvent) {
           {{ t({ en: 'New project with this', ja: 'この素材で作品を作る' }) }}
         </button>
         <span v-if="manage" class="library-actions">
-          <a
-            :href="asset.url"
-            download
-            class="button-icon"
-            :title="t({ en: 'Download', ja: 'ダウンロード' })"
-            :aria-label="t({ en: 'Download', ja: 'ダウンロード' })"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
-            </svg>
-          </a>
-          <button
-            type="button"
-            class="button-icon"
-            :title="t({ en: 'Rename', ja: '名前を変える' })"
-            :aria-label="t({ en: 'Rename', ja: '名前を変える' })"
+          <IconButton icon="download" :label="{ en: 'Download', ja: 'ダウンロード' }" :href="asset.url" download />
+          <IconButton
+            icon="text-cursor-input"
+            :label="{ en: 'Rename', ja: '名前を変える' }"
             :aria-pressed="renamingId === asset.id"
             @click="toggleRename(asset, $event)"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1ZM14.5 6.5l3 3" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            class="button-icon danger"
-            :title="t({ en: 'Delete', ja: '削除' })"
-            :aria-label="t({ en: 'Delete', ja: '削除' })"
-            @click="remove(asset)"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
-            </svg>
-          </button>
+          />
+          <IconButton class="danger" icon="trash-2" :label="{ en: 'Delete', ja: '削除' }" @click="remove(asset)" />
         </span>
       </li>
     </ul>
