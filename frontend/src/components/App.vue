@@ -12,6 +12,7 @@ import { currentLink } from '../modules/navigation.ts'
 import AppFooter from './AppFooter.vue'
 import AssetsPage from './AssetsPage.vue'
 import BeatMaker from './BeatMaker.vue'
+import FileDropHint from './FileDropHint.vue'
 import HeaderLinks from './HeaderLinks.vue'
 import NotificationBell from './NotificationBell.vue'
 import ProjectPage from './ProjectPage.vue'
@@ -77,6 +78,8 @@ onMounted(() => {
   <AppFooter />
   <!-- 作った動画を大きく再生する。別の動画を開いたら、書きかけの名前や指示を持ち越さない -->
   <VideoDialog v-if="selectedVideo" :key="selectedVideo.id" :video="selectedVideo" @close="closeVideo" />
+  <!-- ファイルを落としても、アプリから離れないようにする -->
+  <FileDropHint />
   <!-- 削除したあとの「元に戻す」。どの画面でも同じ場所に出す -->
   <UndoNotice />
 </template>

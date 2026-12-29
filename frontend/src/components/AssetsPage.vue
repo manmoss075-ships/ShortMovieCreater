@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { useAssetUpload } from '../composables/useAssetUpload.ts'
 import { useBeatList } from '../composables/useBeatList.ts'
 import { useBeatVisit } from '../composables/useBeatVisit.ts'
+import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useProjectStart } from '../composables/useProjectStart.ts'
 import { formatSavedAt } from '../modules/asset.ts'
@@ -12,7 +14,11 @@ import AssetGrid from './AssetGrid.vue'
 const { creating, startError, startFromAsset } = useProjectStart()
 const { beats, loading, error, reload } = useBeatList()
 const { openBeat } = useBeatVisit()
+const { uploading, uploadError, saveFiles } = useAssetUpload()
 const { t } = useLocale()
+
+// ファイルを落としたら、作品は作らずに素材として保存する
+useFileDrop(() => true, saveFiles)
 
 onMounted(reload)
 </script>
@@ -29,6 +35,10 @@ onMounted(reload)
       }}
     </p>
     <p v-if="startError" class="error" role="alert">{{ t(startError) }}</p>
+    <p v-if="uploading" class="note" role="status">
+      {{ t({ en: `Uploading… (${uploading.current} of ${uploading.total})`, ja: `アップロード中…（${uploading.total}個中${uploading.current}個目）` }) }}
+    </p>
+    <p v-if="uploadError" class="error" role="alert">{{ uploadError }}</p>
     <AssetGrid manage searchable :busy="creating" @pick="startFromAsset" />
 
     <section class="assets-beats">

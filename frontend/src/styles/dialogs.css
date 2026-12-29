@@ -1,4 +1,4 @@
-/* 画面の上に重ねるもの。動画のダイアログと、「元に戻す」の知らせ */
+/* 画面の上に重ねるもの。動画のダイアログと、「元に戻す」の知らせ、「ここにドロップ」 */
 
 /* 作った動画を大きく再生するダイアログ。余白は中の要素に付け、枠の外を押したときだけ閉じるようにする */
 .video-dialog {
@@ -184,4 +184,25 @@
 
 .new-project .error {
   margin: 0;
+}
+
+/* ---- ファイルを重ねている間の「ここにドロップ」 */
+/* ヘッダーの下いっぱいに重ねる。後ろのタイムラインの位置が分かるよう、面は薄くし、ドラッグの邪魔をしない */
+.file-drop-hint {
+  position: fixed;
+  z-index: 30;
+  inset: calc(var(--header-height) + 0.5rem) 0.5rem 0.5rem;
+  display: grid;
+  place-content: center;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  pointer-events: none;
+}
+
+.file-drop-hint strong {
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 1.2rem;
 }
