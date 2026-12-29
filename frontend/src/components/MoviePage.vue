@@ -11,6 +11,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectAi } from '../composables/useProjectAi.ts'
 import { useProjectExport } from '../composables/useProjectExport.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
+import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { useVisibleHeight } from '../composables/useVisibleHeight.ts'
@@ -53,6 +54,7 @@ const {
   redo,
   cutHistory,
   checkSources,
+  dropFiles,
 } = useMovieEditor()
 const { source, closeSource, textFocusKey, sheetOpen } = useEditorPanels()
 const { load: loadLayoutInfo } = useLayoutInfo()
@@ -71,6 +73,9 @@ useFrameRest(() => preview.playing.value)
 watch([picking, playingVideo], ([pick, video]) => {
   if (pick || video) preview.pause()
 })
+
+// 画面のどこにファイルを落としても足す。タイムラインの上だけは、落とした位置に足す（EditorBottom.vue）
+useFileDrop(() => tab.value === 'project', (files) => void dropFiles(files))
 
 const { onEditWheel } = useEditCuts(cutHistory)
 const { height: visibleHeight, keyboard } = useVisibleHeight()
@@ -252,19 +257,19 @@ onBeforeUnmount(() => {
         <div class="editor-notices">
           <p v-if="error" class="error" role="alert">
             {{ error }}
-            <button type="button" class="link" @click="error = ''">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+            <button type="button" class="button-quiet inline" @click="error = ''">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
           </p>
           <!-- AIに頼んだものの知らせ -->
           <p v-for="item in aiNotices" :key="item.id" role="status">
             {{ t(item.message) }}<template v-if="item.reason">{{ ' ' }}{{ t(item.reason) }}</template>
-            <button v-if="item.action" type="button" class="link" @click="(item.action.run(), closeNotice(item.id))">{{ t(item.action.label) }}</button>
-            <button type="button" class="link" @click="closeNotice(item.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+            <button v-if="item.action" type="button" class="button-quiet inline" @click="(item.action.run(), closeNotice(item.id))">{{ t(item.action.label) }}</button>
+            <button type="button" class="button-quiet inline" @click="closeNotice(item.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
           </p>
           <p v-if="busy && !source" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
           <p v-if="changedBeat" role="status">
             {{ t({ en: `You edited "${changedBeat.name}". Use the new sound?`, ja: `ビート「${changedBeat.name}」を直しました。作り直した音に入れ替えますか？` }) }}
-            <button type="button" class="link" @click="replaceChanged">{{ t({ en: 'Replace', ja: '入れ替える' }) }}</button>
-            <button type="button" class="link" @click="keepOld">{{ t({ en: 'Keep the old one', ja: '前のまま使う' }) }}</button>
+            <button type="button" class="button-quiet inline" @click="replaceChanged">{{ t({ en: 'Replace', ja: '入れ替える' }) }}</button>
+            <button type="button" class="button-quiet inline" @click="keepOld">{{ t({ en: 'Keep the old one', ja: '前のまま使う' }) }}</button>
           </p>
           <!-- 足した動画・画像の向きが合わないときの知らせ。向きは勝手に変えない -->
           <p v-if="misfitMedia" role="status">
@@ -273,10 +278,10 @@ onBeforeUnmount(() => {
                 ? t({ en: 'This is horizontal. In a vertical frame, the top and bottom stay empty.', ja: '横の映像です。縦の画面では上下が空きます。' })
                 : t({ en: 'This is vertical. In a horizontal frame, the left and right stay empty.', ja: '縦の映像です。横の画面では左右が空きます。' })
             }}
-            <button type="button" class="link" @click="orientation = misfitMedia">
+            <button type="button" class="button-quiet inline" @click="orientation = misfitMedia">
               {{ misfitMedia === 'horizontal' ? t({ en: 'Switch to horizontal', ja: '横にする' }) : t({ en: 'Switch to vertical', ja: '縦にする' }) }}
             </button>
-            <button type="button" class="link" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+            <button type="button" class="button-quiet inline" @click="dismissMisfit">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
           </p>
         </div>
       </div>

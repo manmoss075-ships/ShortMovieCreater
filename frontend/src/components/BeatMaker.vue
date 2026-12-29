@@ -29,13 +29,16 @@ import {
   type TrackState,
 } from '../modules/beat.ts'
 import { ACCEPT_AUDIO, assetName } from '../modules/asset.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { barsToPx, repeatedSteps, STEP_NOTE_MIN_PX, stepPx, stepsEditable, timelineBars } from '../modules/timeline.ts'
 import { formatTime } from '../modules/youtube.ts'
 import type { Asset, BeatClip, BeatGenre, BeatInstrument, BeatSummary } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import AssetGrid from './AssetGrid.vue'
 import BeatClipBand from './BeatClipBand.vue'
 import BeatTimeline from './BeatTimeline.vue'
 import DraftNotice from './DraftNotice.vue'
+import IconButton from './IconButton.vue'
 
 const {
   beat,
@@ -390,12 +393,12 @@ function onStepWheel(event: WheelEvent, rowIndex: number, index: number) {
 }
 
 // 再生ボタンは記号（▶ / ■）だけにして、何を鳴らすか・止めるかは、重ねたときの説明と読み上げで伝える
-const playLabel = computed(() => {
-  if (loadingSounds.value) return t({ en: 'Loading sounds…', ja: '音を読み込み中…' })
-  if (playing.value) return t({ en: 'Stop (Space)', ja: '停止（スペース）' })
-  if (view.value === 'pattern') return t({ en: 'Play the pattern (Space)', ja: 'パターンを再生（スペース）' })
-  if (selection.value) return t({ en: 'Play the selected range (Space)', ja: '選んだ範囲を再生（スペース）' })
-  return t({ en: 'Play the arrangement (Space)', ja: 'アレンジを再生（スペース）' })
+const playLabel = computed<Localized>(() => {
+  if (loadingSounds.value) return { en: 'Loading sounds…', ja: '音を読み込み中…' }
+  if (playing.value) return { en: 'Stop', ja: '停止' }
+  if (view.value === 'pattern') return { en: 'Play the pattern', ja: 'パターンを再生' }
+  if (selection.value) return { en: 'Play the selected range', ja: '選んだ範囲を再生' }
+  return { en: 'Play the arrangement', ja: 'アレンジを再生' }
 })
 
 // 書き出しの「〜を N 回くり返す」の、何をくり返すか
@@ -453,8 +456,9 @@ function formatDate(value: string): string {
 
 <template>
   <section class="beat-maker">
-    <button type="button" class="link" @click="goBack">
-      {{ fromProject ? t({ en: '‹ Back to the project', ja: '‹ 作品に戻る' }) : t({ en: '‹ Back to assets', ja: '‹ 素材に戻る' }) }}
+    <button type="button" class="button-quiet" @click="goBack">
+      <AppIcon name="chevron-left" :size="16" />
+      {{ fromProject ? t({ en: 'Back to the project', ja: '作品に戻る' }) : t({ en: 'Back to assets', ja: '素材に戻る' }) }}
     </button>
     <h2>Beat Editor</h2>
 
@@ -553,7 +557,7 @@ function formatDate(value: string): string {
           </label>
           <button
             type="button"
-            class="plain"
+            class="button"
             :disabled="beat.patterns.length >= MAX_PATTERNS"
             :title="t({ en: 'Copy this pattern and place it at the end of its track', ja: 'このパターンを複製して、Track の後ろに置く' })"
             @click="duplicatePattern(editing.id)"
@@ -562,13 +566,13 @@ function formatDate(value: string): string {
           </button>
           <button
             type="button"
-            class="plain"
+            class="button"
             :title="t({ en: 'Place this pattern at the end of its track', ja: 'このパターンを Track の後ろに置く' })"
             @click="placePattern(editing.id)"
           >
             {{ t({ en: 'Place at end', ja: '後ろに置く' }) }}
           </button>
-          <button type="button" class="link danger" @click="confirmRemovePattern(editing)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+          <button type="button" class="button-quiet danger" @click="confirmRemovePattern(editing)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
         </template>
       </div>
 
@@ -578,13 +582,13 @@ function formatDate(value: string): string {
           {{ t({ en: 'Selected:', ja: '選んでいる Clip：' }) }}
           <strong>{{ selectedClip.pattern?.name ?? selectedClip.audioName }}</strong>
         </span>
-        <button v-if="selectedClip.pattern" type="button" class="plain" @click="editPattern(selectedClip.pattern.id)">
+        <button v-if="selectedClip.pattern" type="button" class="button" @click="editPattern(selectedClip.pattern.id)">
           {{ t({ en: 'Edit pattern', ja: 'パターンを編集' }) }}
         </button>
-        <button type="button" class="plain" :title="t({ en: 'Duplicate (⌘/Ctrl+D)', ja: '複製（⌘/Ctrl+D）' })" @click="duplicateClip(selectedClip.clip.id)">
+        <button type="button" class="button" :title="t({ en: 'Duplicate (⌘/Ctrl+D)', ja: '複製（⌘/Ctrl+D）' })" @click="duplicateClip(selectedClip.clip.id)">
           {{ t({ en: 'Duplicate', ja: '複製' }) }}
         </button>
-        <button type="button" class="link danger" :title="t({ en: 'Delete (Delete key)', ja: '消す（Delete キー）' })" @click="removeClip(selectedClip.clip.id)">
+        <button type="button" class="button-quiet danger" :title="t({ en: 'Delete (Delete key)', ja: '消す（Delete キー）' })" @click="removeClip(selectedClip.clip.id)">
           {{ t({ en: 'Delete', ja: '消す' }) }}
         </button>
         <span class="beat-clip-bar-hint">{{
@@ -607,8 +611,8 @@ function formatDate(value: string): string {
             })
           }}
         </span>
-        <button type="button" class="plain" @click="openExport">{{ t({ en: 'Export this range', ja: 'この範囲を書き出す' }) }}</button>
-        <button type="button" class="link" :title="t({ en: 'Esc also works', ja: 'Esc キーでも' })" @click="selectRange(null)">
+        <button type="button" class="button" @click="openExport">{{ t({ en: 'Export this range', ja: 'この範囲を書き出す' }) }}</button>
+        <button type="button" class="button-quiet" :title="t({ en: 'Esc also works', ja: 'Esc キーでも' })" @click="selectRange(null)">
           {{ t({ en: 'Clear selection', ja: '選ぶのをやめる' }) }}
         </button>
         <span class="beat-clip-bar-hint">{{
@@ -627,7 +631,7 @@ function formatDate(value: string): string {
             ja: `素材の無い Audio Clip が${missingClipIds.length}個あります（鳴りません）。保存する前に消してください。`,
           })
         }}
-        <button type="button" class="link danger" @click="removeMissingClips">
+        <button type="button" class="button-quiet inline danger" @click="removeMissingClips">
           {{ t({ en: 'Remove clips without assets', ja: '素材の無い Clip を消す' }) }}
         </button>
       </p>
@@ -649,27 +653,25 @@ function formatDate(value: string): string {
         <!-- 再生・停止と記録は、Timeline の見出しの横に置く -->
         <template #toolbar>
           <div class="beat-transport">
-            <button
-              type="button"
-              :class="['beat-play', { playing }]"
+            <IconButton
+              bare
+              :class="['beat-play', { playing, loading: loadingSounds }]"
+              :icon="loadingSounds ? 'loader-circle' : playing ? 'pause' : 'play'"
+              :label="playLabel"
+              :shortcut="loadingSounds ? undefined : t({ en: 'Space', ja: 'スペース' })"
               :disabled="loadingSounds"
-              :title="playLabel"
-              :aria-label="playLabel"
               @click="togglePlay"
-            >
-              <span aria-hidden="true">{{ loadingSounds ? '…' : playing ? '■' : '▶' }}</span>
-            </button>
-            <button
+            />
+            <IconButton
               v-if="view === 'pattern'"
-              type="button"
+              bare
               :class="['beat-record', { on: recording }]"
+              icon="circle"
+              :label="{ en: 'Record', ja: '記録' }"
+              :detail="{ en: 'Turn on and hit the pads during playback to record hits on the nearest step', ja: '点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' }"
               :aria-pressed="recording"
-              :aria-label="t({ en: 'Record', ja: '記録' })"
-              :title="t({ en: 'Record: turn on and hit the pads during playback to record hits on the nearest step', ja: '記録：点けて再生しながらパッドを叩くと、叩いたタイミングのマスに打ち込みます' })"
               @click="recording = !recording"
-            >
-              <span aria-hidden="true">●</span>
-            </button>
+            />
           </div>
         </template>
         <template #lanes="{ pxPerBeat, gridStyle }">
@@ -685,21 +687,20 @@ function formatDate(value: string): string {
               :aria-label="t({ en: `Track ${track.name}`, ja: `Track ${track.name}` })"
             >
               <span class="timeline-head beat-track-head">
-                <button
+                <IconButton
                   v-if="view === 'pattern' && track.id === editingTrack?.id"
-                  type="button"
+                  bare
                   class="beat-track-toggle"
-                  :aria-expanded="!track.collapsed"
-                  :title="track.collapsed ? t({ en: 'Show rows', ja: '行を開く' }) : t({ en: 'Hide rows', ja: '行を閉じる' })"
-                  :aria-label="
+                  :icon="track.collapsed ? 'chevron-right' : 'chevron-down'"
+                  :size="16"
+                  :label="
                     track.collapsed
-                      ? t({ en: `Show the rows of ${track.name}`, ja: `${track.name}の行を開く` })
-                      : t({ en: `Hide the rows of ${track.name}`, ja: `${track.name}の行を閉じる` })
+                      ? { en: `Show the rows of ${track.name}`, ja: `${track.name}の行を開く` }
+                      : { en: `Hide the rows of ${track.name}`, ja: `${track.name}の行を閉じる` }
                   "
+                  :aria-expanded="!track.collapsed"
                   @click="track.collapsed = !track.collapsed"
-                >
-                  {{ track.collapsed ? '▸' : '▾' }}
-                </button>
+                />
                 <span v-else class="beat-track-toggle-space" aria-hidden="true" />
                 <input
                   class="beat-track-title"
@@ -712,25 +713,21 @@ function formatDate(value: string): string {
                     ($event.target as HTMLInputElement).value = track.name
                   "
                 />
-                <button
+                <IconButton
                   v-if="view === 'arrangement'"
-                  type="button"
+                  bare
                   :class="['beat-track-switch', 'play', { on: playing && playingTrackId === track.id }]"
+                  :icon="playing && playingTrackId === track.id ? 'pause' : 'play'"
+                  :size="16"
+                  :label="
+                    playing && playingTrackId === track.id
+                      ? { en: `Stop ${track.name}`, ja: `${track.name}を停止` }
+                      : { en: `Play only ${track.name}`, ja: `${track.name}だけを再生` }
+                  "
+                  :detail="playing && playingTrackId === track.id ? undefined : { en: 'Plays even if muted', ja: 'ミュートでも鳴らします' }"
                   :disabled="loadingSounds"
-                  :title="
-                    playing && playingTrackId === track.id
-                      ? t({ en: 'Stop', ja: '停止' })
-                      : t({ en: 'Play only this track (even if muted)', ja: 'この Track だけを再生（ミュートでも鳴らす）' })
-                  "
-                  :aria-label="
-                    playing && playingTrackId === track.id
-                      ? t({ en: `Stop ${track.name}`, ja: `${track.name}を停止` })
-                      : t({ en: `Play only ${track.name}`, ja: `${track.name}だけを再生` })
-                  "
                   @click="toggleTrackPlay(track.id)"
-                >
-                  <span aria-hidden="true">{{ playing && playingTrackId === track.id ? '■' : '▶' }}</span>
-                </button>
+                />
                 <button
                   type="button"
                   :class="['beat-track-switch', 'mute', { on: track.muted }]"
@@ -756,55 +753,45 @@ function formatDate(value: string): string {
                   <input v-model.number="track.volume" type="range" min="0" max="1" step="0.05" />
                 </label>
                 <!-- 編集中のパターンの Track では音（行）を足し、ほかでは新しいパターンを作って Track の後ろに置く -->
-                <button
+                <IconButton
                   v-if="view === 'pattern' && track.id === editingTrack?.id"
-                  type="button"
+                  bare
                   class="beat-track-add"
+                  icon="plus"
+                  :size="16"
+                  :label="{ en: `Add a sound to ${editing?.name}`, ja: `${editing?.name}に音を追加` }"
+                  :detail="editingRows.length >= MAX_ROWS ? { en: `Up to ${MAX_ROWS} rows`, ja: `行は${MAX_ROWS}行までです` } : undefined"
                   :aria-expanded="adding"
                   :disabled="editingRows.length >= MAX_ROWS"
-                  :title="
-                    editingRows.length >= MAX_ROWS
-                      ? t({ en: `Up to ${MAX_ROWS} rows`, ja: `行は${MAX_ROWS}行までです` })
-                      : t({ en: `Add a sound to ${editing?.name}`, ja: `${editing?.name}に音を追加` })
-                  "
-                  :aria-label="t({ en: `Add a sound to ${editing?.name}`, ja: `${editing?.name}に音を追加` })"
                   @click="adding = !adding"
-                >
-                  +
-                </button>
-                <button
+                />
+                <IconButton
                   v-else
-                  type="button"
+                  bare
                   class="beat-track-add"
+                  icon="plus"
+                  :size="16"
+                  :label="{ en: `New pattern on ${track.name}`, ja: `${track.name}に新しいパターンを作る` }"
+                  :detail="beat.patterns.length >= MAX_PATTERNS ? { en: `Up to ${MAX_PATTERNS} patterns`, ja: `パターンは${MAX_PATTERNS}個までです` } : undefined"
                   :disabled="beat.patterns.length >= MAX_PATTERNS"
-                  :title="
-                    beat.patterns.length >= MAX_PATTERNS
-                      ? t({ en: `Up to ${MAX_PATTERNS} patterns`, ja: `パターンは${MAX_PATTERNS}個までです` })
-                      : t({ en: `New pattern on ${track.name}`, ja: `${track.name}に新しいパターンを作る` })
-                  "
-                  :aria-label="t({ en: `New pattern on ${track.name}`, ja: `${track.name}に新しいパターンを作る` })"
                   @click="addPattern(track.id)"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  class="beat-track-add beat-track-audio"
-                  :title="t({ en: `Place audio on ${track.name}`, ja: `${track.name}に音声を置く` })"
-                  :aria-label="t({ en: `Place audio on ${track.name}`, ja: `${track.name}に音声を置く` })"
+                />
+                <IconButton
+                  bare
+                  class="beat-track-add"
+                  icon="music"
+                  :size="16"
+                  :label="{ en: `Place audio on ${track.name}`, ja: `${track.name}に音声を置く` }"
                   @click="openAudioDialog(track.id)"
-                >
-                  ♪
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  bare
                   class="beat-remove"
-                  :title="t({ en: 'Delete this track', ja: 'この Track を消す' })"
-                  :aria-label="t({ en: `Delete the track ${track.name}`, ja: `Track ${track.name}を消す` })"
+                  icon="trash-2"
+                  :size="16"
+                  :label="{ en: `Delete the track ${track.name}`, ja: `Track ${track.name}を消す` }"
                   @click="confirmRemoveTrack(track)"
-                >
-                  ×
-                </button>
+                />
               </span>
               <div
                 class="timeline-lane beat-lane beat-track-lane"
@@ -825,7 +812,7 @@ function formatDate(value: string): string {
                   v-else-if="view === 'pattern' && track.id === editingTrack?.id && editingRows.length === 0"
                   class="beat-track-empty"
                 >
-                  {{ t({ en: 'No sounds yet. Add one with +.', ja: 'まだ音がありません。＋で追加します。' }) }}
+                  {{ t({ en: 'No sounds yet. Add one from the track header.', ja: 'まだ音がありません。左の見出しから追加します。' }) }}
                 </span>
                 <!-- アレンジ表示と、パターン編集表示のほかの Track では、置いた Clip（パターン）を帯で出す -->
                 <template v-else>
@@ -845,7 +832,7 @@ function formatDate(value: string): string {
                     @resize="resizeClip"
                   />
                   <span v-if="track.clips.length === 0" class="beat-track-empty">
-                    {{ t({ en: 'No clips yet. Make a pattern with +.', ja: 'まだ Clip がありません。＋でパターンを作ります。' }) }}
+                    {{ t({ en: 'No clips yet. Make a pattern from the track header.', ja: 'まだ Clip がありません。左の見出しからパターンを作ります。' }) }}
                   </span>
                 </template>
               </div>
@@ -865,7 +852,7 @@ function formatDate(value: string): string {
                     type="button"
                     :class="['beat-lane-pad', { lit: litPads.has(row.key) }]"
                     :aria-keyshortcuts="PAD_KEYS[rowIndex]"
-                    :title="t({ en: 'Pad: hit to play (records while ● Rec is on)', ja: 'パッド：叩くと鳴る（● 記録を点けていると打ち込む）' })"
+                    :title="t({ en: 'Pad: hit to play (records while Record is on)', ja: 'パッド：叩くと鳴る（記録を点けていると打ち込む）' })"
                     :aria-label="t({ en: `Hit the ${t(INSTRUMENTS[row.instrument].label)} pad`, ja: `${t(INSTRUMENTS[row.instrument].label)}のパッドを叩く` })"
                     @pointerdown.prevent="strike(rowIndex)"
                     @keydown.enter.prevent="strike(rowIndex)"
@@ -882,38 +869,37 @@ function formatDate(value: string): string {
                     {{ t(INSTRUMENTS[row.instrument].label) }}
                   </button>
                   <template v-if="variantsOf(row.instrument).length > 1">
-                    <button
-                      type="button"
+                    <IconButton
+                      bare
                       class="beat-variant"
-                      :title="t({ en: 'Switch to the previous variation (keeps the pattern)', ja: '前の種類に替える（打ち込みはそのまま）' })"
-                      :aria-label="t({ en: `Switch ${t(INSTRUMENTS[row.instrument].label)} to the previous variation`, ja: `${t(INSTRUMENTS[row.instrument].label)}を前の種類に替える` })"
+                      icon="chevron-left"
+                      :size="16"
+                      :label="{ en: `Switch ${t(INSTRUMENTS[row.instrument].label)} to the previous variation`, ja: `${t(INSTRUMENTS[row.instrument].label)}を前の種類に替える` }"
+                      :detail="{ en: 'Keeps the pattern', ja: '打ち込みはそのまま残ります' }"
                       @click="switchVariant(rowIndex, -1)"
-                    >
-                      ‹
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <IconButton
+                      bare
                       class="beat-variant"
-                      :title="t({ en: 'Switch to the next variation (keeps the pattern)', ja: '次の種類に替える（打ち込みはそのまま）' })"
-                      :aria-label="t({ en: `Switch ${t(INSTRUMENTS[row.instrument].label)} to the next variation`, ja: `${t(INSTRUMENTS[row.instrument].label)}を次の種類に替える` })"
+                      icon="chevron-right"
+                      :size="16"
+                      :label="{ en: `Switch ${t(INSTRUMENTS[row.instrument].label)} to the next variation`, ja: `${t(INSTRUMENTS[row.instrument].label)}を次の種類に替える` }"
+                      :detail="{ en: 'Keeps the pattern', ja: '打ち込みはそのまま残ります' }"
                       @click="switchVariant(rowIndex, 1)"
-                    >
-                      ›
-                    </button>
+                    />
                   </template>
                   <label class="beat-volume">
                     <span class="visually-hidden">{{ t({ en: `${t(INSTRUMENTS[row.instrument].label)} volume`, ja: `${t(INSTRUMENTS[row.instrument].label)}の音量` }) }}</span>
                     <input v-model.number="row.volume" type="range" min="0" max="1" step="0.05" />
                   </label>
-                  <button
-                    type="button"
+                  <IconButton
+                    bare
                     class="beat-remove"
-                    :title="t({ en: 'Remove this row', ja: 'この行を消す' })"
-                    :aria-label="t({ en: `Remove the ${t(INSTRUMENTS[row.instrument].label)} row`, ja: `${t(INSTRUMENTS[row.instrument].label)}の行を消す` })"
+                    icon="trash-2"
+                    :size="16"
+                    :label="{ en: `Remove the ${t(INSTRUMENTS[row.instrument].label)} row`, ja: `${t(INSTRUMENTS[row.instrument].label)}の行を消す` }"
                     @click="removeRow(rowIndex)"
-                  >
-                    ×
-                  </button>
+                  />
                 </span>
                 <div class="timeline-lane beat-lane" :style="gridStyle">
                   <!-- パターンの範囲のマス。目盛りの小節・拍にそろえて並べる -->
@@ -961,20 +947,16 @@ function formatDate(value: string): string {
           <!-- 最後の Track の下の「+」。押すと Track を後ろに足す -->
           <div class="timeline-row beat-lane-row beat-add-row">
             <span class="timeline-head beat-lane-head">
-              <button
-                type="button"
+              <IconButton
+                bare
                 class="beat-add-button"
+                icon="plus"
+                :size="16"
+                :label="{ en: 'Add track', ja: 'Track を追加' }"
+                :detail="beat.tracks.length >= MAX_TRACKS ? { en: `Up to ${MAX_TRACKS} tracks`, ja: `Track は${MAX_TRACKS}個までです` } : undefined"
                 :disabled="beat.tracks.length >= MAX_TRACKS"
-                :title="
-                  beat.tracks.length >= MAX_TRACKS
-                    ? t({ en: `Up to ${MAX_TRACKS} tracks`, ja: `Track は${MAX_TRACKS}個までです` })
-                    : t({ en: 'Add track', ja: 'Track を追加' })
-                "
-                :aria-label="t({ en: 'Add track', ja: 'Track を追加' })"
                 @click="addTrack()"
-              >
-                +
-              </button>
+              />
               <span class="beat-add-label">{{
                 beat.tracks.length >= MAX_TRACKS
                   ? t({ en: `Up to ${MAX_TRACKS} tracks.`, ja: `Track は${MAX_TRACKS}個までです。` })
@@ -992,8 +974,8 @@ function formatDate(value: string): string {
           <p v-if="view === 'arrangement'" class="note beat-zoom-note">
             {{
               t({
-                en: 'Click a clip to edit its pattern. + on a track makes a new pattern there.',
-                ja: 'Clip を押すと、そのパターンを編集できます。Track の＋で、その Track に新しいパターンを作ります。',
+                en: 'Click a clip to edit its pattern. Make new patterns from the track headers.',
+                ja: 'Clip を押すと、そのパターンを編集できます。新しいパターンは、Track の見出しから作ります。',
               })
             }}
           </p>
@@ -1019,7 +1001,7 @@ function formatDate(value: string): string {
     </div>
 
     <div class="beat-actions">
-      <button type="button" :disabled="saving" @click="save()">
+      <button type="button" class="button-primary" :disabled="saving" @click="save()">
         {{
           saving
             ? t({ en: 'Saving…', ja: '保存中…' })
@@ -1028,11 +1010,11 @@ function formatDate(value: string): string {
               : t({ en: 'Save', ja: '保存' })
         }}
       </button>
-      <button v-if="beatId" type="button" class="plain" :disabled="saving" @click="save(true)">
+      <button v-if="beatId" type="button" class="button" :disabled="saving" @click="save(true)">
         {{ t({ en: 'Save as new beat', ja: '別のビートとして保存' }) }}
       </button>
-      <button type="button" class="plain" @click="startNew">{{ t({ en: 'New beat', ja: '新しいビート' }) }}</button>
-      <button type="button" class="plain beat-export-open" @click="openExport">{{ t({ en: 'Export', ja: '出力' }) }}</button>
+      <button type="button" class="button" @click="startNew">{{ t({ en: 'New beat', ja: '新しいビート' }) }}</button>
+      <button type="button" class="button beat-export-open" @click="openExport">{{ t({ en: 'Export', ja: '出力' }) }}</button>
     </div>
 
     <!-- 書き出しの設定は「出力」を押したときだけ開く -->
@@ -1102,7 +1084,7 @@ function formatDate(value: string): string {
             <input v-model="exportSaveAsset" type="checkbox" />
             <span>
               {{ t({ en: 'Save as an audio asset', ja: '音声の素材に保存する' }) }}
-              <small>{{ t({ en: 'Use it as music in a project, or place it with ♪', ja: '作品の音楽にしたり、♪で Track に置いたりできます' }) }}</small>
+              <small>{{ t({ en: 'Use it as music in a project, or place it on a track', ja: '作品の音楽にしたり、Track に置いたりできます' }) }}</small>
             </span>
           </label>
         </fieldset>
@@ -1117,8 +1099,8 @@ function formatDate(value: string): string {
         <p v-if="exportProblem" class="note">{{ exportProblem }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="beat-export-actions">
-          <button type="button" class="plain" :disabled="exporting" @click="closeExport">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
-          <button type="submit" :disabled="exporting || exportProblem !== ''">
+          <button type="button" class="button" :disabled="exporting" @click="closeExport">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+          <button type="submit" class="button-primary" :disabled="exporting || exportProblem !== ''">
             {{ exporting ? t({ en: 'Exporting…', ja: '書き出し中…' }) : t({ en: 'Export', ja: '書き出す' }) }}
           </button>
         </div>
@@ -1138,12 +1120,12 @@ function formatDate(value: string): string {
         }}
       </p>
       <input ref="audioFile" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" :accept="ACCEPT_AUDIO" @change="onAudioFile" />
-      <button type="button" class="plain" @click="audioFile?.click()">
+      <button type="button" class="button" @click="audioFile?.click()">
         {{ t({ en: 'Upload audio (MP3, WAV, M4A, AAC, OGG)', ja: '音声をアップロード（MP3・WAV・M4A・AAC・OGG）' }) }}
       </button>
       <AssetGrid v-if="audioTrackId" :key="audioDialogKey" kind="audio" @pick="chooseAudio" />
       <div class="beat-export-actions">
-        <button type="button" class="plain" @click="audioDialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+        <button type="button" class="button" @click="audioDialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
       </div>
     </dialog>
 
@@ -1160,8 +1142,8 @@ function formatDate(value: string): string {
           <span class="beat-list-name">{{ beat.name }}</span>
           <span class="beat-list-meta">{{ beatMeta(beat) }}</span>
         </span>
-        <button type="button" class="link" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
-        <button type="button" class="link danger" @click="remove(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
+        <button type="button" class="button-quiet" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
+        <button type="button" class="button-quiet danger" @click="remove(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
       </li>
     </ul>
   </section>

@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, toRaw } from 'vue'
 import { CANNOT_CONNECT, errorMessage } from '../modules/apiError.ts'
 import { assetName } from '../modules/asset.ts'
 import { type ClipRange, PICK_RANGE_SECONDS } from '../modules/clipRange.ts'
+import { audioLast, sortFiles, unusableMessage } from '../modules/fileDrop.ts'
 import type { Localized } from '../modules/i18n.ts'
 import {
   type AudioClip,
@@ -780,19 +781,41 @@ export function useMovieEditor() {
     cut()
   }
 
-  // 画像・動画・音声をアップロードして（素材としても残る）、タイムラインに足す
+  // 画像・動画・音声をアップロードして（素材としても残る）、タイムラインに足す。足せないものがあっても、残りは足す
   async function uploadFiles(files: File[], place?: Place) {
+    await addFiles(files, (asset) => addAsset(asset, place))
+  }
+
+  // 画面に落とされたファイルを足す（タイムラインに落としたものは、位置が決まるので uploadFiles）。
+  // 画像・動画は最後の場面にし、音声は音楽にする。音楽がもうあれば、2つ目からの音楽と同じく再生位置に置く
+  async function dropFiles(files: File[]) {
+    await addFiles(audioLast(files), async (asset) => {
+      if (asset.kind === 'audio' && !audioClips.value.some((clip) => !clip.speech)) await addMusic(asset)
+      else await addAsset(asset)
+    })
+  }
+
+  // ファイルを1つずつ素材として保存し、add で足す。足せなかった理由は、まとめて最後に出す
+  async function addFiles(files: File[], add: (asset: Asset) => Promise<unknown>) {
+    const { usable, unusable } = sortFiles(files)
+    const problems = new Set(unusable.length > 0 ? [t(unusableMessage(unusable))] : [])
     error.value = ''
     busy.value = true
     const opened = session.value
     try {
-      for (const file of files) {
+      for (const file of usable) {
         const asset = await saveFile(file, opened)
-        if (!asset) return
-        await addAsset(asset, place)
+        if (asset) await add(asset)
+        // 待っている間に別の作品を開いていたら、そちらには足さない
+        if (opened !== session.value) return
+        if (error.value) problems.add(error.value)
+        error.value = ''
       }
     } finally {
-      if (opened === session.value) busy.value = false
+      if (opened === session.value) {
+        busy.value = false
+        error.value = [...problems].join('\n')
+      }
       uploadCount.value++
     }
   }
@@ -1132,6 +1155,7 @@ export function useMovieEditor() {
     repickRange,
     dismissMisfit,
     uploadFiles,
+    dropFiles,
     uploadAudio,
     loadBeats,
     addBeat,

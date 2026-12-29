@@ -89,7 +89,7 @@ const canSplit = computed(() => {
         <FilmStrip v-if="stripWidth > 0" :url="clip.source.url" :start="0" :seconds="source" :px-per-second="stripWidth / source" :height="56" :visible-from="0" :visible-to="stripWidth" />
         <span class="side-strip-part" :style="{ left: `${(clip.start / source) * 100}%`, width: `${(clip.seconds / source) * 100}%` }" />
       </button>
-      <button type="button" class="link" :disabled="missing" @click="repickRange(clip)">{{ t({ en: 'Open large and choose again', ja: '大きく開いて選び直す' }) }}</button>
+      <button type="button" class="button-quiet" :disabled="missing" @click="repickRange(clip)">{{ t({ en: 'Open large and choose again', ja: '大きく開いて選び直す' }) }}</button>
     </template>
     <!-- 再生位置が場面の境目を越えると、この欄は描き直される。打っている途中の数字が消えないよう、場面が変わったときだけ入れ直す -->
     <div class="side-row">
@@ -124,7 +124,7 @@ const canSplit = computed(() => {
       <input type="range" min="0" max="1" step="0.05" :value="volume" @input="updateVideo(clip.key, { ...clip, volume: numberOf($event) })" />
       <output>{{ Math.round(volume * 100) }}%</output>
     </label>
-    <button v-if="clip.volume !== null" type="button" class="link" @click="updateVideo(clip.key, { ...clip, volume: null })">
+    <button v-if="clip.volume !== null" type="button" class="button-quiet" @click="updateVideo(clip.key, { ...clip, volume: null })">
       {{ t({ en: 'Same as the whole project', ja: '作品全体の大きさに合わせる' }) }}
     </button>
   </div>
@@ -134,15 +134,15 @@ const canSplit = computed(() => {
   <div class="side-actions">
     <button
       type="button"
-      class="quiet-button"
+      class="button"
       :disabled="!canSplit"
       :title="canSplit ? t({ en: 'Split at the playhead (S)', ja: '再生位置で分ける（S）' }) : t({ en: 'Move the playhead inside this scene to split it', ja: 'この場面の途中に再生位置を動かすと、そこで分けられます' })"
       @click="splitAtPlayhead"
     >
       {{ t({ en: 'Split', ja: '分ける' }) }}
     </button>
-    <button type="button" class="quiet-button" @click="duplicate(clip.key)">{{ t({ en: 'Duplicate', ja: '複製' }) }}</button>
-    <button type="button" class="quiet-button danger" @click="remove(clip.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+    <button type="button" class="button" @click="duplicate(clip.key)">{{ t({ en: 'Duplicate', ja: '複製' }) }}</button>
+    <button type="button" class="button danger" @click="remove(clip.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
   </div>
   <SceneAi :clip="clip" />
 </template>

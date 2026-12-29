@@ -17,6 +17,7 @@ import type { Localized } from '../modules/i18n.ts'
 import type { Asset, Scene } from '../types/api.ts'
 import AiAction from './AiAction.vue'
 import AiWaiting from './AiWaiting.vue'
+import AppIcon from './AppIcon.vue'
 import AssetPicker from './AssetPicker.vue'
 import SceneShotFields from './SceneShotFields.vue'
 import ScriptGlobalFields from './ScriptGlobalFields.vue'
@@ -121,7 +122,7 @@ const videoWhat = computed<Localized>(() => ({
   <div v-if="project" ref="root" class="script-panel">
     <div class="export-head">
       <h2>{{ t({ en: 'Have AI make a video', ja: 'AIに動画を作ってもらう' }) }}</h2>
-      <button type="button" class="link" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+      <button type="button" class="button-quiet" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
     </div>
     <AiWaiting v-if="movieWait" :wait="movieWait" :label="{ en: 'Making the video', ja: '動画を作っています' }" />
     <template v-if="busy">
@@ -137,7 +138,7 @@ const videoWhat = computed<Localized>(() => ({
         <textarea v-model="project.theme" rows="2" :maxlength="MAX_THEME_LENGTH" />
       </label>
       <details :open="detailsOpen">
-        <summary>{{ t({ en: 'Set in detail', ja: '細かく決める' }) }}</summary>
+        <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Set in detail', ja: '細かく決める' }) }}</summary>
         <label class="side-field">
           <span class="side-label">{{ t({ en: `Length (s, ${MIN_SCRIPT_SECONDS}–${MAX_SECONDS})`, ja: `長さ（${MIN_SCRIPT_SECONDS}〜${MAX_SECONDS}秒）` }) }}</span>
           <input v-model.number="project.durationSeconds" type="number" :min="MIN_SCRIPT_SECONDS" :max="MAX_SECONDS" step="1" />
@@ -206,7 +207,7 @@ const videoWhat = computed<Localized>(() => ({
               <textarea rows="2" :value="scene.narration" @input="setScene(index, withNarration(scene, textOf($event)))" />
             </label>
             <details>
-              <summary>{{ t({ en: 'Set in detail', ja: '細かく決める' }) }}</summary>
+              <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Set in detail', ja: '細かく決める' }) }}</summary>
               <div class="side-row">
                 <label>
                   {{ t({ en: 'Length (s)', ja: '長さ（秒）' }) }}
@@ -225,10 +226,10 @@ const videoWhat = computed<Localized>(() => ({
               </label>
               <div class="script-form"><SceneShotFields v-model="script.scenes[index]!" /></div>
               <div class="side-actions">
-                <button type="button" class="quiet-button" @click="addScene(index)">{{ t({ en: 'Add a scene below', ja: 'この下に場面を足す' }) }}</button>
-                <button type="button" class="quiet-button danger" :disabled="script.scenes.length === 1" @click="removeScene(index)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+                <button type="button" class="button" @click="addScene(index)">{{ t({ en: 'Add a scene below', ja: 'この下に場面を足す' }) }}</button>
+                <button type="button" class="button danger" :disabled="script.scenes.length === 1" @click="removeScene(index)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
               </div>
-              <button v-if="rewriting?.index !== index" type="button" class="quiet-button wide" @click="rewriting = { index, text: '' }">
+              <button v-if="rewriting?.index !== index" type="button" class="button wide" @click="rewriting = { index, text: '' }">
                 {{ t({ en: 'Rewrite this scene of the script with AI…', ja: 'この場面の台本をAIで書き直す…' }) }}
               </button>
               <template v-else>
@@ -251,7 +252,7 @@ const videoWhat = computed<Localized>(() => ({
           </li>
         </ol>
         <details>
-          <summary>{{ t({ en: 'Settings for the whole video', ja: '動画全体を細かく決める' }) }}</summary>
+          <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Settings for the whole video', ja: '動画全体を細かく決める' }) }}</summary>
           <label class="side-field">
             <span class="side-label">{{ t({ en: 'Title', ja: 'タイトル' }) }}</span>
             <input v-model="script.title" type="text" />

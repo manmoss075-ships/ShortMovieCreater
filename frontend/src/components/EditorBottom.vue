@@ -8,6 +8,7 @@ import { usePanelResize } from '../composables/usePanelResize.ts'
 import type { DragItem } from '../modules/dragItem.ts'
 import { canSplitAt, fitZoomPercent, formatClock, joinAt, timelineEnd } from '../modules/movie.ts'
 import type { MovieTransition } from '../types/api.ts'
+import IconButton from './IconButton.vue'
 import MovieContextMenu from './MovieContextMenu.vue'
 import MovieTimeline from './MovieTimeline.vue'
 import OverviewStrip from './OverviewStrip.vue'
@@ -140,19 +141,18 @@ function onContextPlay() {
       @dblclick="resize.reset"
     />
     <div class="editor-playbar">
-      <button
-        type="button"
+      <IconButton
+        bare
         class="movie-play"
-        :title="preview.playing.value ? t({ en: 'Stop (Space)', ja: '停止（スペース）' }) : t({ en: 'Play (Space)', ja: '再生（スペース）' })"
-        :aria-label="preview.playing.value ? t({ en: 'Stop', ja: '停止' }) : t({ en: 'Play', ja: '再生' })"
+        :icon="preview.playing.value ? 'pause' : 'play'"
+        :label="preview.playing.value ? { en: 'Stop', ja: '停止' } : { en: 'Play', ja: '再生' }"
+        :shortcut="t({ en: 'Space', ja: 'スペース' })"
         @click="preview.toggle()"
-      >
-        <span aria-hidden="true">{{ preview.playing.value ? '■' : '▶' }}</span>
-      </button>
+      />
       <span class="movie-time">{{ formatClock(playhead, timelineOpen) }} / {{ formatClock(total, timelineOpen) }}</span>
       <TimelineTools v-if="timelineOpen" @add-subtitle="emit('addSubtitle')" @fit="showAll" @clear="emit('clear')" />
       <OverviewStrip v-else />
-      <button type="button" class="quiet-button timeline-toggle" :aria-expanded="timelineOpen" @click="setTimelineOpen(!timelineOpen)">
+      <button type="button" class="button timeline-toggle" :aria-expanded="timelineOpen" @click="setTimelineOpen(!timelineOpen)">
         {{ timelineOpen ? t({ en: 'Close timeline', ja: 'タイムラインを閉じる' }) : t({ en: 'Open timeline', ja: 'タイムラインを開く' }) }}
       </button>
     </div>

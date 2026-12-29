@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { formatClock, MAX_SUBTITLE_LENGTH, type SubtitleClip } from '../modules/movie.ts'
 import { subtitleLines } from '../modules/scenes.ts'
+import AppIcon from './AppIcon.vue'
 
 // 左の「流れ」の、字幕1つの行。そのまま打てる。
 // Enter で次の字幕へ（next）、行の先頭の Backspace で前の字幕につなぐ（join）、何行かの貼り付けは1行ずつ字幕にする（paste）
@@ -74,7 +75,7 @@ function onRowDown(event: PointerEvent) {
 
 <template>
   <li :class="['subtitle-line', { selected, overlapping }]" @pointerdown="onRowDown" @mousedown="$event.target !== field && $event.preventDefault()" @click="$event.target !== field && focus()">
-    <time :title="overlapping ? t({ en: 'Overlaps another subtitle', ja: 'ほかの字幕と時間が重なっています' }) : undefined">{{ overlapping ? '⚠ ' : '' }}{{ formatClock(clip.at) }}</time>
+    <time :title="overlapping ? t({ en: 'Overlaps another subtitle', ja: 'ほかの字幕と時間が重なっています' }) : undefined"><AppIcon v-if="overlapping" name="triangle-alert" :size="16" />{{ formatClock(clip.at) }}</time>
     <textarea
       ref="field"
       rows="1"

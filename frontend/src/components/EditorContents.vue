@@ -20,6 +20,7 @@ import {
 import { slotInScene, subtitlesByScene } from '../modules/scenes.ts'
 import { TEXT_LABELS, maxLengthOf } from '../modules/textLook.ts'
 import { voiceDiffers } from '../modules/voice.ts'
+import AppIcon from './AppIcon.vue'
 import StillFrame from './StillFrame.vue'
 import SubtitleLine from './SubtitleLine.vue'
 
@@ -187,7 +188,7 @@ function onBlankDown(event: PointerEvent) {
     <h2 class="contents-heading">{{ t({ en: 'Always shown', ja: 'ずっと出すもの' }) }}</h2>
     <ul class="always-list">
       <li v-for="{ role, fixed } in FIXED_ROWS" :key="role">
-        <button v-if="!fixed" type="button" class="contents-add" @click="startFixed(role)">＋ {{ t(TEXT_LABELS[role]) }}</button>
+        <button v-if="!fixed" type="button" class="contents-add" @click="startFixed(role)"><AppIcon name="plus" :size="16" />{{ t(TEXT_LABELS[role]) }}</button>
         <label v-else :class="['always-row', { selected: selectedKey === fixedKey(role) }]">
           <span>{{ t(TEXT_LABELS[role]) }}</span>
           <textarea
@@ -206,15 +207,16 @@ function onBlankDown(event: PointerEvent) {
       <li v-for="clip in audioClips" :key="clip.key">
         <button type="button" :class="['always-row', { selected: selectedKey === clip.key, missing: isMissing(clip) }]" @click="select(clip.key)">
           <span>{{ clip.speech ? t({ en: 'Voice', ja: '声' }) : t({ en: 'Music', ja: '音楽' }) }}</span>
-          <span class="always-title">{{ isMissing(clip) ? t({ en: '⚠ No file: ', ja: '⚠ ファイルがありません: ' }) : '' }}{{ clip.title }}</span>
+          <span class="always-title"><AppIcon v-if="isMissing(clip)" name="triangle-alert" :size="16" />{{ isMissing(clip) ? t({ en: 'No file: ', ja: 'ファイルがありません: ' }) : '' }}{{ clip.title }}</span>
         </button>
       </li>
       <li v-if="!hasMusic">
-        <button type="button" class="contents-add" @click="openMusic()">＋ {{ t({ en: 'Music', ja: '音楽' }) }}</button>
+        <button type="button" class="contents-add" @click="openMusic()"><AppIcon name="plus" :size="16" />{{ t({ en: 'Music', ja: '音楽' }) }}</button>
       </li>
       <li v-if="subtitles.some((clip) => clip.text.trim() !== '')">
         <button type="button" class="contents-add" @click="openSpeech">
-          {{ readingAll ? t({ en: 'Making the voice…', ja: '読み上げの声を作っています…' }) : `＋ ${t({ en: 'Read all subtitles with an AI voice', ja: '字幕をすべてAIの声で読み上げる' })}` }}
+          <AppIcon name="audio-lines" :size="16" />
+          {{ readingAll ? t({ en: 'Making the voice…', ja: '読み上げの声を作っています…' }) : t({ en: 'Read all subtitles with an AI voice', ja: '字幕をすべてAIの声で読み上げる' }) }}
         </button>
       </li>
     </ul>
@@ -247,7 +249,7 @@ function onBlankDown(event: PointerEvent) {
           @pointerdown="startDrag($event, index, () => pickScene(clip, index))"
           @keydown.enter.prevent="pickScene(clip, index)"
         >
-          <span v-if="missingUrls.has(clip.source.url)" aria-hidden="true">⚠</span>
+          <AppIcon v-if="missingUrls.has(clip.source.url)" name="triangle-alert" />
           <img v-else-if="clip.source.sourceSeconds === null" :src="clip.source.url" alt="" draggable="false" />
           <StillFrame v-else :url="clip.source.url" :seconds="clip.start" />
         </button>

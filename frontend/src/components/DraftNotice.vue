@@ -19,7 +19,7 @@ function startOver() {
   <div v-if="resumed || missing?.length" class="draft-notice">
     <p v-if="resumed" class="note" role="status">
       <slot>{{ t({ en: 'Picking up where you left off.', ja: '前回の続きです' }) }}</slot>
-      <button type="button" class="link" :disabled="disabled" @click="startOver">{{ t({ en: 'Start over', ja: '最初からにする' }) }}</button>
+      <button type="button" class="button-quiet inline" :disabled="disabled" @click="startOver">{{ t({ en: 'Start over', ja: '最初からにする' }) }}</button>
     </p>
     <p v-if="missing?.length" class="note" role="status">
       {{
@@ -28,7 +28,7 @@ function startOver() {
           ja: `もう無いので外しました: ${missing.map((name) => name.ja).join('、')}`,
         })
       }}
-      <button type="button" class="link" @click="emit('closeMissing')">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="emit('closeMissing')">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
     </p>
   </div>
 </template>

@@ -45,7 +45,7 @@ function onPointer(event: PointerEvent, on: boolean) {
         <p v-if="notice.failure" class="error">{{ t(notice.failure) }}</p>
       </div>
       <!-- 戻している間も、キーボードの位置が外れないよう disabled にはしない -->
-      <button ref="button" type="button" class="quiet-button" :aria-disabled="notice.undoing" @click="undo">
+      <button ref="button" type="button" class="button" :aria-disabled="notice.undoing" @click="undo">
         {{ notice.undoing ? t({ en: 'Undoing…', ja: '戻しています…' }) : t({ en: 'Undo', ja: '元に戻す' }) }}
       </button>
     </div>

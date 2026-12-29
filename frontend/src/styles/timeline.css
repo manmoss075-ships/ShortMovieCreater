@@ -1,0 +1,528 @@
+/* 作品の編集の画面のタイムラインと、その道具の行・右クリックのメニュー */
+
+.movie-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* 道具の行のボタンは、低くそろえる */
+.movie-toolbar .button-icon {
+  width: var(--button-tool);
+  min-height: var(--button-tool);
+}
+
+/* はさみと、切り替えの一覧を開く矢印をくっつけて、1つのボタンのように見せる */
+.movie-split {
+  display: inline-flex;
+}
+
+.movie-toolbar .movie-split-more {
+  width: 1.25rem;
+}
+
+/* 切り替えの長さ。小さなボタンにして、折り返して並べる */
+.movie-transition-lengths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  max-width: 16rem;
+  padding: 0 var(--space-4);
+}
+
+.movie-transition-lengths .menu-item {
+  width: auto;
+  min-height: var(--button-tool);
+  padding: 0 var(--space-8);
+  font-size: var(--text-12);
+}
+
+.movie-transition-lengths .menu-item.checked {
+  background: var(--surface);
+}
+
+.movie-transition-lengths .menu-item > .icon {
+  display: none;
+}
+
+.movie-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-14);
+}
+
+.movie-zoom input {
+  width: 4rem;
+  text-align: right;
+}
+
+.movie-toolbar-gap {
+  flex: 1;
+}
+
+.movie-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--button-large);
+  height: var(--button-large);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-16);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.movie-play:hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+
+.movie-time {
+  font-family: var(--machine-font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* タイムライン本体。横にスクロールし、左の見出しの列は残す */
+.movie-timeline {
+  --movie-video-lane-height: 4rem;
+  --movie-audio-lane-height: 2.5rem;
+}
+
+.movie-timeline-scroll {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid transparent;
+  border-radius: var(--radius-8);
+  background: var(--inset);
+}
+
+/* 中身。再生位置の線などを、縦にスクロールしても下まで引けるように、これを基準に置く */
+.movie-timeline-content {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+
+.movie-row {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
+}
+
+.movie-ruler-row {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-top: 0;
+  background: var(--inset);
+}
+
+.movie-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--movie-head-width);
+  padding: var(--space-4) var(--space-8);
+  background: var(--surface);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+.movie-head-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* 映像の見出し。名前の下に、もとの音の消音のボタンとフェーダーを並べる */
+.movie-video-head {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.movie-track-volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.movie-track-volume button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-24);
+  height: var(--space-24);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-4);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.movie-track-volume input {
+  width: 100%;
+  min-width: 0;
+}
+
+.movie-ruler {
+  position: relative;
+  flex: none;
+  height: 1.75rem;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.movie-tick {
+  position: absolute;
+  bottom: 0;
+  height: 0.4rem;
+  border-left: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
+}
+
+.movie-tick.major {
+  height: 100%;
+  border-left-color: color-mix(in srgb, var(--line-strong) 67%, transparent);
+}
+
+.movie-tick.half {
+  height: 0.3rem;
+  border-left-color: color-mix(in srgb, var(--line-strong) 33%, transparent);
+}
+
+.movie-tick.tenth {
+  height: 0.18rem;
+  border-left-color: color-mix(in srgb, var(--line-strong) 25%, transparent);
+}
+
+.movie-tick-label {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.25rem;
+  font-size: var(--text-11);
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.movie-lane {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  user-select: none;
+}
+
+/* トラックの格子。縦の線は目盛りと同じ位置（太い線は数字の付く目盛り）、横の線は音声の段の境目 */
+.movie-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid color-mix(in srgb, var(--line-strong) 12%, transparent);
+  pointer-events: none;
+}
+
+.movie-grid-line.major {
+  border-left-color: color-mix(in srgb, var(--line-strong) 28%, transparent);
+}
+
+.movie-audio-lane {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--movie-audio-lane-height) - 1px),
+    color-mix(in srgb, var(--muted) 12%, transparent) calc(var(--movie-audio-lane-height) - 1px),
+    color-mix(in srgb, var(--muted) 12%, transparent) var(--movie-audio-lane-height)
+  );
+}
+
+.movie-video-lane {
+  height: var(--movie-video-lane-height);
+}
+
+.movie-clip {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 4px;
+  /* .video の余白が、映像のクリップ（.movie-clip.video）にかからないようにする */
+  margin: 0;
+  overflow: hidden;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-4);
+  background: var(--track-video);
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  font-size: var(--text-12);
+  cursor: grab;
+}
+
+.movie-clip.image {
+  background-color: var(--track-image);
+  border-color: color-mix(in srgb, var(--track-image-line) 67%, transparent);
+}
+
+/* 映像のクリップの背景には絵（画像か、動画のコマ）が出るので、名前と長さをその上に出し、読めるようにする */
+.movie-clip.video .movie-clip-name,
+.movie-clip.video .movie-clip-length {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 0 3px var(--shadow), 0 0 3px var(--shadow);
+}
+
+.movie-clip.audio {
+  top: 0;
+  bottom: auto;
+  height: calc(var(--movie-audio-lane-height) - 0.4rem);
+  margin-top: var(--space-4);
+  border-color: color-mix(in srgb, var(--track-audio-line) 67%, transparent);
+  background: var(--track-audio);
+}
+
+.movie-subtitle-lane {
+  height: 2.1rem;
+}
+
+/* 字幕の段の見出し。押すとその段の設定を出す。いちばん下の段には、段を足すボタンを並べる */
+.movie-subtitle-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4);
+}
+
+.movie-subtitle-head .movie-track-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-4) var(--space-4);
+  background: none;
+  color: inherit;
+  font-size: var(--text-12);
+  font-weight: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: none;
+  min-height: var(--space-24);
+  border-radius: var(--radius-4);
+}
+
+.movie-subtitle-head .movie-track-name.selected {
+  background: var(--raised);
+}
+
+.movie-track-add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-24);
+  height: var(--space-24);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-4);
+  background: var(--raised);
+  color: inherit;
+  cursor: pointer;
+}
+
+.movie-clip.subtitle {
+  top: 0.2rem;
+  bottom: 0.2rem;
+  border-color: color-mix(in srgb, var(--ok) 67%, transparent);
+  background: var(--track-subtitle);
+}
+
+.movie-clip.subtitle.empty .movie-clip-name {
+  font-style: italic;
+}
+
+.movie-clip.subtitle.overlapping {
+  border: 2px solid var(--danger);
+}
+
+.movie-clip.missing {
+  border: 2px dashed var(--danger);
+}
+
+.movie-clip.selected {
+  border: 2px solid var(--accent);
+  box-shadow: inset 0 0 0 1px var(--inset);
+}
+
+.movie-clip.moving {
+  z-index: 3;
+  opacity: 0.8;
+  cursor: grabbing;
+}
+
+.movie-clip-name,
+.movie-clip-length {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.movie-clip-length {
+  opacity: 0.75;
+}
+
+/* 両端の、使う範囲を変えるつまみ */
+/* クリップの両端の掴むところ。乗せるか選ぶと、縦の棒の印を出す */
+.movie-clip-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 0.7rem;
+  cursor: ew-resize;
+}
+
+.movie-clip-handle::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 50%;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--highlight) 80%, transparent);
+  box-shadow: 0 0 2px color-mix(in srgb, var(--shadow) 67%, transparent);
+  opacity: 0;
+  transform: translateX(-50%);
+}
+
+.movie-clip:hover .movie-clip-handle::after,
+.movie-clip.selected .movie-clip-handle::after {
+  opacity: 0.7;
+}
+
+.movie-clip .movie-clip-handle:hover::after {
+  opacity: 1;
+}
+
+.movie-clip-handle.start {
+  left: 0;
+}
+
+.movie-clip-handle.end {
+  right: 0;
+}
+
+.movie-clip-handle:hover {
+  background: color-mix(in srgb, var(--highlight) 25%, transparent);
+}
+
+/* クリップの間のつなぎ目の印。つなぎ目の線の上に、半分ずつかかるように置く */
+.movie-join {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-11);
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.movie-join:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.movie-join.active {
+  border-color: var(--track-audio-line);
+  background: var(--track-audio);
+  color: var(--text);
+}
+
+.movie-join.selected {
+  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.movie-drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--track-audio-line);
+  pointer-events: none;
+}
+
+.movie-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--time);
+  box-shadow: 0 0 0 1px var(--inset);
+  pointer-events: none;
+}
+
+/* 一覧の項目・ファイルをドラッグしてきている間の、落とす位置の線とタイムラインの枠 */
+.movie-timeline-scroll.dropping {
+  border-color: var(--track-audio-line);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--track-audio-line) 33%, transparent);
+}
+
+.movie-drop-at {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--track-audio-line);
+  pointer-events: none;
+}
+
+.movie-drop-label {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.3rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-4);
+  background: var(--track-audio-line);
+  color: var(--on-accent);
+  font-size: var(--text-11);
+  white-space: nowrap;
+}
+
+/* 音声のクリップの、繰り返しの区切り */
+.movie-loop-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--track-audio-line) 80%, transparent);
+  pointer-events: none;
+}

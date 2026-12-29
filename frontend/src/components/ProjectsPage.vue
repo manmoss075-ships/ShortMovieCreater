@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { useDraftMoves } from '../composables/useDraftMoves.ts'
+import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { useProjects } from '../composables/useProjects.ts'
@@ -13,6 +14,7 @@ import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
 import { MAX_THEME_LENGTH } from '../modules/scriptDraft.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { YoutubeImportJob } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
 import SavedScriptList from './SavedScriptList.vue'
@@ -68,41 +70,7 @@ function onFiles(event: Event) {
   input.value = ''
 }
 
-const dragging = ref(false)
-
-function hasFiles(event: DragEvent): boolean {
-  return tab.value === 'projects' && (event.dataTransfer?.types.includes('Files') ?? false)
-}
-
-function onDragOver(event: DragEvent) {
-  if (!hasFiles(event)) return
-  // 止めないと、落としたファイルをブラウザーが開いてしまう
-  event.preventDefault()
-  dragging.value = true
-}
-
-function onDragLeave(event: DragEvent) {
-  // 画面の外に出たときだけ（中の要素の間を移ったときは relatedTarget がある）
-  if (event.relatedTarget === null) dragging.value = false
-}
-
-function onDrop(event: DragEvent) {
-  dragging.value = false
-  if (!hasFiles(event)) return
-  event.preventDefault()
-  void startFromFiles([...(event.dataTransfer?.files ?? [])])
-}
-
-onMounted(() => {
-  window.addEventListener('dragover', onDragOver)
-  window.addEventListener('dragleave', onDragLeave)
-  window.addEventListener('drop', onDrop)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('dragover', onDragOver)
-  window.removeEventListener('dragleave', onDragLeave)
-  window.removeEventListener('drop', onDrop)
-})
+const { dragging } = useFileDrop(() => tab.value === 'projects', (files) => void startFromFiles(files))
 
 // ---- YouTube・AI から始める
 
@@ -137,7 +105,7 @@ async function onAi() {
           }}
         </strong>
         <input ref="fileInput" type="file" multiple hidden :accept="ACCEPT" @change="onFiles" />
-        <button type="button" class="primary-button" :disabled="creating" @click="fileInput?.click()">{{ t({ en: 'Choose files', ja: 'ファイルを選ぶ' }) }}</button>
+        <button type="button" class="button-primary" :disabled="creating" @click="fileInput?.click()">{{ t({ en: 'Choose files', ja: 'ファイルを選ぶ' }) }}</button>
       </div>
       <div class="project-other-starts">
         <div v-if="SHOW_YOUTUBE_IMPORT" class="project-start">
@@ -153,10 +121,10 @@ async function onAi() {
           </h3>
           <div class="project-idea">
             <input id="project-idea" v-model="idea" type="text" :maxlength="MAX_THEME_LENGTH" required :placeholder="t({ en: 'What kind of video?', ja: 'どんな動画にしますか' })" />
-            <button type="submit" class="quiet-button" :disabled="creating">{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</button>
+            <button type="submit" class="button" :disabled="creating">{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</button>
           </div>
           <template v-if="scripts.length > 0">
-            <button type="button" class="link" :aria-expanded="scriptsOpen" @click="scriptsOpen = !scriptsOpen">
+            <button type="button" class="button-quiet" :aria-expanded="scriptsOpen" @click="scriptsOpen = !scriptsOpen">
               {{ t({ en: `Use a saved script (${scripts.length})`, ja: `保存した台本を使う（${scripts.length}）` }) }}
             </button>
             <SavedScriptList v-if="scriptsOpen" :disabled="creating" @choose="startWithScript" />
@@ -170,10 +138,7 @@ async function onAi() {
       <h2>{{ t({ en: 'Your projects', ja: '作った作品' }) }}</h2>
       <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
       <label v-if="projects.length > 0" class="project-search">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8" />
-          <path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
+        <AppIcon name="search" :size="16" />
         <input
           v-model="query"
           type="search"
@@ -185,12 +150,12 @@ async function onAi() {
     <p v-if="moveError" class="error" role="alert">
       {{ t({ en: 'Your earlier edit in this browser could not be turned into a project. It is still kept.', ja: 'このブラウザーに残っている前の編集を、作品に移せませんでした。編集は残っています。' }) }}
       {{ t(moveError) }}
-      <button type="button" class="link" @click="moveDrafts">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="moveDrafts">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
     </p>
     <MovedDrafts />
     <p v-if="loadError" class="error" role="alert">
       {{ loadError }}
-      <button type="button" class="link" @click="onOpen">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="onOpen">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
     </p>
     <p v-if="actionError" class="error" role="alert">{{ t(actionError) }}</p>
 
@@ -211,7 +176,7 @@ async function onAi() {
           <strong :title="job.title">{{ job.title }}</strong>
           <small>{{ job.status === 'failed' ? t({ en: 'Import failed', ja: '取り込めませんでした' }) : t({ en: 'Importing', ja: '取り込み中' }) }}</small>
         </span>
-        <button type="button" class="link" @click="onDismissImport(job)">
+        <button type="button" class="button-quiet inline" @click="onDismissImport(job)">
           {{ job.status === 'failed' ? t({ en: 'Close', ja: '閉じる' }) : t({ en: 'Cancel', ja: 'やめる' }) }}
         </button>
       </li>

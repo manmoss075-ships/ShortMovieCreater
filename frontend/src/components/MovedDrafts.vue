@@ -20,8 +20,8 @@ function exists(id: string): boolean {
   <div v-for="notice in notices" :key="notice.id" class="moved-draft" role="status">
     <p>
       {{ t(movedMessage(notice)) }}
-      <button v-if="notice.project && exists(notice.project.id)" type="button" class="link" @click="openProject(notice.project.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
-      <button type="button" class="link" @click="closeNotice(notice.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+      <button v-if="notice.project && exists(notice.project.id)" type="button" class="button-quiet inline" @click="openProject(notice.project.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="closeNotice(notice.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
     </p>
     <p v-for="(note, index) in notice.notes" :key="index" class="note">{{ t(note) }}</p>
     <template v-if="notice.leftovers.length > 0">

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { useMovieEditor } from '../composables/useMovieEditor.ts'
 import { formatClock, videoStarts } from '../modules/movie.ts'
+import AppIcon from './AppIcon.vue'
 import FilmStrip from './FilmStrip.vue'
 
 // 下の、作品全体の帯。場面を時間どおりの幅で並べ、押す・引きずると、そこへ再生位置を動かす
@@ -73,7 +74,7 @@ function onUp() {
       :class="['overview-scene', { missing: missingUrls.has(clip.source.url) }]"
       :style="{ left: `${left}px`, width: `${Math.max(sceneWidth - 2, 1)}px` }"
     >
-      <template v-if="missingUrls.has(clip.source.url)">⚠</template>
+      <AppIcon v-if="missingUrls.has(clip.source.url)" name="triangle-alert" :size="16" />
       <span v-else-if="clip.source.sourceSeconds === null" class="overview-image" :style="{ backgroundImage: `url(${clip.source.url})` }" />
       <FilmStrip
         v-else-if="sceneWidth > 0"

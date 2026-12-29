@@ -14,6 +14,7 @@ import { formatClock, imageSecondsOf, MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, SNAP_
 import { formatDuration } from '../modules/video.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { Asset, BeatSummary, YoutubeImportJob } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import AssetGrid from './AssetGrid.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
 import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
@@ -142,7 +143,7 @@ onBeforeUnmount(stopListening)
 <template>
   <section class="movie-sources" :aria-label="title">
     <header class="source-head">
-      <button type="button" class="quiet-button" @click="closeSource">{{ t({ en: '‹ Back to contents', ja: '‹ 中身に戻る' }) }}</button>
+      <button type="button" class="button-quiet" @click="closeSource"><AppIcon name="chevron-left" :size="16" />{{ t({ en: 'Back to contents', ja: '中身に戻る' }) }}</button>
       <h2>{{ title }}</h2>
     </header>
     <p v-if="music && !replacing" class="note">
@@ -169,15 +170,15 @@ onBeforeUnmount(stopListening)
           </template>
         </select>
       </label>
-      <button type="button" class="link" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="insertPlace = null">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
     </p>
     <p v-if="busy" class="movie-adding" role="status">{{ t({ en: 'Adding…', ja: '追加中…' }) }}</p>
 
     <div class="source-actions">
-      <button type="button" class="quiet-button" :disabled="busy" @click="fileInput?.click()">
+      <button type="button" class="button" :disabled="busy" @click="fileInput?.click()">
         {{ isAudio ? t({ en: 'Choose an audio file', ja: '音声のファイルを選ぶ' }) : t({ en: 'Choose files', ja: 'ファイルを選ぶ' }) }}
       </button>
-      <button v-if="!isAudio && SHOW_YOUTUBE_IMPORT" type="button" class="quiet-button" :aria-expanded="youtubeOpen" @click="youtubeOpen = !youtubeOpen">
+      <button v-if="!isAudio && SHOW_YOUTUBE_IMPORT" type="button" class="button" :aria-expanded="youtubeOpen" @click="youtubeOpen = !youtubeOpen">
         {{ t({ en: 'From YouTube', ja: 'YouTube から' }) }}
       </button>
       <input ref="fileInput" class="visually-hidden" type="file" :multiple="!music" tabindex="-1" aria-hidden="true" :accept="isAudio ? ACCEPT_AUDIO : ACCEPT" @change="onFiles" />
@@ -190,7 +191,7 @@ onBeforeUnmount(stopListening)
         <span role="status">
           {{ job.status === 'failed' ? (job.error ?? t({ en: 'The import failed.', ja: '取り込めませんでした。' })) : t({ en: 'Importing from YouTube…', ja: 'YouTube から取り込み中…' }) }}
         </span>
-        <button type="button" class="link" @click="dismiss(job.id)">{{ job.status === 'running' ? t({ en: 'Cancel', ja: 'やめる' }) : t({ en: 'Close', ja: '閉じる' }) }}</button>
+        <button type="button" class="button-quiet" @click="dismiss(job.id)">{{ job.status === 'running' ? t({ en: 'Cancel', ja: 'やめる' }) : t({ en: 'Close', ja: '閉じる' }) }}</button>
       </li>
     </ul>
 
@@ -205,7 +206,7 @@ onBeforeUnmount(stopListening)
             <span class="movie-candidate-title" :title="candidate.title">{{ candidate.title }}</span>
             <span class="movie-candidate-meta">{{ t(candidate.label) }}・{{ formatDuration(candidate.video.duration_seconds) }}</span>
           </span>
-          <button type="button" class="link" :disabled="busy" @click="addCandidate(candidate, place)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
+          <button type="button" class="button-quiet" :disabled="busy" @click="addCandidate(candidate, place)">{{ t({ en: 'Add', ja: '追加' }) }}</button>
         </li>
       </ul>
       <template v-else>
@@ -229,21 +230,21 @@ onBeforeUnmount(stopListening)
     <template v-else>
       <div class="section-head">
         <h3>{{ t({ en: 'Your beats', ja: '自分で作ったビート' }) }}</h3>
-        <button type="button" class="link" @click="openBeat(null)">{{ t({ en: 'Make a beat', ja: 'ビートを作る' }) }}</button>
+        <button type="button" class="button-quiet" @click="openBeat(null)">{{ t({ en: 'Make a beat', ja: 'ビートを作る' }) }}</button>
       </div>
       <p v-if="beats.length === 0" class="placeholder">{{ t({ en: 'No saved beats yet.', ja: '保存したビートはまだありません。' }) }}</p>
       <ul v-else class="movie-beats">
         <li v-for="beat in beats" :key="beat.id" draggable="true" @dragstart="onDragStart($event, { type: 'beat', beatId: beat.id })">
           <button
             type="button"
-            class="quiet-button"
+            class="button"
             :aria-label="listening?.id === beat.id ? t({ en: `Stop ${beat.name}`, ja: `${beat.name}を止める` }) : t({ en: `Listen to ${beat.name}`, ja: `${beat.name}を聴く` })"
             @click="listen(beat)"
           >
             {{ listening?.id !== beat.id ? t({ en: 'Listen', ja: '聴く' }) : listening.ready ? t({ en: 'Stop', ja: '止める' }) : t({ en: 'Preparing…', ja: '準備中…' }) }}
           </button>
           <span class="beat-name">{{ beat.name }}<small>{{ formatDuration(beat.seconds) }}</small></span>
-          <button type="button" class="link" :disabled="busy" @click="chooseBeat(beat.id)">{{ t({ en: 'Use', ja: '使う' }) }}</button>
+          <button type="button" class="button-quiet" :disabled="busy" @click="chooseBeat(beat.id)">{{ t({ en: 'Use', ja: '使う' }) }}</button>
         </li>
       </ul>
       <h3>{{ t({ en: 'Audio in assets', ja: '素材の音声' }) }}</h3>

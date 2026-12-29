@@ -49,7 +49,7 @@ function run() {
     <p v-if="differs" class="voice-note">{{ t({ en: 'The voice and the text differ. The voice reads the earlier text.', ja: '声と文字が違います。声は、直す前の文のままです。' }) }}</p>
     <p v-if="long.length > 0" class="voice-note">
       {{ t({ en: 'The voice goes on after the text disappears.', ja: '文字が消えたあとも、声が続きます。' }) }}
-      <button type="button" class="link" @click="extendSubtitles(new Set(long.map((clip) => clip.key)))">{{ t({ en: 'Extend to the end of the voice', ja: '声の終わりまで延ばす' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="extendSubtitles(new Set(long.map((clip) => clip.key)))">{{ t({ en: 'Extend to the end of the voice', ja: '声の終わりまで延ばす' }) }}</button>
     </p>
     <label class="side-field">
       <span class="side-label">{{ t({ en: 'AI voice', ja: 'AIの声' }) }}</span>

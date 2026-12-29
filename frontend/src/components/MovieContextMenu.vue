@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { formatClock, TRANSITION_GROUPS } from '../modules/movie.ts'
 import type { MovieTransition } from '../types/api.ts'
+import AppMenu from './AppMenu.vue'
+import MenuItem from './MenuItem.vue'
 
 // Movie の Timeline を右クリックしたときのメニュー。押した位置（秒）に対してできることを並べる。
-// 選んだら、その操作をイベントで知らせて閉じる（close）。外を押すか Esc でも閉じる
-const props = defineProps<{
+// 選んだら、その操作をイベントで知らせて閉じる（close）
+defineProps<{
   // 画面の上での、右クリックした位置（px）
   x: number
   y: number
@@ -35,113 +37,50 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 
-const menu = ref<HTMLElement | null>(null)
-// 画面からはみ出さないように直した位置
-const left = ref(props.x)
-const top = ref(props.y)
 // 切り替えの効果の一覧を開いているか
 const transitionsOpen = ref(false)
-
-// 画面の右・下にはみ出すなら、内側に寄せる
-async function fit() {
-  await nextTick()
-  const element = menu.value
-  if (!element) return
-  const rect = element.getBoundingClientRect()
-  left.value = Math.max(4, Math.min(props.x, window.innerWidth - rect.width - 4))
-  top.value = Math.max(4, Math.min(props.y, window.innerHeight - rect.height - 4))
-}
-
-function toggleTransitions() {
-  transitionsOpen.value = !transitionsOpen.value
-  void fit()
-}
 
 function choose(action: () => void) {
   action()
   emit('close')
 }
-
-function onOutside(event: PointerEvent) {
-  if (!menu.value?.contains(event.target as Node)) emit('close')
-}
-
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    emit('close')
-  }
-}
-
-onMounted(() => {
-  void fit()
-  window.addEventListener('pointerdown', onOutside, true)
-  window.addEventListener('keydown', onKey, true)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onOutside, true)
-  window.removeEventListener('keydown', onKey, true)
-})
 </script>
 
 <template>
-  <div ref="menu" class="movie-context-menu" role="menu" :style="{ left: `${left}px`, top: `${top}px` }" @contextmenu.prevent>
-    <p class="movie-context-title">{{ formatClock(seconds, true) }}</p>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('play'))">
-      ▶ {{ t({ en: 'Play from here', ja: 'ここから再生' }) }}
-    </button>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('insertVideo'))">
-      🎬 {{ t({ en: 'Insert a video or image here…', ja: 'ここに動画・画像を挿入…' }) }}
-    </button>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('placeAudio'))">
-      🎵 {{ t({ en: 'Place audio here…', ja: 'ここに音声を置く…' }) }}
-    </button>
-    <button type="button" role="menuitem" class="plain" @click="choose(() => emit('addSubtitle'))">
-      ✎ {{ t({ en: 'Add a subtitle here (T)', ja: 'ここに字幕を入れる（T）' }) }}
-    </button>
+  <AppMenu :label="{ en: 'Actions at this position', ja: 'この位置への操作' }" :point="{ x, y }" @close="emit('close')">
+    <p class="menu-title">{{ formatClock(seconds, true) }}</p>
+    <MenuItem icon="play" :label="{ en: 'Play from here', ja: 'ここから再生' }" @click="choose(() => emit('play'))" />
+    <MenuItem icon="film" :label="{ en: 'Insert a video or image here…', ja: 'ここに動画・画像を挿入…' }" @click="choose(() => emit('insertVideo'))" />
+    <MenuItem icon="music" :label="{ en: 'Place audio here…', ja: 'ここに音声を置く…' }" @click="choose(() => emit('placeAudio'))" />
+    <MenuItem icon="type" :label="{ en: 'Add a subtitle here', ja: 'ここに字幕を入れる' }" shortcut="T" @click="choose(() => emit('addSubtitle'))" />
     <hr />
-    <button type="button" role="menuitem" class="plain" :disabled="!canSplit" @click="choose(() => emit('split'))">
-      ✂ {{ t({ en: 'Split here (S)', ja: 'ここで分ける（S）' }) }}
-    </button>
-    <button
-      type="button"
-      role="menuitem"
-      class="plain"
-      :disabled="!canSplit && joinTransition === null"
-      :aria-expanded="transitionsOpen"
-      @click="toggleTransitions"
-    >
-      ✨
-      {{
+    <MenuItem icon="scissors" :label="{ en: 'Split here', ja: 'ここで分ける' }" shortcut="S" :disabled="!canSplit" @click="choose(() => emit('split'))" />
+    <MenuItem
+      icon="blend"
+      :label="
         joinTransition === null
-          ? t({ en: 'Split here with a transition', ja: 'ここで分けて切り替えを入れる' })
-          : t({ en: 'Transition at this join', ja: 'このつなぎ目の切り替え' })
-      }}
-      <span class="movie-context-more" aria-hidden="true">{{ transitionsOpen ? '▴' : '▾' }}</span>
-    </button>
-    <div v-if="transitionsOpen" class="movie-context-sub" role="group">
+          ? { en: 'Split here with a transition', ja: 'ここで分けて切り替えを入れる' }
+          : { en: 'Transition at this join', ja: 'このつなぎ目の切り替え' }
+      "
+      :disabled="!canSplit && joinTransition === null"
+      :expanded="transitionsOpen"
+      @click="transitionsOpen = !transitionsOpen"
+    />
+    <div v-if="transitionsOpen" class="menu-sub" role="group" :aria-label="t({ en: 'Transitions', ja: '切り替えの効果' })">
       <template v-for="group in TRANSITION_GROUPS" :key="group.label.en">
         <!-- 分けて入れるときは、効果なし（カット）は「ここで分ける」と同じなので出さない -->
         <template v-for="option in group.options" :key="option.value">
-          <button
+          <MenuItem
             v-if="joinTransition !== null || option.value !== 'none'"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="joinTransition === option.value"
-            :class="['plain', { current: joinTransition === option.value }]"
+            :label="option.label"
+            :checked="joinTransition === option.value"
             @click="choose(() => emit('transition', option.value))"
-          >
-            {{ t(option.label) }}
-          </button>
+          />
         </template>
       </template>
     </div>
-    <button v-if="onClip" type="button" role="menuitem" class="plain" @click="choose(() => emit('remove'))">
-      🗑 {{ t({ en: 'Remove this clip', ja: 'このクリップを外す' }) }}
-    </button>
+    <MenuItem v-if="onClip" icon="trash-2" danger :label="{ en: 'Remove this clip', ja: 'このクリップを外す' }" shortcut="Delete" @click="choose(() => emit('remove'))" />
     <hr />
-    <button type="button" role="menuitem" class="plain" :disabled="!canMake" @click="choose(() => emit('make'))">
-      🎞 {{ t({ en: 'Export', ja: '書き出す' }) }}
-    </button>
-  </div>
+    <MenuItem :label="{ en: 'Export', ja: '書き出す' }" :disabled="!canMake" @click="choose(() => emit('make'))" />
+  </AppMenu>
 </template>

@@ -9,6 +9,7 @@ import { useProjectScript } from '../composables/useProjectScript.ts'
 import { trackNameOf } from '../modules/movie.ts'
 import { TEXT_LABELS } from '../modules/textLook.ts'
 import { readableSubtitles } from '../modules/voice.ts'
+import AppIcon from './AppIcon.vue'
 import ExportPanel from './ExportPanel.vue'
 import JoinFields from './JoinFields.vue'
 import MusicInspector from './MusicInspector.vue'
@@ -118,7 +119,7 @@ watch(selectedKey, async () => {
   <aside :class="['editor-side', { open: sheetOpen, opening }]" :aria-label="t({ en: 'Settings of the selection', ja: '選んだものの設定' })">
     <button type="button" class="side-handle" :aria-expanded="sheetOpen" @click="sheetOpen = !sheetOpen">
       <span>{{ t({ en: `Settings: ${heading}`, ja: `${heading}の設定` }) }}</span>
-      <span aria-hidden="true">{{ sheetOpen ? '▾' : '▴' }}</span>
+      <AppIcon :name="sheetOpen ? 'chevron-down' : 'chevron-right'" />
     </button>
     <div ref="body" class="side-body">
       <ExportPanel v-if="exportShown" :can-make="canMake" />
@@ -126,7 +127,7 @@ watch(selectedKey, async () => {
       <template v-else-if="aiShown === 'speech'">
         <div class="export-head">
           <h2>{{ t({ en: 'Read all subtitles aloud', ja: '字幕をすべて読み上げる' }) }}</h2>
-          <button type="button" class="link" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+          <button type="button" class="button-quiet" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </div>
         <SpeechAi :targets="readable" />
       </template>
@@ -135,7 +136,7 @@ watch(selectedKey, async () => {
       <MusicInspector v-else-if="selectedAudio" :key="selectedAudio.key" :clip="selectedAudio" @listen="emit('listen')" />
       <template v-else-if="selectedJoin && joinPrevious">
         <h2>{{ heading }}</h2>
-        <p class="side-source">{{ joinPrevious.source.title }} → {{ selectedJoin.source.title }}</p>
+        <p class="side-source">{{ joinPrevious.source.title }} <AppIcon name="chevron-right" :size="16" /> {{ selectedJoin.source.title }}</p>
         <JoinFields :previous="joinPrevious" :next="selectedJoin" :label="{ en: 'How to connect them', ja: 'つなぎ方' }" />
       </template>
       <template v-else-if="selectedTrack">
@@ -166,11 +167,11 @@ watch(selectedKey, async () => {
           {{ t({ en: 'Mute all original sound in this video', ja: 'この動画のもとの音をすべて消す' }) }}
         </label>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="hint">{{ t(problem) }}</p>
-        <button v-if="exported.length > 0" type="button" class="quiet-button wide" @click="exportOpen = true">
+        <button v-if="exported.length > 0" type="button" class="button wide" @click="exportOpen = true">
           {{ t({ en: `See exported videos (${exported.length})`, ja: `作った動画（${exported.length}本）を見る` }) }}
         </button>
         <!-- 台本のある作品と、まだ場面の無い作品だけに出す -->
-        <button v-if="aiScript || videoClips.length === 0" type="button" class="quiet-button wide" @click="openScript">
+        <button v-if="aiScript || videoClips.length === 0" type="button" class="button wide" @click="openScript">
           {{
             movieWait
               ? t({ en: 'AI is making a video…', ja: 'AIが動画を作っています…' })

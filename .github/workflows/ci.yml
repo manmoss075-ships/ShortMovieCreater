@@ -45,6 +45,8 @@ jobs:
         run: npm ci
       - name: lint
         run: npm run lint
+      - name: テスト
+        run: npm test
       # npm run build は、型チェック（vue-tsc -b）をしてからビルドする
       - name: 型チェックとビルド
         run: npm run build

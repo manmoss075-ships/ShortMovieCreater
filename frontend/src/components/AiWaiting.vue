@@ -36,6 +36,6 @@ function onStop() {
     <p class="hint">
       {{ t({ en: `${elapsed().en} elapsed. You can keep editing, or close this page.`, ja: `${elapsed().ja}経過。このまま編集を続けても、画面を閉じても大丈夫です。` }) }}
     </p>
-    <button type="button" class="link" @click="onStop">{{ t({ en: 'Stop waiting', ja: '待つのをやめる' }) }}</button>
+    <button type="button" class="button-quiet" @click="onStop">{{ t({ en: 'Stop waiting', ja: '待つのをやめる' }) }}</button>
   </div>
 </template>

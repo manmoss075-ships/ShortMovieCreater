@@ -37,7 +37,7 @@ function run() {
 <template>
   <div class="side-ai">
     <AiWaiting v-if="wait" :wait="wait" :label="{ en: 'Making this scene with AI', ja: 'この場面をAIで作っています' }" />
-    <button v-else-if="!open" type="button" class="quiet-button wide" @click="open = true">{{ t({ en: 'Make this scene with AI…', ja: 'この場面をAIで作る…' }) }}</button>
+    <button v-else-if="!open" type="button" class="button wide" @click="open = true">{{ t({ en: 'Make this scene with AI…', ja: 'この場面をAIで作る…' }) }}</button>
     <p v-else-if="seconds === null" class="hint">
       {{
         t({

@@ -1,6 +1,7 @@
 import { computed, ref, toRaw, watch } from 'vue'
 import type { Localized } from '../modules/i18n.ts'
 import { assetName } from '../modules/asset.ts'
+import { sortFiles, unusableMessage } from '../modules/fileDrop.ts'
 import { audioClipOf, videoClipOf } from '../modules/movie.ts'
 import type { MovieEdit } from '../modules/movieEdit.ts'
 import { emptyEdit, projectInputOf, titleOfFile } from '../modules/project.ts'
@@ -69,11 +70,12 @@ async function startFromFiles(files: File[]) {
   creating.value = true
   startError.value = null
   const assets: Asset[] = []
-  const problems: string[] = []
+  const { usable, unusable } = sortFiles(files)
+  const problems: string[] = unusable.length > 0 ? [t(unusableMessage(unusable))] : []
   let opened = false
   try {
-    for (const [index, file] of files.entries()) {
-      uploading.value = { current: index + 1, total: files.length }
+    for (const [index, file] of usable.entries()) {
+      uploading.value = { current: index + 1, total: usable.length }
       const result = await uploadAsset(file)
       if ('asset' in result) assets.push(result.asset)
       else problems.push(result.problem)

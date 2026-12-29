@@ -3,9 +3,11 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNotifications } from '../composables/useNotifications.ts'
+import type { Localized } from '../modules/i18n.ts'
 import { formatElapsed, jobText, notificationText, stopQuestion } from '../modules/job.ts'
 import { formatNotifiedAt } from '../modules/notification.ts'
 import type { Job } from '../types/api.ts'
+import IconButton from './IconButton.vue'
 
 // ヘッダーのベル。いま進んでいるもの（途中でやめられる）と、終わったものの知らせを出す。押すと、その作品や動画を開く
 const { notifications, unreadCount, refresh, markAllRead, clearAll, jobOf, targetOf, stop } = useNotifications()
@@ -38,11 +40,11 @@ function onStop(job: Job) {
   if (window.confirm(t(stopQuestion(job)))) void stop(job)
 }
 
-function bellLabel(): string {
-  const parts = [t({ en: 'Notifications', ja: '通知' })]
-  if (running.value.length > 0) parts.push(t({ en: `${running.value.length} in progress`, ja: `進行中 ${running.value.length}件` }))
-  if (unreadCount.value > 0) parts.push(t({ en: `${unreadCount.value} unread`, ja: `未読 ${unreadCount.value}件` }))
-  return parts.join(t({ en: ', ', ja: '、' }))
+function bellLabel(): Localized {
+  const parts: Localized[] = [{ en: 'Notifications', ja: '通知' }]
+  if (running.value.length > 0) parts.push({ en: `${running.value.length} in progress`, ja: `進行中 ${running.value.length}件` })
+  if (unreadCount.value > 0) parts.push({ en: `${unreadCount.value} unread`, ja: `未読 ${unreadCount.value}件` })
+  return { en: parts.map((part) => part.en).join(', '), ja: parts.map((part) => part.ja).join('、') }
 }
 
 // 枠の外を押す・Esc を押すと閉じる
@@ -66,36 +68,25 @@ onUnmounted(() => {
 
 <template>
   <div ref="root" class="notification-bell">
-    <button
-      type="button"
-      :class="['icon-button', { selected: opened }]"
+    <IconButton
+      icon="bell"
+      :label="bellLabel()"
+      :class="{ selected: opened }"
       :aria-expanded="opened"
       aria-controls="notification-panel"
-      :aria-label="bellLabel()"
-      :title="t({ en: 'Notifications', ja: '通知' })"
       @click="toggle"
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-        <path
-          d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z M10 20.5a2 2 0 0 0 4 0"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linejoin="round"
-          stroke-linecap="round"
-        />
-      </svg>
       <span v-if="unreadCount > 0" class="unread-count" aria-hidden="true">{{
         unreadCount > 99 ? '99+' : unreadCount
       }}</span>
       <!-- 進んでいるものがある印 -->
       <span v-if="running.length > 0" class="running-ring" aria-hidden="true" />
-    </button>
+    </IconButton>
 
     <section v-if="opened" id="notification-panel" class="notification-panel" :aria-label="t({ en: 'Notifications', ja: '通知' })">
       <header>
         <h2>{{ t({ en: 'Notifications', ja: '通知' }) }}</h2>
-        <button v-if="notifications.length > 0" type="button" class="link" @click="clearAll">
+        <button v-if="notifications.length > 0" type="button" class="button-quiet" @click="clearAll">
           {{ t({ en: 'Clear all', ja: 'すべて消す' }) }}
         </button>
       </header>
@@ -108,7 +99,7 @@ onUnmounted(() => {
             <span class="notification-message">{{ job.title }}</span>
             <span class="notification-time">{{ t(formatElapsed(job.elapsed_seconds)) }}</span>
           </button>
-          <button type="button" class="link" @click="onStop(job)">{{ t({ en: 'Stop', ja: 'やめる' }) }}</button>
+          <button type="button" class="button-quiet" @click="onStop(job)">{{ t({ en: 'Stop', ja: 'やめる' }) }}</button>
           <div class="progress" role="progressbar" :aria-label="t(jobText(job))" />
         </li>
       </ul>

@@ -9,6 +9,7 @@ import { FONT_OPTIONS, fontIdOf, toColorInput, withFont } from '../modules/layou
 import { MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, snap, trackNameOf } from '../modules/movie.ts'
 import { bandCssOf, textCssOf } from '../modules/layoutPreview.ts'
 import { contentOf, hasLook, maxLengthOf, mediumSize, sizeLimits, TEXT_LABELS, TEXT_LOOKS, TEXT_SIZES, clampSize, toggleBand, withBandColor, withLook } from '../modules/textLook.ts'
+import AppIcon from './AppIcon.vue'
 import SpeechAi from './SpeechAi.vue'
 import SubtitleTrackFields from './SubtitleTrackFields.vue'
 
@@ -127,7 +128,7 @@ const applyLabel = computed(() => {
           </button>
         </div>
         <details>
-          <summary>{{ t({ en: 'Set the color and font in detail', ja: '色や書体を細かく決める' }) }}</summary>
+          <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Set the color and font in detail', ja: '色や書体を細かく決める' }) }}</summary>
           <div class="side-grid">
             <label>
               {{ t({ en: 'Text size', ja: '文字の大きさ' }) }}
@@ -156,20 +157,20 @@ const applyLabel = computed(() => {
             <input type="checkbox" :checked="style.shadow === true" @change="setStyle({ ...style, shadow: ($event.target as HTMLInputElement).checked })" />
             {{ t({ en: 'Shadow around the text', ja: '文字の周りの影' }) }}
           </label>
-          <button v-if="ownStyle" type="button" class="link" @click="setStyle(null)">
+          <button v-if="ownStyle" type="button" class="button-quiet" @click="setStyle(null)">
             {{ subtitle && manyTracks ? t({ en: "Back to the track's look", ja: '段の見た目に戻す' }) : t({ en: 'Back to the default look', ja: 'はじめの見た目に戻す' }) }}
           </button>
         </details>
       </div>
-      <button v-if="subtitle" type="button" class="quiet-button wide" @click="applyLookToTrack(subtitle.subtitle, style)">{{ applyLabel }}</button>
+      <button v-if="subtitle" type="button" class="button wide" @click="applyLookToTrack(subtitle.subtitle, style)">{{ applyLabel }}</button>
     </template>
 
     <template v-if="subtitle">
       <template v-if="position">
-        <button type="button" class="quiet-button wide" @click="usePlaceForTrack(subtitle.subtitle)">
+        <button type="button" class="button wide" @click="usePlaceForTrack(subtitle.subtitle)">
           {{ manyTracks ? t({ en: 'Use this place for the whole track', ja: 'この場所を段全体に使う' }) : t({ en: 'Use this place for all subtitles', ja: 'この場所を字幕すべてに使う' }) }}
         </button>
-        <button type="button" class="link" @click="change({ position: null })">
+        <button type="button" class="button-quiet" @click="change({ position: null })">
           {{ manyTracks ? t({ en: "Back to the track's place", ja: '段の場所に戻す' }) : t({ en: 'Back to the usual place', ja: 'いつもの場所に戻す' }) }}
         </button>
       </template>
@@ -180,7 +181,7 @@ const applyLabel = computed(() => {
         </select>
       </label>
       <details>
-        <summary>{{ t({ en: 'Track settings', ja: '段の設定' }) }}</summary>
+        <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Track settings', ja: '段の設定' }) }}</summary>
         <SubtitleTrackFields
           :track="subtitle.track"
           :name="t(trackNameOf(subtitle.track))"
@@ -191,10 +192,10 @@ const applyLabel = computed(() => {
         />
       </details>
     </template>
-    <button v-else-if="position" type="button" class="link" @click="change({ position: null })">{{ t({ en: 'Back to the usual place', ja: '決まった場所に戻す' }) }}</button>
+    <button v-else-if="position" type="button" class="button-quiet" @click="change({ position: null })">{{ t({ en: 'Back to the usual place', ja: '決まった場所に戻す' }) }}</button>
 
     <div class="side-actions">
-      <button type="button" class="quiet-button danger" @click="remove(text.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+      <button type="button" class="button danger" @click="remove(text.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
     </div>
     <div v-if="subtitle && contentOf(text).trim() !== ''" :key="text.key" class="side-ai"><SpeechAi :targets="[subtitle.subtitle]" /></div>
   </template>

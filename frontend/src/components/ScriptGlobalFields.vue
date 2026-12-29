@@ -36,8 +36,8 @@ const { t } = useLocale()
         :placeholder="t({ en: 'Look: age, build, hair, clothes…', ja: '見た目: 年齢感・体格・髪型・服装など' })"
         :aria-label="t({ en: `Look of character ${index + 1}`, ja: `人物${index + 1}の見た目` })"
       />
-      <button type="button" class="plain" @click="script.characters.splice(index, 1)">{{ t({ en: 'Remove', ja: '外す' }) }}</button>
+      <button type="button" class="button" @click="script.characters.splice(index, 1)">{{ t({ en: 'Remove', ja: '外す' }) }}</button>
     </div>
-    <button type="button" class="plain" @click="script.characters.push(emptyCharacter())">{{ t({ en: 'Add a character', ja: '人物を追加' }) }}</button>
+    <button type="button" class="button" @click="script.characters.push(emptyCharacter())">{{ t({ en: 'Add a character', ja: '人物を追加' }) }}</button>
   </div>
 </template>

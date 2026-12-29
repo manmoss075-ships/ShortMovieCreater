@@ -7,6 +7,7 @@ import type { ClipRange } from '../modules/clipRange.ts'
 import { formatClock, secondTicks, SNAP_SECONDS } from '../modules/movie.ts'
 import { formatDuration } from '../modules/video.ts'
 import FilmStrip from './FilmStrip.vue'
+import IconButton from './IconButton.vue'
 import StillFrame from './StillFrame.vue'
 
 // 「使うところを選ぶ」画面。1本の動画のコマを並べた帯の上で、使う範囲を枠で選ぶ。
@@ -17,7 +18,7 @@ const emit = defineEmits<{ close: [ranges: ClipRange[] | null] }>()
 
 const { t } = useLocale()
 
-// 帯の高さ（px）。index.css の .range-strip と同じ値
+// 帯の高さ（px）。styles/range-picker.css の .range-strip と同じ値
 const STRIP_HEIGHT = 96
 // 右端の時刻と重なる目盛りは出さない（px）
 const LAST_LABEL_PX = 44
@@ -136,9 +137,9 @@ onBeforeUnmount(() => observer?.disconnect())
        （外れると、スペースや Delete が後ろの編集画面に効く） -->
   <dialog ref="dialog" class="range-picker" tabindex="-1" aria-labelledby="range-picker-title" @close="emit('close', result)" @keydown="onKey">
     <header class="range-picker-head">
-      <button type="button" class="link" @click="dialog?.close()">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+      <button type="button" class="button-quiet" @click="dialog?.close()">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
       <h2 id="range-picker-title">{{ t({ en: 'Choose the parts to use', ja: '使うところを選ぶ' }) }}</h2>
-      <button type="button" class="range-picker-done" @click="finish(ranges)">{{ doneLabel }}</button>
+      <button type="button" class="button-primary" @click="finish(ranges)">{{ doneLabel }}</button>
     </header>
 
     <div class="range-picker-stage">
@@ -160,23 +161,21 @@ onBeforeUnmount(() => observer?.disconnect())
                 <span>{{ formatClock(range.start, true) }} 〜 {{ formatClock(range.end, true) }}</span>
                 <small>{{ lengthLabel(range.end - range.start) }}</small>
               </button>
-              <button
+              <IconButton
                 v-if="ranges.length > 1"
-                type="button"
                 class="range-picker-remove"
-                :aria-label="t({ en: `Remove part ${index + 1}`, ja: `${index + 1}か所目を外す` })"
+                icon="trash-2"
+                :label="{ en: `Remove part ${index + 1}`, ja: `${index + 1}か所目を外す` }"
                 @click="picker.remove(range.key)"
-              >
-                <span aria-hidden="true">✕</span>
-              </button>
+              />
             </li>
           </ol>
         </div>
         <div class="range-picker-actions">
-          <button v-if="!initial && maxRanges > 1" type="button" class="quiet-button" :disabled="!canAdd" @click="picker.add">
+          <button v-if="!initial && maxRanges > 1" type="button" class="button" :disabled="!canAdd" @click="picker.add">
             {{ t({ en: 'Choose another part', ja: 'もう1か所選ぶ' }) }}
           </button>
-          <button type="button" class="quiet-button" @click="finish([{ start: 0, end: picker.limit }])">
+          <button type="button" class="button" @click="finish([{ start: 0, end: picker.limit }])">
             {{ t({ en: 'Use the whole video', ja: '切らずに全部使う' }) }}
           </button>
         </div>
@@ -185,13 +184,12 @@ onBeforeUnmount(() => observer?.disconnect())
 
     <footer class="range-picker-foot">
       <div class="range-picker-play">
-        <button
-          type="button"
-          :aria-label="playing ? t({ en: 'Stop', ja: '停止' }) : t({ en: 'Play the chosen parts', ja: '選んだところを再生' })"
+        <IconButton
+          bare
+          :icon="playing ? 'pause' : 'play'"
+          :label="playing ? { en: 'Stop', ja: '停止' } : { en: 'Play the chosen parts', ja: '選んだところを再生' }"
           @click="picker.togglePlay"
-        >
-          <span aria-hidden="true">{{ playing ? '■' : '▶' }}</span>
-        </button>
+        />
         <span class="range-picker-time">{{ formatClock(at, true) }} / {{ formatClock(seconds, true) }}</span>
         <small>{{ t({ en: 'Drag the ends of the white frame while watching the picture', ja: '絵を見ながら、白い枠の端を動かす' }) }}</small>
       </div>
