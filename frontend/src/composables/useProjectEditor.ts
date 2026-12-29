@@ -22,7 +22,7 @@ let opens = 0
 // 開いただけで中身が変わったことにして保存しないよう、開いた直後と同じなら、もとの中身のままとみなす
 let opened: { edit: MovieEdit; source: ProjectInput } | null = null
 
-const { tab, projectId, goProject } = useNavigation()
+const { tab, projectId, go, goProject, replaceWithProject } = useNavigation()
 
 // 今の画面の中身を、保存する文字列にしたもの
 function screenText(): string {
@@ -117,12 +117,20 @@ function leave() {
   if (saver.value && isDirty(saver.value)) void flush(saver.value)
 }
 
-// 作品を開いて、編集の画面に移る。開けたら true
-async function openProject(id: string): Promise<boolean> {
-  goProject(id)
+// 作品を開いて、編集の画面に移る。開けたら true。
+// created は、いま作った作品か。制作の始めの画面で作ったなら、履歴を増やさずに、その画面と置き換える
+async function openProject(id: string, created = false): Promise<boolean> {
+  if (created && tab.value === 'new') replaceWithProject(id)
+  else goProject(id)
   if (openId.value === id && phase.value === 'ready') return true
   leave()
   return await load(id)
+}
+
+// 「制作」を開く。編集中の作品があればその続きを、無ければ新しい作品の始まりを出す
+function openCreate() {
+  if (openId.value !== null && phase.value !== 'failed') goProject(openId.value)
+  else go('new')
 }
 
 // 開けなかった作品を、もう一度開く
@@ -214,5 +222,5 @@ function retrySave() {
 }
 
 export function useProjectEditor() {
-  return { openId, phase, openError, saveState, saveError, openProject, reopen, saveNow, receive, retrySave, discardAndReload }
+  return { openId, phase, openError, saveState, saveError, openProject, openCreate, reopen, saveNow, receive, retrySave, discardAndReload }
 }

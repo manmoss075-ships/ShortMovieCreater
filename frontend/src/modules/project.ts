@@ -2,6 +2,7 @@
 
 import type { ProjectInput, ProjectSummary } from '../types/api.ts'
 import { searchKey } from './asset.ts'
+import { withoutExtension } from './fileDrop.ts'
 import type { Localized } from './i18n.ts'
 import { videoTotal } from './movie.ts'
 import { type MovieEdit, parseMovieEdit, serializeMovieEdit } from './movieEdit.ts'
@@ -100,7 +101,7 @@ export function formatDayTime(iso: string, now: Date = new Date()): Localized {
   return { en: `${day.en} ${time}`, ja: `${day.ja} ${time}` }
 }
 
-// ファイルの名前から、作品の名前にする（拡張子を除く）
-export function titleOfFile(filename: string): string {
-  return filename.replace(/\.[^.]+$/, '').slice(0, MAX_PROJECT_TITLE_LENGTH)
+// 素材や動画の名前から、作品の名前にする（「.mov」などの拡張子を除く）
+export function projectTitleOf(name: string): string {
+  return withoutExtension(name.trim()).slice(0, MAX_PROJECT_TITLE_LENGTH)
 }

@@ -45,6 +45,12 @@ export function fileKind({ name, type }: DroppedFile): AssetKind | null {
   return Object.hasOwn(MIME_KINDS, mime) ? (MIME_KINDS[mime] ?? null) : null
 }
 
+// 名前の終わりの、使えるファイルの拡張子を除く。「Vol.2」のような、拡張子ではない点は残す
+export function withoutExtension(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && Object.hasOwn(EXTENSION_KINDS, name.slice(dot + 1).toLowerCase()) ? name.slice(0, dot).trimEnd() : name
+}
+
 // 使えるものと使えないものに分ける。どちらも、もとの順のまま
 export function sortFiles<T extends DroppedFile>(files: readonly T[]): { usable: T[]; unusable: T[] } {
   return { usable: files.filter((file) => fileKind(file) !== null), unusable: files.filter((file) => fileKind(file) === null) }

@@ -4,11 +4,11 @@ import { useScrollMemory } from './useScrollMemory.ts'
 
 // いま開いている画面。URL の「#/assets」などと合わせるので、再読み込みしても同じ画面が開き、
 // ブラウザーの「戻る」でも前の画面に戻れる。どの画面からも同じものを見るので、関数の外に1つだけ持つ
-const tab = ref<Tab>('projects')
+const tab = ref<Tab>('new')
 // 編集している作品のID。作品の編集（project）の画面のときだけ使う
 const projectId = ref<string | null>(null)
 
-const { leave, arrive } = useScrollMemory()
+const { leave, arrive, toTop } = useScrollMemory()
 
 // URL に合わせる。今は無い画面の URL なら、代わりに開いた画面の URL に書き直す（「戻る」の履歴は増やさない）
 function followUrl() {
@@ -42,6 +42,15 @@ function goProject(id: string) {
   move({ tab: 'project', projectId: id })
 }
 
+// 制作の始めの画面を、できた作品の編集の画面に置き換える。履歴は増やさないので、「戻る」で空の画面には戻らない
+function replaceWithProject(id: string) {
+  const next: Location = { tab: 'project', projectId: id }
+  history.replaceState(history.state, '', hashOf(next))
+  tab.value = next.tab
+  projectId.value = id
+  toTop()
+}
+
 export function useNavigation() {
-  return { tab, projectId, go, goProject }
+  return { tab, projectId, go, goProject, replaceWithProject }
 }

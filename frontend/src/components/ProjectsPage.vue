@@ -11,23 +11,22 @@ import { useSavedScripts } from '../composables/useSavedScripts.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { ACCEPT } from '../modules/asset.ts'
 import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
-import { MAX_THEME_LENGTH } from '../modules/scriptDraft.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
-import type { YoutubeImportJob } from '../types/api.ts'
+import AiStart from './AiStart.vue'
 import AppIcon from './AppIcon.vue'
+import ImportCard from './ImportCard.vue'
 import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
-import SavedScriptList from './SavedScriptList.vue'
 import VideoGrid from './VideoGrid.vue'
 import YoutubeImport from './YoutubeImport.vue'
 
-// はじめに開く画面。上に新しい作品の始め方、下に作品を並べる
+// 作品の一覧。上に新しい作品の始め方、下に作品を並べる
 const { projects, loaded, loadError, reload } = useProjects()
 const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
-const { creating, startError, uploading, imports, startFromFiles, startFromImport, dismissImport, startWithAi, startWithScript } = useProjectStart()
+const { creating, startError, uploading, imports, startFromFiles, startFromImport } = useProjectStart()
 const { error: actionError } = useProjectActions()
 const { moveError, moveDrafts } = useDraftMoves()
-const { scripts, reload: reloadScripts } = useSavedScripts()
+const { reload: reloadScripts } = useSavedScripts()
 const { tab } = useNavigation()
 const { t } = useLocale()
 
@@ -72,24 +71,10 @@ function onFiles(event: Event) {
 
 const { dragging } = useFileDrop(() => tab.value === 'projects', (files) => void startFromFiles(files))
 
-// ---- YouTube・AI から始める
-
-// 取り込んでいる途中のものは、間違えて押しても止まらないよう確かめる
-function onDismissImport(job: YoutubeImportJob) {
-  const question = t({ en: 'Cancel this import?', ja: 'この取り込みをやめますか？' })
-  if (job.status !== 'running' || window.confirm(question)) void dismissImport(job.id)
-}
+// ---- YouTube から始める
 
 // YouTube の動画の範囲を決めている間は、ほかの入口を隠す
 const choosingRange = ref(false)
-const idea = ref('')
-// 保存した台本の一覧を開いているか
-const scriptsOpen = ref(false)
-
-async function onAi() {
-  const theme = idea.value.trim()
-  if (theme && (await startWithAi(theme))) idea.value = ''
-}
 </script>
 
 <template>
@@ -114,22 +99,7 @@ async function onAi() {
             <YoutubeImport use="project" @editing="choosingRange = $event" @started="startFromImport" />
           </div>
         </div>
-        <form v-show="!choosingRange" class="project-start" @submit.prevent="onAi">
-          <h3>
-            <label for="project-idea">{{ t({ en: 'Make a video from an AI script', ja: 'AIの台本から動画を作る' }) }}</label>
-            <small>{{ t({ en: 'Costs money', ja: '料金がかかります' }) }}</small>
-          </h3>
-          <div class="project-idea">
-            <input id="project-idea" v-model="idea" type="text" :maxlength="MAX_THEME_LENGTH" required :placeholder="t({ en: 'What kind of video?', ja: 'どんな動画にしますか' })" />
-            <button type="submit" class="button" :disabled="creating">{{ t({ en: 'Write a script', ja: '台本を作る' }) }}</button>
-          </div>
-          <template v-if="scripts.length > 0">
-            <button type="button" class="button-quiet" :aria-expanded="scriptsOpen" @click="scriptsOpen = !scriptsOpen">
-              {{ t({ en: `Use a saved script (${scripts.length})`, ja: `保存した台本を使う（${scripts.length}）` }) }}
-            </button>
-            <SavedScriptList v-if="scriptsOpen" :disabled="creating" @choose="startWithScript" />
-          </template>
-        </form>
+        <AiStart v-show="!choosingRange" />
       </div>
     </div>
     <p v-if="startError" class="error" role="alert">{{ t(startError) }}</p>
@@ -167,19 +137,7 @@ async function onAi() {
     </p>
     <ul class="project-grid">
       <!-- 取り込み終わると作品になる -->
-      <li v-for="job in imports" :key="job.id" class="project-card project-importing">
-        <span class="project-cover">
-          <span v-if="job.status === 'failed'" class="project-import-error" role="alert">{{ job.error }}</span>
-          <span v-else class="progress" role="progressbar" :aria-label="t({ en: 'Importing from YouTube', ja: 'YouTubeから取り込み中' })" />
-        </span>
-        <span class="project-card-text">
-          <strong :title="job.title">{{ job.title }}</strong>
-          <small>{{ job.status === 'failed' ? t({ en: 'Import failed', ja: '取り込めませんでした' }) : t({ en: 'Importing', ja: '取り込み中' }) }}</small>
-        </span>
-        <button type="button" class="button-quiet inline" @click="onDismissImport(job)">
-          {{ job.status === 'failed' ? t({ en: 'Close', ja: '閉じる' }) : t({ en: 'Cancel', ja: 'やめる' }) }}
-        </button>
-      </li>
+      <ImportCard v-for="job in imports" :key="job.id" :job="job" />
       <ProjectCard v-for="project in shown" :key="project.id" :project="project" />
     </ul>
 

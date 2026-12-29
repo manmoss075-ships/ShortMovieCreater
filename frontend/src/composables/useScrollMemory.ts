@@ -88,11 +88,17 @@ function arrive() {
   })
 }
 
+// 履歴を増やさずに画面だけを入れ替えたとき、先頭から見せる
+function toTop() {
+  waiting?.stop()
+  void nextTick(() => jump(0))
+}
+
 history.scrollRestoration = 'manual'
 // 「戻る」「進む」では、画面を入れ替える（hashchange）前に届く
 window.addEventListener('popstate', remember)
 window.addEventListener('pagehide', remember)
 
 export function useScrollMemory() {
-  return { leave, arrive }
+  return { leave, arrive, toTop }
 }

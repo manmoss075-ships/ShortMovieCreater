@@ -107,7 +107,7 @@ const insertPlace = ref<Place | null>(null)
 const imageSeconds = ref(DEFAULT_IMAGE_SECONDS)
 // 「使うところを選ぶ」画面で選んでいる途中のもの。initial があれば、置いてあるクリップの範囲の選び直し。
 // 選び終わると、選んだ範囲（やめたら null）を done に渡す
-type RangePick = {
+export type RangePick = {
   id: string
   url: string
   title: string
@@ -116,6 +116,8 @@ type RangePick = {
   maxRanges: number
   done: (ranges: ClipRange[] | null) => void
 }
+// 作品を作るときに最後に入れたもの。index は、そのトラックの中の番号
+export type StartedClip = { track: 'video' | 'audio'; index: number; media: MovieOrientation | null }
 const picking = shallowRef<RangePick | null>(null)
 // 続けて頼まれたら、前のものを選び終わってから開く
 let lastPick: Promise<unknown> = Promise.resolve()
@@ -309,6 +311,33 @@ function pickRanges(pick: Omit<RangePick, 'id' | 'done' | 'maxRanges'>, maxRange
   return chosen
 }
 
+// 「使うところを選ぶ」画面で選ぶ動画
+export type RangeSource = { url: string; title: string; seconds: number }
+// 素材1つから作ったクリップ。動画は、選んだ範囲の数だけある
+export type AssetClips = { clips: VideoClip[]; media: MovieOrientation | null } | { audio: AudioClip }
+
+// 素材をクリップにする。choose があれば、長い動画は使うところを選んでもらう（無ければまるごと使う）。
+// 選ぶのをやめたら null
+export async function clipsOfAsset(
+  asset: Asset,
+  choose: ((source: RangeSource) => Promise<ClipRange[] | null>) | null,
+): Promise<AssetClips | 'unreadable' | null> {
+  const title = t(assetName(asset))
+  const base = { type: 'asset' as const, assetId: asset.id, url: asset.url, title }
+  if (asset.kind === 'image') {
+    const media = await measureImage(asset.url)
+    return { clips: [videoClipOf({ ...base, kind: 'image', sourceSeconds: null }, imageSeconds.value)], media }
+  }
+  const measured = await measure(asset.url, asset.kind)
+  if (measured === null) return 'unreadable'
+  const { seconds, media } = measured
+  if (asset.kind === 'audio') return { audio: audioClipOf({ assetId: asset.id, url: asset.url, title, sourceSeconds: seconds }, 0) }
+  const clip = videoClipOf({ ...base, kind: 'video', sourceSeconds: seconds })
+  if (!choose || seconds <= PICK_RANGE_SECONDS) return { clips: [clip], media }
+  const ranges = await choose({ url: asset.url, title, seconds })
+  return ranges && ranges.length > 0 ? { clips: ranges.map((range) => ({ ...rangedClip(clip, range), key: newKey('video') })), media } : null
+}
+
 // ファイルがあるか。バックエンドに届かないなど、分からなければ null
 async function fileExists(url: string): Promise<boolean | null> {
   try {
@@ -403,39 +432,22 @@ export function useMovieEditor() {
   async function addAsset(asset: Asset, place?: Place, whole = false) {
     error.value = ''
     const opened = session.value
-    const name = t(assetName(asset))
-    if (asset.kind === 'image') {
-      if (videoFull()) return
-      const media = await measureImage(asset.url)
-      if (opened !== session.value) return
-      pushVideos(
-        [videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'image', sourceSeconds: null }, imageSeconds.value)],
-        media,
-        place,
-      )
-      return
-    }
-    const measured = await measure(asset.url, asset.kind)
-    if (opened !== session.value) return
-    if (measured === null) {
-      unreadable(name)
-      return
-    }
-    const { seconds, media } = measured
-    if (asset.kind === 'video') {
-      if (videoFull()) return
-      const clip = videoClipOf({ type: 'asset', assetId: asset.id, url: asset.url, title: name, kind: 'video', sourceSeconds: seconds })
-      if (whole || seconds <= PICK_RANGE_SECONDS) {
-        pushVideos([clip], media, place)
-        return
-      }
-      const ranges = await pickRanges({ url: asset.url, title: name, seconds, initial: null }, () =>
-        videoFull() ? 0 : MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length,
-      )
-      if (ranges && opened === session.value) pushVideos(ranges.map((range) => ({ ...rangedClip(clip, range), key: newKey('video') })), media, place)
-      return
-    }
-    placeAudio(audioClipOf({ assetId: asset.id, url: asset.url, title: name, sourceSeconds: seconds }, place?.at ?? playhead.value), place)
+    if (asset.kind !== 'audio' && videoFull()) return
+    const room = () => (videoFull() ? 0 : MAX_MOVIE_VIDEO_CLIPS - videoClips.value.length)
+    const made = await clipsOfAsset(asset, whole ? null : (source) => pickRanges({ ...source, initial: null }, room))
+    if (opened !== session.value || made === null) return
+    if (made === 'unreadable') unreadable(t(assetName(asset)))
+    else if ('audio' in made) placeAudio({ ...made.audio, at: snap(Math.max(0, place?.at ?? playhead.value)) }, place)
+    else if (!videoFull()) pushVideos(made.clips, made.media, place)
+  }
+
+  // 作品を作って開いた直後に、最後に入れたもの（映像なら、その最初のクリップ）を選び、向きが合わなければ知らせる
+  function showStarted({ track, index, media }: StartedClip) {
+    const clip = (track === 'video' ? videoClips : audioClips).value[index]
+    if (!clip) return
+    select(clip.key)
+    addedKey.value = clip.key
+    misfit.value = media && media !== orientation.value ? { key: clip.key, media } : null
   }
 
   // 音声のトラックに clip を置いて選ぶ
@@ -1152,6 +1164,7 @@ export function useMovieEditor() {
     addCandidate,
     addCandidateById,
     addAsset,
+    showStarted,
     repickRange,
     dismissMisfit,
     uploadFiles,

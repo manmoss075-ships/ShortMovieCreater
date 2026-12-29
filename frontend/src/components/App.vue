@@ -6,6 +6,7 @@ import { useJobs } from '../composables/useJobs.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useDraftMoves } from '../composables/useDraftMoves.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
+import { useProjectEditor } from '../composables/useProjectEditor.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { currentLink } from '../modules/navigation.ts'
@@ -18,12 +19,14 @@ import NotificationBell from './NotificationBell.vue'
 import ProjectPage from './ProjectPage.vue'
 import ProjectsPage from './ProjectsPage.vue'
 import SettingsPage from './SettingsPage.vue'
+import StartStage from './StartStage.vue'
 import UndoNotice from './UndoNotice.vue'
 import VideoDialog from './VideoDialog.vue'
 
 const { api, check } = useApiHealth()
 const { refresh } = useJobs()
-const { tab, projectId, go } = useNavigation()
+const { tab, projectId } = useNavigation()
+const { openCreate } = useProjectEditor()
 const { t, loadPreference } = useLocale()
 const { moveDrafts } = useDraftMoves()
 const { reload: reloadProjects } = useProjects()
@@ -51,8 +54,8 @@ onMounted(() => {
   <header ref="header" class="app-header">
     <div class="app-title">
       <h1>
-        <!-- 題字を押すと、作品の一覧に戻る -->
-        <a href="#/projects" class="home-link" :title="t({ en: 'Projects', ja: '作品へ' })" @click.prevent="go('projects')">
+        <!-- 題字を押すと、「制作」と同じ画面を開く -->
+        <a href="#/new" class="home-link" :title="t({ en: 'Create', ja: '制作へ' })" @click.prevent="openCreate">
           ShortMovieCreater
         </a>
       </h1>
@@ -65,6 +68,7 @@ onMounted(() => {
 
   <main :class="`page-${tab}`">
     <!-- 取り込みの入力（読み込んだ動画と範囲）は、ほかの画面を見ている間も残しておく -->
+    <StartStage v-show="tab === 'new'" />
     <ProjectsPage v-show="tab === 'projects'" />
     <!-- 打ち込み中のビートは、ほかのタブを見ている間も残しておく -->
     <BeatMaker v-show="tab === 'beats'" />

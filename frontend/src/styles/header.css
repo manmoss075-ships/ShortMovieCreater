@@ -31,7 +31,7 @@
   letter-spacing: 0.02em;
 }
 
-/* 題字は作品の一覧へのリンク。リンクの色と下線は付けない */
+/* 題字は「制作」へのリンク。リンクの色と下線は付けない */
 .home-link {
   color: inherit;
   text-decoration: none;
