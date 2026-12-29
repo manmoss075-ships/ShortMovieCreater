@@ -1,35 +1,27 @@
-// 画面（ページ）と、その URL。制作（新しい作品の始まり）・作品の一覧・作品の編集・Beat Editor・素材・設定（と使い方）
+// 画面（ページ）と、その URL。制作（新しい作品の始まり）・作品の一覧・作品の編集・Beat Editor・素材・使い方・設定
 
 import type { Localized } from './i18n.ts'
 import { isFileId } from './savedDraft.ts'
 
 // new は制作の始めの画面（最初に開く。まだ作品は無い）、projects は作品の一覧、project は1つの作品の編集（URL は「#/projects/<ID>」）。
 // beats（Beat Editor）は、作品の音楽と素材の画面から開く。
-// 使い方（guide）は設定のページの中のタブ（URL は「#/settings/guide」）
 export type Tab = 'new' | 'projects' | 'project' | 'beats' | 'assets' | 'guide' | 'settings'
 export type Page = Exclude<Tab, 'project'>
 
-// ヘッダーに並べる画面
-export type HeaderTab = 'new' | 'projects' | 'assets' | 'settings'
+// ヘッダーから開く画面。使い方と設定は、右のアイコンで開く
+export type HeaderTab = 'new' | 'projects' | 'assets' | 'guide' | 'settings'
+// ヘッダーの左に、名前で並べる画面
 export const HEADER_LINKS: { label: Localized; tab: HeaderTab }[] = [
   { label: { en: 'Create', ja: '制作' }, tab: 'new' },
   { label: { en: 'Projects', ja: '作品' }, tab: 'projects' },
   { label: { en: 'Assets', ja: '素材' }, tab: 'assets' },
-  { label: { en: 'Settings', ja: '設定' }, tab: 'settings' },
 ]
 
-// ヘッダーのどのリンクの画面にいるか。作品を直している間は「制作」、Beat Editor にいる間は「素材」、使い方を見ている間は「設定」とみなす
+// ヘッダーのどのリンクの画面にいるか。作品を直している間は「制作」、Beat Editor にいる間は「素材」とみなす
 export function currentLink(tab: Tab): HeaderTab {
   if (tab === 'project') return 'new'
-  if (tab === 'beats') return 'assets'
-  return tab === 'guide' ? 'settings' : tab
+  return tab === 'beats' ? 'assets' : tab
 }
-
-// 設定のページの中のタブ
-export const SETTINGS_TABS: { id: 'settings' | 'guide'; label: Localized }[] = [
-  { id: 'settings', label: { en: 'General', ja: '全般' } },
-  { id: 'guide', label: { en: 'Guide', ja: '使い方' } },
-]
 
 // projectId は、開いている作品。作品の編集（project）のときだけ持つ
 export type Location = { tab: Tab; projectId: string | null }
@@ -40,13 +32,12 @@ export type Location = { tab: Tab; projectId: string | null }
 export function parseHash(hash: string): Location {
   const [first, second] = hash.replace(/^#\/?/, '').split('/')
   if (first === 'projects' && isFileId(second)) return { tab: 'project', projectId: second }
+  // 「#/settings/guide」は、使い方が設定の中のタブだったころの URL
   if (first === 'settings') return { tab: second === 'guide' ? 'guide' : 'settings', projectId: null }
-  // 「#/guide」は、使い方が上部のタブだったころの URL
   if (first === 'projects' || first === 'guide' || first === 'beats' || first === 'assets') return { tab: first, projectId: null }
   return { tab: 'new', projectId: null }
 }
 
 export function hashOf({ tab, projectId = null }: { tab: Tab; projectId?: string | null }): string {
-  if (tab === 'guide') return '#/settings/guide'
   return tab === 'project' && projectId ? `#/projects/${projectId}` : `#/${tab}`
 }
