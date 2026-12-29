@@ -9,6 +9,7 @@ import { useProjectScript } from '../composables/useProjectScript.ts'
 import { trackNameOf } from '../modules/movie.ts'
 import { TEXT_LABELS } from '../modules/textLook.ts'
 import { readableSubtitles } from '../modules/voice.ts'
+import AppIcon from './AppIcon.vue'
 import ExportPanel from './ExportPanel.vue'
 import JoinFields from './JoinFields.vue'
 import MusicInspector from './MusicInspector.vue'
@@ -118,7 +119,7 @@ watch(selectedKey, async () => {
   <aside :class="['editor-side', { open: sheetOpen, opening }]" :aria-label="t({ en: 'Settings of the selection', ja: '選んだものの設定' })">
     <button type="button" class="side-handle" :aria-expanded="sheetOpen" @click="sheetOpen = !sheetOpen">
       <span>{{ t({ en: `Settings: ${heading}`, ja: `${heading}の設定` }) }}</span>
-      <span aria-hidden="true">{{ sheetOpen ? '▾' : '▴' }}</span>
+      <AppIcon :name="sheetOpen ? 'chevron-down' : 'chevron-right'" />
     </button>
     <div ref="body" class="side-body">
       <ExportPanel v-if="exportShown" :can-make="canMake" />
@@ -135,7 +136,7 @@ watch(selectedKey, async () => {
       <MusicInspector v-else-if="selectedAudio" :key="selectedAudio.key" :clip="selectedAudio" @listen="emit('listen')" />
       <template v-else-if="selectedJoin && joinPrevious">
         <h2>{{ heading }}</h2>
-        <p class="side-source">{{ joinPrevious.source.title }} → {{ selectedJoin.source.title }}</p>
+        <p class="side-source">{{ joinPrevious.source.title }} <AppIcon name="chevron-right" :size="16" /> {{ selectedJoin.source.title }}</p>
         <JoinFields :previous="joinPrevious" :next="selectedJoin" :label="{ en: 'How to connect them', ja: 'つなぎ方' }" />
       </template>
       <template v-else-if="selectedTrack">

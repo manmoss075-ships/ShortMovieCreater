@@ -773,24 +773,6 @@ html:has(main.page-project .movie-page) {
   flex: 1;
 }
 
-/* 向きの形の、小さな枠 */
-.editor-orientation::before {
-  content: '';
-  display: inline-block;
-  width: 0.55rem;
-  height: 0.95rem;
-  margin-right: var(--space-8);
-  border: 1.5px solid currentcolor;
-  border-radius: 2px;
-  vertical-align: -0.15rem;
-}
-
-.editor-orientation.horizontal::before {
-  width: 0.95rem;
-  height: 0.55rem;
-  vertical-align: 0.02rem;
-}
-
 .editor-head > :is(.button, .button-primary, .button-quiet) {
   flex: none;
 }
@@ -904,6 +886,9 @@ html:has(main.page-project .movie-page) {
 }
 
 .contents-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   padding-inline: var(--space-8);
   cursor: pointer;
 }
@@ -1665,7 +1650,9 @@ html:has(main.page-project .movie-page) {
 }
 
 .music-play {
+  display: grid;
   flex: none;
+  place-items: center;
   width: var(--button-large);
   height: var(--button-large);
   border: none;

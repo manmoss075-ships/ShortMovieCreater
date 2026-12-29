@@ -228,7 +228,7 @@ main.page-projects {
   width: 15rem;
 }
 
-.project-search svg {
+.project-search .icon {
   position: absolute;
   top: 50%;
   left: 0.65rem;
@@ -327,58 +327,6 @@ main.page-projects {
   background: var(--raised);
 }
 
-/* 名前と「⋯」の上に、カードの幅で重ねる（画面の端のカードでもはみ出さない） */
-.project-card-menu {
-  position: absolute;
-  right: 0;
-  bottom: 3rem;
-  left: 0;
-  z-index: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  padding: var(--space-4);
-  border-radius: var(--radius-12);
-  background: var(--raised);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
-}
-
-.project-card-menu > * {
-  box-sizing: border-box;
-  min-height: var(--button);
-  padding: var(--space-8) var(--space-12);
-  border: none;
-  border-radius: var(--radius-8);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-14);
-  line-height: 1.4;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.project-card-menu > *:hover:not(:disabled) {
-  background: var(--surface);
-}
-
-.project-card-menu .primary {
-  font-weight: 700;
-}
-
-.project-card-menu button:disabled {
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-.project-card-menu button small {
-  display: block;
-}
-
-.project-card-menu .danger {
-  color: var(--danger);
-}
-
 .project-card-rename {
   display: flex;
   flex-wrap: wrap;
@@ -424,17 +372,6 @@ main.page-projects {
 @media (max-width: 30rem) {
   .project-search {
     width: 100%;
-  }
-
-  /* 2列のうち左のカードのメニューは、右へ広げて、項目を1行に収める */
-  .project-grid > .project-card:nth-child(odd) .project-card-menu {
-    right: auto;
-    width: max-content;
-  }
-
-  .project-grid > .project-card:nth-child(even) .project-card-menu {
-    left: auto;
-    width: max-content;
   }
 
   .project-grid {

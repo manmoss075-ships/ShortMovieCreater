@@ -172,7 +172,9 @@
 }
 
 .range-picker-play button {
+  display: grid;
   flex: none;
+  place-items: center;
   width: var(--button-large);
   height: var(--button-large);
   padding: 0;

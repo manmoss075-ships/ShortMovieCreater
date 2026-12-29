@@ -40,7 +40,7 @@
   gap: var(--space-4);
 }
 
-.beat-maker .timeline-zoom .button {
+.beat-maker .timeline-zoom :is(.button, .button-icon) {
   min-width: var(--button-tool);
   min-height: var(--button-tool);
   padding: 0 var(--space-8);
@@ -225,6 +225,12 @@
   gap: var(--space-16);
 }
 
+.beat-transport .beat-play,
+.beat-transport .beat-record {
+  display: grid;
+  place-items: center;
+}
+
 .beat-transport .beat-play {
   min-width: 3.5rem;
   padding: var(--space-8) var(--space-16);
@@ -259,6 +265,17 @@
 .beat-transport .beat-play:disabled {
   cursor: wait;
   color: var(--muted);
+}
+
+/* 音を読み込んでいる間だけ回す */
+.beat-play.loading .icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 .beat-status {
@@ -296,7 +313,9 @@ button.beat-track-name:hover,
 }
 
 .beat-variant {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 1.4rem;
   padding: 0;
   border: 1px solid var(--line-strong);
@@ -458,7 +477,9 @@ button.beat-track-name:hover,
 }
 
 .beat-remove {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 1.6rem;
   height: 1.6rem;
   padding: 0;
@@ -602,7 +623,9 @@ button.beat-track-name:hover,
 }
 
 .beat-track-toggle {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 1.4rem;
   padding: 0;
   border: none;
@@ -636,7 +659,9 @@ button.beat-track-name:hover,
 
 /* ミュート（M）・ソロ（S）。点いているときは、ミュートは赤、ソロは黄土の色を付ける */
 .beat-track-switch {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
@@ -662,7 +687,7 @@ button.beat-track-name:hover,
   color: var(--on-accent);
 }
 
-/* 1つの Track だけを鳴らしている間は、その Track の ▶（■）を明るくする */
+/* 1つの Track だけを鳴らしている間は、その Track の再生のボタンを明るくする */
 .beat-track-switch.play.on {
   border-color: var(--accent);
   background: var(--raised);
@@ -674,7 +699,9 @@ button.beat-track-name:hover,
 }
 
 .beat-track-add {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;

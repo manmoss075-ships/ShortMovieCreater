@@ -7,6 +7,7 @@ import { removeVideo } from '../composables/useVideoRemoval.ts'
 import { formatSavedAt } from '../modules/asset.ts'
 import { canEditWithAi, formatDuration, MAX_VIDEO_TITLE_LENGTH, VIDEO_KIND_LABELS, videoName } from '../modules/video.ts'
 import type { Video } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import NewProjectFromVideo from './NewProjectFromVideo.vue'
 import VideoEditForm from './VideoEditForm.vue'
 
@@ -154,7 +155,7 @@ async function onRemove() {
 
         <!-- 料金がかかるので、ふだんは畳んでおく -->
         <details v-if="canEditWithAi(video)" class="video-dialog-edit" :open="edited">
-          <summary>{{ t({ en: 'Edit with AI (costs money)', ja: 'AIで直す（料金がかかります）' }) }}</summary>
+          <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Edit with AI (costs money)', ja: 'AIで直す（料金がかかります）' }) }}</summary>
           <VideoEditForm :video="video" />
         </details>
       </div>

@@ -38,7 +38,11 @@ import {
   videoStarts,
   videoTotal,
 } from '../modules/movie.ts'
+import AppIcon from './AppIcon.vue'
+import AppMenu from './AppMenu.vue'
 import FilmStrip from './FilmStrip.vue'
+import IconButton from './IconButton.vue'
+import MenuItem from './MenuItem.vue'
 
 // Movie の画面のタイムライン。上に秒の目盛り、その下に映像のトラック（クリップを隙間なく並べる）と、
 // 音声のトラック（クリップを好きな位置に置く。重なるものは段を分ける）と、字幕の段（タイトル・会話・ツッコミなど。
@@ -332,10 +336,13 @@ function onSubtitleLaneDown(event: PointerEvent, trackId: string) {
 }
 
 // 段の種類を選んで足す。続けて同じものを選べるよう、選択は戻しておく
-function onAddTrack(event: Event) {
-  const select = event.target as HTMLSelectElement
-  emit('addTrack', select.value as SubtitleTrackKind)
-  select.value = ''
+// 足す段の種類のメニュー。ボタンは v-for の中にあるので、ref は並びで届く
+const addTrackButton = ref<InstanceType<typeof IconButton>[] | null>(null)
+const addTrackOpen = ref(false)
+
+function onAddTrack(kind: SubtitleTrackKind) {
+  addTrackOpen.value = false
+  emit('addTrack', kind)
 }
 
 function trackName(track: SubtitleTrack): string {
@@ -570,18 +577,17 @@ function videoTitle(clip: VideoClip): string {
         <!-- 映像のトラック -->
         <div class="movie-row movie-video-row">
           <div class="movie-head movie-video-head">
-            <span>🎬 {{ t({ en: 'Video', ja: '映像' }) }}</span>
+            <span class="movie-head-name"><AppIcon name="film" :size="16" />{{ t({ en: 'Video', ja: '映像' }) }}</span>
             <!-- 映像のもとの音。動画編集ソフトのトラックの音量のように、見出しで変える -->
             <span class="movie-track-volume" :title="volumeLabel()">
-              <button
-                type="button"
-                class="button-icon"
-                :aria-label="originalVolume > 0 ? t({ en: 'Mute the original sound', ja: 'もとの音を消す' }) : t({ en: 'Unmute the original sound', ja: 'もとの音を戻す' })"
+              <IconButton
+                bare
+                :icon="originalVolume > 0 ? 'volume-2' : 'volume-x'"
+                :size="16"
+                :label="originalVolume > 0 ? { en: 'Mute the original sound', ja: 'もとの音を消す' } : { en: 'Unmute the original sound', ja: 'もとの音を戻す' }"
                 :aria-pressed="originalVolume === 0"
                 @click="toggleMute"
-              >
-                <span aria-hidden="true">{{ originalVolume > 0 ? '🔊' : '🔇' }}</span>
-              </button>
+              />
               <input v-model.number="originalVolume" type="range" min="0" max="1" step="0.05" :aria-label="volumeLabel()" />
             </span>
           </div>
@@ -636,24 +642,23 @@ function videoTitle(clip: VideoClip): string {
                 :hold="trimmingStart"
               />
               <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-start', index)" />
-              <span class="movie-clip-name">{{ missingUrls.has(clip.source.url) ? '⚠ ' : '' }}{{ clip.source.title }}</span>
+              <span class="movie-clip-name"><AppIcon v-if="missingUrls.has(clip.source.url)" name="triangle-alert" :size="16" />{{ clip.source.title }}</span>
               <span class="movie-clip-length">{{ clip.seconds.toFixed(1) }}s</span>
               <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startVideo($event, 'video-end', index)" />
             </div>
             <!-- つなぎ目の印。効果をかけているつなぎ目は色を付けて ✨ を出す -->
-            <button
+            <IconButton
               v-for="(clip, index) in videoClips.slice(1)"
               :key="`join-${clip.key}`"
-              type="button"
+              bare
               :class="['movie-join', { active: clip.transition !== 'none', selected: joinKey(clip.key) === selectedKey }]"
               :style="{ left: px(starts[index + 1] ?? 0) }"
-              :title="t(joinDescription(index))"
-              :aria-label="t(joinDescription(index))"
+              icon="blend"
+              :size="16"
+              :label="joinDescription(index)"
               @pointerdown.stop
               @click="emit('select', joinKey(clip.key))"
-            >
-              <span aria-hidden="true">{{ clip.transition !== 'none' ? '✨' : '◆' }}</span>
-            </button>
+            />
             <!-- 並べ替えの入れ先 -->
             <span
               v-if="dropSlot !== null"
@@ -665,7 +670,7 @@ function videoTitle(clip: VideoClip): string {
 
         <!-- 音声のトラック。重なる音声は段を分ける -->
         <div class="movie-row movie-audio-row">
-          <span class="movie-head">🎵 {{ t({ en: 'Audio', ja: '音声' }) }}</span>
+          <span class="movie-head movie-head-name"><AppIcon name="music" :size="16" />{{ t({ en: 'Audio', ja: '音声' }) }}</span>
           <div
             class="movie-lane movie-audio-lane"
             :style="{ width: `${width}px`, height: `calc(${laneCount} * var(--movie-audio-lane-height))` }"
@@ -698,7 +703,7 @@ function videoTitle(clip: VideoClip): string {
               <span class="movie-clip-handle start" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-start', index)" />
               <!-- 繰り返しの区切り -->
               <span v-for="n in clip.repeat - 1" :key="n" class="movie-loop-mark" :style="{ left: px(clip.seconds * n) }" aria-hidden="true" />
-              <span class="movie-clip-name">{{ missingUrls.has(clip.url) ? '⚠ ' : '' }}{{ clip.repeat > 1 ? `⟳${clip.repeat} ` : '' }}{{ clip.title }}</span>
+              <span class="movie-clip-name"><AppIcon v-if="missingUrls.has(clip.url)" name="triangle-alert" :size="16" /><template v-if="clip.repeat > 1"><AppIcon name="repeat" :size="16" />{{ clip.repeat }} </template>{{ clip.title }}</span>
               <span class="movie-clip-length">{{ clip.repeat > 1 ? `${clip.seconds.toFixed(1)}s × ${clip.repeat}` : `${clip.seconds.toFixed(1)}s` }}</span>
               <span class="movie-clip-handle end" :title="t(HANDLE_TITLE)" @pointerdown="startAudio($event, 'audio-end', index)" />
             </div>
@@ -718,17 +723,27 @@ function videoTitle(clip: VideoClip): string {
               {{ trackName(track) }}
             </button>
             <!-- 段を足す。いちばん下の段の見出しにだけ出す -->
-            <select
-              v-if="order === subtitleTracks.length - 1 && subtitleTracks.length < MAX_SUBTITLE_TRACKS"
-              :title="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
-              :aria-label="t({ en: 'Add a subtitle track', ja: '字幕の段を足す' })"
-              @change="onAddTrack"
-            >
-              <option value="" selected hidden>＋</option>
-              <option v-for="(kind, value) in SUBTITLE_TRACK_KINDS" :key="value" :value="value">
-                {{ value === 'text' ? t({ en: 'Other', ja: 'そのほか' }) : t(kind.label) }}
-              </option>
-            </select>
+            <template v-if="order === subtitleTracks.length - 1 && subtitleTracks.length < MAX_SUBTITLE_TRACKS">
+              <IconButton
+                ref="addTrackButton"
+                bare
+                class="movie-track-add"
+                icon="plus"
+                :size="16"
+                :label="{ en: 'Add a subtitle track', ja: '字幕の段を足す' }"
+                aria-haspopup="menu"
+                :aria-expanded="addTrackOpen"
+                @click="addTrackOpen = !addTrackOpen"
+              />
+              <AppMenu v-if="addTrackOpen" :label="{ en: 'Add a subtitle track', ja: '字幕の段を足す' }" :anchor="addTrackButton?.[0]?.element" @close="addTrackOpen = false">
+                <MenuItem
+                  v-for="(kind, value) in SUBTITLE_TRACK_KINDS"
+                  :key="value"
+                  :label="value === 'text' ? { en: 'Other', ja: 'そのほか' } : kind.label"
+                  @click="onAddTrack(value)"
+                />
+              </AppMenu>
+            </template>
           </div>
           <div
             class="movie-lane movie-subtitle-lane"

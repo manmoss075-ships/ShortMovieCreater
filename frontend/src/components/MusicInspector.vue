@@ -8,6 +8,8 @@ import { useWaveform } from '../composables/useWaveform.ts'
 import { type AudioClip, audioLength, formatClock, MAX_AUDIO_REPEAT, MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, repeatAudio, snap } from '../modules/movie.ts'
 import { fillMovie, fillsMovie, heardRange, slideMusic, withMusicRange } from '../modules/music.ts'
 import { formatDuration } from '../modules/video.ts'
+import AppIcon from './AppIcon.vue'
+import IconButton from './IconButton.vue'
 
 // 選んだ音楽（音声のクリップ）の設定。listen は、この音を鳴らし始めるとき（プレビューは止める）
 const props = defineProps<{ clip: AudioClip }>()
@@ -134,9 +136,7 @@ async function onEditBeat() {
 <template>
   <h2>{{ clip.speech ? t({ en: 'Voice', ja: '声' }) : t({ en: 'Music', ja: '音楽' }) }}</h2>
   <div class="music-head">
-    <button type="button" class="music-play" :disabled="missing" :aria-label="playing ? t({ en: 'Stop', ja: '止める' }) : t({ en: 'Listen', ja: '聴く' })" @click="toggle">
-      <span aria-hidden="true">{{ playing ? '■' : '▶' }}</span>
-    </button>
+    <IconButton bare class="music-play" :icon="playing ? 'pause' : 'play'" :label="playing ? { en: 'Stop', ja: '止める' } : { en: 'Listen', ja: '聴く' }" :disabled="missing" @click="toggle" />
     <span>
       <strong :title="clip.title">{{ clip.title }}</strong>
       <small>{{ clip.beatId ? t({ en: 'Your beat · ', ja: '自分で作ったビート・' }) : '' }}{{ formatDuration(clip.sourceSeconds) }}</small>
@@ -190,7 +190,7 @@ async function onEditBeat() {
   <button v-if="clip.beatId" type="button" class="button wide" @click="onEditBeat">{{ t({ en: 'Edit this beat', ja: 'このビートを直す' }) }}</button>
 
   <details>
-    <summary>{{ t({ en: 'Set by numbers', ja: '位置と回数を数字で決める' }) }}</summary>
+    <summary><AppIcon name="chevron-right" :size="16" />{{ t({ en: 'Set by numbers', ja: '位置と回数を数字で決める' }) }}</summary>
     <div class="side-grid">
       <label>
         {{ t({ en: 'Position (s)', ja: '置く位置（秒）' }) }}

@@ -14,6 +14,7 @@ import { formatClock, imageSecondsOf, MAX_MOVIE_SECONDS, MIN_CLIP_SECONDS, SNAP_
 import { formatDuration } from '../modules/video.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import type { Asset, BeatSummary, YoutubeImportJob } from '../types/api.ts'
+import AppIcon from './AppIcon.vue'
 import AssetGrid from './AssetGrid.vue'
 import MovieMediaSwitch from './MovieMediaSwitch.vue'
 import SavedVideoThumbnail from './SavedVideoThumbnail.vue'
@@ -142,7 +143,7 @@ onBeforeUnmount(stopListening)
 <template>
   <section class="movie-sources" :aria-label="title">
     <header class="source-head">
-      <button type="button" class="button-quiet" @click="closeSource">{{ t({ en: '‹ Back to contents', ja: '‹ 中身に戻る' }) }}</button>
+      <button type="button" class="button-quiet" @click="closeSource"><AppIcon name="chevron-left" :size="16" />{{ t({ en: 'Back to contents', ja: '中身に戻る' }) }}</button>
       <h2>{{ title }}</h2>
     </header>
     <p v-if="music && !replacing" class="note">
