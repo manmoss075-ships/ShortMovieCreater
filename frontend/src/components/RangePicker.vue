@@ -17,7 +17,7 @@ const emit = defineEmits<{ close: [ranges: ClipRange[] | null] }>()
 
 const { t } = useLocale()
 
-// 帯の高さ（px）。index.css の .range-strip と同じ値
+// 帯の高さ（px）。styles/range-picker.css の .range-strip と同じ値
 const STRIP_HEIGHT = 96
 // 右端の時刻と重なる目盛りは出さない（px）
 const LAST_LABEL_PX = 44

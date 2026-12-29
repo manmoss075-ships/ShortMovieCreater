@@ -1,0 +1,397 @@
+/* ヘッダー（題字・タブ・通知）とフッター */
+
+/* 上部の見出しとメニュー。スクロールしても画面の上に残す。
+   地と同じ色にして下端の線で区切り、題字とおもな画面（左）・通知（右）を1段に並べる */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 1.5rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-title {
+  display: flex;
+  align-items: stretch;
+  gap: 1.5rem;
+  min-height: 4rem;
+}
+
+.app-title h1 {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 題字は作品の一覧へのリンク。リンクの色と下線は付けない */
+.home-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-title p {
+  margin: 0;
+}
+
+/* つながらないときに「設定」に出す赤い印 */
+.alert-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.35rem;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: middle;
+}
+
+/* ベルの右上の未読の数 */
+.unread-count {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.55rem;
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+/* 進んでいるものがある間、ベルの下に出す小さな帯 */
+.running-ring {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.1rem;
+  left: 0.35rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.running-jobs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.running-jobs li > .link {
+  margin-right: 0.9rem;
+}
+
+.running-jobs .progress {
+  grid-column: 1 / -1;
+  margin: 0 0.9rem 0.7rem 1.1rem;
+}
+
+.notification-panel ul + ul {
+  border-top: 1px solid var(--line-strong);
+}
+
+/* ベルの位置を基準に、通知の一覧を右寄せで下に開く */
+.notification-bell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-self: center;
+}
+
+.notification-panel {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 20;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(28rem, calc(100vh - var(--header-height) - 2rem));
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.notification-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.notification-panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.notification-panel .placeholder {
+  margin: 0;
+  padding: 1rem 0.9rem;
+}
+
+.notification-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-panel li + li {
+  border-top: 1px solid var(--line);
+}
+
+.notification {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.9rem 0.6rem 1.1rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.notification:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.notification:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+
+/* 開いたときに未読だった通知は、左に明るい線を引く */
+.notification.unread {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.notification-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.notification.done .notification-title {
+  color: var(--ok);
+}
+
+.notification.failed .notification-title {
+  color: var(--danger);
+}
+
+.notification-message {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.notification-time {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ベルは、右に寄せる */
+.app-header .header-links {
+  flex: none;
+}
+
+.app-header .notification-bell {
+  margin-left: auto;
+}
+
+/* 「設定」の歯車は、狭い画面でだけ出す */
+.tabs .gear {
+  display: none;
+}
+
+/* 狭い画面では題字を小さくして、タブを並べる幅を空ける。
+   64rem は、題字・リンク・ベルがふだんの大きさで1段に収まる幅 */
+@media (max-width: 64rem) {
+  .app-header {
+    padding: 0 1rem;
+  }
+
+  .app-title {
+    gap: 0.75rem;
+    min-height: 3.25rem;
+  }
+
+  .app-title h1 {
+    font-size: 1.1rem;
+  }
+
+  /* .tab の定義より前にあるので、.tabs から指定して上書きする */
+  .tabs .tab {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+/* さらに狭い画面では、「設定」を歯車にして、1段に収める。入りきらない題字は端を省く */
+@media (max-width: 48rem) {
+  .app-title {
+    gap: 0.25rem;
+  }
+
+  .app-title h1 {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+
+  .app-title .home-link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-header .tabs {
+    gap: 0;
+  }
+
+  .tabs .tab {
+    padding: 0.5rem;
+  }
+
+  .tabs .tab-settings .tab-label {
+    display: none;
+  }
+
+  .tabs .gear {
+    display: block;
+  }
+}
+
+/* 題字とアイコンの間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+  /* 狭い画面では、タブの名前を折り返さずに横へ流す */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+/* 下線は両端を丸めた明るい帯。選ぶと左から伸びる */
+.tab::after {
+  position: absolute;
+  right: 0.5rem;
+  /* .tabs は横に流せるので枠の外は切り取られる。下線は枠の内側に置く */
+  bottom: 0;
+  left: 0.5rem;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 3px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s cubic-bezier(0.7, 0, 0.2, 1);
+  content: '';
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.selected {
+  color: var(--accent);
+}
+
+.tab.selected::after {
+  transform: none;
+}
+
+/* リンクは少ないので、横に流さない */
+.app-header .tabs {
+  overflow: visible;
+}
+
+/* フッター。題字と「ページの先頭へ」だけの静かな帯。スクロールが要らない画面では出さない（composables/usePageOverflow.ts） */
+.app-footer {
+  border-top: 1px solid var(--line);
+}
+
+/* 編集の画面は、窓の中に収まり、ページをスクロールしないので出さない */
+html:has(main.page-project .movie-page) .app-footer {
+  display: none;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.footer-name {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* 先頭へ戻るボタン。ロゴの反対の右端に置く */
+.footer-top {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.footer-top:hover {
+  background: var(--raised);
+  color: var(--accent);
+}
+
+/* ---- メニューの説明・作った動画 */
+
+/* 狭い画面では、メニューの位置に関わらず画面の幅いっぱいに開き、右にはみ出さないようにする（位置の基準はヘッダーになる） */
+@media (max-width: 40rem) {
+  .app-header .menu {
+    position: static;
+  }
+}

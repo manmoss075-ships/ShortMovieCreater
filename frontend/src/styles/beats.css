@@ -1,0 +1,1218 @@
+/* Beat Editor */
+
+/* ビートを作る */
+.beat-maker h2 {
+  margin-top: 0;
+}
+
+.beat-maker .hint {
+  font-size: 0.9rem;
+}
+
+/* Beat Editor の中央の Timeline。上に目盛り、その下に行（レーン）。左の見出しの列はスクロールしても残す */
+.beat-timeline {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.timeline-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.timeline-toolbar h3 {
+  margin: 0;
+}
+
+.timeline-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.timeline-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.beat-maker .timeline-zoom button.plain {
+  min-width: 2.25rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.beat-maker .timeline-zoom .timeline-zoom-value {
+  min-width: 4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--inset);
+}
+
+.timeline-row {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+.timeline-row:last-child {
+  border-bottom: none;
+}
+
+.timeline-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  width: var(--timeline-head-width);
+  padding: 0.35rem 0.6rem;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  box-sizing: border-box;
+}
+
+.timeline-corner {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.timeline-ruler {
+  position: relative;
+  flex: none;
+  height: 2rem;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid color-mix(in srgb, var(--line-strong) 50%, transparent);
+}
+
+.timeline-tick.bar {
+  border-left-color: var(--line-strong);
+}
+
+.timeline-tick.beat {
+  top: 55%;
+}
+
+.timeline-tick-label {
+  position: absolute;
+  top: 0.1rem;
+  left: 0.25rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.timeline-tick.beat .timeline-tick-label {
+  top: -0.95rem;
+  color: var(--muted);
+}
+
+/* 行の背景に、小節の線（明るい）と拍の線（暗い）を引く */
+.timeline-lane {
+  flex: none;
+  height: 4.5rem;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent) 0 1px, transparent 1px calc(var(--timeline-beat) * 4)),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 15%, transparent) 0 1px, transparent 1px var(--timeline-beat));
+}
+
+/* 打ち込みの部分は、ドラムマシンの本体のような金属のパネルにする。四隅にネジを打つ */
+.beat-machine {
+  --machine-font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  position: relative;
+  display: grid;
+  /* マスが画面より広くなっても、パネルは広げずにマスの枠の中で横に流す */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 15%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--shadow) 35%, transparent),
+    0 14px 32px color-mix(in srgb, var(--shadow) 65%, transparent);
+}
+
+.beat-machine::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 12px 12px, var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px),
+    radial-gradient(circle at 12px calc(100% - 12px), var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--muted) 0 2px, var(--line) 2.5px 4.5px, transparent 5px);
+  pointer-events: none;
+  content: '';
+}
+
+/* 液晶の表示窓。名前・テンポ・小節の入力も、液晶の文字のように見せる */
+.beat-display {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 8.5rem 7.5rem 7rem;
+  align-items: end;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--bg);
+  border-radius: 6px;
+  background: var(--inset);
+  box-shadow:
+    inset 0 2px 8px color-mix(in srgb, var(--shadow) 70%, transparent),
+    0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
+  color: var(--accent);
+  font-family: var(--machine-font);
+}
+
+.beat-display label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.beat-display input,
+.beat-display select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.15rem 0;
+  border: none;
+  border-bottom: 1px dashed var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--machine-font);
+  font-size: 1rem;
+}
+
+.beat-display select option {
+  background: var(--inset);
+}
+
+.beat-display .beat-bpm input {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.beat-display input:focus,
+.beat-display select:focus {
+  border-bottom-color: var(--accent);
+  outline: none;
+  border-bottom-style: solid;
+}
+
+/* 再生のボタンは、押すと沈むハードウェアのキーにする */
+.beat-transport {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.beat-transport .beat-play {
+  min-width: 3.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 20%, transparent),
+    0 4px 0 var(--inset),
+    0 6px 10px color-mix(in srgb, var(--shadow) 50%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-family: var(--machine-font);
+  font-size: 1.1rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    transform 0.05s,
+    box-shadow 0.05s;
+}
+
+.beat-transport .beat-play:active:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent),
+    0 1px 0 var(--inset),
+    0 2px 4px color-mix(in srgb, var(--shadow) 50%, transparent);
+  transform: translateY(3px);
+}
+
+.beat-transport .beat-play:disabled {
+  cursor: wait;
+  color: var(--muted);
+}
+
+.beat-status {
+  font-family: var(--machine-font);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* 行の名前は、刻印したプレートにする。押すとその音を鳴らしてみる */
+.beat-track-name {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
+  color: inherit;
+  font: inherit;
+  font-family: var(--machine-font);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.beat-track-name:hover,
+.beat-variant:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.beat-variant {
+  flex: none;
+  width: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 10%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* 記録のボタン。点いている間は、再生位置と同じ赤にする */
+.beat-transport .beat-record {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--machine-font);
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 20%, transparent);
+}
+
+.beat-transport .beat-record.on {
+  border-color: var(--time);
+  color: var(--time);
+  box-shadow: inset 0 0 0 1px var(--time);
+}
+
+/* マスは、ゴムのパッドのように少し盛り上げる。8マス（1拍）ごとに色の濃さを変えて、拍を見分けやすくする */
+.beat-step {
+  height: 2rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--bg);
+  border-radius: 0;
+  background: var(--raised);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 12%, transparent),
+    0 2px 0 var(--bg);
+  color: var(--on-accent);
+  font: inherit;
+  font-family: var(--machine-font);
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  cursor: pointer;
+  transition:
+    background 0.08s,
+    box-shadow 0.08s,
+    transform 0.05s;
+}
+
+.beat-step.beat-group-even {
+  background: var(--line);
+}
+
+.beat-step:hover {
+  border-color: var(--accent);
+}
+
+.beat-step:active {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 12%, transparent);
+  transform: translateY(2px);
+}
+
+/* 打ったマスは明るくする。音の高さを持つ音は、少し沈んだ紫にして見分ける */
+.beat-step.on {
+  background: var(--accent);
+  box-shadow: 
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 40%, transparent),
+    0 2px 0 var(--bg);
+}
+
+.beat-step.on.pitched {
+  background: var(--track-image-line);
+  box-shadow: 
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 40%, transparent),
+    0 2px 0 var(--bg);
+}
+
+/* 鳴らしている位置の列は、少し明るくする */
+.beat-step.current {
+  filter: brightness(1.35);
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
+}
+
+.beat-step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Timeline の行（レーン）。左の見出しに、パッド・名前・種類・音量・消すを1行に並べる */
+.beat-timeline-main {
+  margin-top: 0;
+}
+
+.beat-timeline-main .timeline-scroll {
+  background: var(--inset);
+  box-shadow: inset 0 2px 6px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.beat-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-lane-head .beat-track-name {
+  padding: 0.25rem 0.45rem;
+}
+
+.beat-lane-head .beat-variant {
+  align-self: stretch;
+}
+
+.beat-lane-head .beat-volume input {
+  width: 4.5rem;
+}
+
+/* 行のパッド。叩くとその音が鳴り、押した瞬間に明るくなる */
+.beat-lane-pad {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid var(--bg);
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--highlight) 15%, transparent),
+    0 2px 0 var(--inset);
+  color: var(--text);
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background 0.06s,
+    box-shadow 0.06s,
+    transform 0.06s;
+}
+
+.beat-lane-pad kbd {
+  font-family: var(--machine-font);
+  font-size: 0.75rem;
+}
+
+.beat-lane-pad.lit {
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 40%, transparent);
+  color: var(--on-accent);
+  transform: translateY(2px);
+}
+
+.beat-remove {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--danger);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.beat-remove:hover {
+  border-color: var(--danger);
+}
+
+.beat-lane {
+  position: relative;
+  height: 2.75rem;
+}
+
+/* パターンの範囲のマス。目盛りにそろえて、隙間なく並べる */
+.beat-lane-steps {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  display: grid;
+}
+
+.beat-lane-steps .beat-step {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  border-width: 0 0 0 1px;
+  border-color: var(--bg);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 12%, transparent);
+}
+
+.beat-lane-steps .beat-step.beat-head {
+  border-left-color: color-mix(in srgb, var(--line-strong) 50%, transparent);
+}
+
+.beat-lane-steps .beat-step.bar-head {
+  border-left: 2px solid var(--line-strong);
+}
+
+.beat-lane-steps .beat-step:active {
+  transform: none;
+}
+
+/* 細すぎて押せないときは、見るだけにする */
+.beat-lane-steps.locked .beat-step {
+  cursor: default;
+}
+
+.beat-lane-steps.locked .beat-step:hover {
+  border-color: var(--bg);
+}
+
+/* パターンの先。暗くして、くり返したときに点くマスを薄く見せる */
+.beat-lane-rest {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--shadow) 25%, transparent);
+  pointer-events: none;
+}
+
+.beat-ghost {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.beat-ghost.pitched {
+  background: color-mix(in srgb, var(--track-image-line) 30%, transparent);
+}
+
+/* 目盛りの上の、パターンの範囲の帯と、その先の「くり返し」 */
+.timeline-pattern-range {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 4px;
+  background: var(--accent);
+}
+
+.timeline-repeat-range {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.1rem 0.4rem 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--highlight) 3%, transparent) 0 6px, transparent 6px 12px);
+  color: var(--muted);
+  font-size: 0.65rem;
+  text-align: right;
+  pointer-events: none;
+}
+
+.beat-add-row .beat-lane {
+  height: 2.25rem;
+}
+
+/* Timeline の Track（Drums・Bass など）の見出しの行。中の行（音）より少し明るくして、まとまりの頭だと分かるようにする */
+.beat-track-row .timeline-head {
+  background: var(--raised);
+}
+
+/* 目盛りの線は残して、地の色だけ変える */
+.beat-track-row .beat-track-lane {
+  background-color: var(--surface);
+}
+
+.beat-track-row {
+  border-top: 1px solid var(--line);
+}
+
+.beat-track-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-track-lane {
+  height: 2.25rem;
+}
+
+.beat-track-row.muted .beat-track-title {
+  color: var(--muted);
+}
+
+.beat-track-row.muted .beat-track-lane {
+  opacity: 0.7;
+}
+
+.beat-track-toggle {
+  flex: none;
+  width: 1.4rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.beat-track-toggle:hover {
+  color: var(--accent);
+}
+
+.beat-track-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.beat-track-title:hover,
+.beat-track-title:focus {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+/* ミュート（M）・ソロ（S）。点いているときは、ミュートは赤、ソロは黄土の色を付ける */
+.beat-track-switch {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--machine-font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.beat-track-switch.mute.on {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.beat-track-switch.solo.on {
+  border-color: var(--track-audio-line);
+  background: var(--track-audio-line);
+  color: var(--on-accent);
+}
+
+/* 1つの Track だけを鳴らしている間は、その Track の ▶（■）を明るくする */
+.beat-track-switch.play.on {
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.beat-track-head .beat-volume input {
+  width: 3.5rem;
+}
+
+.beat-track-add {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.beat-track-add:hover:not(:disabled),
+.beat-track-add[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.beat-track-add:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+/* Track の中の行は、見出しより少し右から始めて、どの Track に入っているかを分かりやすくする */
+.beat-lane-row:not(.beat-add-row) .beat-lane-head {
+  padding-left: 1.2rem;
+}
+
+.beat-track-empty {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  font-size: 0.75rem;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* 開閉のボタンが無い Track の見出しでも、名前の位置をそろえる */
+.beat-track-toggle-space {
+  flex: none;
+  width: 1.4rem;
+}
+
+/* パターン編集表示で、編集中のパターンの Track の見出しに、明るい線を引く */
+.beat-track-row.editing .timeline-head {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 表示窓の、アレンジ全体の長さ */
+.beat-display .beat-total-length {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.beat-display .beat-total-length strong {
+  color: var(--accent);
+  font-family: var(--machine-font);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+/* 表示の切り替え（アレンジ・パターン編集）と、パターンの操作 */
+.beat-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.beat-view-switch {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.beat-view-switch button {
+  padding: 0.35rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.beat-view-switch button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.beat-view-switch button.selected {
+  background: var(--raised);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.beat-view-switch button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+
+.beat-pattern-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.beat-pattern-pick select,
+.beat-pattern-name input {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.beat-pattern-name input {
+  width: 10rem;
+}
+
+/* アレンジ表示の Clip の帯。パターンは名前と中のマスを縮めた絵、音声は名前と波のような絵。
+   1回押すと選び（枠が明るく太くなる）、ドラッグで動かし、右端のつまみで長さを変える */
+.beat-clip {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.beat-clip:hover {
+  border-color: var(--accent);
+}
+
+.beat-clip.active {
+  border-color: var(--accent);
+}
+
+.beat-clip.selected {
+  border: 2px solid var(--accent);
+}
+
+.beat-clip.dragging {
+  z-index: 1;
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
+.beat-clip.copying {
+  border-style: dashed;
+}
+
+.beat-clip.audio {
+  border-color: color-mix(in srgb, var(--track-audio-line) 60%, transparent);
+  background: var(--track-audio);
+}
+
+.beat-clip.audio.selected {
+  border-color: var(--accent);
+}
+
+/* 素材が消えた音声の Clip は、赤い斜線にする */
+.beat-clip.missing {
+  border-color: var(--danger);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--danger-bg) 0 6px,
+    color-mix(in srgb, var(--danger) 20%, var(--danger-bg)) 6px 12px
+  );
+}
+
+.beat-clip-wave {
+  position: absolute;
+  inset: 14px 2px 3px;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--track-audio-line) 70%, transparent) 0 2px, transparent 2px 5px) center / 100% 70% no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--track-audio-line) 40%, transparent) 0 2px, transparent 2px 7px) center / 100% 100% no-repeat;
+}
+
+.beat-clip.missing .beat-clip-wave {
+  display: none;
+}
+
+/* 右端の長さを変えるつまみ */
+.beat-clip-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.beat-clip-resize:hover {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* 選んでいる Clip の操作 */
+.beat-clip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.beat-clip-bar-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* 素材の無い Audio Clip があるときの知らせ */
+.beat-missing {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--danger-bg);
+  font-size: 0.85rem;
+}
+
+/* 再生位置の縦線（Playhead）。目盛りから一番下の行まで引き、押したものを邪魔しない */
+.timeline-scroll {
+  position: relative;
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--time);
+  box-shadow: 0 0 0 1px var(--inset);
+  pointer-events: none;
+}
+
+.timeline-ruler {
+  cursor: pointer;
+}
+
+/* 目盛りをドラッグして選んだ範囲。目盛りの上の帯と、行の上に重ねる薄い色 */
+.timeline-selection-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--track-audio-line) 25%, transparent);
+  border-left: 2px solid var(--track-audio-line);
+  border-right: 2px solid var(--track-audio-line);
+  pointer-events: none;
+}
+
+.timeline-selection {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--track-audio-line) 8%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--track-audio-line) 60%, transparent);
+  border-right: 1px dashed color-mix(in srgb, var(--track-audio-line) 60%, transparent);
+  pointer-events: none;
+}
+
+.timeline-ruler {
+  touch-action: none;
+  user-select: none;
+}
+
+.beat-range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.beat-audio-dialog {
+  width: min(48rem, 92vw);
+}
+
+.beat-clip-name {
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  z-index: 1;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px var(--shadow);
+}
+
+.beat-clip-dots {
+  position: absolute;
+  inset: 13px 2px 2px;
+}
+
+.beat-clip-dot {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* 閉じている Track は、点いているマスを左から（パターンの範囲だけ）薄く見せる */
+.beat-track-row.collapsed .beat-lane-rest {
+  left: 0;
+  background: transparent;
+}
+
+.beat-add-choices-title {
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.beat-add-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.beat-zoom-note {
+  margin: 0;
+}
+
+/* 狭い画面では、表示窓を2列にする */
+@media (max-width: 40rem) {
+  .beat-machine {
+    padding: 1rem;
+  }
+
+  .beat-display {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .beat-display .beat-name {
+    grid-column: 1 / -1;
+  }
+}
+
+.beat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.beat-add-button {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.9rem;
+  padding: 0.2rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.beat-add-button:hover:not(:disabled),
+.beat-add-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.beat-add-button:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.beat-add-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex-basis: 100%;
+}
+
+.beat-add-choices .beat-track-name {
+  flex: none;
+}
+
+.beat-maker button.plain {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.beat-maker button.plain:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.beat-maker button.plain:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+.beat-actions > button:not(.plain) {
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 
+    background 0.15s,
+    transform 0.1s;
+}
+
+.beat-actions > button:not(.plain):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+
+.beat-actions > button:not(.plain):active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.beat-actions > button:not(.plain):disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  cursor: wait;
+}
+
+.beat-maker h3 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+/* 書き出しの設定のダイアログ。画面の真ん中に浮かせ、後ろは暗くする */
+.beat-export-dialog {
+  box-sizing: border-box;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+}
+
+.beat-export-dialog::backdrop {
+  background: color-mix(in srgb, var(--shadow) 60%, transparent);
+}
+
+.beat-maker .beat-export-dialog h3 {
+  margin: 0 0 1rem;
+}
+
+.beat-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.beat-export .error {
+  margin: 0;
+}
+
+.beat-export fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.beat-export legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.beat-export .check {
+  font-weight: 400;
+}
+
+.script-form.beat-export input.beat-repeat,
+.script-form.beat-export .check select {
+  display: inline-block;
+  width: 5rem;
+  margin: 0 0.25rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.beat-export .hint {
+  margin: 0;
+}
+
+.beat-notice {
+  color: var(--ok);
+}
+
+@media (max-width: 40rem) {
+  .beat-track-head {
+    width: 8.5rem;
+  }
+}
+
+/* 開いたときに書きかけを戻したことの知らせ（「前回の続きです　最初からにする」） */
+.draft-notice {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+}
+
+.draft-notice button.link {
+  margin-left: 0.75rem;
+}

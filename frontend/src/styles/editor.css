@@ -1,0 +1,2012 @@
+/* 作品の編集の画面。上段・左の中身・プレビュー・右の設定・足すものの一覧・AI・書き出し・狭い画面の組み替え（タイムラインの中は timeline.css） */
+
+.script {
+  margin-top: 2rem;
+}
+
+.script h3 {
+  margin: 0;
+}
+
+.script .total {
+  margin: 0;
+  color: var(--muted);
+}
+
+.script ol {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 1場面ぶんの入力欄 */
+.script ol > li {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.script .scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.script-form input.seconds {
+  width: 6rem;
+}
+
+/* 畳んである、被写体・動作・環境・スタイルの欄 */
+.scene-details {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.scene-details[open] {
+  padding-bottom: 0.25rem;
+}
+
+.scene-details > summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.scene-details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+/* 動画生成AIにそのまま渡す英語のプロンプトは、ほかの欄と見分けやすく等幅にする */
+.scene-prompt {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.script-characters {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.script-characters-title {
+  font-weight: 600;
+}
+
+.script-characters > small {
+  color: var(--muted);
+}
+
+.script-character {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.script-characters > button {
+  justify-self: start;
+}
+
+@media (max-width: 40rem) {
+  .script-character {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 欄の下に出す説明、台本の読み方の説明 */
+.script .hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* AIへの書き直しの指示 */
+.revision {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* 編集画面の、足すもの（できあがった動画）の一覧。低いカードを段に並べ、素材の一覧と同じく欄の中で下へスクロールする */
+.movie-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movie-candidates li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.movie-candidate-thumb-box {
+  position: relative;
+  flex: none;
+}
+
+/* 動画の最初のコマを小さく見せる */
+.movie-candidate-thumb {
+  flex: none;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #000;
+}
+
+.movie-candidate-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.movie-candidate-thumb .video-duration {
+  font-size: 0.6rem;
+}
+
+.movie-candidate-thumb.vertical {
+  width: 1.7rem;
+  height: 3rem;
+}
+
+.movie-candidate-thumb.horizontal {
+  width: 5.3rem;
+  height: 3rem;
+}
+
+.movie-candidate-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.movie-candidate-title {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.movie-candidate-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.movie-sources h4 {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+/* ---- 作品の編集の画面 */
+/* 窓の中にぴったり収め、ページはスクロールさせない。左の中身・右の設定・下のタイムラインは、それぞれの中でスクロールする。
+   ほかの画面に移っても隠して残しているので、開いているとき（main.page-project）に限る */
+main.page-project:has(.movie-page) {
+  max-width: none;
+  padding: 0;
+  overflow: clip;
+}
+
+html:has(main.page-project .movie-page) {
+  overflow: hidden;
+}
+
+.movie-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  /* 画面のキーボードが出ている間は、その上に収まる高さにする（--editor-height） */
+  height: calc(var(--editor-height, 100dvh) - var(--header-height));
+}
+
+/* 下の段。再生・時刻・全体の帯と、開いたときのタイムライン */
+.movie-bottom-panel {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: 50vh;
+  overflow: hidden;
+  padding: 0.5rem 1.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/* 上の縁のつまみ。縁に重ねて置き、上下に引っ張って高さを変える */
+.movie-panel-resizer {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.movie-panel-resizer:hover,
+.movie-panel-resizer:active {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* タイムラインは、段が増えて収まらなければ、中を縦にスクロールする */
+.movie-bottom-panel > .movie-timeline {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 8rem;
+}
+
+/* 作品に足すものの一覧。左の列に、中身の代わりに出す */
+.movie-sources {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.movie-sources h3,
+.movie-sources p {
+  margin: 0;
+}
+
+.movie-sources h3 {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.source-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.source-youtube {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.source-imports {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.source-imports li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* 「追加中…」。出入りで下の一覧がずれないよう、場所を取らずに一覧の上端に重ねる */
+.movie-adding {
+  position: absolute;
+  z-index: 1;
+  top: 0.35rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+/* 素材の一覧。左の列に収まるよう、ほかの画面より小さく詰めて並べる */
+.movie-sources .library {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.movie-sources .library:not(:has(.library-audio)) {
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+}
+
+.movie-sources .grid-head {
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.5rem;
+}
+
+.movie-sources .library li {
+  gap: 0.15rem;
+}
+
+.movie-sources .library .asset-select {
+  border-width: 2px;
+}
+
+.movie-sources .library-caption {
+  line-height: 1.3;
+}
+
+/* 編集画面の入力欄・選択欄。ほかの画面（.script-form）と同じ枠と面にし、狭い場所に並べるので余白だけ詰める */
+.editor-side input:is([type='number'], [type='text'], [type='color']),
+.editor-side select,
+.editor-side textarea,
+.video-edit textarea,
+.movie-zoom input,
+.movie-image-seconds input,
+.movie-insert-transition select {
+  box-sizing: border-box;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.editor-side input:is([type='number'], [type='text'], [type='color']):focus,
+.editor-side select:focus,
+.editor-side textarea:focus,
+.video-edit textarea:focus,
+.movie-zoom input:focus,
+.movie-image-seconds input:focus,
+.movie-insert-transition select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* プレビュー。真ん中の列に収まるいちばん大きな大きさにする。
+   列の大きさに対する割合（cqw・cqh）で決めるので、右の設定を開いても変わらない */
+.editor-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  container-type: size;
+}
+
+.movie-preview {
+  position: relative;
+  border-radius: 6px;
+  background: #000;
+}
+
+.movie-preview.horizontal {
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+}
+
+.movie-preview.vertical {
+  width: min(100cqw, 100cqh * 9 / 16);
+  aspect-ratio: 9 / 16;
+}
+
+.movie-preview-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  /* 縦長の映像の高さに合わせて行が伸び、横の画面で上下が切れるのを防ぐ */
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.movie-preview video,
+.movie-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 写真・動画は掴んで動かせる */
+.movie-preview .movie-preview-media {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.movie-preview .movie-preview-media:active {
+  cursor: grabbing;
+}
+
+.movie-preview-empty {
+  position: absolute;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* 右クリックのメニューで選んだ位置に足すときの知らせ */
+.movie-insert-at {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--track-audio-line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--track-audio) 20%, transparent);
+  font-size: 0.85rem;
+}
+
+.movie-insert-transition {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+/* 素材の一覧の、画像を足すときに出す長さ */
+.movie-image-seconds {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.movie-image-seconds input {
+  width: 5rem;
+}
+
+/* 字幕の段の設定（名前・大きさ・色・帯・場所）の欄。1行に並べ、狭ければ折り返す */
+.movie-caption-style {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: end;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.movie-caption-style legend {
+  padding: 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.movie-caption-style input[type='color'] {
+  width: 3rem;
+  height: 2rem;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+.movie-caption-style .band {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+.movie-caption-style .check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.movie-beats {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movie-beats li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
+  border-radius: 6px;
+}
+
+/* ドラッグできる一覧の項目 */
+.movie-page [draggable='true'] {
+  cursor: grab;
+}
+
+/* 編集画面の「動画・画像」の欄。素材とできあがった動画の切り替えを、一覧の見出しの行に入れる */
+.movie-media-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.movie-media-switch button.plain.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.movie-media-switch button.plain:not(.selected) {
+  background: transparent;
+  color: var(--muted);
+}
+
+/* 編集画面のプレビューの、クリップが無いときの文と「素材を選ぶ」。縦の細い枠でも、文の下にボタンを置く */
+.movie-preview-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 0 0.5rem;
+  text-align: center;
+}
+
+/* ---- 作品 */
+
+.project-save-state {
+  color: var(--muted);
+}
+
+.project-save-state.failed,
+.project-save-state.conflict {
+  color: var(--danger);
+}
+
+.project-save-state small {
+  display: block;
+  line-height: 1.4;
+}
+
+.project-opening {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.project-opening p {
+  margin: 0;
+}
+
+/* 書き出しの欄。編集の画面の右の列に出す */
+.export-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.export-panel h2,
+.export-panel h3,
+.export-panel p {
+  margin: 0;
+}
+
+.export-panel h2 {
+  font-size: 1.1rem;
+}
+
+.export-panel h3 {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.export-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.export-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 0.9rem;
+}
+
+.export-progress .progress {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.export-done {
+  font-weight: 700;
+}
+
+.export-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.export-panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0;
+}
+
+.export-panel li + li {
+  border-top: 1px solid var(--line);
+}
+
+.export-play {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.export-play .video-thumb {
+  overflow: hidden;
+  aspect-ratio: 9 / 14;
+  border-radius: 4px;
+  background: #000;
+}
+
+.export-play .video-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 長さは、絵の横に文字で出している */
+.export-play .video-duration {
+  display: none;
+}
+
+.export-when {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.export-when small {
+  display: block;
+  color: var(--muted);
+}
+
+.export-actions {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 0.35rem;
+}
+
+.export-actions a {
+  text-decoration: none;
+}
+
+/* ---- 作品の編集の画面：上段 */
+.editor-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  padding: 0.35rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.editor-head > a {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.editor-head > a:hover {
+  color: var(--accent);
+}
+
+.editor-head h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.editor-head h1 button {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.editor-head h1 button:hover {
+  border-color: var(--line-strong);
+}
+
+.editor-title-field {
+  box-sizing: border-box;
+  flex: 0 1 22rem;
+  min-width: 6rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  outline: none;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.editor-head .project-save-state {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.editor-head-gap {
+  flex: 1;
+}
+
+.editor-head .link {
+  flex: none;
+  font-size: 0.85rem;
+}
+
+.editor-head .quiet-button {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.4rem;
+  background: transparent;
+}
+
+/* 向きの形の、小さな枠 */
+.editor-orientation::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.95rem;
+  margin-right: 0.45rem;
+  border: 1.5px solid currentcolor;
+  border-radius: 2px;
+  vertical-align: -0.15rem;
+}
+
+.editor-orientation.horizontal::before {
+  width: 0.95rem;
+  height: 0.55rem;
+  vertical-align: 0.02rem;
+}
+
+.editor-export {
+  flex: none;
+  min-height: 2.4rem;
+  padding: 0.3rem 1.25rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.editor-export:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+
+.editor-export:disabled {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.editor-export[aria-busy='true'] {
+  background: var(--raised);
+  color: var(--text);
+  cursor: wait;
+}
+
+/* ---- 作品の編集の画面：3つの列 */
+.editor-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 25rem minmax(0, 1fr) 20.6rem;
+  min-height: 0;
+}
+
+@media (max-width: 80rem) {
+  .editor-main {
+    grid-template-columns: 20rem minmax(0, 1fr) 17.5rem;
+  }
+}
+
+.editor-left {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--line);
+}
+
+.movie-sources {
+  padding: 1rem 0.75rem 1.5rem 1.25rem;
+}
+
+.editor-center {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem;
+  background: var(--inset);
+}
+
+.editor-notices {
+  position: absolute;
+  z-index: 4;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.editor-notices p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  max-width: 36rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 0.85rem;
+  pointer-events: auto;
+}
+
+.editor-notices .error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* ---- 左の「中身」 */
+.editor-contents {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 1rem 0.75rem 1.5rem 1.25rem;
+}
+
+.editor-contents ul,
+.editor-contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents-heading {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.editor-contents > :not(:first-child).contents-heading {
+  margin-top: 1rem;
+}
+
+.contents-add,
+.subtitle-draft {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: text;
+}
+
+.contents-add {
+  padding-inline: 0.8rem;
+  cursor: pointer;
+}
+
+.contents-add:hover,
+.subtitle-draft:hover {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.always-row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: baseline;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.always-row > span:first-child {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.always-row:hover {
+  border-color: var(--line);
+}
+
+.always-row.selected,
+.subtitle-line.selected {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.always-row.missing .always-title {
+  color: var(--danger);
+}
+
+.always-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 打ったそばから行が増える欄。枠は、行のほうに付ける */
+.always-row textarea,
+.subtitle-line textarea {
+  field-sizing: content;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 12rem;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+
+.scene-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.scene.selected {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.scene.moving {
+  opacity: 0.5;
+}
+
+/* 並べ替えの入れ先 */
+.scene.drop-before::before,
+.scene.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.scene.drop-before::before {
+  top: -4px;
+}
+
+.scene.drop-after::after {
+  bottom: -4px;
+}
+
+.scene-picture {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  overflow: hidden;
+  width: 3.4rem;
+  height: 6rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: #000;
+  color: var(--danger);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.scene-picture > .still-frame,
+.scene-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scene-head {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0 0.5rem 0.15rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.scene-head > span:last-child {
+  margin-left: auto;
+}
+
+.scene-missing {
+  color: var(--danger);
+}
+
+.subtitle-line {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: text;
+}
+
+.subtitle-line:hover:not(.selected) {
+  border-color: var(--line);
+}
+
+.subtitle-line time,
+.subtitle-line small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.subtitle-line small {
+  overflow: hidden;
+  max-width: 6rem;
+  margin-left: 0.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle-line .voice-note {
+  grid-column: 2 / -1;
+  max-width: none;
+  margin: 0;
+}
+
+.voice-note,
+.scene-waiting {
+  color: var(--text);
+}
+
+.subtitle-line.overlapping time {
+  color: var(--danger);
+}
+
+.scene-add {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.6rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.scene-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---- プレビューの文字と、小さな道具 */
+.stage-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.stage-region {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 折り返し・行の高さ・色は modules/stageText.ts が決める。句読点を行の頭に置かないのも、できあがる動画と同じ */
+.stage-text {
+  flex: none;
+  box-sizing: border-box;
+  margin: 0;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-break: strict;
+  hanging-punctuation: allow-end;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+
+.stage-text.hidden {
+  visibility: hidden;
+}
+
+.stage-text.placeholder {
+  opacity: 0.45;
+}
+
+/* 選んでいる文字の枠。面ごと縮めて見せるので、太めにする */
+.stage-text.selected {
+  outline: 5px solid var(--accent);
+  outline-offset: 14px;
+  border-radius: 4px;
+}
+
+.stage-text.editing {
+  cursor: text;
+  user-select: text;
+}
+
+.stage-text-editor {
+  display: inline-block;
+  min-width: 1em;
+  outline: none;
+}
+
+.stage-tools-place {
+  position: absolute;
+  z-index: 3;
+}
+
+.stage-tools {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--shadow) 45%, transparent);
+}
+
+.stage-tools > * {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 2.5rem;
+  min-height: 2.4rem;
+  padding: 0 0.7rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stage-tools > * + * {
+  border-left: 1px solid var(--line);
+}
+
+.stage-tools > button:hover,
+.stage-tools > [aria-pressed='true'] {
+  background: var(--surface);
+}
+
+.stage-tools .smaller {
+  font-size: 0.75rem;
+}
+
+.stage-tools .larger {
+  font-size: 1.1rem;
+}
+
+.stage-tools .danger {
+  color: var(--danger);
+}
+
+.stage-tools input[type='color'] {
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.stage-tools input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.stage-tools input[type='color']::-webkit-color-swatch {
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+/* ---- 右の「選んだもの」 */
+.editor-side {
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+
+.side-handle {
+  display: none;
+}
+
+.side-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* 低いときも行を縮めず、中をスクロールする */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 1rem;
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.1rem 1.25rem 1.5rem;
+  font-size: 0.9rem;
+}
+
+.side-body h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.side-body p {
+  margin: 0;
+}
+
+.side-body .hint,
+.side-source {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.side-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-body .link {
+  justify-self: start;
+  font-size: 0.85rem;
+}
+
+.side-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+}
+
+.side-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.side-field textarea {
+  field-sizing: content;
+  width: 100%;
+  min-height: 2.5rem;
+  max-height: 12rem;
+  resize: vertical;
+}
+
+.side-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+
+.side-time {
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.side-row label,
+.side-grid label {
+  display: grid;
+  align-content: end;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.side-row :is(input, select),
+.side-grid :is(input, select) {
+  color: var(--text);
+}
+
+.side-row input[type='number'] {
+  width: 5rem;
+}
+
+.side-row select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.side-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.side-grid :is(input, select) {
+  width: 100%;
+}
+
+.editor-side input[type='color'] {
+  height: 2.1rem;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+.side-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.side-field details .side-check {
+  margin-top: 0.6rem;
+}
+
+.side-body summary {
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.side-body details > :not(summary) {
+  margin-top: 0.6rem;
+}
+
+.side-range {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.side-range input {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+}
+
+.side-range output {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+/* ---- AIに頼むところ。ほかの設定と分けて、いちばん下に置く */
+.side-ai {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.ai-action,
+.ai-waiting,
+.script-panel,
+.script-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.script-panel,
+.script-fields {
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.ai-confirm,
+.ai-waiting {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.ai-confirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.script-panel h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.script-panel h3 > span,
+.script-scenes strong > span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.script-panel h3 > .over {
+  color: var(--danger);
+}
+
+.script-scenes {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.script-scenes > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.script-scenes strong {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* 右の欄は狭いので、人物の欄は縦に積む */
+.script-panel .script-character {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* AIに見せる参考素材 */
+.references {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.reference-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.reference-list li {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+}
+
+.reference-list img,
+.reference-list video,
+.reference-gone {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: #000;
+  object-fit: cover;
+}
+
+.reference-gone {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--danger);
+  background: none;
+  color: var(--danger);
+  text-align: center;
+}
+
+.references .library {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.join-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.join-choice {
+  min-height: 2.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.join-choice:hover {
+  background: var(--raised);
+}
+
+.join-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.look-samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.look-samples button {
+  display: grid;
+  place-items: center;
+  min-height: 3.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  /* 白い文字も黒い帯も見える、映像の代わりの面 */
+  background: var(--track-video);
+  cursor: pointer;
+}
+
+.look-samples button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.side-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.side-actions > .quiet-button {
+  flex: 1;
+  min-height: 2.4rem;
+}
+
+/* 場面の使うところの帯。押すと大きく開く */
+.side-strip {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--inset);
+  cursor: pointer;
+}
+
+.side-strip-part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  min-width: 4px;
+  border: 3px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 0 0 100vw color-mix(in srgb, var(--shadow) 55%, transparent);
+}
+
+.music-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.music-head > span {
+  min-width: 0;
+}
+
+.music-head strong,
+.music-head small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-head small {
+  color: var(--muted);
+}
+
+.music-play {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--raised);
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 音楽の波形と、使うところの枠 */
+.music-wave {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  overflow: hidden;
+  height: 64px;
+  border-radius: 6px;
+  background: var(--track-audio);
+}
+
+.music-bar {
+  flex: 1;
+  background: var(--track-audio-line);
+}
+
+.music-part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  min-width: 14px;
+  border: 3px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 0 0 100vw color-mix(in srgb, var(--shadow) 45%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+
+.music-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.music-edge.start {
+  left: -3px;
+}
+
+.music-edge.end {
+  right: -3px;
+}
+
+/* ---- 下の再生と、全体の帯 */
+.editor-playbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  min-height: 56px;
+}
+
+.editor-playbar .movie-time {
+  flex: none;
+  font-size: 0.9rem;
+}
+
+.editor-playbar .movie-toolbar {
+  flex: 1;
+  min-width: 0;
+}
+
+.timeline-toggle {
+  flex: none;
+  min-height: 2.6rem;
+}
+
+.overview-strip {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.overview-scene {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--track-video);
+}
+
+.overview-scene.missing {
+  box-shadow: inset 0 0 0 2px var(--danger);
+  color: var(--danger);
+}
+
+/* 写真は、動画のコマと同じように、繰り返して並べる */
+.overview-image {
+  width: 100%;
+  height: 100%;
+  background: 0 0 / auto 100% repeat-x;
+}
+
+.overview-playhead {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--time);
+  pointer-events: none;
+}
+
+/* ---- 狭い画面。上にプレビュー（画面の半分まで）、その下に再生と中身。選んだものの設定は下から出す */
+@media (max-width: 48rem) {
+  .editor-head {
+    gap: 0.4rem;
+    min-height: 3rem;
+    padding: 0.25rem 0.75rem;
+  }
+
+  .editor-head h1 {
+    flex: 1 1 4rem;
+    font-size: 1rem;
+  }
+
+  .editor-head-gap {
+    display: none;
+  }
+
+  .editor-head .project-save-state.saved,
+  .editor-head .project-save-state.saving {
+    display: none;
+  }
+
+  .editor-head .quiet-button {
+    min-width: 2.2rem;
+    padding-inline: 0.5rem;
+  }
+
+  .editor-export {
+    padding-inline: 0.8rem;
+  }
+
+  .editor-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    /* 畳んだ設定の行の分 */
+    padding-bottom: 2.9rem;
+  }
+
+  .editor-center {
+    order: 1;
+    flex: 0 0 auto;
+    height: 42vh;
+    height: 42dvh;
+    padding: 0.5rem;
+  }
+
+  .movie-page:has(.movie-bottom-panel.open) .editor-center {
+    height: 26vh;
+    height: 26dvh;
+  }
+
+  .editor-left {
+    order: 2;
+    flex: 1 1 0;
+    border-right: none;
+  }
+
+  .editor-contents,
+  .movie-sources {
+    padding-inline: 0.75rem;
+  }
+
+  /* 打ち始めたときに、ブラウザーが画面を拡大しない大きさ */
+  .always-row,
+  .subtitle-line {
+    font-size: 1rem;
+  }
+
+  .editor-playbar {
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  /* 開いたタイムラインの道具は、下の行に1列に並べ、横にスクロールする */
+  .editor-playbar .movie-toolbar {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .editor-playbar .movie-toolbar > * {
+    flex-shrink: 0;
+  }
+
+  .movie-bottom-panel.open .timeline-toggle {
+    margin-left: auto;
+  }
+
+  .movie-play {
+    width: 44px;
+    height: 44px;
+  }
+
+  .timeline-toggle {
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .movie-bottom-panel {
+    padding: 0.25rem 0.75rem;
+  }
+
+  .editor-side {
+    position: absolute;
+    z-index: 10;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 60%;
+    border-top: 1px solid var(--line-strong);
+    border-left: none;
+    border-radius: 12px 12px 0 0;
+    background: var(--surface);
+  }
+
+  .side-handle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.8rem;
+    padding: 0 1rem;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .side-body {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 0;
+    padding: 0.25rem 1rem 1.25rem;
+  }
+
+  .editor-side:not(.open) .side-body {
+    display: none;
+  }
+
+  .editor-side.opening {
+    pointer-events: none;
+  }
+
+  /* 画面のキーボードが出ている間は、打っている行とプレビューを残し、ほかを隠す */
+  .movie-page.keyboard :is(.editor-head, .movie-bottom-panel),
+  .movie-page.keyboard .editor-side:not(.open) {
+    display: none;
+  }
+
+  .movie-page.keyboard {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .movie-page.keyboard .editor-main {
+    padding-bottom: 0;
+  }
+
+  .movie-page.keyboard .editor-center {
+    height: 45%;
+  }
+
+  .movie-page.keyboard .editor-side.open {
+    max-height: 60%;
+  }
+}

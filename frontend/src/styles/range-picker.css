@@ -1,0 +1,373 @@
+/* 「使うところを選ぶ」画面 */
+
+/* ---- 使うところを選ぶ画面（RangePicker）。画面いっぱいに開き、下の帯の上で範囲を選ぶ */
+.range-picker {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--inset);
+  color: var(--text);
+  /* 開いたときに画面全体がフォーカスの枠で囲まれないようにする */
+  outline: none;
+}
+
+.range-picker[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.range-picker small {
+  color: var(--muted);
+}
+
+.range-picker-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.6rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.range-picker-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.range-picker-done {
+  min-height: 2.5rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.range-picker-stage {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem 3.5rem;
+  min-height: 0;
+  padding: 1.25rem 2rem;
+}
+
+.range-picker-stage video {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.range-picker-side {
+  display: flex;
+  flex: 0 1 27rem;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  max-height: 100%;
+}
+
+.range-picker-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.range-picker-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.range-picker-list p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.range-picker-list p span {
+  color: var(--muted);
+}
+
+.range-picker-list ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.range-picker-list li {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.range-picker-list li.current {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.range-picker-row,
+.range-picker-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.range-picker-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.range-picker-row .still-frame {
+  flex: none;
+  width: 2.5rem;
+  height: 3.5rem;
+  border-radius: 4px;
+}
+
+.range-picker-row > span:nth-child(2) {
+  flex: 1;
+}
+
+.range-picker-remove {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: 0.25rem;
+}
+
+.range-picker-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.range-picker-actions .quiet-button {
+  min-height: 2.5rem;
+}
+
+.range-picker-foot {
+  flex: none;
+  padding: 0.9rem 2rem 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.range-picker-play {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.range-picker-play button {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--raised);
+  color: inherit;
+  cursor: pointer;
+}
+
+.range-picker-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* コマを並べた帯。高さは RangePicker.vue の STRIP_HEIGHT と同じ値 */
+.range-strip {
+  position: relative;
+  height: 96px;
+  background: var(--inset);
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.range-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--inset) 72%, transparent);
+  pointer-events: none;
+}
+
+/* 選んだ範囲。掴む端は範囲の外側に出し、短い範囲でも真ん中を掴めるようにする */
+.range-frame {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  box-sizing: border-box;
+  border: solid var(--muted);
+  border-width: 4px 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.range-frame:active {
+  cursor: grabbing;
+}
+
+.range-edge {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 14px;
+  background: var(--muted);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.range-edge.start {
+  right: 100%;
+  border-radius: 8px 0 0 8px;
+}
+
+.range-edge.end {
+  left: 100%;
+  border-radius: 0 8px 8px 0;
+}
+
+.range-edge::after {
+  position: absolute;
+  top: calc(50% - 1.1rem);
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 2.2rem;
+  border-radius: 2px;
+  background: var(--on-accent);
+  content: '';
+}
+
+/* 指では、見えている幅より広く掴めるようにする。短い範囲でも真ん中を掴めるよう、外側にだけ広げる */
+@media (pointer: coarse) {
+  .range-picker-foot {
+    overflow-x: clip;
+  }
+
+  .range-edge::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .range-edge.start::before {
+    left: -24px;
+  }
+
+  .range-edge.end::before {
+    right: -24px;
+  }
+}
+
+/* いま動かしている範囲は、隣の範囲の端より手前に出す */
+.range-frame.current {
+  z-index: 1;
+  border-color: var(--accent);
+}
+
+.range-frame.current .range-edge {
+  background: var(--accent);
+}
+
+.range-playhead {
+  position: absolute;
+  z-index: 2;
+  top: -10px;
+  bottom: -10px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--time);
+  pointer-events: none;
+}
+
+.range-ticks {
+  position: relative;
+  height: 1.2rem;
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-ticks span {
+  position: absolute;
+}
+
+.range-ticks .last {
+  right: 0;
+}
+
+/* 狭い画面では、プレビューの下に選んだところを並べ、真ん中の部分だけをスクロールする */
+@media (max-width: 48rem) {
+  .range-picker-head {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .range-picker-head h2 {
+    font-size: 0.95rem;
+  }
+
+  .range-picker-done {
+    padding: 0 0.9rem;
+  }
+
+  .range-picker-stage {
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 0.75rem 1rem;
+    overflow-y: auto;
+  }
+
+  .range-picker-stage video {
+    flex: none;
+    max-width: 100%;
+    height: 38vh;
+  }
+
+  .range-picker-side {
+    flex: none;
+    width: 100%;
+    max-height: none;
+  }
+
+  .range-picker-foot {
+    padding: 0.75rem 1.5rem 0.75rem;
+  }
+}

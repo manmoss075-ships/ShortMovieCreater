@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>記号の、今とこれから</title><style>
+:root{--base:#1c1c1b;--panel:#242423;--surface:#2d2d2b;--raised:#3a3a37;--line:#4d4c48;--text:#dedad1;--muted:#aba79f;--accent:#f0ece3;--on:#242423;--time:#d9656a;--ok:#9fb397;--danger:#de938f;
+--t-text:#3c473e;--t-audio:#443f31;--t-audio-line:#b9a679}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--base);color:var(--text);font:400 14px/1.5 'Noto Sans CJK JP','Hiragino Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none;padding:0}
+svg.i{width:20px;height:20px;flex:none;display:block;stroke-width:1.75}
+svg.i.s{width:16px;height:16px}
+svg.i.l{width:20px;height:20px}
+.app{height:100%;display:flex;flex-direction:column}
+/* ヘッダー */
+.top{height:56px;flex:none;display:flex;align-items:center;padding:0 16px;gap:16px;position:relative}
+.mark{width:28px;height:28px;flex:none}
+.tabs{display:flex;gap:4px}
+.tabs a{height:36px;padding:0 12px;border-radius:8px;display:flex;align-items:center;color:var(--muted);font-weight:500}
+.tabs a.on{background:var(--raised);color:var(--accent)}
+.name{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-weight:500}
+.name .i{color:var(--muted)}
+.grow{flex:1}
+.row{display:flex;align-items:center;gap:8px}
+.row.t{gap:4px}
+.ib{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--text);flex:none}
+.ib.q{color:var(--muted)}
+.ib.off{opacity:.35}
+.ib.sm{width:32px;height:32px}
+.ib.on{background:var(--raised);color:var(--accent)}
+.ib.danger{color:var(--danger)}
+.btn{height:36px;padding:0 16px;border-radius:8px;background:var(--raised);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;white-space:nowrap}
+.btn.p{background:var(--accent);color:var(--on);font-weight:700}
+.btn.g{background:none;color:var(--muted)}
+.btn.big{height:44px;padding:0 24px}
+.btn.wide{width:100%}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px;opacity:.7}
+/* 本体 */
+.main{flex:1;min-height:0;display:flex;gap:8px;padding:0 8px}
+.rail{width:64px;flex:none;display:flex;flex-direction:column;gap:4px;padding-top:4px}
+.rail a{height:58px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;line-height:1;color:var(--muted);font-weight:500}
+.rail a.on{background:var(--raised);color:var(--accent)}
+.panel{background:var(--panel);border-radius:12px;flex:none;overflow:hidden;display:flex;flex-direction:column}
+.panel.left{width:272px}
+.panel.right{width:272px}
+.ph{height:48px;flex:none;display:flex;align-items:center;padding:0 8px 0 16px;font-size:16px;font-weight:700;gap:2px}
+.pb{padding:0 16px 16px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.stage{flex:1;min-width:0;display:grid;place-items:center;position:relative}
+.canvas{position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:9/16}
+.canvas>img{width:100%;height:100%;object-fit:cover;display:block}
+.lab{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.lab b{font-weight:500;color:var(--text)}
+.seg{display:flex;background:var(--surface);border-radius:8px;padding:4px;gap:4px}
+.seg>*{flex:1;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap}
+.seg>.on{background:var(--raised);color:var(--accent);box-shadow:0 1px 2px #0006}
+.sl{display:flex;align-items:center;gap:12px}
+.sl .i{color:var(--muted)}
+.sl i{flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--text) var(--v),var(--raised) var(--v));position:relative}
+.sl i:after{content:'';position:absolute;left:var(--v);top:50%;width:14px;height:14px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 1px 3px #0008}
+.sl b{font-size:12px;font-weight:500;width:32px;text-align:right;color:var(--muted)}
+.thumb{position:relative;border-radius:8px;overflow:hidden;background:#000}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:6px;bottom:6px;font-size:11px;line-height:1;padding:4px;border-radius:4px;background:#000a;color:#fff}
+.more{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+/* 下の帯 */
+.dock{flex:none;margin:8px;background:var(--panel);border-radius:12px;padding:0 12px 8px}
+.tools{height:44px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.tools>:last-child{justify-content:flex-end}
+.play{width:32px;height:32px;border-radius:50%;background:var(--raised);color:var(--accent);display:grid;place-items:center}
+.play svg{fill:currentColor}
+.clock{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.clock b{color:var(--text);font-weight:500}
+.zoom{width:96px}
+.lanes{position:relative;background:var(--base);border-radius:8px;padding:0 0 8px 0;overflow:hidden}
+.ruler{height:18px;position:relative;font-size:11px;line-height:18px;color:var(--muted)}
+.ruler span{position:absolute;padding-left:4px;border-left:1px solid var(--line);height:18px}
+.lane{position:relative;margin-top:4px}
+.lane.text,.lane.audio{height:24px}
+.lane.video{height:46px}
+.clip{position:absolute;top:0;bottom:0;border-radius:4px;overflow:hidden;display:flex;align-items:center;gap:4px;font-size:11px;padding:0 8px;white-space:nowrap}
+.lane.text .clip{background:var(--t-text);color:#dfeadf}
+.lane.audio .clip{background:var(--t-audio);color:#efe3c0}
+.lane.video .clip{padding:0;background:#000}
+.clip.sel{outline:2px solid var(--accent);outline-offset:-1px;z-index:1}
+.clip .i{width:16px;height:16px}
+.film{display:flex;height:100%}
+.film img{height:100%;width:34px;object-fit:cover;flex:none}
+.grip{position:absolute;top:0;bottom:0;width:9px;background:var(--accent);z-index:2;display:grid;place-items:center}
+.grip:after{content:'';width:2px;height:14px;border-radius:1px;background:var(--on)}
+.grip.a{left:0}.grip.b{right:0}
+.joint{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;background:var(--raised);transform:translate(-50%,-50%);z-index:2;display:grid;place-items:center;box-shadow:0 0 0 2px var(--base)}
+.joint .i{width:16px;height:16px}
+.addclip{position:absolute;top:0;bottom:0;width:46px;border-radius:4px;background:var(--surface);display:grid;place-items:center;color:var(--muted)}
+.head{position:absolute;top:0;bottom:0;width:2px;background:var(--time);z-index:3}
+.head:before{content:'';position:absolute;left:-4px;top:0;width:10px;height:10px;border-radius:3px 3px 5px 5px;background:var(--time)}
+.wave{display:flex;align-items:center;gap:2px;height:100%}
+.wave s{width:2px;background:var(--t-audio-line);border-radius:1px;opacity:.8}
+.menu{background:var(--raised);border-radius:12px;padding:4px;box-shadow:0 12px 32px #0009,0 0 0 1px #ffffff12;min-width:184px}
+.menu a{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:8px;font-size:14px}
+.menu a .i{color:var(--muted);width:16px;height:16px}
+.menu a.hot{background:#ffffff14}
+.menu a.danger,.menu a.danger .i{color:var(--danger)}
+.menu hr{border:0;height:1px;background:var(--line);margin:4px 8px}
+.menu kbd{margin-left:auto;font:inherit;font-size:11px;color:var(--muted)}
+.heads{position:absolute;left:0;top:18px;width:32px;display:flex;flex-direction:column;z-index:4}
+.heads span{display:grid;place-items:center;color:var(--muted);margin-top:4px;height:24px}.heads .v{height:46px}
+.track{position:relative;margin-left:32px}
+
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;height:100%}
+.cmp section{background:#242423;border-radius:12px;padding:24px;overflow:hidden}.cmp h2{font-size:16px;font-weight:700;margin-bottom:16px}
+.cmp section:last-child{background:var(--panel)}
+.r1{display:flex;align-items:center;gap:12px;height:48px;margin-bottom:16px}
+.tb{display:flex;align-items:center;gap:4px;margin-left:-8px}.r2 .menu{width:264px}.box{background:#3a3a37;border-radius:10px;padding:8px 0;width:264px}.box img{display:block}</style></head><body><div class="app"><div class="cmp"><section><h2>今</h2><div class="r1"><img src="now/undo.png" style="width:88px" alt=""><img src="now/tools.png" style="width:214px" alt=""><img src="now/asset.png" style="width:104px" alt=""></div><div class="r2"><div class="box"><img src="now/menu.png" style="width:264px" alt=""></div></div></section>
+<section><h2>これから</h2><div class="r1"><div class="tb"><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></svg></button><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5" /> <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" /></svg></button><span class="sep"></span><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3" /> <path d="M8.12 8.12 12 12" /> <path d="M20 4 8.12 15.88" /> <circle cx="6" cy="18" r="3" /> <path d="M14.8 14.8 20 20" /></svg></button><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg></button><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg></button><span class="sep"></span><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></svg></button><button class="ib"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></svg></button></div></div><div class="r2"><div class="menu"><a><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>ここから再生</a><a><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" /></svg>動画を追加</a><a><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16" /> <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /> <path d="M9 20h6" /></svg>字幕を追加<kbd>T</kbd></a><a><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /> <circle cx="18" cy="16" r="3" /> <circle cx="6" cy="19" r="3" /></svg>音楽を追加</a><hr><a><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3" /> <path d="M8.12 8.12 12 12" /> <path d="M20 4 8.12 15.88" /> <circle cx="6" cy="18" r="3" /> <path d="M14.8 14.8 20 20" /></svg>分割<kbd>S</kbd></a><a><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>複製</a><a class="danger"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>削除<kbd>⌫</kbd></a></div></div></section></div></div></body></html>
