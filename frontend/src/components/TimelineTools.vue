@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
     <!-- 足すものの一覧を開く。映像（できあがった動画・素材の画像・動画）と音声（素材の音声・ビート） -->
     <button
       type="button"
-      :class="['plain', 'movie-source-button', { selected: source?.list === 'media' }]"
+      :class="['button-icon', 'movie-source-button', { selected: source?.list === 'media' }]"
       :title="t({ en: 'Videos & images', ja: '動画・画像' })"
       :aria-label="t({ en: 'Videos & images', ja: '動画・画像' })"
       :aria-pressed="source?.list === 'media'"
@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
     </button>
     <button
       type="button"
-      :class="['plain', 'movie-source-button', { selected: source?.list === 'audio' }]"
+      :class="['button-icon', 'movie-source-button', { selected: source?.list === 'audio' }]"
       :title="t({ en: 'Audio & beats', ja: '音声・ビート' })"
       :aria-label="t({ en: 'Audio & beats', ja: '音声・ビート' })"
       :aria-pressed="source?.list === 'audio'"
@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
     <span class="movie-split">
       <button
         type="button"
-        class="plain"
+        class="button-icon"
         :title="t({ en: 'Split the video at the playhead (S)', ja: '再生位置で映像を分ける（S）' })"
         :aria-label="t({ en: 'Split at the playhead', ja: '再生位置で分ける' })"
         :disabled="videoClips.length === 0"
@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
       <button
         ref="transitionButton"
         type="button"
-        class="plain movie-split-more"
+        class="button-icon movie-split-more"
         :title="
           selectedJoin
             ? t({ en: 'Transition at the selected join', ja: '選んでいるつなぎ目の切り替え' })
@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitemradio"
             :aria-checked="menuLength === length"
-            :class="['plain', { current: menuLength === length }]"
+            :class="['button-quiet', { current: menuLength === length }]"
             :disabled="selectedJoin?.transition === 'none'"
             @click="chooseLength(length)"
           >
@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitemradio"
             :aria-checked="selectedJoin?.transition === option.value"
-            :class="['plain', { current: selectedJoin?.transition === option.value }]"
+            :class="['button-quiet', { current: selectedJoin?.transition === option.value }]"
             @click="chooseTransition(option.value)"
           >
             {{ t(option.label) }}
@@ -233,7 +233,7 @@ onBeforeUnmount(() => {
     <!-- ✎ は再生位置に字幕を入れる -->
     <button
       type="button"
-      class="plain"
+      class="button-icon"
       :title="t({ en: 'Add a subtitle at the playhead (T)', ja: '再生位置に字幕を入れる（T）' })"
       :aria-label="t({ en: 'Add a subtitle', ja: '字幕を入れる' })"
       @click="emit('addSubtitle')"
@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
     </button>
     <button
       type="button"
-      class="plain"
+      class="button-icon"
       :title="t({ en: 'Remove the selected clip (Delete)', ja: '選んだクリップを外す（Delete）' })"
       :aria-label="t({ en: 'Remove the selected clip', ja: '選んだクリップを外す' })"
       :disabled="!selectedKey || trackIdOfKey(selectedKey) !== null"
@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
     <span class="movie-toolbar-gap" />
     <button
       type="button"
-      class="plain"
+      class="button-icon"
       :disabled="empty"
       :title="t({ en: 'Fit the whole timeline', ja: '全体を表示' })"
       :aria-label="t({ en: 'Fit the whole timeline', ja: '全体を表示' })"
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
     </button>
     <button
       type="button"
-      class="plain"
+      class="button-icon"
       :disabled="zoomPercent <= MIN_ZOOM_PERCENT"
       :title="t({ en: 'Zoom out', ja: '縮小' })"
       :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
     </label>
     <button
       type="button"
-      class="plain"
+      class="button-icon"
       :disabled="zoomPercent >= MAX_ZOOM_PERCENT"
       :title="t({ en: 'Zoom in', ja: '拡大' })"
       :aria-label="t({ en: 'Zoom in', ja: '拡大' })"
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
     <button
       ref="moreButton"
       type="button"
-      class="plain movie-more-button"
+      class="button-icon movie-more-button"
       :title="t({ en: 'More', ja: 'その他' })"
       :aria-label="t({ en: 'More', ja: 'その他' })"
       aria-haspopup="menu"
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         role="menuitem"
-        class="plain danger"
+        class="button-quiet danger"
         :disabled="empty && fixedTexts.length === 0"
         @click="onClear"
       >

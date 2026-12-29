@@ -19,7 +19,7 @@ const { t } = useLocale()
     <p v-if="phase === 'loading'" class="placeholder" role="status">{{ t({ en: 'Opening the project…', ja: '作品を開いています…' }) }}</p>
     <template v-else-if="phase === 'failed'">
       <p v-if="openError" class="error" role="alert">{{ t(openError) }}</p>
-      <button type="button" class="quiet-button" @click="reopen">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
+      <button type="button" class="button" @click="reopen">{{ t({ en: 'Try again', ja: 'もう一度試す' }) }}</button>
     </template>
     <p>
       <a href="#/projects" @click.prevent="go('projects')">{{ t({ en: '‹ Projects', ja: '‹ 作品' }) }}</a>

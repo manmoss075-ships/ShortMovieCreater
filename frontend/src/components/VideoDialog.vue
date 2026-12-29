@@ -114,18 +114,18 @@ async function onRemove() {
       <div class="video-dialog-side">
         <div class="video-dialog-head">
           <h3 id="video-dialog-title">{{ videoName(video) }}</h3>
-          <button type="button" class="quiet-button" @click="dialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+          <button type="button" class="button" @click="dialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </div>
         <p class="note">{{ meta() }}</p>
 
         <NewProjectFromVideo :video="video" />
 
         <div class="video-dialog-actions">
-          <a :href="video.url" download class="quiet-button">{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
-          <button ref="renameButton" type="button" class="quiet-button" :disabled="renaming" @click="startRename">
+          <a :href="video.url" download class="button">{{ t({ en: 'Download', ja: 'ダウンロード' }) }}</a>
+          <button ref="renameButton" type="button" class="button" :disabled="renaming" @click="startRename">
             {{ t({ en: 'Rename', ja: '名前を変える' }) }}
           </button>
-          <button type="button" class="quiet-button danger" :disabled="removing" @click="onRemove">
+          <button type="button" class="button danger" :disabled="removing" @click="onRemove">
             {{ t({ en: 'Delete', ja: '削除' }) }}
           </button>
         </div>
@@ -145,8 +145,8 @@ async function onRemove() {
           <small>{{ t({ en: 'Enter to save, Esc to cancel', ja: 'Enter で保存、Esc でやめる' }) }}</small>
           <!-- Enter を押しにくいスマートフォンのために、ボタンでも保存・やめるができるようにする -->
           <div class="video-dialog-actions">
-            <button type="button" class="quiet-button" :disabled="savingTitle" @click="saveTitle">{{ t({ en: 'Save', ja: '保存' }) }}</button>
-            <button type="button" class="quiet-button" :disabled="savingTitle" @click="closeRename">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+            <button type="button" class="button" :disabled="savingTitle" @click="saveTitle">{{ t({ en: 'Save', ja: '保存' }) }}</button>
+            <button type="button" class="button" :disabled="savingTitle" @click="closeRename">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
           </div>
         </div>
 

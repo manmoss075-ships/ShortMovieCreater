@@ -4,6 +4,7 @@ body {
   min-height: 100vh;
   margin: 0;
   background: var(--bg);
+  font-size: var(--text-14);
 }
 
 /* フッターは固定しない。中身が短いページでも画面の下端に来るよう、縦に並べて main を伸ばす */
@@ -59,36 +60,160 @@ html {
   white-space: nowrap;
 }
 
-/* ヘッダーの通知（ベル）。メニューとは別の、小さな丸いアイコンのボタン */
-.icon-button {
-  position: relative;
+/* 見出し・小さい文字の大きさと、部品の文字 */
+h1,
+h2 {
+  font-size: var(--text-20);
+}
+
+h3 {
+  font-size: var(--text-16);
+}
+
+h4 {
+  font-size: var(--text-14);
+}
+
+small {
+  font-size: var(--text-12);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* ---- ボタン。次の4種類だけを使う（下のクラスのどれか1つを付ける）
+   .button-primary  主役。1つの画面に1つだけ
+   .button          ふつう
+   .button-quiet    控えめ。文字だけ。文の中に置くときは .inline も付ける（下線だけにする）
+   .button-icon     記号だけ。名前は title と aria-label で付ける
+   どれにも付けられるもの: .danger（消す操作）、.wide（幅いっぱい）。
+   ボタンと同じ明るさ（--raised）の面に置くときは、その面で --button-face を変えて見分ける */
+.button,
+.button-primary,
+.button-quiet,
+.button-icon {
   display: inline-flex;
-  flex: none;
-  align-self: center;
   align-items: center;
   justify-content: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  min-height: var(--button);
+  padding: var(--space-4) var(--space-16);
+  border: none;
+  border-radius: var(--radius-8);
   background: none;
   color: inherit;
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s,
-    color 0.15s;
+  transition: background 0.15s;
 }
 
-.icon-button:hover {
-  background: var(--raised);
+.button {
+  background: var(--button-face, var(--raised));
 }
 
-.icon-button.selected {
-  border-color: var(--accent);
+.button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--button-face, var(--raised)));
   color: var(--accent);
-  background: var(--raised);
+}
+
+/* 押せないときは面を消し、線だけにする */
+.button:disabled,
+.button-primary:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+  color: var(--on-accent);
+}
+
+.button-quiet {
+  padding-inline: var(--space-12);
+  color: var(--muted);
+}
+
+.button-icon {
+  flex: none;
+  position: relative;
+  width: var(--button);
+  padding: 0;
+}
+
+.button-quiet:hover:not(:disabled),
+.button-icon:hover:not(:disabled),
+.button-icon.selected {
+  background: var(--button-face, var(--raised));
+  color: var(--accent);
+}
+
+.button-quiet:disabled,
+.button-icon:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button-quiet.inline {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.button-quiet.inline:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+
+.button.wide,
+.button-primary.wide {
+  width: 100%;
+}
+
+:is(.button, .button-quiet, .button-icon).danger:not(:disabled) {
+  color: var(--danger);
+}
+
+:is(.button, .button-quiet, .button-icon).danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+/* 処理中で押せないボタン（aria-busy を付けたもの）は、処理中の形にする */
+button:disabled[aria-busy='true'] {
+  cursor: wait;
+}
+
+/* iPhone は、16px より小さい欄に打ち始めると画面を拡大するので、狭い画面では欄の文字を 16px にする */
+@media (max-width: 48rem) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select {
+    font-size: var(--text-16) !important;
+  }
 }
 
 main {
@@ -98,7 +223,7 @@ main {
   min-width: 0;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  padding: var(--space-24) var(--space-16) var(--space-32);
 }
 
 /* 素材のページは、素材のカードを並べる */
@@ -113,27 +238,18 @@ main.page-project {
 }
 
 .placeholder {
-  font-size: 0.9rem;
+  font-size: var(--text-14);
   color: var(--muted);
 }
 
 /* フォームのボタンの見た目（明るい大きなボタン）を、リンク風のボタンには当てない */
-.script-form button.link {
-  justify-self: auto;
-  padding: 0;
-  background: none;
-  color: var(--text);
-  font-size: inherit;
-  font-weight: 400;
-}
-
 /* 見出しと、その右に並べる操作 */
 .section-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: var(--space-8) var(--space-16);
 }
 
 /* 状態を色で示す丸。実行中は点滅する */
@@ -168,7 +284,7 @@ main.page-project {
   height: 8px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   background: linear-gradient(90deg, var(--raised), var(--accent), var(--raised)) 0 0 / 50% 100%;
   animation: current 1.6s linear infinite;
 }
@@ -180,28 +296,6 @@ main.page-project {
 }
 
 /* 削除などの、取り返しの付きにくい操作のリンク */
-button.link.danger,
-.script-form button.link.danger {
-  color: var(--danger);
-}
-
-button.link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-button.link:disabled,
-.script-form button.link:disabled {
-  color: var(--muted);
-  text-decoration: none;
-  cursor: not-allowed;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -212,7 +306,7 @@ button.link:disabled,
 }
 
 .status {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .status.ok {
@@ -225,20 +319,20 @@ button.link:disabled,
 
 .script-form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-16);
 }
 
 .script-form label {
   display: grid;
-  gap: 0.25rem;
-  font-size: 0.9rem;
-  font-weight: 600;
+  gap: var(--space-4);
+  font-size: var(--text-14);
+  font-weight: 500;
 }
 
 .script-form .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  gap: var(--space-16);
 }
 
 .script-form textarea,
@@ -246,16 +340,16 @@ button.link:disabled,
 .script-form select {
   box-sizing: border-box;
   width: 100%;
-  padding: 0.5rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
+  min-height: var(--button);
+  padding: var(--space-4) var(--space-12);
+  border: none;
+  border-radius: var(--radius-8);
+  /* 欄を置く面が --surface なら、その面で --field を変えて見分ける */
+  background: var(--field, var(--surface));
   color: inherit;
   font: inherit;
   font-weight: 400;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+  transition: box-shadow 0.15s;
 }
 
 /* 見た目には出さない欄（ファイルの選択）まで幅いっぱいに広げると、ページが横にはみ出すので、1px に戻す */
@@ -263,14 +357,14 @@ button.link:disabled,
   width: 1px;
   padding: 0;
   border: 0;
+  min-height: 0;
 }
 
 .script-form textarea:focus,
 .script-form input:focus,
 .script-form select:focus {
-  border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 1px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 /* チェックボックスやつまみには枠が無いので、外側の線でフォーカスを見せる */
@@ -280,54 +374,21 @@ button.link:disabled,
   box-shadow: none;
 }
 
+/* 欄の中の形を持つもの（チェックなど）は、欄の面と高さにしない */
+.script-form input:is([type='checkbox'], [type='radio'], [type='range']) {
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+
 .script-form textarea {
+  padding-block: var(--space-8);
   resize: vertical;
 }
 
-/* 主役のボタンは明るい面に暗い文字。1つの画面に1つだけにする。押すと沈む */
-.script-form button {
-  justify-self: start;
-  padding: 0.6rem 1.5rem;
-  border: none;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  transition: 
-    background 0.15s,
-    transform 0.1s;
-}
-
-.script-form button:not(.plain, .link, .icon-button, .asset-select, .vp-play):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
-}
-
-.script-form button:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
-}
-
-.script-form button:disabled {
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-/* 押せないときは面を消し、枠だけにする */
-.script-form button:not(.plain, .link, .icon-button, .asset-select, .vp-play):disabled {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-/* 処理中で押せないボタン（aria-busy を付けたもの）だけ、処理中の形にする */
-.script-form button:disabled[aria-busy='true'] {
-  cursor: wait;
-}
-
 .error {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--danger);
-  border-radius: 6px;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-8);
   color: var(--danger);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -339,33 +400,10 @@ button.link:disabled,
   color: var(--muted);
 }
 
-/* 場面の追加・削除など、主でない操作のボタン */
-
-.script-form button.plain {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--line-strong);
-  background: var(--raised);
-  color: inherit;
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-
-.script-form button.plain:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.script-form button.plain:disabled {
-  cursor: not-allowed;
-  border-color: var(--line);
-  background: transparent;
-  color: var(--muted);
-}
-
 .choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  gap: var(--space-16);
   margin: 0;
   padding: 0;
   border: none;
@@ -373,24 +411,23 @@ button.link:disabled,
 
 .choices legend {
   padding: 0;
-  margin-bottom: 0.25rem;
-  font-size: 0.9rem;
-  font-weight: 600;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-14);
+  font-weight: 500;
 }
 
 .script-form .choice {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
   cursor: pointer;
+  background: var(--surface);
 }
 
 .script-form .choice:has(input:checked) {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  outline: 2px solid var(--accent);
   background: var(--raised);
 }
 
@@ -410,20 +447,20 @@ button.link:disabled,
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: var(--space-12);
   cursor: pointer;
 }
 
 .script-form .check input {
   width: auto;
-  margin-top: 0.25rem;
+  margin-top: var(--space-4);
 }
 
 /* 向きを形で見せる小さな枠 */
 .frame {
   flex: none;
   border: 2px solid currentColor;
-  border-radius: 3px;
+  border-radius: var(--radius-4);
   opacity: 0.7;
 }
 
@@ -451,17 +488,17 @@ button.link:disabled,
 
 .note {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--text-14);
 }
 
 .video {
-  margin-top: 1.5rem;
+  margin-top: var(--space-24);
 }
 
 .video video {
   display: block;
   width: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-8);
   background: #000;
 }
 
@@ -480,18 +517,13 @@ button.link:disabled,
   }
 }
 
-/* 枠で囲んだ欄は、地より少し明るい面にして、触れると枠を明るくする */
+/* まとまりは、枠で囲まずに、地より少し明るい面で分ける */
 .guide,
 .script ol > li,
 .assets,
 .movie-candidates li {
+  --field: var(--bg);
   background: var(--surface);
-  transition: border-color 0.2s;
-}
-
-.movie-candidates li:hover,
-.script ol > li:focus-within {
-  border-color: var(--line-strong);
 }
 
 /* 一覧の動画の絵。右下に再生時間を重ねる */
@@ -504,11 +536,11 @@ button.link:disabled,
   position: absolute;
   right: 0.3rem;
   bottom: 0.3rem;
-  padding: 0 0.35rem;
-  border-radius: 3px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-4);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   color: var(--text);
-  font-size: 0.7rem;
+  font-size: var(--text-11);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
@@ -580,7 +612,7 @@ button.link:disabled,
 .beat-list,
 .saved-script-list {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-4);
   max-width: 40rem;
   margin: 0;
   padding: 0;
@@ -591,17 +623,16 @@ button.link:disabled,
 .saved-script-list li {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  gap: var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-8);
   background: var(--surface);
 }
 
 .beat-list li.selected,
 .saved-script-list li.selected {
-  border-color: var(--accent);
   background: var(--raised);
+  outline: 2px solid var(--accent);
 }
 
 .beat-list-text,
@@ -613,61 +644,26 @@ button.link:disabled,
 
 .beat-list-name,
 .saved-script-name {
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .beat-list-meta,
 .saved-script-meta {
-  font-size: 0.8rem;
+  font-size: var(--text-12);
   color: var(--muted);
 }
 
 .required {
-  margin-left: 0.35rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 4px;
+  margin-left: var(--space-4);
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-4);
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 0.7rem;
+  font-size: var(--text-11);
   font-style: normal;
   font-weight: 700;
   vertical-align: 0.1em;
-}
-
-/* 主役ではないボタン。フォームの外（動画を見るダイアログなど）で使い、.script-form の .plain と同じ見た目にする */
-.quiet-button {
-  box-sizing: border-box;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--raised);
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.quiet-button:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.quiet-button:disabled {
-  border-color: var(--line);
-  background: transparent;
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-.quiet-button.danger:not(:disabled) {
-  color: var(--danger);
-}
-
-.quiet-button.danger:hover:not(:disabled) {
-  border-color: var(--danger);
-  background: var(--danger-bg);
 }
 
 /* ---- 動画のコマを時間に沿って並べた帯（FilmStrip） */
@@ -692,74 +688,36 @@ button.link:disabled,
   background: #000 center / cover;
 }
 
-/* フォームの外に置く主役のボタン。.script-form のボタンと同じ見た目 */
-.primary-button {
-  padding: 0.6rem 1.5rem;
-  border: none;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.primary-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
-}
-
-.primary-button:disabled {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-.quiet-button:disabled {
-  border-color: var(--line);
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-/* いくつかから1つを選ぶ、つながったボタン */
+/* いくつかから1つを選ぶボタン。暗い溝に並べ、選んでいるものだけを明るい面にする */
 .segments {
   display: flex;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  min-height: var(--button);
+  padding: var(--space-4);
+  border-radius: var(--radius-8);
+  background: var(--field, var(--surface));
 }
 
 .segments button {
   flex: 1;
-  min-height: 2.4rem;
-  padding: 0.2rem 0.3rem;
+  padding: 0 var(--space-8);
   border: none;
+  border-radius: var(--radius-4);
   background: none;
-  color: inherit;
+  color: var(--muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-12);
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.segments button + button {
-  border-left: 1px solid var(--line-strong);
-}
-
 .segments button:hover {
-  background: var(--raised);
+  color: var(--accent);
 }
 
 .segments button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-}
-
-.quiet-button.wide {
-  width: 100%;
-  min-height: 2.6rem;
-}
-
-.quiet-button.danger {
-  color: var(--danger);
+  background: var(--raised);
+  color: var(--accent);
 }

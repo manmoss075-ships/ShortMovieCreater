@@ -4,77 +4,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-8);
 }
 
-/* 編集画面のボタン（操作の行・数値の欄・足すものの一覧）。ほかの画面のボタンと同じ枠と面にする */
-.movie-toolbar button.plain,
-.movie-sources button.plain {
-  display: inline-grid;
-  place-items: center;
-  box-sizing: border-box;
-  min-width: 2rem;
-  min-height: 2rem;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--raised);
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
+/* 道具の行のボタンは、低くそろえる */
+.movie-toolbar .button-icon {
+  width: var(--button-tool);
+  min-height: var(--button-tool);
 }
 
-.movie-toolbar button.plain:hover:not(:disabled),
-.movie-sources button.plain:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.movie-toolbar button.plain:disabled,
-.movie-sources button.plain:disabled {
-  border-color: var(--line);
-  background: transparent;
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-/* 操作の行の、足すものの一覧を開くボタン。開いているほうは、明るい枠と面にする */
-.movie-toolbar button.movie-source-button.selected {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-/* メニューの中の項目。枠を付けずに左にそろえ、触れた項目の面だけを変える */
-.movie-toolbar .movie-transition-menu button.plain,
-.movie-context-menu button.plain {
-  display: flex;
-  align-items: center;
+/* メニューの中の項目。左にそろえ、触れた項目の面だけを変える */
+.movie-transition-menu .button-quiet,
+.movie-context-menu .button-quiet {
   justify-content: flex-start;
-  gap: 0.35rem;
-  min-height: 0;
-  padding: 0.3rem 0.6rem;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
+  min-height: var(--button-tool);
   color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
   text-align: left;
-  cursor: pointer;
-}
-
-.movie-toolbar .movie-transition-menu button.plain:hover:not(:disabled),
-.movie-context-menu button.plain:hover:not(:disabled) {
-  background: var(--surface);
-}
-
-.movie-toolbar .movie-transition-menu button.plain:disabled,
-.movie-context-menu button.plain:disabled {
-  color: var(--muted);
-  cursor: not-allowed;
 }
 
 /* Timeline の右クリックのメニュー */
@@ -82,37 +27,37 @@
   position: fixed;
   z-index: 30;
   display: grid;
-  min-width: 15rem;
+  min-width: 18rem;
   max-height: calc(100vh - 8px);
   overflow-y: auto;
-  padding: 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: var(--space-4);
+  border-radius: var(--radius-12);
   background: var(--raised);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+  --button-face: var(--surface);
 }
 
 .movie-context-menu hr {
   width: 100%;
-  margin: 0.25rem 0;
+  margin: var(--space-4) 0;
   border: 0;
   border-top: 1px solid var(--line);
 }
 
 .movie-context-title {
-  margin: 0.2rem 0.5rem 0.35rem;
+  margin: var(--space-4) var(--space-8) var(--space-4);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--text-12);
 }
 
 .movie-context-more {
   margin-left: auto;
-  padding-left: 0.5rem;
+  padding-left: var(--space-8);
 }
 
 .movie-context-sub {
   display: grid;
-  padding-left: 1.25rem;
+  padding-left: var(--space-16);
 }
 
 .movie-context-sub button.current {
@@ -128,17 +73,8 @@
   display: inline-flex;
 }
 
-.movie-toolbar .movie-split > button:first-child {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.movie-toolbar button.movie-split-more {
-  min-width: 0;
-  padding-inline: 0.35rem;
-  border-left: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.movie-toolbar .movie-split-more {
+  width: 1.25rem;
 }
 
 /* 切り替えの効果の一覧。パネルの中でスクロールに切られないよう、画面に対して置く */
@@ -150,54 +86,51 @@
   min-width: 13rem;
   max-height: 60vh;
   overflow-y: auto;
-  padding: 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: var(--space-4);
+  border-radius: var(--radius-12);
   background: var(--raised);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 50%, transparent);
+  --button-face: var(--surface);
 }
 
 .movie-transition-menu-title {
-  margin: 0.2rem 0.5rem 0.35rem;
+  margin: var(--space-4) var(--space-8) var(--space-4);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--text-12);
 }
 
 /* ▾ の一覧の、切り替えの長さ。小さなボタンを折り返して並べる */
 .movie-transition-lengths {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--space-4);
   max-width: 16rem;
-  margin-bottom: 0.35rem;
-  padding-bottom: 0.4rem;
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-8);
   border-bottom: 1px solid var(--line);
 }
 
 .movie-transition-length-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0 0.35rem;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
 }
 
-.movie-toolbar .movie-transition-length-options button.plain {
+.movie-transition-length-options .button-quiet {
   justify-content: center;
-  min-width: 0;
-  padding: 0.15rem 0.45rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  font-size: 0.75rem;
+  padding: 0 var(--space-8);
+  font-size: var(--text-12);
 }
 
 .movie-toolbar .movie-transition-length-options button.current::after {
   content: none;
 }
 
-.movie-toolbar .movie-transition-length-options button.plain.current {
-  border-color: var(--accent);
+.movie-transition-length-options .button-quiet.current {
+  background: var(--surface);
 }
 
-.movie-toolbar .movie-transition-menu button.current {
+.movie-transition-menu .button-quiet.current {
   color: var(--accent);
 }
 
@@ -208,8 +141,8 @@
 .movie-zoom {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
-  font-size: 0.85rem;
+  gap: var(--space-4);
+  font-size: var(--text-14);
 }
 
 .movie-zoom input {
@@ -235,14 +168,14 @@
   place-items: center;
   flex: none;
   box-sizing: border-box;
-  width: 48px;
-  height: 48px;
+  width: var(--button-large);
+  height: var(--button-large);
   padding: 0;
   border: none;
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 1.1rem;
+  font-size: var(--text-16);
   line-height: 1;
   cursor: pointer;
 }
@@ -265,8 +198,8 @@
 .movie-timeline-scroll {
   min-height: 0;
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-8);
   background: var(--inset);
 }
 
@@ -299,9 +232,9 @@
   flex: none;
   box-sizing: border-box;
   width: var(--movie-head-width);
-  padding: 0.35rem 0.5rem;
+  padding: var(--space-4) var(--space-8);
   background: var(--surface);
-  font-size: 0.8rem;
+  font-size: var(--text-12);
   white-space: nowrap;
 }
 
@@ -309,24 +242,26 @@
 .movie-video-head {
   display: grid;
   align-content: start;
-  gap: 0.3rem;
+  gap: var(--space-4);
 }
 
 .movie-track-volume {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--space-4);
 }
 
 .movie-track-volume button {
   flex: none;
-  padding: 0 0.15rem;
+  padding: 0 var(--space-4);
   border: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-12);
   line-height: 1.2;
   background: none;
   color: inherit;
   cursor: pointer;
+  width: auto;
+  min-height: 0;
 }
 
 .movie-track-volume input {
@@ -369,7 +304,7 @@
   position: absolute;
   top: 0.2rem;
   left: 0.25rem;
-  font-size: 0.7rem;
+  font-size: var(--text-11);
   white-space: nowrap;
   color: var(--muted);
 }
@@ -420,13 +355,13 @@
   /* .video の余白が、映像のクリップ（.movie-clip.video）にかからないようにする */
   margin: 0;
   overflow: hidden;
-  padding: 0 0.6rem;
+  padding: 0 var(--space-8);
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-4);
   background: var(--track-video);
   background-size: auto 100%;
   background-repeat: repeat-x;
-  font-size: 0.75rem;
+  font-size: var(--text-12);
   cursor: grab;
 }
 
@@ -447,7 +382,7 @@
   top: 0;
   bottom: auto;
   height: calc(var(--movie-audio-lane-height) - 0.4rem);
-  margin-top: 0.2rem;
+  margin-top: var(--space-4);
   border-color: color-mix(in srgb, var(--track-audio-line) 67%, transparent);
   background: var(--track-audio);
 }
@@ -460,27 +395,29 @@
 .movie-subtitle-head {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
-  padding: 0.15rem 0.25rem;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4);
 }
 
 .movie-subtitle-head button {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  padding: 0.2rem 0.25rem;
-  border: 1px solid transparent;
+  padding: var(--space-4) var(--space-4);
   background: none;
   color: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-12);
   font-weight: inherit;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  border: none;
+  min-height: var(--space-24);
+  border-radius: var(--radius-4);
 }
 
 .movie-subtitle-head button.selected {
-  border-color: var(--accent);
+  background: var(--raised);
 }
 
 .movie-subtitle-head select {
@@ -596,7 +533,7 @@
   border-radius: 50%;
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--text-11);
   line-height: 1;
   transform: translate(-50%, -50%);
   cursor: pointer;
@@ -664,11 +601,11 @@
   position: absolute;
   top: 0.15rem;
   left: 0.3rem;
-  padding: 0 0.3rem;
-  border-radius: 3px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-4);
   background: var(--track-audio-line);
   color: var(--on-accent);
-  font-size: 0.7rem;
+  font-size: var(--text-11);
   white-space: nowrap;
 }
 

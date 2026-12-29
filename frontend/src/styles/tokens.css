@@ -43,6 +43,43 @@
   accent-color: var(--accent);
 }
 
+/* 大きさ。文字・余白・角丸・ボタンの高さは、必ずここから使う（名前の数字は、ふだんの px）。
+   例外は、細い線の 1〜2px と、丸（50%・999px）だけ。frontend/tests/styles.test.ts が見張る。
+   文字の太さは 400・500・700 の3つ */
+:root {
+  --text-11: 0.6875rem; /* 絵やクリップの上の印、目盛り */
+  --text-12: 0.75rem; /* 説明、項目の名前 */
+  --text-14: 0.875rem; /* ふつうの文字、ボタン */
+  --text-16: 1rem; /* 欄の見出し */
+  --text-20: 1.25rem; /* 画面の見出し */
+
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+
+  --radius-4: 4px; /* クリップ、絵の上の印 */
+  --radius-8: 8px; /* ボタン、入力欄、絵 */
+  --radius-12: 12px; /* 欄、メニュー */
+
+  --button-tool: 2rem; /* 道具の行 */
+  --button: 2.25rem; /* ふつう */
+  --button-large: 2.75rem; /* 大きなボタン */
+
+  --panel-width: 17rem; /* 編集画面の左右の欄 */
+  --rail-width: 4rem; /* 編集画面の道具の列 */
+}
+
+/* スマートフォンでは、どのボタンも指で押せる高さにする */
+@media (max-width: 48rem) {
+  :root {
+    --button-tool: 2.75rem;
+    --button: 2.75rem;
+  }
+}
+
 /* ヘッダーの高さ。スクロールで隠れないよう、上に貼り付ける要素やスクロール先の位置をこの分ずらす。
    実際の高さは composables/useHeaderHeight.ts が測って入れ直す（タブが折り返すと変わるため） */
 :root {

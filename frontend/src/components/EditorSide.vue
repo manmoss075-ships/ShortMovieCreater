@@ -126,7 +126,7 @@ watch(selectedKey, async () => {
       <template v-else-if="aiShown === 'speech'">
         <div class="export-head">
           <h2>{{ t({ en: 'Read all subtitles aloud', ja: '字幕をすべて読み上げる' }) }}</h2>
-          <button type="button" class="link" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+          <button type="button" class="button-quiet" @click="aiPanel = null">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
         </div>
         <SpeechAi :targets="readable" />
       </template>
@@ -166,11 +166,11 @@ watch(selectedKey, async () => {
           {{ t({ en: 'Mute all original sound in this video', ja: 'この動画のもとの音をすべて消す' }) }}
         </label>
         <p v-if="problem && (videoClips.length > 0 || audioClips.length > 0)" class="hint">{{ t(problem) }}</p>
-        <button v-if="exported.length > 0" type="button" class="quiet-button wide" @click="exportOpen = true">
+        <button v-if="exported.length > 0" type="button" class="button wide" @click="exportOpen = true">
           {{ t({ en: `See exported videos (${exported.length})`, ja: `作った動画（${exported.length}本）を見る` }) }}
         </button>
         <!-- 台本のある作品と、まだ場面の無い作品だけに出す -->
-        <button v-if="aiScript || videoClips.length === 0" type="button" class="quiet-button wide" @click="openScript">
+        <button v-if="aiScript || videoClips.length === 0" type="button" class="button wide" @click="openScript">
           {{
             movieWait
               ? t({ en: 'AI is making a video…', ja: 'AIが動画を作っています…' })

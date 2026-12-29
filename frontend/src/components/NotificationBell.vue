@@ -68,7 +68,7 @@ onUnmounted(() => {
   <div ref="root" class="notification-bell">
     <button
       type="button"
-      :class="['icon-button', { selected: opened }]"
+      :class="['button-icon', { selected: opened }]"
       :aria-expanded="opened"
       aria-controls="notification-panel"
       :aria-label="bellLabel()"
@@ -95,7 +95,7 @@ onUnmounted(() => {
     <section v-if="opened" id="notification-panel" class="notification-panel" :aria-label="t({ en: 'Notifications', ja: '通知' })">
       <header>
         <h2>{{ t({ en: 'Notifications', ja: '通知' }) }}</h2>
-        <button v-if="notifications.length > 0" type="button" class="link" @click="clearAll">
+        <button v-if="notifications.length > 0" type="button" class="button-quiet" @click="clearAll">
           {{ t({ en: 'Clear all', ja: 'すべて消す' }) }}
         </button>
       </header>
@@ -108,7 +108,7 @@ onUnmounted(() => {
             <span class="notification-message">{{ job.title }}</span>
             <span class="notification-time">{{ t(formatElapsed(job.elapsed_seconds)) }}</span>
           </button>
-          <button type="button" class="link" @click="onStop(job)">{{ t({ en: 'Stop', ja: 'やめる' }) }}</button>
+          <button type="button" class="button-quiet" @click="onStop(job)">{{ t({ en: 'Stop', ja: 'やめる' }) }}</button>
           <div class="progress" role="progressbar" :aria-label="t(jobText(job))" />
         </li>
       </ul>

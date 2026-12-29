@@ -86,7 +86,7 @@ function useCurrent(handle: 'start' | 'end') {
         :aria-label="t({ en: 'YouTube video URL', ja: 'YouTubeの動画のURL' })"
         @keydown.enter.prevent="load"
       />
-      <button type="button" :disabled="loading" @click="load">{{
+      <button type="button" class="button" :disabled="loading" @click="load">{{
         loading ? t({ en: 'Loading…', ja: '読み込み中…' }) : t({ en: 'Load', ja: '読み込む' })
       }}</button>
     </div>
@@ -154,7 +154,7 @@ function useCurrent(handle: 'start' | 'end') {
               v-for="delta in NUDGES"
               :key="delta"
               type="button"
-              class="plain"
+              class="button"
               :aria-label="
                 t({
                   en: `Move the ${handle} by ${nudgeLabel(delta)}`,
@@ -179,28 +179,28 @@ function useCurrent(handle: 'start' | 'end') {
       </p>
 
       <div class="range-actions">
-        <button type="button" class="plain" :disabled="!player.ready.value" @click="useCurrent('start')">
+        <button type="button" class="button" :disabled="!player.ready.value" @click="useCurrent('start')">
           {{ t({ en: 'Set current position as start', ja: '今の位置を開始に' }) }}
         </button>
         <button
           type="button"
-          class="plain"
+          class="button"
           :disabled="!player.ready.value"
           @click="player.playRange(range.start, range.end)"
         >
           {{ t({ en: 'Play range', ja: '範囲を再生' }) }}
         </button>
-        <button type="button" class="plain" :disabled="!player.ready.value" @click="useCurrent('end')">
+        <button type="button" class="button" :disabled="!player.ready.value" @click="useCurrent('end')">
           {{ t({ en: 'Set current position as end', ja: '今の位置を終了に' }) }}
         </button>
       </div>
 
       <!-- 動画を間違えたときは、取り込まずに URL を入れる前に戻れる -->
       <div class="import-actions">
-        <button type="button" :disabled="starting" @click="submit">
+        <button type="button" class="button-primary" :disabled="starting" @click="submit">
           {{ starting ? t({ en: 'Requesting…', ja: '依頼中…' }) : t({ en: 'Import this range', ja: 'この範囲を取り込む' }) }}
         </button>
-        <button type="button" class="plain" :disabled="starting" @click="cancel">{{ t({ en: 'Cancel', ja: 'キャンセル' }) }}</button>
+        <button type="button" class="button" :disabled="starting" @click="cancel">{{ t({ en: 'Cancel', ja: 'キャンセル' }) }}</button>
       </div>
     </div>
 

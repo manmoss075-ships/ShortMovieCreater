@@ -130,7 +130,7 @@ const gridStyle = computed(() => ({
       <div class="timeline-zoom" role="group" :aria-label="t({ en: 'Zoom', ja: '拡大・縮小' })">
         <button
           type="button"
-          class="plain"
+          class="button"
           :disabled="pxPerBeat <= MIN_PX_PER_BEAT"
           :aria-label="t({ en: 'Zoom out', ja: '縮小' })"
           :title="t({ en: 'Zoom out (Ctrl/⌘ + wheel also works)', ja: '縮小（Ctrl/⌘ を押しながらホイールでも）' })"
@@ -140,7 +140,7 @@ const gridStyle = computed(() => ({
         </button>
         <button
           type="button"
-          class="plain timeline-zoom-value"
+          class="button timeline-zoom-value"
           :title="t({ en: 'Reset zoom', ja: '拡大・縮小を元に戻す' })"
           @click="resetZoom"
         >
@@ -148,7 +148,7 @@ const gridStyle = computed(() => ({
         </button>
         <button
           type="button"
-          class="plain"
+          class="button"
           :disabled="pxPerBeat >= MAX_PX_PER_BEAT"
           :aria-label="t({ en: 'Zoom in', ja: '拡大' })"
           :title="t({ en: 'Zoom in (Ctrl/⌘ + wheel also works)', ja: '拡大（Ctrl/⌘ を押しながらホイールでも）' })"

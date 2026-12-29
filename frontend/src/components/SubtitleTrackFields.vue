@@ -77,10 +77,10 @@ function setSize(event: Event) {
         @input="updateLook({ band: ($event.target as HTMLInputElement).value })"
       />
     </div>
-    <button type="button" class="plain" :disabled="!track.position" @click="emit('update', { ...track, position: null })">
+    <button type="button" class="button" :disabled="!track.position" @click="emit('update', { ...track, position: null })">
       {{ t({ en: 'Place at the bottom', ja: '下寄りに置く' }) }}
     </button>
-    <button v-if="removable" type="button" class="plain danger" @click="emit('remove')">
+    <button v-if="removable" type="button" class="button danger" @click="emit('remove')">
       {{ t({ en: 'Delete this track', ja: 'この段を削除' }) }}
     </button>
   </fieldset>

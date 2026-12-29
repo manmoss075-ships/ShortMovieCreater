@@ -45,8 +45,8 @@ function titleOf(item: SavedScript): string {
           <span class="saved-script-name">{{ titleOf(item) }}</span>
           <span class="saved-script-meta">{{ meta(item) }}</span>
         </span>
-        <button type="button" class="link" :disabled="disabled" @click="emit('choose', item)">{{ t({ en: 'Use', ja: '使う' }) }}</button>
-        <button type="button" class="link danger" @click="remove(item)">
+        <button type="button" class="button-quiet" :disabled="disabled" @click="emit('choose', item)">{{ t({ en: 'Use', ja: '使う' }) }}</button>
+        <button type="button" class="button-quiet danger" @click="remove(item)">
           {{ t({ en: 'Delete', ja: '削除' }) }}
         </button>
       </li>

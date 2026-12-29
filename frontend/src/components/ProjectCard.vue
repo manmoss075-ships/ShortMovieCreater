@@ -114,14 +114,14 @@ function onRenameKey(event: KeyboardEvent) {
         @keydown="onRenameKey"
       />
       <!-- Enter を押しにくいスマートフォンのために、ボタンでも保存・やめるができるようにする -->
-      <button type="button" class="quiet-button" :disabled="saving" @click="saveTitle">{{ t({ en: 'Save', ja: '保存' }) }}</button>
-      <button type="button" class="quiet-button" :disabled="saving" @click="closeRename">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+      <button type="button" class="button" :disabled="saving" @click="saveTitle">{{ t({ en: 'Save', ja: '保存' }) }}</button>
+      <button type="button" class="button" :disabled="saving" @click="closeRename">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
     </div>
     <button
       v-else
       ref="menuButton"
       type="button"
-      class="project-card-more"
+      class="button-icon project-card-more"
       :disabled="busy"
       :aria-label="t({ en: `Actions for ${name}`, ja: `${name}への操作` })"
       :aria-expanded="opened"

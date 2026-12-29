@@ -16,12 +16,11 @@ const LISTS: { id: 'assets' | 'videos'; label: Localized }[] = [
 </script>
 
 <template>
-  <span class="movie-media-switch" role="group" :aria-label="t({ en: 'What to add', ja: '足すもの' })">
+  <span class="movie-media-switch segments" role="group" :aria-label="t({ en: 'What to add', ja: '足すもの' })">
     <button
       v-for="list in LISTS"
       :key="list.id"
       type="button"
-      :class="['plain', { selected: selected === list.id }]"
       :aria-pressed="selected === list.id"
       @click="emit('choose', list.id)"
     >

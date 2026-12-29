@@ -136,9 +136,9 @@ onBeforeUnmount(() => observer?.disconnect())
        （外れると、スペースや Delete が後ろの編集画面に効く） -->
   <dialog ref="dialog" class="range-picker" tabindex="-1" aria-labelledby="range-picker-title" @close="emit('close', result)" @keydown="onKey">
     <header class="range-picker-head">
-      <button type="button" class="link" @click="dialog?.close()">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+      <button type="button" class="button-quiet" @click="dialog?.close()">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
       <h2 id="range-picker-title">{{ t({ en: 'Choose the parts to use', ja: '使うところを選ぶ' }) }}</h2>
-      <button type="button" class="range-picker-done" @click="finish(ranges)">{{ doneLabel }}</button>
+      <button type="button" class="button-primary" @click="finish(ranges)">{{ doneLabel }}</button>
     </header>
 
     <div class="range-picker-stage">
@@ -163,7 +163,7 @@ onBeforeUnmount(() => observer?.disconnect())
               <button
                 v-if="ranges.length > 1"
                 type="button"
-                class="range-picker-remove"
+                class="button-icon range-picker-remove"
                 :aria-label="t({ en: `Remove part ${index + 1}`, ja: `${index + 1}か所目を外す` })"
                 @click="picker.remove(range.key)"
               >
@@ -173,10 +173,10 @@ onBeforeUnmount(() => observer?.disconnect())
           </ol>
         </div>
         <div class="range-picker-actions">
-          <button v-if="!initial && maxRanges > 1" type="button" class="quiet-button" :disabled="!canAdd" @click="picker.add">
+          <button v-if="!initial && maxRanges > 1" type="button" class="button" :disabled="!canAdd" @click="picker.add">
             {{ t({ en: 'Choose another part', ja: 'もう1か所選ぶ' }) }}
           </button>
-          <button type="button" class="quiet-button" @click="finish([{ start: 0, end: picker.limit }])">
+          <button type="button" class="button" @click="finish([{ start: 0, end: picker.limit }])">
             {{ t({ en: 'Use the whole video', ja: '切らずに全部使う' }) }}
           </button>
         </div>

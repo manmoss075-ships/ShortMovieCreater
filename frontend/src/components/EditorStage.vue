@@ -180,7 +180,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <div v-else-if="!preview.current.value" class="movie-preview-empty">
           <template v-if="videoClips.length === 0">
             {{ t({ en: 'No scenes yet', ja: 'まだ場面がありません' }) }}
-            <button type="button" class="quiet-button" @click="openSource('media')">{{ t({ en: 'Add a scene', ja: '場面を足す' }) }}</button>
+            <button type="button" class="button" @click="openSource('media')">{{ t({ en: 'Add a scene', ja: '場面を足す' }) }}</button>
           </template>
           <template v-else>{{ t({ en: 'End', ja: '終わり' }) }}</template>
         </div>

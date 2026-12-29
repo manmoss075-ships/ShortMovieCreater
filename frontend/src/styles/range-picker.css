@@ -30,8 +30,8 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.5rem 1.25rem;
-  padding: 0.6rem 1.25rem;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -39,19 +39,7 @@
 .range-picker-head h2 {
   flex: 1;
   margin: 0;
-  font-size: 1.1rem;
-}
-
-.range-picker-done {
-  min-height: 2.5rem;
-  padding: 0 1.5rem;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  font-size: var(--text-16);
 }
 
 .range-picker-stage {
@@ -59,9 +47,9 @@
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  gap: 1.5rem 3.5rem;
+  gap: var(--space-24) var(--space-32);
   min-height: 0;
-  padding: 1.25rem 2rem;
+  padding: var(--space-16) var(--space-32);
 }
 
 .range-picker-stage video {
@@ -69,7 +57,7 @@
   min-width: 0;
   max-width: 60%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-8);
   object-fit: contain;
 }
 
@@ -77,7 +65,7 @@
   display: flex;
   flex: 0 1 27rem;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-16);
   min-width: 0;
   max-height: 100%;
 }
@@ -98,8 +86,8 @@
 .range-picker-list p {
   display: flex;
   justify-content: space-between;
-  margin: 0 0 0.5rem;
-  font-size: 0.9rem;
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-14);
 }
 
 .range-picker-list p span {
@@ -108,7 +96,7 @@
 
 .range-picker-list ol {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-8);
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -118,18 +106,16 @@
 .range-picker-list li {
   display: flex;
   align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   background: var(--surface);
 }
 
 .range-picker-list li.current {
-  border-color: var(--accent);
   background: var(--raised);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.range-picker-row,
-.range-picker-remove {
+.range-picker-row {
   border: 0;
   background: transparent;
   color: inherit;
@@ -141,10 +127,10 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.9rem;
+  gap: var(--space-16);
   min-width: 0;
-  padding: 0.5rem;
-  border-radius: 8px;
+  padding: var(--space-8);
+  border-radius: var(--radius-8);
   font-variant-numeric: tabular-nums;
   text-align: left;
 }
@@ -153,7 +139,7 @@
   flex: none;
   width: 2.5rem;
   height: 3.5rem;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
 }
 
 .range-picker-row > span:nth-child(2) {
@@ -161,26 +147,19 @@
 }
 
 .range-picker-remove {
-  flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-right: 0.25rem;
+  margin-right: var(--space-4);
 }
 
 .range-picker-actions {
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.range-picker-actions .quiet-button {
-  min-height: 2.5rem;
+  gap: var(--space-8);
 }
 
 .range-picker-foot {
   flex: none;
-  padding: 0.9rem 2rem 1rem;
+  padding: var(--space-16) var(--space-32) var(--space-16);
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
@@ -188,24 +167,25 @@
 .range-picker-play {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.9rem;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
 }
 
 .range-picker-play button {
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--button-large);
+  height: var(--button-large);
   padding: 0;
-  border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--raised);
   color: inherit;
   cursor: pointer;
+  border: none;
 }
 
 .range-picker-time {
   font-variant-numeric: tabular-nums;
+  flex: none;
 }
 
 /* コマを並べた帯。高さは RangePicker.vue の STRIP_HEIGHT と同じ値 */
@@ -254,12 +234,12 @@
 
 .range-edge.start {
   right: 100%;
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--radius-8) 0 0 var(--radius-8);
 }
 
 .range-edge.end {
   left: 100%;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-8) var(--radius-8) 0;
 }
 
 .range-edge::after {
@@ -319,9 +299,9 @@
 .range-ticks {
   position: relative;
   height: 1.2rem;
-  margin-top: 0.6rem;
+  margin-top: var(--space-8);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-12);
   font-variant-numeric: tabular-nums;
 }
 
@@ -336,22 +316,23 @@
 /* 狭い画面では、プレビューの下に選んだところを並べ、真ん中の部分だけをスクロールする */
 @media (max-width: 48rem) {
   .range-picker-head {
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    gap: var(--space-8);
+    padding: var(--space-8) var(--space-12);
+  }
+
+  .range-picker-head > :is(.button-quiet, .button-primary) {
+    flex: none;
+    padding-inline: var(--space-8);
   }
 
   .range-picker-head h2 {
-    font-size: 0.95rem;
-  }
-
-  .range-picker-done {
-    padding: 0 0.9rem;
+    font-size: var(--text-14);
   }
 
   .range-picker-stage {
     flex-direction: column;
     justify-content: flex-start;
-    padding: 0.75rem 1rem;
+    padding: var(--space-12) var(--space-16);
     overflow-y: auto;
   }
 
@@ -368,6 +349,6 @@
   }
 
   .range-picker-foot {
-    padding: 0.75rem 1.5rem 0.75rem;
+    padding: var(--space-12) var(--space-24) var(--space-12);
   }
 }

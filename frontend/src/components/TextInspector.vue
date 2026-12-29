@@ -156,20 +156,20 @@ const applyLabel = computed(() => {
             <input type="checkbox" :checked="style.shadow === true" @change="setStyle({ ...style, shadow: ($event.target as HTMLInputElement).checked })" />
             {{ t({ en: 'Shadow around the text', ja: '文字の周りの影' }) }}
           </label>
-          <button v-if="ownStyle" type="button" class="link" @click="setStyle(null)">
+          <button v-if="ownStyle" type="button" class="button-quiet" @click="setStyle(null)">
             {{ subtitle && manyTracks ? t({ en: "Back to the track's look", ja: '段の見た目に戻す' }) : t({ en: 'Back to the default look', ja: 'はじめの見た目に戻す' }) }}
           </button>
         </details>
       </div>
-      <button v-if="subtitle" type="button" class="quiet-button wide" @click="applyLookToTrack(subtitle.subtitle, style)">{{ applyLabel }}</button>
+      <button v-if="subtitle" type="button" class="button wide" @click="applyLookToTrack(subtitle.subtitle, style)">{{ applyLabel }}</button>
     </template>
 
     <template v-if="subtitle">
       <template v-if="position">
-        <button type="button" class="quiet-button wide" @click="usePlaceForTrack(subtitle.subtitle)">
+        <button type="button" class="button wide" @click="usePlaceForTrack(subtitle.subtitle)">
           {{ manyTracks ? t({ en: 'Use this place for the whole track', ja: 'この場所を段全体に使う' }) : t({ en: 'Use this place for all subtitles', ja: 'この場所を字幕すべてに使う' }) }}
         </button>
-        <button type="button" class="link" @click="change({ position: null })">
+        <button type="button" class="button-quiet" @click="change({ position: null })">
           {{ manyTracks ? t({ en: "Back to the track's place", ja: '段の場所に戻す' }) : t({ en: 'Back to the usual place', ja: 'いつもの場所に戻す' }) }}
         </button>
       </template>
@@ -191,10 +191,10 @@ const applyLabel = computed(() => {
         />
       </details>
     </template>
-    <button v-else-if="position" type="button" class="link" @click="change({ position: null })">{{ t({ en: 'Back to the usual place', ja: '決まった場所に戻す' }) }}</button>
+    <button v-else-if="position" type="button" class="button-quiet" @click="change({ position: null })">{{ t({ en: 'Back to the usual place', ja: '決まった場所に戻す' }) }}</button>
 
     <div class="side-actions">
-      <button type="button" class="quiet-button danger" @click="remove(text.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+      <button type="button" class="button danger" @click="remove(text.key)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
     </div>
     <div v-if="subtitle && contentOf(text).trim() !== ''" :key="text.key" class="side-ai"><SpeechAi :targets="[subtitle.subtitle]" /></div>
   </template>

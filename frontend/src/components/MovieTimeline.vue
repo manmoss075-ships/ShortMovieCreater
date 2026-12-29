@@ -575,7 +575,7 @@ function videoTitle(clip: VideoClip): string {
             <span class="movie-track-volume" :title="volumeLabel()">
               <button
                 type="button"
-                class="plain"
+                class="button-icon"
                 :aria-label="originalVolume > 0 ? t({ en: 'Mute the original sound', ja: 'もとの音を消す' }) : t({ en: 'Unmute the original sound', ja: 'もとの音を戻す' })"
                 :aria-pressed="originalVolume === 0"
                 @click="toggleMute"
@@ -710,7 +710,7 @@ function videoTitle(clip: VideoClip): string {
           <div class="movie-head movie-subtitle-head">
             <button
               type="button"
-              :class="['plain', { selected: trackKey(track.id) === selectedKey }]"
+              :class="['movie-track-name', { selected: trackKey(track.id) === selectedKey }]"
               :aria-pressed="trackKey(track.id) === selectedKey"
               :title="t({ en: `${trackName(track)}: name, look and place of this track`, ja: `${trackName(track)}: この段の名前・見た目・場所を変える` })"
               @click="emit('select', trackKey(track.id))"

@@ -453,7 +453,7 @@ function formatDate(value: string): string {
 
 <template>
   <section class="beat-maker">
-    <button type="button" class="link" @click="goBack">
+    <button type="button" class="button-quiet" @click="goBack">
       {{ fromProject ? t({ en: '‹ Back to the project', ja: '‹ 作品に戻る' }) : t({ en: '‹ Back to assets', ja: '‹ 素材に戻る' }) }}
     </button>
     <h2>Beat Editor</h2>
@@ -553,7 +553,7 @@ function formatDate(value: string): string {
           </label>
           <button
             type="button"
-            class="plain"
+            class="button"
             :disabled="beat.patterns.length >= MAX_PATTERNS"
             :title="t({ en: 'Copy this pattern and place it at the end of its track', ja: 'このパターンを複製して、Track の後ろに置く' })"
             @click="duplicatePattern(editing.id)"
@@ -562,13 +562,13 @@ function formatDate(value: string): string {
           </button>
           <button
             type="button"
-            class="plain"
+            class="button"
             :title="t({ en: 'Place this pattern at the end of its track', ja: 'このパターンを Track の後ろに置く' })"
             @click="placePattern(editing.id)"
           >
             {{ t({ en: 'Place at end', ja: '後ろに置く' }) }}
           </button>
-          <button type="button" class="link danger" @click="confirmRemovePattern(editing)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+          <button type="button" class="button-quiet danger" @click="confirmRemovePattern(editing)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
         </template>
       </div>
 
@@ -578,13 +578,13 @@ function formatDate(value: string): string {
           {{ t({ en: 'Selected:', ja: '選んでいる Clip：' }) }}
           <strong>{{ selectedClip.pattern?.name ?? selectedClip.audioName }}</strong>
         </span>
-        <button v-if="selectedClip.pattern" type="button" class="plain" @click="editPattern(selectedClip.pattern.id)">
+        <button v-if="selectedClip.pattern" type="button" class="button" @click="editPattern(selectedClip.pattern.id)">
           {{ t({ en: 'Edit pattern', ja: 'パターンを編集' }) }}
         </button>
-        <button type="button" class="plain" :title="t({ en: 'Duplicate (⌘/Ctrl+D)', ja: '複製（⌘/Ctrl+D）' })" @click="duplicateClip(selectedClip.clip.id)">
+        <button type="button" class="button" :title="t({ en: 'Duplicate (⌘/Ctrl+D)', ja: '複製（⌘/Ctrl+D）' })" @click="duplicateClip(selectedClip.clip.id)">
           {{ t({ en: 'Duplicate', ja: '複製' }) }}
         </button>
-        <button type="button" class="link danger" :title="t({ en: 'Delete (Delete key)', ja: '消す（Delete キー）' })" @click="removeClip(selectedClip.clip.id)">
+        <button type="button" class="button-quiet danger" :title="t({ en: 'Delete (Delete key)', ja: '消す（Delete キー）' })" @click="removeClip(selectedClip.clip.id)">
           {{ t({ en: 'Delete', ja: '消す' }) }}
         </button>
         <span class="beat-clip-bar-hint">{{
@@ -607,8 +607,8 @@ function formatDate(value: string): string {
             })
           }}
         </span>
-        <button type="button" class="plain" @click="openExport">{{ t({ en: 'Export this range', ja: 'この範囲を書き出す' }) }}</button>
-        <button type="button" class="link" :title="t({ en: 'Esc also works', ja: 'Esc キーでも' })" @click="selectRange(null)">
+        <button type="button" class="button" @click="openExport">{{ t({ en: 'Export this range', ja: 'この範囲を書き出す' }) }}</button>
+        <button type="button" class="button-quiet" :title="t({ en: 'Esc also works', ja: 'Esc キーでも' })" @click="selectRange(null)">
           {{ t({ en: 'Clear selection', ja: '選ぶのをやめる' }) }}
         </button>
         <span class="beat-clip-bar-hint">{{
@@ -627,7 +627,7 @@ function formatDate(value: string): string {
             ja: `素材の無い Audio Clip が${missingClipIds.length}個あります（鳴りません）。保存する前に消してください。`,
           })
         }}
-        <button type="button" class="link danger" @click="removeMissingClips">
+        <button type="button" class="button-quiet inline danger" @click="removeMissingClips">
           {{ t({ en: 'Remove clips without assets', ja: '素材の無い Clip を消す' }) }}
         </button>
       </p>
@@ -1019,7 +1019,7 @@ function formatDate(value: string): string {
     </div>
 
     <div class="beat-actions">
-      <button type="button" :disabled="saving" @click="save()">
+      <button type="button" class="button-primary" :disabled="saving" @click="save()">
         {{
           saving
             ? t({ en: 'Saving…', ja: '保存中…' })
@@ -1028,11 +1028,11 @@ function formatDate(value: string): string {
               : t({ en: 'Save', ja: '保存' })
         }}
       </button>
-      <button v-if="beatId" type="button" class="plain" :disabled="saving" @click="save(true)">
+      <button v-if="beatId" type="button" class="button" :disabled="saving" @click="save(true)">
         {{ t({ en: 'Save as new beat', ja: '別のビートとして保存' }) }}
       </button>
-      <button type="button" class="plain" @click="startNew">{{ t({ en: 'New beat', ja: '新しいビート' }) }}</button>
-      <button type="button" class="plain beat-export-open" @click="openExport">{{ t({ en: 'Export', ja: '出力' }) }}</button>
+      <button type="button" class="button" @click="startNew">{{ t({ en: 'New beat', ja: '新しいビート' }) }}</button>
+      <button type="button" class="button beat-export-open" @click="openExport">{{ t({ en: 'Export', ja: '出力' }) }}</button>
     </div>
 
     <!-- 書き出しの設定は「出力」を押したときだけ開く -->
@@ -1117,8 +1117,8 @@ function formatDate(value: string): string {
         <p v-if="exportProblem" class="note">{{ exportProblem }}</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="beat-export-actions">
-          <button type="button" class="plain" :disabled="exporting" @click="closeExport">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
-          <button type="submit" :disabled="exporting || exportProblem !== ''">
+          <button type="button" class="button" :disabled="exporting" @click="closeExport">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+          <button type="submit" class="button-primary" :disabled="exporting || exportProblem !== ''">
             {{ exporting ? t({ en: 'Exporting…', ja: '書き出し中…' }) : t({ en: 'Export', ja: '書き出す' }) }}
           </button>
         </div>
@@ -1138,12 +1138,12 @@ function formatDate(value: string): string {
         }}
       </p>
       <input ref="audioFile" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" :accept="ACCEPT_AUDIO" @change="onAudioFile" />
-      <button type="button" class="plain" @click="audioFile?.click()">
+      <button type="button" class="button" @click="audioFile?.click()">
         {{ t({ en: 'Upload audio (MP3, WAV, M4A, AAC, OGG)', ja: '音声をアップロード（MP3・WAV・M4A・AAC・OGG）' }) }}
       </button>
       <AssetGrid v-if="audioTrackId" :key="audioDialogKey" kind="audio" @pick="chooseAudio" />
       <div class="beat-export-actions">
-        <button type="button" class="plain" @click="audioDialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+        <button type="button" class="button" @click="audioDialog?.close()">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
       </div>
     </dialog>
 
@@ -1160,8 +1160,8 @@ function formatDate(value: string): string {
           <span class="beat-list-name">{{ beat.name }}</span>
           <span class="beat-list-meta">{{ beatMeta(beat) }}</span>
         </span>
-        <button type="button" class="link" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
-        <button type="button" class="link danger" @click="remove(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
+        <button type="button" class="button-quiet" @click="openBeat(beat.id)">{{ t({ en: 'Open', ja: '開く' }) }}</button>
+        <button type="button" class="button-quiet danger" @click="remove(beat.id, beat.name)">{{ t({ en: 'Delete', ja: '削除' }) }}</button>
       </li>
     </ul>
   </section>

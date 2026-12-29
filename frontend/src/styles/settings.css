@@ -1,7 +1,7 @@
 /* 設定の画面と、その中の「使い方」 */
 
 .settings-section {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-24);
 }
 
 /* 設定のページの中のタブ（全般・使い方） */
@@ -10,18 +10,18 @@
 }
 
 .settings-tabs {
-  margin: 0 0 1.5rem;
+  margin: 0 0 var(--space-24);
 }
 
 .settings-page h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-16);
 }
 
 .connection {
   display: flex;
   align-items: baseline;
-  gap: 1rem;
+  gap: var(--space-16);
   margin: 0;
 }
 
@@ -29,20 +29,20 @@
 
 .guide-page h3 {
   margin: 0;
-  padding-bottom: 0.4rem;
+  padding-bottom: var(--space-8);
   border-bottom: 1px solid var(--line);
-  font-size: 1.25rem;
+  font-size: var(--text-20);
 }
 
 .guide-lead {
-  margin: 0.5rem 0 1rem;
-  font-size: 0.9rem;
+  margin: var(--space-8) 0 var(--space-16);
+  font-size: var(--text-14);
   color: var(--muted);
 }
 
 .guide-steps {
   display: grid;
-  gap: 1.75rem;
+  gap: var(--space-24);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -51,9 +51,9 @@
 .guide-step h4 {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-8);
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--text-16);
 }
 
 /* 手順の番号。目で追いやすいよう、丸で大きく出す */
@@ -66,11 +66,11 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 1rem;
+  font-size: var(--text-16);
 }
 
 .guide-step p {
-  margin: 0.4rem 0 0.75rem 2.6rem;
+  margin: var(--space-8) 0 var(--space-12) var(--space-32);
 }
 
 .guide-step img {
@@ -78,5 +78,6 @@
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-8);
+  box-sizing: border-box;
 }

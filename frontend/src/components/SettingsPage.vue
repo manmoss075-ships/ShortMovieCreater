@@ -54,7 +54,7 @@ onMounted(load)
         <h3>{{ t({ en: 'App status', ja: 'アプリの状態' }) }}</h3>
         <p class="connection">
           <span :class="['status', api]">{{ t(API_STATE_LABELS[api]) }}</span>
-          <button type="button" class="link" :disabled="api === 'checking'" @click="check">
+          <button type="button" class="button-quiet" :disabled="api === 'checking'" @click="check">
             {{ t({ en: 'Check again', ja: '確認し直す' }) }}
           </button>
         </p>
@@ -103,7 +103,7 @@ onMounted(load)
           </label>
         </fieldset>
 
-        <button type="submit" :disabled="loading || saving || !changed" :aria-busy="loading || saving">
+        <button type="submit" class="button-primary" :disabled="loading || saving || !changed" :aria-busy="loading || saving">
           {{ saving ? t({ en: 'Saving…', ja: '保存中…' }) : t({ en: 'Save', ja: '保存' }) }}
         </button>
       </form>

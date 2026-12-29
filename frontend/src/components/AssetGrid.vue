@@ -189,15 +189,14 @@ function openAssets(event: MouseEvent) {
         :aria-label="t({ en: 'Filter by name', ja: '名前で絞り込む' })"
         @keydown.enter.prevent
       />
-      <span v-if="availableKinds.length > 1" class="asset-kinds" role="group" :aria-label="t({ en: 'Type', ja: '種類' })">
-        <button type="button" :class="['plain', { selected: kindFilter === null }]" :aria-pressed="kindFilter === null" @click="chosenKind = null">
+      <span v-if="availableKinds.length > 1" class="asset-kinds segments" role="group" :aria-label="t({ en: 'Type', ja: '種類' })">
+        <button type="button" :aria-pressed="kindFilter === null" @click="chosenKind = null">
           {{ t({ en: 'All', ja: 'すべて' }) }}
         </button>
         <button
           v-for="option in availableKinds"
           :key="option"
           type="button"
-          :class="['plain', { selected: kindFilter === option }]"
           :aria-pressed="kindFilter === option"
           @click="chosenKind = option"
         >
@@ -206,8 +205,8 @@ function openAssets(event: MouseEvent) {
       </span>
       <small aria-live="polite">{{ loading ? t({ en: 'Loading…', ja: '読み込み中…' }) : countLabel() }}</small>
       <span class="grid-links">
-        <a v-if="!manage" href="#/assets" @click.prevent="openAssets">{{ t({ en: 'Manage assets', ja: '素材を整理する' }) }}</a>
-        <button type="button" class="link" :disabled="loading" @click="reload">
+        <a v-if="!manage" class="button-quiet" href="#/assets" @click.prevent="openAssets">{{ t({ en: 'Manage assets', ja: '素材を整理する' }) }}</a>
+        <button type="button" class="button-quiet" :disabled="loading" @click="reload">
           {{ t({ en: 'Reload', ja: '再読み込み' }) }}
         </button>
       </span>
@@ -216,7 +215,7 @@ function openAssets(event: MouseEvent) {
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="matched.length > 0 && shown.length === 0" class="placeholder">
       {{ noMatchLabel() }}
-      <button type="button" class="link" @click="clearFilter">{{ t({ en: 'Clear the filter', ja: '絞り込みをやめる' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="clearFilter">{{ t({ en: 'Clear the filter', ja: '絞り込みをやめる' }) }}</button>
     </p>
     <p v-if="!loading && matched.length === 0 && !error" class="placeholder">
       {{
@@ -273,14 +272,14 @@ function openAssets(event: MouseEvent) {
         </span>
         <audio v-if="asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
         <span v-if="manage" class="library-meta">{{ t(ASSET_KIND_LABELS[asset.kind]) }}</span>
-        <button v-if="manage" type="button" class="quiet-button" :disabled="busy" @click="emit('pick', asset)">
+        <button v-if="manage" type="button" class="button" :disabled="busy" @click="emit('pick', asset)">
           {{ t({ en: 'New project with this', ja: 'この素材で作品を作る' }) }}
         </button>
         <span v-if="manage" class="library-actions">
           <a
             :href="asset.url"
             download
-            class="icon-button"
+            class="button-icon"
             :title="t({ en: 'Download', ja: 'ダウンロード' })"
             :aria-label="t({ en: 'Download', ja: 'ダウンロード' })"
           >
@@ -290,7 +289,7 @@ function openAssets(event: MouseEvent) {
           </a>
           <button
             type="button"
-            class="icon-button"
+            class="button-icon"
             :title="t({ en: 'Rename', ja: '名前を変える' })"
             :aria-label="t({ en: 'Rename', ja: '名前を変える' })"
             :aria-pressed="renamingId === asset.id"
@@ -302,7 +301,7 @@ function openAssets(event: MouseEvent) {
           </button>
           <button
             type="button"
-            class="icon-button danger"
+            class="button-icon danger"
             :title="t({ en: 'Delete', ja: '削除' })"
             :aria-label="t({ en: 'Delete', ja: '削除' })"
             @click="remove(asset)"

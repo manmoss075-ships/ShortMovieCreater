@@ -45,7 +45,7 @@ function meta(video: Video): string {
   <aside class="export-panel" :aria-label="t({ en: 'Export', ja: '書き出し' })">
     <div class="export-head">
       <h2>{{ t({ en: 'Export', ja: '書き出し' }) }}</h2>
-      <button type="button" class="link" @click="panelOpen = false">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+      <button type="button" class="button-quiet" @click="panelOpen = false">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
     </div>
 
     <div v-if="exporting" class="export-progress">
@@ -57,11 +57,11 @@ function meta(video: Video): string {
         }}</template
         >{{ t({ en: 'You can keep editing.', ja: 'このまま編集を続けられます。' }) }}
       </p>
-      <button v-if="job?.status === 'running'" type="button" class="quiet-button" @click="onCancel">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+      <button v-if="job?.status === 'running'" type="button" class="button" @click="onCancel">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
     </div>
     <div v-else-if="failure" class="export-progress">
       <p class="error" role="alert">{{ t(failure) }}</p>
-      <button type="button" class="quiet-button" :disabled="!canMake" @click="start">{{ t({ en: 'Try again', ja: 'もう一度' }) }}</button>
+      <button type="button" class="button" :disabled="!canMake" @click="start">{{ t({ en: 'Try again', ja: 'もう一度' }) }}</button>
     </div>
     <p v-else-if="justFinished" class="export-done" role="status">{{ t({ en: 'Exported.', ja: '書き出しました。' }) }}</p>
     <p v-if="removeError" class="error" role="alert">{{ removeError }}</p>
@@ -78,8 +78,8 @@ function meta(video: Video): string {
             <small>{{ meta(video) }}</small>
           </span>
           <span class="export-actions">
-            <a :href="video.url" download class="quiet-button">{{ t({ en: 'Save', ja: '保存' }) }}</a>
-            <button type="button" class="link" :disabled="removing" @click="onRemove(video)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
+            <a :href="video.url" download class="button">{{ t({ en: 'Save', ja: '保存' }) }}</a>
+            <button type="button" class="button-quiet" :disabled="removing" @click="onRemove(video)">{{ t({ en: 'Delete', ja: '消す' }) }}</button>
           </span>
         </li>
       </ul>

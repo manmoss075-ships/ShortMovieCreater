@@ -42,16 +42,16 @@ function onStop() {
           })
         }}
       </p>
-      <button type="button" class="link" @click="onStop">{{ t({ en: 'Stop waiting', ja: '待つのをやめる' }) }}</button>
+      <button type="button" class="button-quiet inline" @click="onStop">{{ t({ en: 'Stop waiting', ja: '待つのをやめる' }) }}</button>
     </div>
     <template v-else>
       <p v-if="latest?.status === 'failed'" class="error" role="alert">
         {{ t({ en: 'The AI could not edit this video.', ja: 'AIはこの動画を直せませんでした。' }) }} {{ latest.error }}
-        <button type="button" class="link" @click="removeJob(latest.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
+        <button type="button" class="button-quiet inline" @click="removeJob(latest.id)">{{ t({ en: 'Close', ja: '閉じる' }) }}</button>
       </p>
       <p v-else-if="made" role="status">
         {{ t({ en: 'The edited video is ready.', ja: '直した動画ができました。' }) }}
-        <button type="button" class="link" @click="openVideo(made.id)">{{ t({ en: 'Watch it', ja: '直した動画を見る' }) }}</button>
+        <button type="button" class="button-quiet inline" @click="openVideo(made.id)">{{ t({ en: 'Watch it', ja: '直した動画を見る' }) }}</button>
       </p>
       <label class="side-field">
         <span class="side-label">{{ t({ en: 'What to change', ja: 'どこをどう直すか' }) }}</span>
