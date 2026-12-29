@@ -12,8 +12,16 @@ const renamed = ref<Asset | null>(null)
 const removed = ref<Asset | null>(null)
 // 最後に元に戻した素材。ほかの画面で開いたままの一覧にも、もとの位置に出す
 const restored = ref<Asset | null>(null)
-// 削除した・元に戻した回数。古い応答で新しい一覧を上書きしないために使う
+// 最後に足した素材（素材の画面に落としたファイルなど）
+const added = ref<Asset | null>(null)
+// 足した・削除した・元に戻した回数。古い応答で新しい一覧を上書きしないために使う
 let edits = 0
+
+// 保存したばかりの素材を、開いているどの一覧にも出す
+export function addToLibrary(asset: Asset) {
+  edits++
+  added.value = asset
+}
 
 // 保存してある素材（アップロードしたもの、YouTubeから取り込んだものなど）の一覧。新しい順
 export function useAssetLibrary() {
@@ -35,6 +43,10 @@ export function useAssetLibrary() {
     if (asset) library.value = putByDate(library.value, asset, (a) => a.created_at)
   })
 
+  watch(added, (asset) => {
+    if (asset) library.value = putByDate(library.value, asset, (a) => a.created_at)
+  })
+
   async function reload() {
     const editsBefore = edits
     loading.value = true
@@ -42,7 +54,7 @@ export function useAssetLibrary() {
     try {
       const res = await fetch('/api/assets')
       const body: unknown = await res.json().catch(() => null)
-      // 待っている間に削除した・元に戻したなら、この応答には入っていないかもしれないので読み直す
+      // 待っている間に足した・削除した・元に戻したなら、この応答には入っていないかもしれないので読み直す
       if (editsBefore !== edits) {
         await reload()
         return

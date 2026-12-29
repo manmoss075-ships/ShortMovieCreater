@@ -11,6 +11,7 @@ import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectAi } from '../composables/useProjectAi.ts'
 import { useProjectExport } from '../composables/useProjectExport.ts'
 import { useUndoNotice } from '../composables/useUndoNotice.ts'
+import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useFrameRest } from '../composables/useVideoFrames.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
 import { useVisibleHeight } from '../composables/useVisibleHeight.ts'
@@ -53,6 +54,7 @@ const {
   redo,
   cutHistory,
   checkSources,
+  dropFiles,
 } = useMovieEditor()
 const { source, closeSource, textFocusKey, sheetOpen } = useEditorPanels()
 const { load: loadLayoutInfo } = useLayoutInfo()
@@ -71,6 +73,9 @@ useFrameRest(() => preview.playing.value)
 watch([picking, playingVideo], ([pick, video]) => {
   if (pick || video) preview.pause()
 })
+
+// 画面のどこにファイルを落としても足す。タイムラインの上だけは、落とした位置に足す（EditorBottom.vue）
+useFileDrop(() => tab.value === 'project', (files) => void dropFiles(files))
 
 const { onEditWheel } = useEditCuts(cutHistory)
 const { height: visibleHeight, keyboard } = useVisibleHeight()

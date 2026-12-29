@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale.ts'
 import { useDraftMoves } from '../composables/useDraftMoves.ts'
+import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { useProjects } from '../composables/useProjects.ts'
@@ -68,41 +69,7 @@ function onFiles(event: Event) {
   input.value = ''
 }
 
-const dragging = ref(false)
-
-function hasFiles(event: DragEvent): boolean {
-  return tab.value === 'projects' && (event.dataTransfer?.types.includes('Files') ?? false)
-}
-
-function onDragOver(event: DragEvent) {
-  if (!hasFiles(event)) return
-  // 止めないと、落としたファイルをブラウザーが開いてしまう
-  event.preventDefault()
-  dragging.value = true
-}
-
-function onDragLeave(event: DragEvent) {
-  // 画面の外に出たときだけ（中の要素の間を移ったときは relatedTarget がある）
-  if (event.relatedTarget === null) dragging.value = false
-}
-
-function onDrop(event: DragEvent) {
-  dragging.value = false
-  if (!hasFiles(event)) return
-  event.preventDefault()
-  void startFromFiles([...(event.dataTransfer?.files ?? [])])
-}
-
-onMounted(() => {
-  window.addEventListener('dragover', onDragOver)
-  window.addEventListener('dragleave', onDragLeave)
-  window.addEventListener('drop', onDrop)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('dragover', onDragOver)
-  window.removeEventListener('dragleave', onDragLeave)
-  window.removeEventListener('drop', onDrop)
-})
+const { dragging } = useFileDrop(() => tab.value === 'projects', (files) => void startFromFiles(files))
 
 // ---- YouTube・AI から始める
 
