@@ -15,7 +15,8 @@ export const VIDEO_KIND_LABELS: Record<VideoKind, Localized> = {
   ai_edit: { en: 'AI video (edited)', ja: 'AI動画（修正）' },
   layout: { en: 'Vertical video', ja: '縦型の動画' },
   movie: { en: 'Exported video', ja: '書き出した動画' },
-  unknown: { en: 'Unknown type', ja: '種類不明' },
+  // 種類を残していない前の動画
+  unknown: { en: 'Video', ja: '動画' },
 }
 
 // 作った動画の名前。無ければ、保存した日時を名前の代わりにする

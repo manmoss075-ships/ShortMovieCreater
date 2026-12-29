@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MAX_PROJECT_TITLE_LENGTH, projectTitleOf } from '../src/modules/project.ts'
+import { MAX_PROJECT_TITLE_LENGTH, projectStatus, projectTitleOf } from '../src/modules/project.ts'
 
 test('作品の名前から、動画・画像・音声の拡張子を除く', () => {
   assert.equal(projectTitleOf('冬の海.mov'), '冬の海')
@@ -17,4 +17,10 @@ test('拡張子ではない点は残す', () => {
 
 test('長い名前は、付けられる長さに切る', () => {
   assert.equal(projectTitleOf(`${'あ'.repeat(300)}.mp4`).length, MAX_PROJECT_TITLE_LENGTH)
+})
+
+test('書き出しの状態は、書き出していない・書き出した・書き出したあとに変えた、の3つ', () => {
+  assert.equal(projectStatus({ exports: [], changed: false }).ja, '編集中')
+  assert.equal(projectStatus({ exports: ['a'], changed: false }).ja, '書き出し済み')
+  assert.equal(projectStatus({ exports: ['a'], changed: true }).ja, '変更あり')
 })

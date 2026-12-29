@@ -4,29 +4,27 @@ import { useLocale } from '../composables/useLocale.ts'
 import { useDraftMoves } from '../composables/useDraftMoves.ts'
 import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
-import { useProjectActions } from '../composables/useProjectActions.ts'
+import { NOT_SAVED, useProjectActions } from '../composables/useProjectActions.ts'
+import { useProjectEditor } from '../composables/useProjectEditor.ts'
 import { useProjects } from '../composables/useProjects.ts'
 import { useProjectStart } from '../composables/useProjectStart.ts'
-import { useSavedScripts } from '../composables/useSavedScripts.ts'
 import { useVideoLibrary } from '../composables/useVideoLibrary.ts'
-import { ACCEPT } from '../modules/asset.ts'
+import { searchKey } from '../modules/asset.ts'
 import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
-import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
-import AiStart from './AiStart.vue'
+import { videoName } from '../modules/video.ts'
 import AppIcon from './AppIcon.vue'
 import ImportCard from './ImportCard.vue'
 import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
 import VideoGrid from './VideoGrid.vue'
-import YoutubeImport from './YoutubeImport.vue'
 
-// 作品の一覧。上に新しい作品の始め方、下に作品を並べる
+// 作った作品と、書き出した動画の一覧。探して開くだけの画面で、新しい作品は「制作」で作る
 const { projects, loaded, loadError, reload } = useProjects()
-const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
-const { creating, startError, uploading, imports, startFromFiles, startFromImport } = useProjectStart()
+const { videos, loaded: videosLoaded, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
+const { startError, imports, startFromFiles } = useProjectStart()
+const { startNew } = useProjectEditor()
 const { error: actionError } = useProjectActions()
 const { moveError, moveDrafts } = useDraftMoves()
-const { reload: reloadScripts } = useSavedScripts()
 const { tab } = useNavigation()
 const { t } = useLocale()
 
@@ -34,7 +32,6 @@ const { t } = useLocale()
 function onOpen() {
   void reload()
   void reloadVideos()
-  void reloadScripts()
   void moveDrafts()
 }
 watch(
@@ -49,74 +46,49 @@ watch(() => videos.value.map((video) => video.id).join(), () => void reload())
 
 // ---- 一覧
 
+// 作品と、書き出した動画のどちらを並べるか
+const view = ref<'projects' | 'videos'>('projects')
 const query = ref('')
 const shown = computed(() => filterProjects(projects.value, query.value, (project) => project.title || t(UNTITLED_PROJECT)))
-// 作品になっていない動画。作品を消した動画も、ここから開けるようにする
-const otherVideos = computed(() => {
-  if (!loaded.value) return []
-  const ids = new Set(projects.value.map((project) => project.id))
-  return videos.value.filter((video) => video.project_id === null || !ids.has(video.project_id))
+// 書き出した動画と、AIで作った動画。作品を消したあとの動画も、ここから開ける
+const shownVideos = computed(() => {
+  const key = searchKey(query.value)
+  return videos.value.filter((video) => searchKey(videoName(video)).includes(key))
 })
 
-// ---- ファイルから始める。画面のどこに置いてもよい
+// ---- 新しい作品
 
-const fileInput = ref<HTMLInputElement | null>(null)
+// 画面に置いたファイルは、制作の画面に移って新しい作品にする
+useFileDrop(() => tab.value === 'projects', (files) => void startFromFiles(files))
 
-function onFiles(event: Event) {
-  const input = event.target as HTMLInputElement
-  void startFromFiles([...(input.files ?? [])])
-  // 同じファイルをもう一度選べるように、選択を空に戻す
-  input.value = ''
+// 編集中の作品を保存している途中か
+const leaving = ref(false)
+
+async function onNew() {
+  if (leaving.value) return
+  leaving.value = true
+  actionError.value = null
+  if (!(await startNew())) actionError.value = NOT_SAVED
+  leaving.value = false
 }
-
-const { dragging } = useFileDrop(() => tab.value === 'projects', (files) => void startFromFiles(files))
-
-// ---- YouTube から始める
-
-// YouTube の動画の範囲を決めている間は、ほかの入口を隠す
-const choosingRange = ref(false)
 </script>
 
 <template>
   <section class="projects-page">
-    <h2>{{ t({ en: 'Make a new video', ja: '新しい動画を作る' }) }}</h2>
-    <div :class="['project-starts', { choosing: choosingRange }]">
-      <div v-show="!choosingRange" :class="['project-drop', { dragging }]">
-        <strong role="status">
-          {{
-            uploading
-              ? t({ en: `Uploading… (${uploading.current} of ${uploading.total})`, ja: `アップロード中…（${uploading.total}個中${uploading.current}個目）` })
-              : t({ en: 'Drop videos or photos here', ja: 'ここに動画や写真を置く' })
-          }}
-        </strong>
-        <input ref="fileInput" type="file" multiple hidden :accept="ACCEPT" @change="onFiles" />
-        <button type="button" class="button-primary" :disabled="creating" @click="fileInput?.click()">{{ t({ en: 'Choose files', ja: 'ファイルを選ぶ' }) }}</button>
+    <h2 class="visually-hidden">{{ t({ en: 'Projects', ja: '作品' }) }}</h2>
+    <div class="projects-head">
+      <div class="segments" role="group" :aria-label="t({ en: 'What to show', ja: '並べるもの' })">
+        <button type="button" :aria-pressed="view === 'projects'" @click="view = 'projects'">{{ t({ en: 'Projects', ja: '作品' }) }}</button>
+        <button type="button" :aria-pressed="view === 'videos'" @click="view = 'videos'">{{ t({ en: 'Exported videos', ja: '書き出した動画' }) }}</button>
       </div>
-      <div class="project-other-starts">
-        <div v-if="SHOW_YOUTUBE_IMPORT" class="project-start">
-          <h3>{{ t({ en: 'Import a YouTube video', ja: 'YouTubeの動画を取り込む' }) }}</h3>
-          <div class="script-form">
-            <YoutubeImport use="project" @editing="choosingRange = $event" @started="startFromImport" />
-          </div>
-        </div>
-        <AiStart v-show="!choosingRange" />
-      </div>
+      <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
+      <label class="project-search">
+        <AppIcon name="search" :size="16" />
+        <input v-model="query" type="search" :placeholder="t({ en: 'Search by name', ja: '名前で探す' })" :aria-label="t({ en: 'Search by name', ja: '名前で探す' })" />
+      </label>
+      <button type="button" class="button-primary" :disabled="leaving" @click="onNew"><AppIcon name="plus" />{{ t({ en: 'New project', ja: '新しく作る' }) }}</button>
     </div>
     <p v-if="startError" class="error" role="alert">{{ t(startError) }}</p>
-
-    <div class="projects-head">
-      <h2>{{ t({ en: 'Your projects', ja: '作った作品' }) }}</h2>
-      <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
-      <label v-if="projects.length > 0" class="project-search">
-        <AppIcon name="search" :size="16" />
-        <input
-          v-model="query"
-          type="search"
-          :placeholder="t({ en: 'Search by name', ja: '名前で探す' })"
-          :aria-label="t({ en: 'Search projects by name', ja: '作品を名前で探す' })"
-        />
-      </label>
-    </div>
     <p v-if="moveError" class="error" role="alert">
       {{ t({ en: 'Your earlier edit in this browser could not be turned into a project. It is still kept.', ja: 'このブラウザーに残っている前の編集を、作品に移せませんでした。編集は残っています。' }) }}
       {{ t(moveError) }}
@@ -129,22 +101,28 @@ const choosingRange = ref(false)
     </p>
     <p v-if="actionError" class="error" role="alert">{{ t(actionError) }}</p>
 
-    <p v-if="loaded && projects.length === 0 && imports.length === 0" class="placeholder">
-      {{ t({ en: 'Projects you make appear here', ja: '作った作品がここに並びます' }) }}
-    </p>
-    <p v-else-if="projects.length > 0 && shown.length === 0" class="placeholder">
-      {{ t({ en: 'No projects with that name', ja: 'この名前の作品はありません' }) }}
-    </p>
-    <ul class="project-grid">
-      <!-- 取り込み終わると作品になる -->
-      <ImportCard v-for="job in imports" :key="job.id" :job="job" />
-      <ProjectCard v-for="project in shown" :key="project.id" :project="project" />
-    </ul>
-
-    <p v-if="videosError" class="error" role="alert">{{ videosError }}</p>
-    <section v-if="otherVideos.length > 0" class="projects-videos">
-      <h2>{{ t({ en: 'Other finished videos', ja: 'そのほかの完成した動画' }) }}</h2>
-      <VideoGrid :videos="otherVideos" @pick="openVideo($event.id)" />
-    </section>
+    <template v-if="view === 'projects'">
+      <p v-if="loaded && projects.length === 0 && imports.length === 0" class="placeholder">
+        {{ t({ en: 'Projects you make appear here', ja: '作った作品がここに並びます' }) }}
+      </p>
+      <p v-else-if="projects.length > 0 && shown.length === 0" class="placeholder">
+        {{ t({ en: 'No projects with that name', ja: 'この名前の作品はありません' }) }}
+      </p>
+      <ul class="project-grid">
+        <!-- 取り込み終わると作品になる -->
+        <ImportCard v-for="job in imports" :key="job.id" :job="job" />
+        <ProjectCard v-for="project in shown" :key="project.id" :project="project" />
+      </ul>
+    </template>
+    <template v-else>
+      <p v-if="videosError" class="error" role="alert">{{ videosError }}</p>
+      <p v-else-if="videosLoaded && videos.length === 0" class="placeholder">
+        {{ t({ en: 'Videos you export appear here', ja: '書き出した動画がここに並びます' }) }}
+      </p>
+      <p v-else-if="videos.length > 0 && shownVideos.length === 0" class="placeholder">
+        {{ t({ en: 'No videos with that name', ja: 'この名前の動画はありません' }) }}
+      </p>
+      <VideoGrid :videos="shownVideos" @pick="openVideo($event.id)" />
+    </template>
   </section>
 </template>
