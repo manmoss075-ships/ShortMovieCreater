@@ -1,55 +1,68 @@
-/* ヘッダー（題字・タブ・通知）とフッター */
+/* ヘッダー（ロゴ・おもな画面・作品の名前と操作・使い方・設定・通知） */
 
-/* 上部の見出しとメニュー。スクロールしても画面の上に残す。
-   地と同じ色にして下端の線で区切り、題字とおもな画面（左）・通知（右）を1段に並べる */
+/* スクロールしても画面の上に残す、56px の1段。真ん中は、左右の幅が足りる限り画面の中央に置く */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 10;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center;
+  gap: var(--space-16);
   box-sizing: border-box;
   width: 100%;
+  height: 3.5rem;
   padding: 0 var(--space-24);
   background: var(--bg);
-  border-bottom: 1px solid var(--line);
 }
 
-.app-title {
+.header-start,
+.header-center,
+.header-end,
+.header-tools,
+.header-icons,
+.editor-name,
+.editor-tools {
   display: flex;
-  align-items: stretch;
-  gap: var(--space-24);
-  min-height: 4rem;
-}
-
-.app-title h1 {
-  display: flex;
-  flex: none;
   align-items: center;
-  gap: var(--space-8);
-  margin: 0;
-  font-size: var(--text-20);
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  min-width: 0;
 }
 
-/* 題字は作品の一覧へのリンク。リンクの色と下線は付けない */
-.home-link {
-  color: inherit;
-  text-decoration: none;
+.header-start {
+  gap: var(--space-16);
 }
 
-.app-title p {
+.header-end {
+  justify-content: flex-end;
+  gap: var(--space-16);
+}
+
+.header-icons {
+  gap: var(--space-4);
+}
+
+.app-header h1 {
   margin: 0;
+}
+
+.home-link,
+.home-link img {
+  display: block;
+}
+
+.header-back {
+  display: none;
 }
 
 /* つながらないときに「設定」に出す赤い印 */
 .alert-dot {
-  display: inline-block;
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
   width: 0.5rem;
   height: 0.5rem;
-  margin-left: var(--space-4);
   border-radius: 50%;
   background: var(--danger);
-  vertical-align: middle;
 }
 
 /* ベルの右上の未読の数 */
@@ -204,116 +217,33 @@
   color: var(--muted);
 }
 
-/* ベルは、右に寄せる */
-.app-header .header-links {
-  flex: none;
-}
+/* ---- メニューの説明・作った動画 */
 
-.app-header .notification-bell {
-  margin-left: auto;
-}
-
-/* 「設定」の歯車は、狭い画面でだけ出す */
-.tabs .gear {
-  display: none;
-}
-
-/* 狭い画面では題字を小さくして、タブを並べる幅を空ける。
-   64rem は、題字・リンク・ベルがふだんの大きさで1段に収まる幅 */
-@media (max-width: 64rem) {
-  .app-header {
-    padding: 0 var(--space-16);
-  }
-
-  .app-title {
-    gap: var(--space-12);
-    min-height: 3.25rem;
-  }
-
-  .app-title h1 {
-    font-size: var(--text-16);
-  }
-
-  /* .tab の定義より前にあるので、.tabs から指定して上書きする */
-  .tabs .tab {
-    padding: var(--space-8) var(--space-8);
+/* 狭い画面では、メニューの位置に関わらず画面の幅いっぱいに開き、右にはみ出さないようにする（位置の基準はヘッダーになる） */
+@media (max-width: 40rem) {
+  .app-header .menu {
+    position: static;
   }
 }
 
-/* さらに狭い画面では、「設定」を歯車にして、1段に収める。入りきらない題字は端を省く */
-@media (max-width: 48rem) {
-  .app-title {
-    gap: var(--space-4);
-  }
-
-  .app-title h1 {
-    flex: 0 1 auto;
-    min-width: 0;
-    font-size: var(--text-16);
-    letter-spacing: 0;
-  }
-
-  .app-title .home-link {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .app-header .tabs {
-    gap: 0;
-  }
-
-  .tabs .tab {
-    padding: var(--space-8);
-  }
-
-  .tabs .tab-settings .tab-label {
-    display: none;
-  }
-
-  .tabs .gear {
-    display: block;
-  }
-}
-
-/* 題字とアイコンの間を埋める。選んだタブの下線は、ヘッダーの下端に引く */
+/* おもな画面へのリンク。いる画面は、面を明るくして示す */
 .tabs {
   display: flex;
-  flex: 1;
   gap: var(--space-4);
-  min-width: 0;
-  /* 狭い画面では、タブの名前を折り返さずに横へ流す */
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .tab {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-8) var(--space-16);
+  min-height: var(--button);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-8);
   color: var(--muted);
+  font-size: var(--text-14);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   transition: color 0.15s;
-}
-
-/* 下線は両端を丸めた明るい帯。選ぶと左から伸びる */
-.tab::after {
-  position: absolute;
-  right: 0.5rem;
-  /* .tabs は横に流せるので枠の外は切り取られる。下線は枠の内側に置く */
-  bottom: 0;
-  left: 0.5rem;
-  height: 3px;
-  background: var(--accent);
-  border-radius: var(--radius-4);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.25s cubic-bezier(0.7, 0, 0.2, 1);
-  content: '';
 }
 
 .tab:hover {
@@ -321,60 +251,47 @@
 }
 
 .tab.selected {
+  background: var(--raised);
   color: var(--accent);
 }
 
-.tab.selected::after {
-  transform: none;
+/* 狭い画面。390px でも折り返さないように詰める */
+@media (max-width: 48rem) {
+  .app-header {
+    gap: var(--space-4);
+    padding: 0 var(--space-8);
+  }
+
+  .header-start,
+  .header-end {
+    gap: var(--space-4);
+  }
+
+  .header-icons {
+    gap: 0;
+  }
+
+  .tabs {
+    gap: 0;
+  }
+
+  .tab {
+    padding: 0 var(--space-8);
+  }
 }
 
-/* リンクは少ないので、横に流さない */
-.app-header .tabs {
-  overflow: visible;
-}
-
-/* フッター。題字と「ページの先頭へ」だけの静かな帯。スクロールが要らない画面では出さない（composables/usePageOverflow.ts） */
-.app-footer {
-  border-top: 1px solid var(--line);
-}
-
-/* 編集の画面は、窓の中に収まり、ページをスクロールしないので出さない */
-html:has(main.page-project .movie-page) .app-footer {
-  display: none;
-}
-
-.footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8) var(--space-24);
-  box-sizing: border-box;
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: var(--space-12) var(--space-16);
-  font-size: var(--text-12);
-  color: var(--muted);
-}
-
-.footer-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin: 0;
-  font-size: var(--text-14);
-  font-weight: 500;
-}
-
-/* 先頭へ戻るボタン。ロゴの反対の右端に置く */
-.footer-top {
-  margin-left: auto;
-}
-
-/* ---- メニューの説明・作った動画 */
-
-/* 狭い画面では、メニューの位置に関わらず画面の幅いっぱいに開き、右にはみ出さないようにする（位置の基準はヘッダーになる） */
+/* 作品を直している間は、名前と操作に幅を使い、行き先は「作品」へ戻るボタンだけにする */
 @media (max-width: 40rem) {
-  .app-header .menu {
-    position: static;
+  .app-header.editing {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .app-header.editing .header-back {
+    display: inline-flex;
+  }
+
+  .app-header.editing :is(h1, .tabs):not(.editor-name *),
+  .app-header.editing .header-icons {
+    display: none;
   }
 }

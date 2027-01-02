@@ -6,8 +6,8 @@ const { t } = useLocale()
 </script>
 
 <template>
-  <!-- 設定のページの中のタブとして出す。見出しはタブの名前が兼ねる -->
   <section class="guide-page">
+    <h2>{{ t({ en: 'Guide', ja: '使い方' }) }}</h2>
     <h3>{{ t(GUIDE_TITLE) }}</h3>
     <p class="guide-lead">{{ t(GUIDE_LEAD) }}</p>
     <ol class="guide-steps">

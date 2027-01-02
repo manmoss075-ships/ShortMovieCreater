@@ -1,63 +1,4 @@
-/* 作品の一覧の画面。始め方・作品のカード・作った動画の一覧 */
-
-/* 作った動画のカード。縦の動画がほとんどなので、縦長の枠に全体を収めて並べる */
-.video-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-16);
-  margin: var(--space-16) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.video-grid button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-8);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-14);
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
-}
-
-.video-grid .video-thumb {
-  overflow: hidden;
-  aspect-ratio: 9 / 16;
-  margin-bottom: var(--space-4);
-  border-radius: var(--radius-8);
-  outline: 2px solid transparent;
-  outline-offset: 1px;
-  background: #000;
-  transition: outline-color 0.15s;
-}
-
-.video-grid button:hover .video-thumb {
-  outline-color: color-mix(in srgb, var(--accent) 50%, transparent);
-}
-
-.video-grid video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.video-grid-name {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.video-grid small {
-  color: var(--muted);
-}
+/* 制作の始めの画面と、作品の一覧の画面。始め方・作品のカード */
 
 /* 作品の一覧。カードを並べるので、幅を広く使う */
 main.page-projects {
@@ -149,7 +90,6 @@ main.page-projects {
 }
 
 .project-idea input,
-.projects-head input,
 .project-card-rename input {
   box-sizing: border-box;
   min-width: 0;
@@ -167,10 +107,182 @@ main.page-projects {
 }
 
 .project-idea input:focus,
-.projects-head input:focus,
 .project-card-rename input:focus {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* ---- 制作の始めの画面。窓の高さいっぱいにファイルを置くところを広げ、下に「続きから」を並べる */
+main.page-new {
+  display: grid;
+  max-width: none;
+  padding: var(--space-16) var(--space-24);
+}
+
+.start-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.start-stage > .moved-draft,
+.start-stage > .error {
+  margin: 0;
+}
+
+.start-drop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-16);
+  box-sizing: border-box;
+  min-height: 18rem;
+  padding: var(--space-24) var(--space-16);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+  --field: var(--bg);
+}
+
+.start-drop.dragging {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.start-drop > .error {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.start-files {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-16);
+  text-align: center;
+}
+
+.start-files strong {
+  font-size: var(--text-20);
+}
+
+.start-ring {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: var(--raised);
+}
+
+.start-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+.start-ways button {
+  min-height: var(--button-large);
+}
+
+.start-panel {
+  width: 100%;
+  max-width: 42rem;
+}
+
+.start-panel > .button-quiet {
+  margin-left: var(--space-4);
+}
+
+.start-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.start-recent-head h3 {
+  margin: 0;
+  font-size: var(--text-14);
+}
+
+.start-recent ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 横長のカード。左に縦の絵、右に名前と日付 */
+.start-recent li > a,
+.start-recent .project-importing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: var(--space-8);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.start-recent li > a:hover {
+  background: var(--raised);
+}
+
+.start-recent .project-cover {
+  flex: none;
+  width: 3.375rem;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius-4);
+}
+
+.start-recent-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.start-recent-text strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-recent-text small {
+  color: var(--muted);
+}
+
+/* 取り込み中。進み具合の線は、細い絵の枠の中に出す */
+.start-recent .project-importing .project-cover {
+  padding: 0 var(--space-4);
+  background: var(--bg);
+}
+
+.start-recent .project-importing:has(.project-import-error) {
+  flex-wrap: wrap;
+}
+
+.start-recent .project-importing:has(.project-import-error) .project-cover {
+  width: 100%;
+  aspect-ratio: auto;
+}
+
+.start-recent .project-importing .project-card-text {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
 }
 
 /* 前の画面の書きかけを移した知らせ */
@@ -220,25 +332,6 @@ main.page-projects {
   gap: var(--space-8) var(--space-24);
   min-height: 2.6rem;
   margin-top: var(--space-32);
-}
-
-/* 作品を名前で探す欄。虫眼鏡は欄の中の左端に重ねる */
-.project-search {
-  position: relative;
-  width: 15rem;
-}
-
-.project-search .icon {
-  position: absolute;
-  top: 50%;
-  left: 0.65rem;
-  color: var(--muted);
-  transform: translateY(-50%);
-}
-
-.projects-head input {
-  width: 100%;
-  padding-left: var(--space-32);
 }
 
 .project-grid {
@@ -359,21 +452,21 @@ main.page-projects {
   overflow-wrap: anywhere;
 }
 
-.projects-videos {
-  margin-top: var(--space-32);
-}
-
 @media (max-width: 48rem) {
   .project-starts {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  main.page-new {
+    padding: var(--space-16);
+  }
+
+  .start-recent ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 30rem) {
-  .project-search {
-    width: 100%;
-  }
-
   .project-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-16) var(--space-16);

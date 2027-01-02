@@ -383,14 +383,16 @@ main {
   flex: 1 0 auto;
   width: 100%;
   min-width: 0;
-  max-width: 40rem;
   margin: 0 auto;
-  padding: var(--space-24) var(--space-16) var(--space-32);
+  /* 左右の余白は、どの画面も同じ */
+  padding: var(--space-24) var(--space-24) var(--space-32);
 }
 
-/* 素材のページは、素材のカードを並べる */
-main.page-assets {
-  max-width: 64rem;
+@media (max-width: 48rem) {
+  main {
+    padding-right: var(--space-16);
+    padding-left: var(--space-16);
+  }
 }
 
 /* Beat Editor と作品の編集画面は Timeline を主役にするので、画面の幅を広く使う */
@@ -882,4 +884,46 @@ main.page-project {
 .segments button[aria-pressed='true'] {
   background: var(--raised);
   color: var(--accent);
+}
+
+/* 一覧を名前で探す欄（SearchField.vue）。虫眼鏡は欄の中の左端に重ね、押すと欄に入る */
+.search-field {
+  position: relative;
+  box-sizing: border-box;
+  width: 15rem;
+  max-width: 100%;
+}
+
+.search-field .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* フォームの中でも、フォームの入力欄の見た目にしない */
+.search-field input[type='search'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--button);
+  padding: var(--space-4) var(--space-12) var(--space-4) var(--space-32);
+  border: none;
+  border-radius: var(--radius-8);
+  background: var(--field, var(--surface));
+  color: inherit;
+  font: inherit;
+}
+
+.search-field input[type='search']:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+@media (max-width: 30rem) {
+  .search-field {
+    width: 100%;
+  }
 }

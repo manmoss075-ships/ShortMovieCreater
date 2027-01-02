@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useAssetUpload } from '../composables/useAssetUpload.ts'
 import { useBeatList } from '../composables/useBeatList.ts'
 import { useBeatVisit } from '../composables/useBeatVisit.ts'
 import { useFileDrop } from '../composables/useFileDrop.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useProjectStart } from '../composables/useProjectStart.ts'
-import { formatSavedAt } from '../modules/asset.ts'
+import { ACCEPT, ACCEPT_AUDIO, formatSavedAt } from '../modules/asset.ts'
 import { formatDuration } from '../modules/video.ts'
+import AppIcon from './AppIcon.vue'
 import AssetGrid from './AssetGrid.vue'
 
 // 保存してある素材と、自分で作ったビート。ここから作品を作る・ビートを直すこともできる
@@ -17,20 +18,36 @@ const { openBeat } = useBeatVisit()
 const { uploading, uploadError, saveFiles } = useAssetUpload()
 const { t } = useLocale()
 
-// ファイルを落としたら、作品は作らずに素材として保存する
+// ファイルを落としても、ボタンで選んでも、作品は作らずに素材として保存する
 useFileDrop(() => true, saveFiles)
+
+const fileInput = ref<HTMLInputElement | null>(null)
+
+function onFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  // 同じファイルをもう一度選べるように空にする
+  input.value = ''
+  if (files.length > 0) saveFiles(files)
+}
 
 onMounted(reload)
 </script>
 
 <template>
   <section class="assets-page">
-    <h2>{{ t({ en: 'Assets', ja: '素材' }) }}</h2>
+    <div class="section-head">
+      <h2>{{ t({ en: 'Assets', ja: '素材' }) }}</h2>
+      <input ref="fileInput" type="file" multiple hidden :accept="`${ACCEPT},${ACCEPT_AUDIO}`" @change="onFiles" />
+      <button type="button" class="button-primary" @click="fileInput?.click()">
+        <AppIcon name="upload" />{{ t({ en: 'Choose files', ja: 'ファイルを選ぶ' }) }}
+      </button>
+    </div>
     <p class="note">
       {{
         t({
-          en: 'Images, videos and audio you uploaded, videos imported from YouTube, and AI voices. You can use them in any project.',
-          ja: 'アップロードした画像・動画・音声と、YouTubeから取り込んだ動画、AIの読み上げの声です。どの作品でも使えます。',
+          en: 'Images, videos and audio you uploaded, videos imported from YouTube, and AI voices. You can use them in any project. To add more, choose files or drop them on this page.',
+          ja: 'アップロードした画像・動画・音声と、YouTubeから取り込んだ動画、AIの読み上げの声です。どの作品でも使えます。ファイルを選ぶか、この画面に落とすと追加できます。',
         })
       }}
     </p>

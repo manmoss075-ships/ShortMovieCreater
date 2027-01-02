@@ -1,4 +1,4 @@
-// 設定のページの「使い方」のタブに出す、作品を1本作る手順。上から順に番号を振って出す。
+// 使い方の画面に出す、作品を1本作る手順。上から順に番号を振って出す。
 // 画像は frontend/public/guide/ に置き、image にファイル名を書く（画面の写真。使うところは赤い枠で囲む）
 // 文言は英語と日本語を並べて書き、画像は両方の言語で同じものを使う
 
@@ -23,8 +23,8 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     title: { en: 'Drop your videos and photos', ja: '動画や写真を置く' },
     text: {
-      en: 'Open Projects at the top and drop your videos and photos to make a new project.',
-      ja: '上の「作品」を開いて動画や写真を置くと、新しい作品ができます。',
+      en: 'Open Create at the top and drop your videos and photos to start a new project.',
+      ja: '上の「制作」を開いて動画や写真を置くと、新しい作品ができます。',
     },
     image: 'project-1.png',
   },
