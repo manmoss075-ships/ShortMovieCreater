@@ -885,3 +885,45 @@ main.page-project {
   background: var(--raised);
   color: var(--accent);
 }
+
+/* 一覧を名前で探す欄（SearchField.vue）。虫眼鏡は欄の中の左端に重ね、押すと欄に入る */
+.search-field {
+  position: relative;
+  box-sizing: border-box;
+  width: 15rem;
+  max-width: 100%;
+}
+
+.search-field .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* フォームの中でも、フォームの入力欄の見た目にしない */
+.search-field input[type='search'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--button);
+  padding: var(--space-4) var(--space-12) var(--space-4) var(--space-32);
+  border: none;
+  border-radius: var(--radius-8);
+  background: var(--field, var(--surface));
+  color: inherit;
+  font: inherit;
+}
+
+.search-field input[type='search']:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+@media (max-width: 30rem) {
+  .search-field {
+    width: 100%;
+  }
+}

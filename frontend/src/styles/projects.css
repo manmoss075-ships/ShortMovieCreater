@@ -90,7 +90,6 @@ main.page-projects {
 }
 
 .project-idea input,
-.projects-head input,
 .project-card-rename input {
   box-sizing: border-box;
   min-width: 0;
@@ -108,7 +107,6 @@ main.page-projects {
 }
 
 .project-idea input:focus,
-.projects-head input:focus,
 .project-card-rename input:focus {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent);
@@ -336,25 +334,6 @@ main.page-new {
   margin-top: var(--space-32);
 }
 
-/* 作品を名前で探す欄。虫眼鏡は欄の中の左端に重ねる */
-.project-search {
-  position: relative;
-  width: 15rem;
-}
-
-.project-search .icon {
-  position: absolute;
-  top: 50%;
-  left: 0.65rem;
-  color: var(--muted);
-  transform: translateY(-50%);
-}
-
-.projects-head input {
-  width: 100%;
-  padding-left: var(--space-32);
-}
-
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
@@ -488,10 +467,6 @@ main.page-new {
 }
 
 @media (max-width: 30rem) {
-  .project-search {
-    width: 100%;
-  }
-
   .project-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-16) var(--space-16);

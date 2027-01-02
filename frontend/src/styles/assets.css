@@ -7,27 +7,6 @@
   gap: var(--space-8) var(--space-16);
 }
 
-/* 素材を名前で絞る欄（フォームの中でも、フォームの入力欄の幅にしない） */
-.grid-head input.asset-search {
-  box-sizing: border-box;
-  flex: 1 1 12rem;
-  width: auto;
-  min-width: 0;
-  max-width: 18rem;
-  padding: var(--space-4) var(--space-12);
-  border-radius: var(--radius-8);
-  background: var(--field, var(--surface));
-  color: inherit;
-  font: inherit;
-  min-height: var(--button);
-  border: none;
-}
-
-.grid-head input.asset-search:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
 /* 一覧の上の「素材を整理する」と「再読み込み」。右に寄せる */
 .grid-links {
   display: flex;
@@ -127,10 +106,25 @@
   box-sizing: border-box;
 }
 
-.library-actions {
+/* 名前と日時の右に、「その他」のボタンを置く */
+.library-foot {
   display: flex;
-  align-items: center;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.library-foot .library-caption {
+  flex: 1;
+}
+
+.library-foot .button-icon[aria-expanded='true'] {
+  background: var(--raised);
+}
+
+.library-rename-actions {
+  display: flex;
   gap: var(--space-8);
+  margin-top: var(--space-8);
 }
 
 .assets {
