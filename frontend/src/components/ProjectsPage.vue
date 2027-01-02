@@ -13,16 +13,15 @@ import { ACCEPT } from '../modules/asset.ts'
 import { filterProjects, UNTITLED_PROJECT } from '../modules/project.ts'
 import { SHOW_YOUTUBE_IMPORT } from '../modules/youtube.ts'
 import AiStart from './AiStart.vue'
-import AppIcon from './AppIcon.vue'
 import ImportCard from './ImportCard.vue'
 import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
-import VideoGrid from './VideoGrid.vue'
+import SearchField from './SearchField.vue'
 import YoutubeImport from './YoutubeImport.vue'
 
 // 作品の一覧。上に新しい作品の始め方、下に作品を並べる
 const { projects, loaded, loadError, reload } = useProjects()
-const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
+const { videos, reload: reloadVideos } = useVideoLibrary()
 const { creating, startError, uploading, imports, startFromFiles, startFromImport } = useProjectStart()
 const { error: actionError } = useProjectActions()
 const { moveError, moveDrafts } = useDraftMoves()
@@ -51,12 +50,6 @@ watch(() => videos.value.map((video) => video.id).join(), () => void reload())
 
 const query = ref('')
 const shown = computed(() => filterProjects(projects.value, query.value, (project) => project.title || t(UNTITLED_PROJECT)))
-// 作品になっていない動画。作品を消した動画も、ここから開けるようにする
-const otherVideos = computed(() => {
-  if (!loaded.value) return []
-  const ids = new Set(projects.value.map((project) => project.id))
-  return videos.value.filter((video) => video.project_id === null || !ids.has(video.project_id))
-})
 
 // ---- ファイルから始める。画面のどこに置いてもよい
 
@@ -106,16 +99,7 @@ const choosingRange = ref(false)
 
     <div class="projects-head">
       <h2>{{ t({ en: 'Your projects', ja: '作った作品' }) }}</h2>
-      <!-- 虫眼鏡を押しても入力できるように、label で囲む -->
-      <label v-if="projects.length > 0" class="project-search">
-        <AppIcon name="search" :size="16" />
-        <input
-          v-model="query"
-          type="search"
-          :placeholder="t({ en: 'Search by name', ja: '名前で探す' })"
-          :aria-label="t({ en: 'Search projects by name', ja: '作品を名前で探す' })"
-        />
-      </label>
+      <SearchField v-if="projects.length > 0" v-model="query" :label="{ en: 'Search projects by name', ja: '作品を名前で探す' }" />
     </div>
     <p v-if="moveError" class="error" role="alert">
       {{ t({ en: 'Your earlier edit in this browser could not be turned into a project. It is still kept.', ja: 'このブラウザーに残っている前の編集を、作品に移せませんでした。編集は残っています。' }) }}
@@ -140,11 +124,5 @@ const choosingRange = ref(false)
       <ImportCard v-for="job in imports" :key="job.id" :job="job" />
       <ProjectCard v-for="project in shown" :key="project.id" :project="project" />
     </ul>
-
-    <p v-if="videosError" class="error" role="alert">{{ videosError }}</p>
-    <section v-if="otherVideos.length > 0" class="projects-videos">
-      <h2>{{ t({ en: 'Other finished videos', ja: 'そのほかの完成した動画' }) }}</h2>
-      <VideoGrid :videos="otherVideos" @pick="openVideo($event.id)" />
-    </section>
   </section>
 </template>

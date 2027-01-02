@@ -1,63 +1,4 @@
-/* 制作の始めの画面と、作品の一覧の画面。始め方・作品のカード・作った動画の一覧 */
-
-/* 作った動画のカード。縦の動画がほとんどなので、縦長の枠に全体を収めて並べる */
-.video-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-16);
-  margin: var(--space-16) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.video-grid button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-8);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-14);
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
-}
-
-.video-grid .video-thumb {
-  overflow: hidden;
-  aspect-ratio: 9 / 16;
-  margin-bottom: var(--space-4);
-  border-radius: var(--radius-8);
-  outline: 2px solid transparent;
-  outline-offset: 1px;
-  background: #000;
-  transition: outline-color 0.15s;
-}
-
-.video-grid button:hover .video-thumb {
-  outline-color: color-mix(in srgb, var(--accent) 50%, transparent);
-}
-
-.video-grid video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.video-grid-name {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.video-grid small {
-  color: var(--muted);
-}
+/* 制作の始めの画面と、作品の一覧の画面。始め方・作品のカード */
 
 /* 作品の一覧。カードを並べるので、幅を広く使う */
 main.page-projects {
@@ -149,7 +90,6 @@ main.page-projects {
 }
 
 .project-idea input,
-.projects-head input,
 .project-card-rename input {
   box-sizing: border-box;
   min-width: 0;
@@ -167,7 +107,6 @@ main.page-projects {
 }
 
 .project-idea input:focus,
-.projects-head input:focus,
 .project-card-rename input:focus {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent);
@@ -395,25 +334,6 @@ main.page-new {
   margin-top: var(--space-32);
 }
 
-/* 作品を名前で探す欄。虫眼鏡は欄の中の左端に重ねる */
-.project-search {
-  position: relative;
-  width: 15rem;
-}
-
-.project-search .icon {
-  position: absolute;
-  top: 50%;
-  left: 0.65rem;
-  color: var(--muted);
-  transform: translateY(-50%);
-}
-
-.projects-head input {
-  width: 100%;
-  padding-left: var(--space-32);
-}
-
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
@@ -532,10 +452,6 @@ main.page-new {
   overflow-wrap: anywhere;
 }
 
-.projects-videos {
-  margin-top: var(--space-32);
-}
-
 @media (max-width: 48rem) {
   .project-starts {
     grid-template-columns: minmax(0, 1fr);
@@ -551,10 +467,6 @@ main.page-new {
 }
 
 @media (max-width: 30rem) {
-  .project-search {
-    width: 100%;
-  }
-
   .project-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-16) var(--space-16);

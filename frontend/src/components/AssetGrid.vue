@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useAssetLibrary } from '../composables/useAssetLibrary.ts'
 import { useLocale } from '../composables/useLocale.ts'
 import { useNavigation } from '../composables/useNavigation.ts'
@@ -13,15 +13,19 @@ import {
   searchKey,
 } from '../modules/asset.ts'
 import { writeDragItem } from '../modules/dragItem.ts'
+import type { Localized } from '../modules/i18n.ts'
 import type { Asset, AssetKind } from '../types/api.ts'
 import AppIcon from './AppIcon.vue'
+import AppMenu from './AppMenu.vue'
 import IconButton from './IconButton.vue'
+import MenuItem from './MenuItem.vue'
+import SearchField from './SearchField.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 // 保存してある素材の一覧。見分けやすいよう、カードの下に名前と保存した日時を出す。
 // ふつうは選ぶための一覧で、カードを押すと pick を出し、素材の画面へのリンクを上に出す。
 // manage を付けると、整理するための一覧（素材の画面）になる。カードは押せず、代わりに、種類の文字と、
-// 「この素材で作品を作る」（pick を出す。busy の間は押せない）・ダウンロード・名前の変更・削除のボタンを出す。
+// 「…」のメニュー（この素材で作品を作る（pick を出す。busy の間は押せない）・ダウンロード・名前の変更・削除）を出す。
 // kind を付けると、その種類（並べれば、そのどれか）の素材だけを出す。
 // 並ぶ素材の種類が2つ以上あれば、種類の切り替えを上に出す。searchable を付けると、名前で絞る欄も出す。
 // marks を付けると、そこにある素材を選んでいる印（枠と「✓ 参考1」のようなタグ）で示す。絞り込んで見えなくなっても、選んだまま。
@@ -51,7 +55,7 @@ const audioOnly = computed(() => kinds.value?.length === 1 && kinds.value[0] ===
 const availableKinds = computed(() => assetKindsIn(matched.value))
 const chosenKind = ref<AssetKind | null>(null)
 const query = ref('')
-const searchInput = ref<HTMLInputElement | null>(null)
+const searchField = ref<InstanceType<typeof SearchField> | null>(null)
 // 選んでいた種類の素材が無くなったら（削除したときなど）、すべてに戻す
 const kindFilter = computed(() =>
   chosenKind.value && availableKinds.value.length > 1 && availableKinds.value.includes(chosenKind.value) ? chosenKind.value : null,
@@ -63,7 +67,7 @@ function clearFilter() {
   chosenKind.value = null
   query.value = ''
   // 押したボタンは消えるので、続けて打てるよう名前の欄に移る
-  searchInput.value?.focus()
+  searchField.value?.focus()
 }
 
 // 一覧の件数。絞っているときは、全部で何点あるかも出す
@@ -104,11 +108,35 @@ function displayName(asset: Asset): string {
   return asset.title || asset.filename || t({ en: 'Untitled', ja: 'タイトルなし' })
 }
 
+// 「…」のメニューを開いている素材のID（同時に1つだけ）と、そのボタン
+const menuId = ref<string | null>(null)
+const menuButton = ref<HTMLElement | null>(null)
+
+function menuLabel(asset: Asset): Localized {
+  const name = displayName(asset)
+  return { en: `Actions for ${name}`, ja: `${name}への操作` }
+}
+
+function toggleMenu(asset: Asset, event: MouseEvent) {
+  menuButton.value = event.currentTarget as HTMLElement
+  menuId.value = menuId.value === asset.id ? null : asset.id
+}
+
+function startProject(asset: Asset) {
+  menuId.value = null
+  emit('pick', asset)
+}
+
+function removeAsset(asset: Asset) {
+  menuId.value = null
+  void remove(asset)
+}
+
 // 名前を変えている素材のID（同時に1つだけ）と、入力中の名前
 const renamingId = ref<string | null>(null)
 const newTitle = ref('')
 const savingTitle = ref(false)
-// 押した鉛筆のボタン。入力欄を閉じたら、キーボードの位置をここに戻す
+// メニューを開いたボタン。入力欄を閉じたら、キーボードの位置をここに戻す
 let renameButton: HTMLElement | null = null
 
 // 名前を変えている素材が絞り込みで見えなくなったら、変えるのをやめる（また見えたときに、入力欄がキーボードの位置を奪わないように）
@@ -126,22 +154,21 @@ const vFocusSelect = {
   },
 }
 
-// 鉛筆のボタン。もう一度押すとやめる
-function toggleRename(asset: Asset, event: MouseEvent) {
+function startRename(asset: Asset) {
+  menuId.value = null
   if (savingTitle.value) return
-  if (renamingId.value === asset.id) {
-    closeRename()
-    return
-  }
-  renameButton = event.currentTarget as HTMLElement
+  renameButton = menuButton.value
   newTitle.value = asset.title
   renamingId.value = asset.id
 }
 
-function closeRename() {
+async function closeRename() {
   renamingId.value = null
-  renameButton?.focus()
+  const button = renameButton
   renameButton = null
+  // 名前を変えている間は隠しているので、また出てから移る
+  await nextTick()
+  button?.focus()
 }
 
 // 保存できなければ、直してやり直せるよう入力欄を開いたままにする
@@ -154,7 +181,7 @@ async function saveTitle(asset: Asset) {
     savingTitle.value = false
     if (!ok) return
   }
-  closeRename()
+  await closeRename()
 }
 
 // Enter で保存し、Esc でやめる。フォームの送信やダイアログを閉じる動きは起こさない。
@@ -166,7 +193,7 @@ function onRenameKey(event: KeyboardEvent, asset: Asset) {
     void saveTitle(asset)
   } else if (event.key === 'Escape') {
     event.preventDefault()
-    if (!savingTitle.value) closeRename()
+    if (!savingTitle.value) void closeRename()
   }
 }
 
@@ -180,17 +207,7 @@ function openAssets(event: MouseEvent) {
 <template>
   <div class="asset-grid">
     <div class="grid-head">
-      <!-- フォームの中に置くこともあるので、Enter で送信しない -->
-      <input
-        v-if="searchable && matched.length > 0"
-        ref="searchInput"
-        v-model="query"
-        class="asset-search"
-        type="search"
-        :placeholder="t({ en: 'Filter by name', ja: '名前で絞り込む' })"
-        :aria-label="t({ en: 'Filter by name', ja: '名前で絞り込む' })"
-        @keydown.enter.prevent
-      />
+      <SearchField v-if="searchable && matched.length > 0" ref="searchField" v-model="query" :label="{ en: 'Search assets by name', ja: '素材を名前で探す' }" />
       <span v-if="availableKinds.length > 1" class="asset-kinds segments" role="group" :aria-label="t({ en: 'Type', ja: '種類' })">
         <button type="button" :aria-pressed="kindFilter === null" @click="chosenKind = null">
           {{ t({ en: 'All', ja: 'すべて' }) }}
@@ -252,41 +269,50 @@ function openAssets(event: MouseEvent) {
           <VideoThumbnail v-else :src="asset.url" />
           <span v-if="marks?.[asset.id]" class="chip selected"><AppIcon name="check" :size="16" />{{ marks[asset.id] }}</span>
         </component>
-        <span class="library-caption">
-          <template v-if="renamingId === asset.id">
-            <input
-              v-model="newTitle"
-              v-focus-select
-              class="library-rename"
-              type="text"
-              :maxlength="MAX_ASSET_TITLE_LENGTH"
-              :placeholder="displayName({ ...asset, title: '' })"
-              :readonly="savingTitle"
-              :aria-label="t({ en: 'Name', ja: '名前' })"
-              @keydown="onRenameKey($event, asset)"
-            />
-            <small>{{ t({ en: 'Enter to save, Esc to cancel', ja: 'Enter で保存、Esc でやめる' }) }}</small>
-          </template>
-          <template v-else>
-            <span class="library-title" :title="asset.title || asset.filename">{{ displayName(asset) }}</span>
-            <small>{{ formatSavedAt(asset.created_at) }}</small>
-          </template>
+        <span class="library-foot">
+          <span class="library-caption">
+            <template v-if="renamingId === asset.id">
+              <input
+                v-model="newTitle"
+                v-focus-select
+                class="library-rename"
+                type="text"
+                :maxlength="MAX_ASSET_TITLE_LENGTH"
+                :placeholder="displayName({ ...asset, title: '' })"
+                :readonly="savingTitle"
+                :aria-label="t({ en: 'Name', ja: '名前' })"
+                @keydown="onRenameKey($event, asset)"
+              />
+              <!-- Enter を押しにくいスマートフォンのために、ボタンでも保存・やめるができるようにする -->
+              <span class="library-rename-actions">
+                <button type="button" class="button" :disabled="savingTitle" @click="saveTitle(asset)">{{ t({ en: 'Save', ja: '保存' }) }}</button>
+                <button type="button" class="button" :disabled="savingTitle" @click="closeRename">{{ t({ en: 'Cancel', ja: 'やめる' }) }}</button>
+              </span>
+            </template>
+            <template v-else>
+              <span class="library-title" :title="asset.title || asset.filename">{{ displayName(asset) }}</span>
+              <small>{{ formatSavedAt(asset.created_at) }}</small>
+            </template>
+          </span>
+          <IconButton
+            v-if="manage"
+            v-show="renamingId !== asset.id"
+            icon="ellipsis"
+            :label="menuLabel(asset)"
+            aria-haspopup="menu"
+            :aria-expanded="menuId === asset.id"
+            @click="toggleMenu(asset, $event)"
+          />
         </span>
         <audio v-if="asset.kind === 'audio'" class="library-audio" :src="asset.url" controls preload="none" />
         <span v-if="manage" class="library-meta">{{ t(ASSET_KIND_LABELS[asset.kind]) }}</span>
-        <button v-if="manage" type="button" class="button" :disabled="busy" @click="emit('pick', asset)">
-          {{ t({ en: 'New project with this', ja: 'この素材で作品を作る' }) }}
-        </button>
-        <span v-if="manage" class="library-actions">
-          <IconButton icon="download" :label="{ en: 'Download', ja: 'ダウンロード' }" :href="asset.url" download />
-          <IconButton
-            icon="text-cursor-input"
-            :label="{ en: 'Rename', ja: '名前を変える' }"
-            :aria-pressed="renamingId === asset.id"
-            @click="toggleRename(asset, $event)"
-          />
-          <IconButton class="danger" icon="trash-2" :label="{ en: 'Delete', ja: '削除' }" @click="remove(asset)" />
-        </span>
+        <AppMenu v-if="menuId === asset.id" :label="menuLabel(asset)" :anchor="menuButton" align="end" @close="menuId = null">
+          <MenuItem icon="film" :label="{ en: 'New project with this', ja: 'この素材で作品を作る' }" :disabled="busy" @click="startProject(asset)" />
+          <MenuItem icon="download" :label="{ en: 'Download', ja: 'ダウンロード' }" :href="asset.url" download @click="menuId = null" />
+          <MenuItem icon="text-cursor-input" :label="{ en: 'Rename', ja: '名前を変える' }" @click="startRename(asset)" />
+          <hr />
+          <MenuItem icon="trash-2" danger :label="{ en: 'Delete', ja: '削除' }" @click="removeAsset(asset)" />
+        </AppMenu>
       </li>
     </ul>
   </div>
