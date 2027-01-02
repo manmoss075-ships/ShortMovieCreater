@@ -17,12 +17,11 @@ import AppIcon from './AppIcon.vue'
 import ImportCard from './ImportCard.vue'
 import MovedDrafts from './MovedDrafts.vue'
 import ProjectCard from './ProjectCard.vue'
-import VideoGrid from './VideoGrid.vue'
 import YoutubeImport from './YoutubeImport.vue'
 
 // 作品の一覧。上に新しい作品の始め方、下に作品を並べる
 const { projects, loaded, loadError, reload } = useProjects()
-const { videos, loadError: videosError, reload: reloadVideos, openVideo } = useVideoLibrary()
+const { videos, reload: reloadVideos } = useVideoLibrary()
 const { creating, startError, uploading, imports, startFromFiles, startFromImport } = useProjectStart()
 const { error: actionError } = useProjectActions()
 const { moveError, moveDrafts } = useDraftMoves()
@@ -51,12 +50,6 @@ watch(() => videos.value.map((video) => video.id).join(), () => void reload())
 
 const query = ref('')
 const shown = computed(() => filterProjects(projects.value, query.value, (project) => project.title || t(UNTITLED_PROJECT)))
-// 作品になっていない動画。作品を消した動画も、ここから開けるようにする
-const otherVideos = computed(() => {
-  if (!loaded.value) return []
-  const ids = new Set(projects.value.map((project) => project.id))
-  return videos.value.filter((video) => video.project_id === null || !ids.has(video.project_id))
-})
 
 // ---- ファイルから始める。画面のどこに置いてもよい
 
@@ -140,11 +133,5 @@ const choosingRange = ref(false)
       <ImportCard v-for="job in imports" :key="job.id" :job="job" />
       <ProjectCard v-for="project in shown" :key="project.id" :project="project" />
     </ul>
-
-    <p v-if="videosError" class="error" role="alert">{{ videosError }}</p>
-    <section v-if="otherVideos.length > 0" class="projects-videos">
-      <h2>{{ t({ en: 'Other finished videos', ja: 'そのほかの完成した動画' }) }}</h2>
-      <VideoGrid :videos="otherVideos" @pick="openVideo($event.id)" />
-    </section>
   </section>
 </template>
